@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { FileText, Image as ImageIcon } from "lucide-react";
 import { db } from "../store";
 import { loadGoogle } from "./GoogleLogin.jsx";
 
@@ -9,6 +10,27 @@ function parts(part, path = "0") {
   const nested = (part?.parts || []).flatMap((child, index) => parts(child, path + "." + index));
   return part?.filename && (part.body?.attachmentId || part.body?.data)
     ? [{ ...part, key: path }, ...nested] : nested;
+}
+
+function plainBody(part) {
+  if (part?.mimeType === "text/plain" && !part.filename && part.body?.data) {
+    try {
+      const decoded = atob(part.body.data.replaceAll("-", "+").replaceAll("_", "/"));
+      const bytes = Uint8Array.from(decoded, char => char.charCodeAt(0));
+      return new TextDecoder().decode(bytes);
+    } catch {
+      return "";
+    }
+  }
+  for (const child of part?.parts || []) {
+    const body = plainBody(child);
+    if (body) return body;
+  }
+  return "";
+}
+
+function header(message, name) {
+  return message.payload?.headers?.find(field => field.name.toLowerCase() === name)?.value;
 }
 
 function previewType(bytes) {
@@ -116,6 +138,8 @@ export function GmailAttachments({ email }) {
     });
   }
 
+  const attachments = message ? parts(message.payload) : [];
+
   return <section className="panel team-tools">
     <h2>Pièces jointes Gmail</h2>
     {!token && <button type="button" className="secondary" disabled={!clientId} onClick={connect}>Connecter Gmail en lecture seule</button>}
@@ -129,18 +153,28 @@ export function GmailAttachments({ email }) {
     {error && <p role="alert">{error}</p>}
     {results?.length === 0 && <p>Aucun mail avec pièce jointe trouvé.</p>}
     {results?.map(row => <div className="team-row" key={row.id}>
-      <div>{row.payload?.headers?.find(header => header.name.toLowerCase() === "subject")?.value || "Sans objet"}</div>
+      <div>{header(row, "subject") || "Sans objet"}</div>
       <button type="button" className="secondary" disabled={busy} onClick={() => {
         setMessage(null); setFile(null);
         run(async () => setMessage(await get("messages/" + encodeURIComponent(row.id), { format: "full" })));
-      }}>Voir les fichiers</button>
+      }}>Lire le mail</button>
     </div>)}
     {message && <section className="panel team-tools">
-      <h3>{message.payload?.headers?.find(header => header.name.toLowerCase() === "subject")?.value || "Pièces jointes"}</h3>
-      {parts(message.payload).map(attachment => <div className="team-row" key={attachment.key}>
-        <div>{attachment.filename}</div>
-        <button type="button" className="secondary" disabled={busy} onClick={() => openAttachment(attachment)}>Ouvrir</button>
-      </div>)}
+      <h3>{header(message, "subject") || "Sans objet"}</h3>
+      <p>{header(message, "from")}</p>
+      <div className="gmail-message-body">{plainBody(message.payload) || message.snippet || "Aucun texte disponible."}</div>
+      <h4>{attachments.length} pièce{attachments.length === 1 ? "" : "s"} jointe{attachments.length === 1 ? "" : "s"}</h4>
+      <div className="gmail-attachment-cards">
+        {attachments.map(attachment => {
+          const Icon = attachment.mimeType?.startsWith("image/") ? ImageIcon : FileText;
+          return <button type="button" className="secondary gmail-attachment-card" key={attachment.key}
+            disabled={busy} onClick={() => openAttachment(attachment)}>
+            <Icon size={23} aria-hidden="true" />
+            <span><strong>{attachment.filename}</strong>
+              <small>{Math.ceil((attachment.body.size || 0) / 1024)} Ko · Ouvrir</small></span>
+          </button>;
+        })}
+      </div>
       {file && <div>
         <a className="secondary" download={file.name} href={file.url}>Télécharger {file.name}</a>
         <button type="button" className="secondary" onClick={() => setFile(null)}>Fermer</button>
