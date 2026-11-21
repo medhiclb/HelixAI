@@ -1816,3 +1816,31 @@ small { font-size: 12px; }
   .crm-secondary-nav .count { display: none; }
   .crm-profile { flex-direction: column; }
 }
+
+.gmail-message-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 24rem;
+  overflow: auto;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.gmail-attachment-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-block: 12px;
+}
+
+.gmail-attachment-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(100%, 360px);
+  text-align: left;
+}
+
+.gmail-attachment-card svg { flex-shrink: 0; }
+.gmail-attachment-card strong { display: block; overflow-wrap: anywhere; }
+.gmail-attachment-card small { display: block; }
