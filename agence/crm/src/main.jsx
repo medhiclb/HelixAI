@@ -1,3 +1,4 @@
+import { GmailAttachments } from "./components/GmailAttachments.jsx";
 import { HelixDrive } from "./components/HelixDrive.jsx";
 import { CrmSidebar } from "./components/CrmSidebar.jsx";
 import { CrmPageHeader } from "./components/CrmPageHeader.jsx";
@@ -757,6 +758,8 @@ function App() {
               }
             />
           ) : page === "mailbox" ? (
+            <>
+            {nativePostgres && <GmailAttachments key={session?.user.id} email={session?.user.email} />}
             <Mailbox
               key={workspace}
               workspace={workspace}
@@ -768,6 +771,7 @@ function App() {
               onNotice={setNotice}
               onCompose={setCompose}
             />
+            </>
           ) : page === "dashboard" ? (
             <>
               <div className="stats">
