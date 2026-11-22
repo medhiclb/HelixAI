@@ -7,17 +7,19 @@ import {driveLinks} from '../drive-documents.mjs';
 export function DriveDocuments({records}) {
  const [selected, setSelected] = useState(null);
  const links = driveLinks(records);
- const preview = links.find(link => link.file && link.file === selected);
+ const preview = links.find(link => link.href === selected);
  if (!links.length) return null;
  return <section className="panel team-tools">
   <h2>Documents Google Drive</h2>
   {links.map(link => <div className="team-row" key={link.href}>
    <div><strong>{link.label}</strong></div>
-   {link.file && <button type="button" className="secondary" aria-pressed={selected === link.file}
-    onClick={() => setSelected(selected === link.file ? null : link.file)}>Aperçu</button>}
-   <a className="secondary" href={link.href} target="_blank" rel="noreferrer">Ouvrir</a>
+   <button type="button" className="secondary" aria-pressed={selected === link.href}
+    onClick={() => setSelected(selected === link.href ? null : link.href)}>
+    {link.file ? "Ouvrir ici" : "Parcourir ici"}
+   </button>
   </div>)}
-  {preview && <iframe title={'Aperçu : ' + preview.label} src={'https://drive.google.com/file/d/' + preview.file + '/preview'} style={{ width: '100%', height: 'min(65vh, 650px)', border: 0 }} />}
+  {preview?.file && <iframe title={'Aperçu : ' + preview.label} src={'https://drive.google.com/file/d/' + preview.file + '/preview'} style={{ width: '100%', height: 'min(65vh, 650px)', border: 0 }} />}
+  {preview?.folder && <HelixDrive key={preview.folder} initialFolder={{ id: preview.folder, name: preview.label }} />}
  </section>;
 }
 

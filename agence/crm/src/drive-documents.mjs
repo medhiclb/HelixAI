@@ -14,7 +14,7 @@ export function driveLinks(records) {
     const folder = url.hostname === "drive.google.com" && url.pathname.match(/^\/drive\/folders\/([\w-]+)\/?$/)?.[1];
     if ((!file && !folder) || links.has(file || folder)) continue;
     const label = line.slice(0, match.index).trim().replace(/[:–—]+\s*$/, "").trim();
-    links.set(file || folder, { href, file, label: label || record.name || "Document Drive" });
+    links.set(file || folder, { href, file, folder, label: label || record.name || "Document Drive" });
    }
   }
  }
