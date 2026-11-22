@@ -24,7 +24,7 @@ function validRecord(record) {
     new Date(record.starts_at) < new Date(record.ends_at);
 }
 
-export function PlanningImport({ workspace, owner, refresh }) {
+export function PlanningImport({ workspace, owner, refresh, contactsOnly = false }) {
   const [records, setRecords] = useState([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,8 +37,12 @@ export function PlanningImport({ workspace, owner, refresh }) {
       const payload = JSON.parse(await file.text());
       if (payload.version !== 1 || !Array.isArray(payload.records) || !payload.records.length ||
           payload.records.length > 300 || !payload.records.every(validRecord)) throw Error("Fichier d’import invalide.");
-      setRecords(payload.records);
-      setMessage(payload.records.length + " éléments prêts à importer.");
+      const selected = contactsOnly
+        ? payload.records.filter(record => record.entity === "contacts" || record.entity === "cabinets")
+        : payload.records;
+      if (!selected.length) throw Error("Ce fichier ne contient aucun contact ni entreprise.");
+      setRecords(selected);
+      setMessage(selected.length + " éléments prêts à importer.");
     } catch (error) { setMessage(error.message); }
   }
 
@@ -94,7 +98,7 @@ export function PlanningImport({ workspace, owner, refresh }) {
   }
 
   return <details className="panel team-tools">
-    <summary>Importer des fiches ou des rendez-vous</summary>
+    <summary>{contactsOnly ? "Importer des contacts" : "Importer des fiches ou des rendez-vous"}</summary>
     <label>Fichier d’import CRM
       <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
         const file = event.target.files?.[0];
