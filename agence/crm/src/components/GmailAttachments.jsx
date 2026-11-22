@@ -48,6 +48,7 @@ export function GmailAttachments({ email }) {
   const [query, setQuery] = useState("{Helix Actelyo Plaiades}");
   const [attachmentsOnly, setAttachmentsOnly] = useState(false);
   const [results, setResults] = useState(null);
+  const [next, setNext] = useState(null);
   const [message, setMessage] = useState(null);
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -85,7 +86,7 @@ export function GmailAttachments({ email }) {
       headers: { Authorization: "Bearer " + token },
     });
     if (response.status === 401) {
-      setToken(""); setResults(null); setMessage(null); setFile(null);
+      setToken(""); setResults(null); setNext(null); setMessage(null); setFile(null);
       throw new Error("Session Gmail expirée. Reconnecte ton compte Google.");
     }
     if (!response.ok) {
@@ -106,21 +107,29 @@ export function GmailAttachments({ email }) {
     finally { setBusy(false); }
   }
 
+  async function loadMessages(q, pageToken) {
+    const params = { q, maxResults: "25" };
+    if (pageToken) params.pageToken = pageToken;
+    const list = await get("messages", params);
+    const rows = await Promise.all((list.messages || []).map(({ id }) =>
+      get("messages/" + encodeURIComponent(id), { format: "metadata", metadataHeaders: "Subject" })));
+    setResults(previous => pageToken ? [...previous, ...rows] : rows);
+    setNext(list.nextPageToken ? { q, token: list.nextPageToken } : null);
+  }
+
   function search(event) {
     event.preventDefault();
     setFile(null);
     setMessage(null);
     setResults(null);
+    setNext(null);
     run(async () => {
       const profile = await get("profile");
       if (profile.emailAddress?.toLowerCase() !== email?.toLowerCase()) {
         setToken("");
         throw new Error("Reconnecte Gmail avec la même adresse que celle du CRM.");
       }
-      const list = await get("messages", { q: [attachmentsOnly ? "has:attachment" : "", query.trim()].filter(Boolean).join(" "), maxResults: "25" });
-      const rows = await Promise.all((list.messages || []).map(({ id }) =>
-        get("messages/" + encodeURIComponent(id), { format: "metadata", metadataHeaders: "Subject" })));
-      setResults(rows);
+      await loadMessages([attachmentsOnly ? "has:attachment" : "", query.trim()].filter(Boolean).join(" "));
     });
   }
 
@@ -164,6 +173,8 @@ export function GmailAttachments({ email }) {
         run(async () => setMessage(await get("messages/" + encodeURIComponent(row.id), { format: "full" })));
       }}>Lire le mail</button>
     </div>)}
+    {next && <button type="button" className="secondary" disabled={busy}
+      onClick={() => run(() => loadMessages(next.q, next.token))}>Afficher les mails suivants</button>}
     {message && <section className="panel team-tools">
       <h3>{header(message, "subject") || "Sans objet"}</h3>
       <p>{header(message, "from")}</p>

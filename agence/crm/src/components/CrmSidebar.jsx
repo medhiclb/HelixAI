@@ -3,6 +3,12 @@ import { LogOut, PanelLeft, Plus } from "lucide-react";
 import Brand from "./Brand";
 
 const primaryPages = ["dashboard", "opportunities", "planning"];
+const groups = [
+  ["Commercial", ["cabinets", "contacts", "tasks", "proposals"]],
+  ["Échanges", ["mailbox", "meetings", "events", "notes", "documents"]],
+  ["Produit Helix AI", ["product", "ai"]],
+  ["Gestion", ["history", "team", "settings"]],
+];
 const labels = { dashboard: "Accueil", opportunities: "Pipeline", planning: "Agenda" };
 
 export function CrmSidebar({ pages, page, collapsed, onToggle, onNavigate, onCreate, pending, email, onLogout }) {
@@ -38,7 +44,10 @@ export function CrmSidebar({ pages, page, collapsed, onToggle, onNavigate, onCre
           <span className="crm-nav-label">Nouvelle entreprise</span>
         </button>
         <nav className="crm-secondary-nav" aria-label="Espaces">
-          {pages.filter(([id]) => !primaryPages.includes(id)).map(item => navigationItem(item))}
+          {groups.map(([label, ids]) => <div key={label} className="crm-nav-group">
+            <span className="crm-nav-label crm-nav-group-title">{label}</span>
+            {ids.map(id => navigationItem(pages.find(item => item[0] === id)))}
+          </div>)}
         </nav>
       </div>
       <div className="crm-profile">

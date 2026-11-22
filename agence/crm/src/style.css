@@ -1921,3 +1921,10 @@ small { font-size: 12px; }
   .drive-navigation { border-right: 0; border-bottom: 1px solid var(--line); flex-direction: row; overflow-x: auto; }
   .drive-navigation-title, .drive-navigation button { width: auto; flex-shrink: 0; white-space: nowrap; }
 }
+
+.crm-nav-group { display: grid; gap: 2px; }
+.crm-nav-group + .crm-nav-group { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.crm-nav-group-title { padding: 4px 10px; font-size: .72rem; font-weight: 650; color: var(--muted); }
+.crm-integration-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+.crm-integration-grid .connection { display: flex; flex-direction: column; align-items: flex-start; }
+.crm-integration-grid .connection button { margin-top: auto; }

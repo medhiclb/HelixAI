@@ -891,7 +891,22 @@ function App() {
               </div>
             </>
           ) : page === "settings" ? (
-            <>
+            nativePostgres ? <div className="crm-integration-grid">
+              {[
+                ["Gmail", "Rechercher et lire les mails et leurs pièces jointes.", "mailbox", "Ouvrir la messagerie", Mail],
+                ["Google Drive", "Parcourir le dossier Helix et ouvrir les documents dans le CRM.", "documents", "Ouvrir Documents", FolderOpen],
+                ["Google Agenda", "Afficher ton agenda ou importer les rendez-vous depuis un fichier.", "planning", "Ouvrir le planning", CalendarDays],
+              ].map(([name, description, destination, label, Icon]) => (
+                <section className="panel connection" key={destination}>
+                  <Icon size={24} aria-hidden="true" />
+                  <h2>{name}</h2>
+                  <p>{description}</p>
+                  <button type="button" className="secondary" onClick={() => { setQuery(""); setPage(destination); }}>
+                    {label} <ArrowRight size={15} />
+                  </button>
+                </section>
+              ))}
+            </div> : <>
             <ExternalCalendars workspace={workspace} api={api} onChange={loadBusySlots}/>
             <Connections
               connections={connections}
