@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { ArrowLeft, ChevronRight, FileText, Folder, HardDrive, Search } from "lucide-react";
 import { db } from "../store";
 import { loadGoogle } from "./GoogleLogin.jsx";
 
@@ -135,44 +136,66 @@ export function HelixDrive({ actelyoOnly = false, initialFolder }) {
     setPath(nextPath);
   }
 
-  return <section className="panel team-tools">
-    <h2>{initialFolder?.name || (actelyoOnly ? "Dossiers Drive Actelyo" : "Drive Helix")}</h2>
-    {!initialFolder && <nav className="connection-buttons" aria-label="Accès rapides Drive">
-      {(actelyoOnly ? actelyoFolders : shortcuts).map(item => <button type="button" className="secondary"
-        key={item.id} aria-pressed={folder.id === item.id} onClick={() => navigate([item])}>{item.name}</button>)}
+  return <section className={`panel drive-explorer${initialFolder ? " drive-explorer-embedded" : ""}`}>
+    {!initialFolder && <nav className="drive-navigation" aria-label="Dossiers favoris">
+      <div className="drive-navigation-title"><HardDrive size={17} /> {actelyoOnly ? "Actelyo" : "Drive Helix"}</div>
+      {(actelyoOnly ? actelyoFolders : shortcuts).map(item => <button type="button"
+        key={item.id} aria-pressed={path[0].id === item.id} onClick={() => navigate([item])}>
+        <Folder size={16} aria-hidden="true" /><span>{item.name}</span>
+      </button>)}
     </nav>}
-    {!credential && clientId && <button type="button" className="secondary" onClick={connect}>Connecter Google Drive</button>}
-    {error && <p role="alert">{error}</p>}
-    {credential && <>
-      <nav aria-label="Dossiers Drive">
-        {path.map((item, index) => <button key={index + ":" + item.id} type="button" className="secondary"
-          disabled={index === path.length - 1} onClick={() => navigate(path.slice(0, index + 1))}>{item.name}</button>)}
-      </nav>
-      <label>Rechercher dans ce dossier
-        <input type="search" value={query} onChange={event => setQuery(event.target.value)}
-          onKeyDown={event => {
-            if (event.key !== "Enter") return;
-            event.preventDefault();
-            setSearch(query.trim());
-          }} />
-      </label>
-      <button type="button" className="secondary" onClick={() => setSearch(query.trim())}>Rechercher</button>
-      {search && <button type="button" className="secondary" onClick={() => { setQuery(""); setSearch(""); }}>Effacer</button>}
-      {busy && <p role="status">Chargement du dossier…</p>}
-      {!busy && !error && !page.files.length && <p>{search ? "Aucun résultat dans ce dossier." : "Ce dossier est vide."}</p>}
-      {page.files.map(file => <div className="team-row" key={file.id}>
-        <div>{file.name}</div>
-        {isFolder(file) ? <button type="button" className="secondary"
-          onClick={() => navigate([...path, { name: file.name, id: targetId(file) }])}>Parcourir</button> :
-          <button type="button" className="secondary" onClick={() => setPreview(file)}>Ouvrir ici</button>}
-      </div>)}
-      {page.next && <button type="button" className="secondary" disabled={busy}
-        onClick={() => list(listing.current.signal, page.next)}>Afficher la suite</button>}
-      {preview && <div>
-        <button type="button" className="secondary" onClick={() => setPreview(null)}>Fermer l’aperçu</button>
-        <iframe title={preview.name} src={`https://drive.google.com/file/d/${encodeURIComponent(targetId(preview))}/preview`}
-          style={{ width: "100%", height: "min(65vh, 650px)", border: 0 }} />
-      </div>}
-    </>}
+    <div className="drive-main">
+      <header className="drive-toolbar">
+        <nav className="drive-breadcrumbs" aria-label="Chemin du dossier">
+          {path.map((item, index) => <React.Fragment key={index + ":" + item.id}>
+            {index > 0 && <ChevronRight size={13} aria-hidden="true" />}
+            {index === path.length - 1 ? <strong aria-current="location">{item.name}</strong> :
+              <button type="button" onClick={() => navigate(path.slice(0, index + 1))}>{item.name}</button>}
+          </React.Fragment>)}
+        </nav>
+        {credential && !preview && <div className="drive-search">
+          <Search size={16} aria-hidden="true" />
+          <input type="search" aria-label="Rechercher dans ce dossier" placeholder="Rechercher dans ce dossier"
+            value={query} onChange={event => {
+              setQuery(event.target.value);
+              if (!event.target.value) setSearch("");
+            }} onKeyDown={event => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              setSearch(query.trim());
+            }} />
+          <button type="button" className="secondary" onClick={() => setSearch(query.trim())}>Rechercher</button>
+        </div>}
+      </header>
+      <div className="drive-content">
+        {!credential && <div className="drive-empty">
+          <Folder size={30} aria-hidden="true" />
+          <h3>Ouvrir ce dossier</h3>
+          <button type="button" className="primary" disabled={!clientId} onClick={connect}>Connecter Google Drive</button>
+        </div>}
+        {error && <p role="alert" className="error">{error}</p>}
+        {credential && (preview ? <div className="drive-preview">
+          <div className="drive-preview-header">
+            <button type="button" className="secondary" onClick={() => setPreview(null)}><ArrowLeft size={16} /> Retour aux fichiers</button>
+            <strong>{preview.name}</strong>
+          </div>
+          <iframe title={preview.name} src={`https://drive.google.com/file/d/${encodeURIComponent(targetId(preview))}/preview`} />
+        </div> : <>
+          {busy && <p role="status">Chargement du dossier…</p>}
+          {!busy && !error && !page.files.length && <p className="drive-empty">{search ? "Aucun résultat dans ce dossier." : "Ce dossier est vide."}</p>}
+          <ul className="drive-file-list">
+            {page.files.map(file => {
+              const Icon = isFolder(file) ? Folder : FileText;
+              return <li key={file.id}><button type="button" className="drive-file-row"
+                onClick={() => isFolder(file) ? navigate([...path, { name: file.name, id: targetId(file) }]) : setPreview(file)}>
+                <Icon size={18} aria-hidden="true" /><span>{file.name}</span><ChevronRight size={16} aria-hidden="true" />
+              </button></li>;
+            })}
+          </ul>
+          {page.next && <button type="button" className="secondary" disabled={busy}
+            onClick={() => list(listing.current.signal, page.next)}>Afficher la suite</button>}
+        </>)}
+      </div>
+    </div>
   </section>;
 }
