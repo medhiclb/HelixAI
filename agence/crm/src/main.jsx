@@ -742,6 +742,7 @@ function App() {
           </CrmPageHeader>
           {page === "ai" ? <HelixChat api={api} data={data}/> : page === "proposals" ? <SalesWorkspace workspace={workspace} data={data} userId={session?.user.id} onSaved={refresh}/> : page === "documents" ? <Documents workspace={workspace} api={api} data={data}/> : page === "history" ? <Activity workspace={workspace} members={members}/> : page === "planning" ? (
             <Planning
+              googleUser={nativePostgres ? session?.user : undefined}
               data={{ ...data, tasks: commercialTasks }}
               busy={busySlots}
               members={members}

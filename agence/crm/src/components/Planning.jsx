@@ -1,3 +1,4 @@
+import { useGoogleAgenda } from "./useGoogleAgenda.js";
 import React, { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, CalendarDays } from "lucide-react";
 import {
@@ -8,7 +9,7 @@ import {
   weekOf,
   overlaps,
 } from "../planning.mjs";
-export default function Planning({ data, busy, members, onEdit, onCreate }) {
+export default function Planning({ data, busy, members, onEdit, onCreate, googleUser }) {
   const [anchor, setAnchor] = useState(new Date()),
     [member, setMember] = useState(""),
     [kind, setKind] = useState("");
@@ -16,12 +17,22 @@ export default function Planning({ data, busy, members, onEdit, onCreate }) {
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 7 * 48;
   }, []);
-  const days = daysOf(anchor),
-    items = scheduleItems(data, busy, members).filter(
-      (x) =>
-        (!member || x.member_ids.includes(member)) &&
-        (!kind || x.entity === kind)
-    );
+  const days = daysOf(anchor);
+  const nextWeek = new Date(days[6]);
+  nextWeek.setDate(nextWeek.getDate() + 1);
+  const agenda = useGoogleAgenda(googleUser, days[0].toISOString(), nextWeek.toISOString());
+  const crmItems = scheduleItems(data, busy, members);
+  const knownKeys = new Set(crmItems.map(item => item.source_key).filter(Boolean));
+  const agendaItems = agenda.items.filter(item => !knownKeys.has(item.source_key) &&
+    !crmItems.some(record => record.name === item.name &&
+      +new Date(record.starts_at) === +new Date(item.starts_at)));
+  const items = [...crmItems, ...agendaItems].filter(item =>
+    (!member || item.member_ids.includes(member)) && (!kind || item.entity === kind));
+  function openItem(item) {
+    if (item.entity === "google") {
+      if (item.sourceUrl) window.open(item.sourceUrl, "_blank", "noopener,noreferrer");
+    } else if (item.entity !== "busy") onEdit(item.entity, item);
+  }
   const move = (n) => {
     const d = new Date(anchor);
     d.setDate(d.getDate() + n * 7);
@@ -40,6 +51,13 @@ export default function Planning({ data, busy, members, onEdit, onCreate }) {
   };
   return (
     <section className="planning">
+      {googleUser && <div className="planning-controls">
+        {!agenda.connected && <button type="button" className="secondary" disabled={!agenda.canConnect}
+          onClick={agenda.connect}>Connecter Google Agenda</button>}
+        {agenda.busy && <span role="status">Chargement de Google Agenda…</span>}
+        {agenda.connected && !agenda.busy && !agenda.error && <span>Google Agenda connecté</span>}
+        {agenda.error && <span role="alert">{agenda.error}</span>}
+      </div>}
       <div className="planning-controls">
         <div className="week-switch">
           <button
@@ -95,6 +113,7 @@ export default function Planning({ data, busy, members, onEdit, onCreate }) {
             <option value="tasks">Relances</option>
             <option value="events">Événements</option>
             <option value="busy">Indisponibilités</option>
+            {googleUser && <option value="google">Google Agenda</option>}
           </select>
         </div>
       </div>
@@ -139,10 +158,8 @@ export default function Planning({ data, busy, members, onEdit, onCreate }) {
                     .map((x) => (
                       <button
                         key={x.id}
-                        className={`calendar-chip ${x.entity}`}
-                        onClick={() =>
-                          x.entity !== "busy" && onEdit(x.entity, x)
-                        }
+                        className={`calendar-chip ${x.entity === "google" ? "events" : x.entity}`}
+                        onClick={() => openItem(x)}
                       >
                         {x.name}
                       </button>
@@ -172,7 +189,7 @@ export default function Planning({ data, busy, members, onEdit, onCreate }) {
                 {layoutDay(items, day).map((x) => (
                   <button
                     key={x.id}
-                    className={`calendar-item ${x.entity}`}
+                    className={`calendar-item ${x.entity === "google" ? "events" : x.entity}`}
                     style={{
                       top: (x.startMinute / 60) * 48,
                       height: Math.max(
@@ -183,7 +200,7 @@ export default function Planning({ data, busy, members, onEdit, onCreate }) {
                       width: `calc(${100 / x.lanes}% - 6px)`,
                     }}
                     title={`${x.name} · ${memberName(x.owner)}`}
-                    onClick={() => x.entity !== "busy" && onEdit(x.entity, x)}
+                    onClick={() => openItem(x)}
                   >
                     <span>
                       {new Date(x.starts_at).toLocaleTimeString("fr-FR", {
@@ -192,7 +209,7 @@ export default function Planning({ data, busy, members, onEdit, onCreate }) {
                       })}
                     </span>
                     <strong>{x.name}</strong>
-                    <small>{memberName(x.owner)}</small>
+                    <small>{x.entity === "google" ? "Google Agenda" : memberName(x.owner)}</small>
                   </button>
                 ))}
               </div>
