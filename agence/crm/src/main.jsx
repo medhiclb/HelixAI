@@ -1,3 +1,4 @@
+import { PlanningImport } from "./components/PlanningImport.jsx";
 import { GmailAttachments } from "./components/GmailAttachments.jsx";
 import { HelixDrive } from "./components/HelixDrive.jsx";
 import { CrmSidebar } from "./components/CrmSidebar.jsx";
@@ -741,6 +742,8 @@ function App() {
             </button>
           </CrmPageHeader>
           {page === "ai" ? <HelixChat api={api} data={data}/> : page === "proposals" ? <SalesWorkspace workspace={workspace} data={data} userId={session?.user.id} onSaved={refresh}/> : page === "documents" ? <Documents workspace={workspace} api={api} data={data}/> : page === "history" ? <Activity workspace={workspace} members={members}/> : page === "planning" ? (
+            <>
+            {workspace && session?.user.id && <PlanningImport workspace={workspace} owner={session.user.id} refresh={refresh} />}
             <Planning
               googleUser={nativePostgres ? session?.user : undefined}
               data={{ ...data, tasks: commercialTasks }}
@@ -758,6 +761,7 @@ function App() {
                 })
               }
             />
+            </>
           ) : page === "mailbox" ? (
             <>
             {nativePostgres && <GmailAttachments key={session?.user.id} email={session?.user.email} />}

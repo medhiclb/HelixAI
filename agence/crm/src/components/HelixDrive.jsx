@@ -28,10 +28,10 @@ function targetId(file) {
   return file.shortcutDetails?.targetId || file.id;
 }
 
-export function HelixDrive({ actelyoOnly = false }) {
+export function HelixDrive({ actelyoOnly = false, initialFolder }) {
   const [clientId, setClientId] = useState("");
   const [credential, setCredential] = useState(null);
-  const [path, setPath] = useState([actelyoOnly ? actelyo : root]);
+  const [path, setPath] = useState([initialFolder || (actelyoOnly ? actelyo : root)]);
   const [page, setPage] = useState({ files: [] });
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState("");
@@ -136,12 +136,11 @@ export function HelixDrive({ actelyoOnly = false }) {
   }
 
   return <section className="panel team-tools">
-    <h2>{actelyoOnly ? "Dossiers Drive Actelyo" : "Drive Helix"}</h2>
-    <nav className="connection-buttons" aria-label="Accès rapides Drive">
+    <h2>{initialFolder?.name || (actelyoOnly ? "Dossiers Drive Actelyo" : "Drive Helix")}</h2>
+    {!initialFolder && <nav className="connection-buttons" aria-label="Accès rapides Drive">
       {(actelyoOnly ? actelyoFolders : shortcuts).map(item => <button type="button" className="secondary"
         key={item.id} aria-pressed={folder.id === item.id} onClick={() => navigate([item])}>{item.name}</button>)}
-    </nav>
-    <a className="secondary" href={`https://drive.google.com/drive/folders/${folder.id}`} target="_blank" rel="noreferrer">Ouvrir dans Drive</a>
+    </nav>}
     {!credential && clientId && <button type="button" className="secondary" onClick={connect}>Connecter Google Drive</button>}
     {error && <p role="alert">{error}</p>}
     {credential && <>
@@ -165,14 +164,12 @@ export function HelixDrive({ actelyoOnly = false }) {
         <div>{file.name}</div>
         {isFolder(file) ? <button type="button" className="secondary"
           onClick={() => navigate([...path, { name: file.name, id: targetId(file) }])}>Parcourir</button> :
-          <button type="button" className="secondary" onClick={() => setPreview(file)}>Aperçu</button>}
+          <button type="button" className="secondary" onClick={() => setPreview(file)}>Ouvrir ici</button>}
       </div>)}
       {page.next && <button type="button" className="secondary" disabled={busy}
         onClick={() => list(listing.current.signal, page.next)}>Afficher la suite</button>}
       {preview && <div>
         <button type="button" className="secondary" onClick={() => setPreview(null)}>Fermer l’aperçu</button>
-        <a className="secondary" target="_blank" rel="noreferrer"
-          href={`https://drive.google.com/open?id=${encodeURIComponent(targetId(preview))}`}>Ouvrir le fichier</a>
         <iframe title={preview.name} src={`https://drive.google.com/file/d/${encodeURIComponent(targetId(preview))}/preview`}
           style={{ width: "100%", height: "min(65vh, 650px)", border: 0 }} />
       </div>}
