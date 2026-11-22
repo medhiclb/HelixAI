@@ -955,6 +955,8 @@ function App() {
             </section>
           ) : (
             <>
+              {page === "contacts" && workspace && session?.user.id &&
+                <PlanningImport workspace={workspace} owner={session.user.id} refresh={refresh} contactsOnly />}
               <div className="toolbar">
                 <div className="search">
                   <Search size={17} />
