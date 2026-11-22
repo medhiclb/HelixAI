@@ -1,8 +1,27 @@
 import React, { useState } from "react";
 import { readAll, saveRecord } from "../store";
 
-function key(record) {
-  return JSON.stringify([record.name.trim().toLowerCase(), new Date(record.starts_at).getTime()]);
+const order = ["cabinets", "contacts", "notes", "meetings", "events"];
+
+function key(record, entity) {
+  const name = (record.name || "").trim().toLowerCase();
+  if (entity === "contacts") return (record.email || "").trim().toLowerCase() || name;
+  if (entity === "meetings" || entity === "events") {
+    return JSON.stringify([name, new Date(record.starts_at).getTime()]);
+  }
+  return name;
+}
+
+function validRecord(record) {
+  if (!record || !order.includes(record.entity) || typeof record.source_key !== "string" ||
+      !/^(google-calendar|crm-import):[\w-]+$/.test(record.source_key) ||
+      typeof record.name !== "string" || !record.name.trim() || record.name.length > 250) return false;
+  for (const field of ["email", "role", "phone", "description", "cabinet_source", "contact_source"]) {
+    if (record[field] !== undefined && (typeof record[field] !== "string" || record[field].length > 2000)) return false;
+  }
+  if (!["meetings", "events"].includes(record.entity)) return true;
+  return typeof record.starts_at === "string" && typeof record.ends_at === "string" &&
+    new Date(record.starts_at) < new Date(record.ends_at);
 }
 
 export function PlanningImport({ workspace, owner, refresh }) {
@@ -17,14 +36,9 @@ export function PlanningImport({ workspace, owner, refresh }) {
       if (file.size > 1024 * 1024) throw Error("Fichier trop volumineux.");
       const payload = JSON.parse(await file.text());
       if (payload.version !== 1 || !Array.isArray(payload.records) || !payload.records.length ||
-          payload.records.length > 300 || !payload.records.every(record =>
-            record && ["meetings", "events"].includes(record.entity) &&
-            typeof record.source_key === "string" && /^google-calendar:[\w-]+$/.test(record.source_key) &&
-            typeof record.name === "string" && record.name.trim() && record.name.length <= 250 &&
-            typeof record.starts_at === "string" && typeof record.ends_at === "string" &&
-            new Date(record.starts_at) < new Date(record.ends_at))) throw Error("Fichier d’import invalide.");
+          payload.records.length > 300 || !payload.records.every(validRecord)) throw Error("Fichier d’import invalide.");
       setRecords(payload.records);
-      setMessage(payload.records.length + " rendez-vous et événements prêts à importer.");
+      setMessage(payload.records.length + " éléments prêts à importer.");
     } catch (error) { setMessage(error.message); }
   }
 
@@ -34,11 +48,19 @@ export function PlanningImport({ workspace, owner, refresh }) {
     let skipped = 0;
     try {
       const current = await readAll(workspace);
-      const existing = [...current.meetings, ...current.events];
-      const sources = new Set(existing.map(record => record.source_key));
-      const schedules = new Set(existing.map(key));
-      for (const record of records) {
-        if (sources.has(record.source_key) || schedules.has(key(record))) {
+      const resolved = new Map();
+      for (const entity of order) {
+        for (const record of current[entity]) {
+          if (record.source_key) resolved.set(record.source_key, record.id);
+        }
+      }
+      for (const record of [...records].sort((a, b) => order.indexOf(a.entity) - order.indexOf(b.entity))) {
+        const candidates = ["meetings", "events"].includes(record.entity)
+          ? [...current.meetings, ...current.events] : current[record.entity];
+        const existing = resolved.get(record.source_key) ||
+          candidates.find(item => key(item, record.entity) === key(record, record.entity))?.id;
+        if (existing) {
+          resolved.set(record.source_key, existing);
           skipped++;
           continue;
         }
@@ -49,12 +71,17 @@ export function PlanningImport({ workspace, owner, refresh }) {
         hash[8] = (hash[8] & 63) | 128;
         const hex = Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("");
         const id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
-        await saveRecord(record.entity, {
-          id, owner, name: record.name.trim(), starts_at: record.starts_at, ends_at: record.ends_at,
-          all_day: record.all_day === true, source: "Google Agenda", source_key: record.source_key,
-        }, workspace);
-        sources.add(record.source_key);
-        schedules.add(key(record));
+        const fields = { id, owner, name: record.name.trim(), source_key: record.source_key };
+        for (const field of ["email", "role", "phone", "description", "starts_at", "ends_at"]) {
+          if (record[field]) fields[field] = record[field];
+        }
+        if (record.all_day === true) fields.all_day = true;
+        if (record.source_key.startsWith("google-calendar:")) fields.source = "Google Agenda";
+        if (record.cabinet_source && resolved.has(record.cabinet_source)) fields.cabinet_id = resolved.get(record.cabinet_source);
+        if (record.contact_source && resolved.has(record.contact_source)) fields.contact_id = resolved.get(record.contact_source);
+        const saved = await saveRecord(record.entity, fields, workspace);
+        current[record.entity].push(saved);
+        resolved.set(record.source_key, saved.id);
         added++;
       }
       setRecords([]);
@@ -67,8 +94,8 @@ export function PlanningImport({ workspace, owner, refresh }) {
   }
 
   return <details className="panel team-tools">
-    <summary>Importer des rendez-vous depuis un fichier</summary>
-    <label>Fichier d’import du planning
+    <summary>Importer des fiches ou des rendez-vous</summary>
+    <label>Fichier d’import CRM
       <input type="file" accept=".json,application/json" disabled={busy} onChange={event => {
         const file = event.target.files?.[0];
         if (file) choose(file);
@@ -77,7 +104,7 @@ export function PlanningImport({ workspace, owner, refresh }) {
     </label>
     {message && <p role="status">{message}</p>}
     {records.length > 0 && <button type="button" className="secondary" disabled={busy} onClick={save}>
-      {busy ? "Import en cours…" : "Importer dans ce planning"}
+      {busy ? "Import en cours…" : "Importer dans le CRM"}
     </button>}
   </details>;
 }
