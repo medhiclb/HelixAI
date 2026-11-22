@@ -45,7 +45,8 @@ function previewType(bytes) {
 export function GmailAttachments({ email }) {
   const [clientId, setClientId] = useState("");
   const [token, setToken] = useState("");
-  const [query, setQuery] = useState("{Helix Actelyo}");
+  const [query, setQuery] = useState("{Helix Actelyo Plaiades}");
+  const [attachmentsOnly, setAttachmentsOnly] = useState(false);
   const [results, setResults] = useState(null);
   const [message, setMessage] = useState(null);
   const [file, setFile] = useState(null);
@@ -116,7 +117,7 @@ export function GmailAttachments({ email }) {
         setToken("");
         throw new Error("Reconnecte Gmail avec la même adresse que celle du CRM.");
       }
-      const list = await get("messages", { q: "has:attachment " + query.trim(), maxResults: "25" });
+      const list = await get("messages", { q: [attachmentsOnly ? "has:attachment" : "", query.trim()].filter(Boolean).join(" "), maxResults: "25" });
       const rows = await Promise.all((list.messages || []).map(({ id }) =>
         get("messages/" + encodeURIComponent(id), { format: "metadata", metadataHeaders: "Subject" })));
       setResults(rows);
@@ -141,17 +142,21 @@ export function GmailAttachments({ email }) {
   const attachments = message ? parts(message.payload) : [];
 
   return <section className="panel team-tools">
-    <h2>Pièces jointes Gmail</h2>
+    <h2>Messages Gmail</h2>
     {!token && <button type="button" className="secondary" disabled={!clientId} onClick={connect}>Connecter Gmail en lecture seule</button>}
     {token && <form onSubmit={search}>
-      <label>Rechercher les mails avec pièces jointes
+      <label>Rechercher dans Gmail
         <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Sujet, expéditeur ou mots-clés Gmail" />
+      </label>
+      <label className="mail-attachment-filter">
+        <span><input type="checkbox" checked={attachmentsOnly}
+          onChange={event => setAttachmentsOnly(event.target.checked)} /> Avec pièces jointes uniquement</span>
       </label>
       <button type="submit" className="secondary" disabled={busy}>Rechercher</button>
     </form>}
     {busy && <p role="status">Chargement…</p>}
     {error && <p role="alert">{error}</p>}
-    {results?.length === 0 && <p>Aucun mail avec pièce jointe trouvé.</p>}
+    {results?.length === 0 && <p>Aucun mail trouvé.</p>}
     {results?.map(row => <div className="team-row" key={row.id}>
       <div>{header(row, "subject") || "Sans objet"}</div>
       <button type="button" className="secondary" disabled={busy} onClick={() => {
