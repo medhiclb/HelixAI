@@ -23,7 +23,6 @@ interface PontCoffre {
   /** Préférences de l'ancienne origine, à appliquer une fois. */
   reprise?: Record<string, string>;
   poser: (cle: string, valeur: string | null) => Promise<boolean>;
-  vider: () => Promise<boolean>;
 }
 
 function pont(): PontCoffre | undefined {
@@ -118,13 +117,6 @@ export function appliquerReprise(): number {
     reprises += 1;
   }
   return reprises;
-}
-
-/** Vide le coffre : déconnexion complète, ou effacement des données du poste. */
-export function viderCoffre(): void {
-  const p = pont();
-  for (const cle of Object.keys(valeurs)) delete valeurs[cle];
-  if (p) void p.vider().catch(() => undefined);
 }
 
 /* ----------------------------- repli local ----------------------------- */

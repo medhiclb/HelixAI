@@ -682,11 +682,6 @@ ipcMain.handle("helix:grand-relu", (event, cle) => {
   return true;
 });
 
-ipcMain.handle("helix:coffre-vider", (event) => {
-  if (!depuisLaFenetre(event)) throw new Error("Refusé.");
-  return coffre.vider();
-});
-
 /**
  * Relance la passerelle de cette machine.
  *
