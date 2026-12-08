@@ -8564,3 +8564,55 @@ Essai : `scripts/essai-pdf.mjs`. Pas essayé : le bouton dans l'application empa
 avec un vrai modèle.
 Publié dans la version 2026.1208.2 le 08/12/2026, à la demande de Medhi (« oui »).
 
+### 08/12/2026 : mode voix continu dans le Chat
+
+Demande : parler au Chat comme à quelqu'un, la question transcrite et envoyée, la réponse lue
+à voix haute, puis l'écoute qui reprend, jusqu'à ce qu'on coupe. Aucun moteur nouveau : les
+briques de l'entretien oral (`ConversationOrale.tsx`) sont reprises telles quelles.
+- **Bouton « Mode voix »** dans la zone de saisie du Chat, à côté du micro de dictée
+  (`src/components/chat/BoutonModeVoix.tsx`, emplacement `modeVoix` du composeur). Actif, il
+  devient une pastille : ouverture du micro, écoute (avec le temps), transcription, réflexion,
+  lecture ; bouton carré et Échap pour arrêter (Échap laissé à une fenêtre ouverte par-dessus).
+  « J'ai fini de parler » et « Parler maintenant » dans son panneau.
+- **Boucle** (`src/hooks/useModeVoix.ts`) : `Enregistreur` + `SilenceOral` (fin de parole par
+  silence, comme l'entretien), `transcrire` dans la langue de l'interface, envoi par
+  `chat.send` sans pièce jointe, lecture au fil de l'eau, puis réécoute. L'état vit dans
+  `HomePage` et non dans le composeur, qui renaît au premier envoi d'un Chat neuf. Changer de
+  Chat, de compte ou d'écran coupe tout et referme le micro. Mesure du micro par
+  `setInterval` (pas `requestAnimationFrame`, arrêté quand la fenêtre est cachée).
+- **Texte lu** (`src/lib/texteParle.ts`, pur) : Markdown nettoyé (titres, emphase, listes,
+  citations, balises, `<think>`), blocs de code et tableaux remplacés par une phrase
+  (« Un bloc de code est affiché à l'écran. »), liens par leur texte, adresses par « un
+  lien ». Découpage en phrases pour le français, l'anglais, le chinois, le japonais (sans
+  espace) et l'arabe (؟), abréviations et décimales épargnées. Pendant l'écriture, la dernière
+  phrase reste en réserve : les phrases rendues ne changent plus, l'écran compte celles qui
+  sont parties. Essai `scripts/essai-voix-chat.mjs` (dans `npm run securite`), dont un
+  contrôle qui vérifie, préfixe par préfixe, qu'une réponse lue en cours d'écriture donne
+  les mêmes phrases que la réponse finie.
+- **Voix** (`src/lib/voixChat.ts`) : en français, Kokoro de l'instance si elle est installée
+  (passages de 280 caractères au plus, un calcul en avance, `genererPassage` et `lireSon`
+  exportés de `voixNeurale.ts`) ; sinon, ou si Kokoro échoue en route, une voix que le système
+  annonce locale (`voixLocale`, jamais une voix distante). Aucune voix : le panneau dit
+  d'en ajouter une dans les réglages de langue du système, ou propose de préparer Kokoro en
+  français. Dictée absente : le panneau propose son installation (`dictee.installer`).
+- **Reprise de parole** : pendant la lecture, un second flux du micro (ouvert pour toute la
+  durée du mode voix, le voyant du système reste allumé) mesure le niveau ; une voix tenue
+  400 ms au-dessus de 0,06 (`RepriseParole`, plus exigeant que `SilenceOral` à cause de l'écho)
+  coupe la lecture, arrête la réponse si elle s'écrit encore, et rouvre l'écoute. Réglage
+  « Couper la lecture quand je reprends la parole » (profil, `voixCoupeLecture`, allumé).
+- Passerelle : la dictée accepte aussi `zh`, `ja` et `ar` (Whisper small et large-v3-turbo
+  sont multilingues), pour transcrire dans la langue de l'interface.
+- Article d'aide « Parler au Chat : le mode voix ».
+Vérifié : `npm run typecheck`, `node scripts/essai-voix-chat.mjs` (16 essais), i18n à 100 %
+dans les six catalogues (interface et passerelle).
+Pas essayé : rien avec un vrai micro ni une vraie voix (ni Kokoro, ni voix du système), ni
+dans l'application de bureau ; la fin de parole par silence dans un Chat (seulement dans
+l'entretien) ; la reprise de parole avec des haut-parleurs (l'annulation d'écho de Chromium
+ne retire peut-être pas le son lu par un élément `<audio>` : la lecture pourrait se couper
+toute seule, d'où le réglage) ; la dictée en chinois, japonais et arabe ; `npm run securite`
+(laissé à Medhi). Ce qui manquerait pour une vraie conversation : latence (Whisper ne
+transcrit qu'après le silence de 1,8 s, puis le modèle, puis Kokoro démarre un processus par
+passage : plusieurs secondes avant le premier mot ; il faudrait une transcription en flux et
+une voix gardée en mémoire), interruption plus fine (détection de voix entraînée plutôt
+qu'un seuil, et garder les premiers mots dits pendant la lecture, aujourd'hui perdus le temps
+que l'enregistrement s'ouvre).

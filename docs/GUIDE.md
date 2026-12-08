@@ -1269,6 +1269,15 @@ l'agent d'orchestration par défaut. Aucun tiret cadratin dans les textes affich
   appliqués partout où une date s'affiche ;
 - **dictée** : bouton micro du composer, transcription par Whisper sur la
   machine, installée sur demande ;
+- **mode voix du Chat** (08/12/2026) : bouton « Mode voix » à côté du micro. La question
+  dite est transcrite par la dictée locale après un silence, envoyée, et la réponse est lue
+  pendant qu'elle s'écrit (Markdown nettoyé : ni `**` ni `#`, code et tableaux annoncés,
+  liens dits par leur texte), puis le micro se rouvre. Lecture par la voix neuronale de
+  l'instance en français, sinon par une voix locale du système dans la langue de
+  l'interface. Échap ou le bouton carré arrête ; reprendre la parole coupe la lecture
+  (réglage dans le panneau du bouton). Sans dictée ou sans voix, le panneau dit quoi
+  installer. Code : `src/hooks/useModeVoix.ts`, `src/lib/texteParle.ts`,
+  `src/lib/voixChat.ts`, `src/components/chat/BoutonModeVoix.tsx` ;
 - **suggestions de l'accueil** : chacune mène à un écran réel ou pose au Chat une
   question qu'il sait traiter ;
 - Réglages → **Contrôle de l'écran** (activable depuis l'interface sur un poste

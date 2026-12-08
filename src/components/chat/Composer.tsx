@@ -79,6 +79,8 @@ interface ComposerProps {
   /** Les services à réponse textuelle peuvent masquer les pièces jointes. */
   sansPiecesJointes?: boolean;
   commandesCompetences?: boolean;
+  /** Bouton « Mode voix » du Chat (08/12/2026), placé à côté du micro de dictée. */
+  modeVoix?: ReactNode;
 }
 
 /**
@@ -111,6 +113,7 @@ export function Composer({
   sansPiecesJointes = false,
   onMettreEnFile,
   enTete,
+  modeVoix,
 }: ComposerProps) {
   const [menuPlus, setMenuPlus] = useState(false);
   const areaRef = useRef<HTMLTextAreaElement>(null);
@@ -494,6 +497,7 @@ export function Composer({
                 </div>
               )}
               {/* Sans champ contrôlé, il n'y aurait nulle part où écrire la dictée. */}
+              {modeVoix}
               {controlled && onChange && <BoutonDictee onTexte={insererDictee} />}
               {enFile ? (
                 <>

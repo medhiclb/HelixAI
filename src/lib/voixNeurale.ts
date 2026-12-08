@@ -19,12 +19,12 @@ export async function lireVoixNeurale(texte:string,vitesse:number,signal:AbortSi
  try{for(let i=0;i<passages.length;i++){controle.signal.throwIfAborted();attente?.();const resultat=await suivant;if(resultat.erreur)throw resultat.erreur;if(!resultat.son)throw Error(t("La génération de la voix a échoué. Réessayez."));controle.signal.throwIfAborted();if(i+1<passages.length)suivant=preparer(passages[i+1]);await lireSon(resultat.son,controle.signal,debut)}}
  finally{controle.abort();signal.removeEventListener('abort',annuler)}
 }
-async function genererPassage(texte:string,vitesse:number,signal:AbortSignal):Promise<Blob>{
+export async function genererPassage(texte:string,vitesse:number,signal:AbortSignal):Promise<Blob>{
  const r=await apiFetch('/helix/voix',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texte,langue:'fr',vitesse}),signal});
  if(!r.ok){const b=await r.json().catch(()=>({}));throw Error(b.error?.message??t("La génération de la voix a échoué. Réessayez."))}
  return r.blob();
 }
-async function lireSon(son:Blob,signal:AbortSignal,debut?:()=>void):Promise<void>{
+export async function lireSon(son:Blob,signal:AbortSignal,debut?:()=>void):Promise<void>{
  signal.throwIfAborted();const url=URL.createObjectURL(son),audio=new Audio(url);
  try{await new Promise<void>((ok,non)=>{let fini=false;const nettoyer=()=>{audio.onplaying=null;audio.onended=null;audio.onerror=null;signal.removeEventListener('abort',annuler)};const terminer=(e?:unknown)=>{if(fini)return;fini=true;nettoyer();e?non(e):ok()};const annuler=()=>{audio.pause();audio.removeAttribute('src');audio.load();terminer(new DOMException('Aborted','AbortError'))};audio.onplaying=()=>debut?.();audio.onended=()=>terminer();audio.onerror=()=>terminer(Error(t("La lecture vocale s'est interrompue. Réessayez.")));signal.addEventListener('abort',annuler,{once:true});if(signal.aborted)return annuler();void audio.play().catch(terminer)})}finally{audio.pause();audio.removeAttribute('src');audio.load();URL.revokeObjectURL(url)}
 }
