@@ -113,6 +113,26 @@ function vide(userId: string, chat: string): Memoire {
 
 /** Mémoires déchiffrées gardées en mémoire vive, avec leur index des mots : relues à chaque question sinon. */
 const cache = new Map<string, { mtime: number; m: Memoire; mots: ReturnType<typeof indexInverse> | null }>();
+/*
+ * Borne du cache, en morceaux (revue du 08/12/2026) : sans elle, chaque Chat
+ * lu restait en mémoire vive jusqu'à l'arrêt (jusqu'à 4 000 morceaux, 12 Mo
+ * de vecteurs avec nomic), et « Retrouver aussi ce qui a été dit dans mes
+ * autres Chats » les lisait tous à chaque question. Le moins récemment lu
+ * sort d'abord, comme pour les bases (connaissances.ts, `CACHE_MORCEAUX_MAX`).
+ */
+const CACHE_MORCEAUX_MAX = 16_000;
+function garderEnCache(chemin: string, valeur: { mtime: number; m: Memoire; mots: ReturnType<typeof indexInverse> | null }): void {
+  cache.delete(chemin);
+  cache.set(chemin, valeur);
+  let total = 0;
+  for (const v of cache.values()) total += v.m.morceaux.length;
+  for (const [k, v] of cache) {
+    if (total <= CACHE_MORCEAUX_MAX) break;
+    if (k === chemin) continue;
+    cache.delete(k);
+    total -= v.m.morceaux.length;
+  }
+}
 
 /**
  * Lit une mémoire. `null` : il n'y en a pas (jamais rien rangé). Illisible :
@@ -128,7 +148,11 @@ function lire(userId: string, chat: string): Memoire | null {
     throw new Error(`mémoire du Chat ${chat} illisible (${(err as NodeJS.ErrnoException).code ?? "erreur"}) : rien n'est écrit par-dessus`);
   }
   const deja = cache.get(chemin);
-  if (deja && deja.mtime === mtime) return deja.m;
+  if (deja && deja.mtime === mtime) {
+    // Le plus récemment lu passe en dernier : c'est le premier en tête qui sort.
+    garderEnCache(chemin, deja);
+    return deja.m;
+  }
   let clair: Buffer;
   try {
     clair = dechiffrerOctets(readFileSync(chemin), place(userId, chat));
@@ -162,7 +186,7 @@ function lire(userId: string, chat: string): Memoire | null {
   } catch (err) {
     throw new Error(`mémoire du Chat ${chat} abîmée (${err instanceof Error ? err.message : String(err)}) : rien n'est écrit par-dessus`);
   }
-  cache.set(chemin, { mtime, m, mots: null });
+  garderEnCache(chemin, { mtime, m, mots: null });
   return m;
 }
 
@@ -258,7 +282,13 @@ export function ranger(userId: string, chat: string, elements: { role: RoleMemoi
   if (!chatValide(chat) || !userId) return Promise.resolve(0);
   return enFile(userId, chat, async () => {
     const actuelle = lire(userId, chat);
-    const m = actuelle ?? vide(userId, chat);
+    /*
+     * Une copie, jamais l'objet du cache (revue du 08/12/2026) : si l'écriture
+     * échouait, les entrées ajoutées restaient dans le cache, marquées
+     * connues, et n'étaient jamais rangées. Les tableaux sont copiés ; les
+     * morceaux et les vecteurs sont de toute façon remplacés plus bas.
+     */
+    const m: Memoire = actuelle ? { ...actuelle, entrees: actuelle.entrees.slice() } : vide(userId, chat);
     const connues = new Set(m.entrees.map((e) => e.h));
     const nouveaux: { e: number; texte: string }[] = [];
     const le = new Date().toISOString();
@@ -329,6 +359,19 @@ export function ranger(userId: string, chat: string, elements: { role: RoleMemoi
       m.morceaux = m.morceaux.slice(retirer);
       if (m.modele) m.vecteurs = m.vecteurs.slice(retirer * m.dimension);
       console.log(`[memoire] Chat ${chat} : ${retirer} morceau(x) le(s) plus ancien(s) retiré(s), borne de ${MORCEAUX_MAX} atteinte`);
+    }
+    /*
+     * Une entrée dont plus aucun morceau ne reste ne garde que son empreinte
+     * (revue du 08/12/2026) : elle sert seulement à ne pas ranger le message
+     * une seconde fois. Son texte (jusqu'à 20 000 caractères, en double avec
+     * ses morceaux tant qu'ils étaient là) grossissait le fichier réécrit à
+     * chaque rangement, sans fin.
+     */
+    if (m.morceaux.length > 0) {
+      const premiere = m.morceaux.reduce((min, x) => Math.min(min, x.e), Infinity);
+      for (let i = 0; i < premiere && i < m.entrees.length; i++) {
+        if (m.entrees[i]!.texte) m.entrees[i] = { ...m.entrees[i]!, texte: "" };
+      }
     }
     ecrire(m);
     return ajoutes;
@@ -589,7 +632,8 @@ export function pourExport(userId: string): { chats: { chat: string; entrees: { 
   for (const chat of chatsDe(userId)) {
     try {
       const m = lire(userId, chat);
-      if (m) chats.push({ chat, entrees: m.entrees.map((e) => ({ role: e.role, rangeLe: e.le, texte: e.texte })) });
+      // Les entrées sorties de la mémoire n'ont plus de texte : il n'y a rien d'elles à exporter.
+      if (m) chats.push({ chat, entrees: m.entrees.filter((e) => e.texte).map((e) => ({ role: e.role, rangeLe: e.le, texte: e.texte })) });
     } catch {
       illisibles++;
     }
@@ -661,7 +705,7 @@ export function planifierResume(userId: string, chat: string, resumer: (texte: s
 async function resumerMaintenant(userId: string, chat: string, resumer: (texte: string) => Promise<string | null>): Promise<void> {
   const m = lire(userId, chat);
   if (!m) return;
-  const restantes = m.entrees.slice(m.resumeJusqua).filter((e) => e.role !== "resume");
+  const restantes = m.entrees.slice(m.resumeJusqua).filter((e) => e.role !== "resume" && e.texte);
   if (restantes.length < RESUME_A_PARTIR_DE) return;
   const prises: Entree[] = [];
   let caracteres = 0;
@@ -669,7 +713,8 @@ async function resumerMaintenant(userId: string, chat: string, resumer: (texte: 
   for (let i = m.resumeJusqua; i < m.entrees.length && prises.length < RESUME_PAQUET; i++) {
     const e = m.entrees[i]!;
     jusqua = i + 1;
-    if (e.role === "resume") continue;
+    // Une entrée sortie de la mémoire n'a plus que son empreinte : rien à résumer.
+    if (e.role === "resume" || !e.texte) continue;
     const texte = e.texte.slice(0, 3_000);
     if (caracteres + texte.length > RESUME_CARACTERES && prises.length > 0) {
       jusqua = i;
