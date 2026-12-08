@@ -717,6 +717,7 @@ function run(
   return new Promise((resolve) => {
     const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
     let output = "";
+    const borneSortie = silenceMaxMs ? 64 * 1024 : 8 * 1024 * 1024;
     /*
      * `silenceMaxMs` : rien n'avance pendant ce temps, la commande est
      * arrêtée. Un `lms get` bloqué par une coupure du réseau gardait sinon
@@ -761,7 +762,16 @@ function run(
     const handle = (chunk: Buffer) => {
       if (!progres) armer();
       const text = chunk.toString();
+      /*
+       * Une sortie bornée (revue du 08/12/2026) : `lms get` redessine son
+       * animation dix fois par seconde, et un téléchargement de plusieurs
+       * heures accumulait des dizaines de mégaoctets. Pour une commande
+       * gardée par le silence (un téléchargement), les 64 derniers Ko, où
+       * `raisonTelechargement` et le journal lisent l'erreur ; pour les
+       * autres, dont la liste JSON de `lms ls` doit rester entière, 8 Mo.
+       */
       output += text;
+      if (output.length > borneSortie) output = output.slice(-borneSortie);
       for (const line of text.split(/\r?\n|\r/)) {
         const trimmed = line.trim();
         if (trimmed) onLine(trimmed);
@@ -1002,8 +1012,8 @@ export async function verifierModeleEnPlace(): Promise<void> {
   if (!lms || moteurAPoser()) return;
   const conseil = best(detectHardware(), CATALOG);
   if (!aEssayer(conseil.key)) return;
-  const installes = await run(lms, ["ls"], () => {});
-  if (!installes.ok || !installes.output.includes(conseil.key)) return;
+  const installes = await run(lms, ["ls", "--json"], () => {});
+  if (!installes.ok || !dansLaListe(installes.output, conseil.key)) return;
   console.log(`[helix] ${conseil.key} n'a jamais été essayé sur cette machine : essai au démarrage.`);
   await ensureLocalModel();
   invalidate();
@@ -1011,6 +1021,27 @@ export async function verifierModeleEnPlace(): Promise<void> {
 
 /** Deux identifiants désignent-ils le même modèle (avec ou sans éditeur, copie « :2 ») ? */
 const memeModele = (a: string, b: string) => nomDuModele(a) === nomDuModele(b);
+
+/*
+ * Le modèle figure-t-il dans une liste de `lms ls --json` ou `lms ps --json` ?
+ * (revue du 08/12/2026) Un `includes` sur la sortie en texte prenait une
+ * sous-chaîne pour le modèle : « qwen3-4b » se croyait installé, ou chargé,
+ * quand seul « qwen3-4b-2507 » l'était, et la mise en route sautait son
+ * téléchargement. Le nom exact, ou le même modèle (`memeModele`). Une sortie
+ * illisible vaut une liste où il n'est pas.
+ */
+function dansLaListe(sortie: string, key: string): boolean {
+  let lu: unknown;
+  try {
+    lu = JSON.parse(sortie);
+  } catch {
+    return false;
+  }
+  if (!Array.isArray(lu)) return false;
+  return (lu as { modelKey?: unknown; identifier?: unknown; path?: unknown }[]).some((e) =>
+    [e?.modelKey ?? e?.path, e?.identifier].some((n) => typeof n === "string" && (n === key || memeModele(n, key))),
+  );
+}
 
 /**
  * Ce qui prend le relais d'un modèle qui vient d'être noté défaillant sur
@@ -1145,14 +1176,14 @@ async function provision(
    * le PC de Medhi, 27/09/2026) : l'essai se fait alors une fois, sans le
    * recharger, et un modèle qui répond mal cède la place au suivant.
    */
-  const loadedNow = await run(lms, ["ps"], () => {});
-  const dejaCharge = loadedNow.output.includes(start.key);
+  const loadedNow = await run(lms, ["ps", "--json"], () => {});
+  const dejaCharge = loadedNow.ok && dansLaListe(loadedNow.output, start.key);
   if (dejaCharge && !aEssayer(start.key)) {
     setState({ phase: "ready", message: tf("{0} est déjà prêt.", start.label), percent: 100 });
     return state;
   }
 
-  let installed = await run(lms, ["ls"], () => {});
+  let installed = await run(lms, ["ls", "--json"], () => {});
   /*
    * Le moteur ne répond plus du tout (`lms ps` ou `lms ls` sans réponse en
    * une minute et demie) : dit tout de suite, au lieu de laisser l'écran sur
@@ -1207,7 +1238,7 @@ async function provision(
       continue;
     }
 
-    if (!installed.output.includes(choice.key)) {
+    if (!dansLaListe(installed.output, choice.key)) {
       /*
        * Un redémarrage de la passerelle laisse le téléchargement précédent
        * tourner tout seul : en relancer un second doublerait la charge réseau
@@ -1228,11 +1259,11 @@ async function provision(
          */
         await run("/usr/bin/pkill", ["-f", `lms get ${choice.key}`], () => {});
         await new Promise((r) => setTimeout(r, 2000));
-        installed = await run(lms, ["ls"], () => {});
+        installed = await run(lms, ["ls", "--json"], () => {});
       }
     }
 
-    if (!installed.output.includes(choice.key)) {
+    if (!dansLaListe(installed.output, choice.key)) {
       // Connexion arrêtée sur un modèle précédent : seuls les modèles déjà là sont encore essayés.
       if (reseauArrete && (!MODELES_GGUF[choice.key] || secoursEchoue)) continue;
       setState({
