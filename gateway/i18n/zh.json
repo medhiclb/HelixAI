@@ -1657,6 +1657,7 @@
   "Un outil de « {0} » est marqué « lecture seule » : il ne demande plus d'accord au niveau « Demander avant de modifier ».": "“{0}”的一个工具已标记为“只读”：在“修改前询问”级别下，它不再请求批准。",
   "Un paquet du serveur de Blender ne correspond pas à son empreinte : rien n'a été installé.": "Blender 服务器的某个软件包与其指纹不符：未安装任何内容。",
   "Un partage réseau ne convient pas : choisissez un disque de cette machine (les modèles s'y lisent en continu, et un chemin réseau enverrait les identifiants de ce compte au serveur).": "网络共享不适用：请选择本机的磁盘（模型需要持续读取，而网络路径会把此账户的凭据发送给服务器）。",
+  "Un premier compte vient d'être ouvert sur cette instance : demandez à cette personne de vous inviter.": "此实例刚刚开设了第一个账户：请让该账户的主人邀请您。",
   "Un programme de cette machine, ou un serveur sur sa boucle locale, ne s'ajoute que depuis cette machine même, sur une instance fermée aux collègues. Sur une instance ouverte au réseau, c'est l'intégrateur qui l'autorise (« connecteursLibres » dans helix.config.json).": "本机上的程序或其回环地址上的服务器，只能在本机上、且实例不向同事开放时添加。在向网络开放的实例上，由集成方授权（helix.config.json 中的“connecteursLibres”）。",
   "Un programme de cette machine, ou un serveur sur sa boucle locale, ne tourne que sur une instance fermée aux collègues (ou réglée par l'intégrateur pour les serveurs internes).": "本机上的程序或其回环地址上的服务器，只在不向同事开放的实例上运行（或由集成方为内部服务器进行了设置）。",
   "Un rechargement de modèle est déjà en cours.": "已有模型正在重新加载。",

@@ -1657,6 +1657,7 @@
   "Un outil de « {0} » est marqué « lecture seule » : il ne demande plus d'accord au niveau « Demander avant de modifier ».": "「{0}」のツール 1 個を「読み取り専用」にしました。「変更前に確認する」レベルでは、もう承認を求めません。",
   "Un paquet du serveur de Blender ne correspond pas à son empreinte : rien n'a été installé.": "Blender サーバーのパッケージがフィンガープリントと一致しません。何もインストールしていません。",
   "Un partage réseau ne convient pas : choisissez un disque de cette machine (les modèles s'y lisent en continu, et un chemin réseau enverrait les identifiants de ce compte au serveur).": "ネットワーク共有は使えません。このマシンのディスクを選んでください（モデルは常に読み込まれ、ネットワークのパスではこのアカウントの認証情報がサーバーに送られます）。",
+  "Un premier compte vient d'être ouvert sur cette instance : demandez à cette personne de vous inviter.": "このインスタンスでは最初のアカウントが開設されたところです。その方に招待を依頼してください。",
   "Un programme de cette machine, ou un serveur sur sa boucle locale, ne s'ajoute que depuis cette machine même, sur une instance fermée aux collègues. Sur une instance ouverte au réseau, c'est l'intégrateur qui l'autorise (« connecteursLibres » dans helix.config.json).": "このマシンのプログラム、またはそのループバック上のサーバーは、同僚に公開していないインスタンスで、このマシン自身からしか追加できません。ネットワークに公開しているインスタンスでは、インテグレーターが許可します（helix.config.json の「connecteursLibres」）。",
   "Un programme de cette machine, ou un serveur sur sa boucle locale, ne tourne que sur une instance fermée aux collègues (ou réglée par l'intégrateur pour les serveurs internes).": "このマシンのプログラム、またはそのループバック上のサーバーは、同僚に公開していないインスタンスでしか動きません（またはインテグレーターが社内サーバー用に設定した場合）。",
   "Un rechargement de modèle est déjà en cours.": "モデルを再読み込み中です。",

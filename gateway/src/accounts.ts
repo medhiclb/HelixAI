@@ -318,6 +318,8 @@ export function createAccount(input: {
   organisationId?: string;
   /** Créé par quelqu'un d'autre que la personne : son mot de passe est à changer à la première connexion. */
   provisoire?: boolean;
+  /** Amorçage : refusé si un compte existe déjà au moment d'écrire. */
+  premier?: boolean;
 }): Promise<{ ok: true; account: PublicAccount } | { ok: false; reason: string }> {
   return enFile(() => creerCompte(input));
 }
@@ -328,6 +330,7 @@ async function creerCompte(input: {
   password?: string;
   organisationId?: string;
   provisoire?: boolean;
+  premier?: boolean;
 }): Promise<{ ok: true; account: PublicAccount } | { ok: false; reason: string }> {
   const fullName = (input.fullName ?? "").trim();
   const email = normalise(input.email ?? "");
@@ -346,6 +349,14 @@ async function creerCompte(input: {
   }
 
   const accounts = await load();
+  /*
+   * L'amorçage se décide hors de la file (la route a lu « aucun compte ») :
+   * revérifié ici, au moment d'écrire (08/12/2026). Deux premiers comptes
+   * envoyés ensemble passaient tous deux sans invitation ni séance.
+   */
+  if (input.premier && accounts.length > 0) {
+    return { ok: false, reason: t("Un premier compte vient d'être ouvert sur cette instance : demandez à cette personne de vous inviter.") };
+  }
   const reservee = adresseReservee(accounts, email);
   if (reservee === "actuelle") {
     return { ok: false, reason: t("Un compte existe déjà avec cette adresse.") };

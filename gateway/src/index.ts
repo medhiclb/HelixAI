@@ -2462,14 +2462,30 @@ async function handleAuthCreate(
     }
   }
 
-  const result = await createAccount({
-    fullName: body.fullName ?? "",
-    email: emailImpose ?? body.email ?? "",
-    password: body.password,
-    // Ni l'amorçage ni l'invitation : quelqu'un d'autre a choisi ce mot de passe.
-    provisoire: !amorcage && !emailImpose,
-  });
-  if (!result.ok) return send(res, 400, { error: { message: result.reason } });
+  /*
+   * Le code est consommé avant la création (deux créations simultanées n'en
+   * passent qu'une), et rendu si elle échoue (08/12/2026) : un mot de passe
+   * trop court perdait le code, et l'invitée devait en redemander un.
+   */
+  let result: Awaited<ReturnType<typeof createAccount>>;
+  try {
+    result = await createAccount({
+      fullName: body.fullName ?? "",
+      email: emailImpose ?? body.email ?? "",
+      password: body.password,
+      // Ni l'amorçage ni l'invitation : quelqu'un d'autre a choisi ce mot de passe.
+      provisoire: !amorcage && !emailImpose,
+      // Revérifié dans la file des comptes : deux premiers comptes simultanés ne passent plus.
+      premier: amorcage,
+    });
+  } catch (err) {
+    if (emailImpose) await invitations.rendre(body.invitation).catch(() => undefined);
+    throw err;
+  }
+  if (!result.ok) {
+    if (emailImpose) await invitations.rendre(body.invitation).catch(() => undefined);
+    return send(res, 400, { error: { message: result.reason } });
+  }
 
   journaliser("compte.cree", result.account.id, {
     email: result.account.email,

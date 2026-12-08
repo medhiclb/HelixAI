@@ -113,6 +113,28 @@ try {
   assert.doesNotMatch(srcBib.slice(srcBib.indexOf("export async function lister"), srcBib.indexOf("export function creerDossier")), /lireTexteBrut\(/);
   assert.doesNotMatch(srcBib.slice(srcBib.indexOf('nom === "bibliotheque__chercher"'), srcBib.indexOf('nom === "bibliotheque__lire"')), /lireTexteBrut\(/);
 
+  // Invitations : en file, code consommé une seule fois, rendu si la création échoue.
+  const inv = await lier("gateway/src/invitations.ts", "invitations.mjs");
+  const [i1, i2] = await Promise.all([
+    inv.inviter("une@example.test", "u1", "Essai", "http://127.0.0.1:1"),
+    inv.inviter("deux@example.test", "u1", "Essai", "http://127.0.0.1:1"),
+  ]);
+  assert.ok(i1.ok && i2.ok && i1.valeur.code && i2.valeur.code);
+  assert.equal((await inv.enAttente("u1", false)).length, 2, "une invitation simultanée a effacé l'autre");
+  const [c1, c2] = await Promise.all([inv.consommer(i1.valeur.code), inv.consommer(i1.valeur.code)]);
+  assert.equal([c1, c2].filter((r) => r.ok).length, 1, "un code a servi deux fois");
+  await inv.rendre(i1.valeur.code);
+  assert.equal((await inv.verifier(i1.valeur.code)).ok, true, "code non rendu après un échec");
+
+  // Amorçage : deux premiers comptes envoyés ensemble, un seul passe.
+  const comptes = await lier("gateway/src/accounts.ts", "accounts.mjs");
+  const [p1, p2] = await Promise.all([
+    comptes.createAccount({ fullName: "Premiere", email: "premiere@example.test", password: "Mot2PasseSolide!42", premier: true }),
+    comptes.createAccount({ fullName: "Seconde", email: "seconde@example.test", password: "Mot2PasseSolide!42", premier: true }),
+  ]);
+  assert.equal([p1, p2].filter((r) => r.ok).length, 1, "deux comptes d'amorçage");
+  assert.equal((await comptes.verifyAccount((p1.ok ? p1 : p2).account.id, "Mot2PasseSolide!42")).ok, true);
+
   // Actions qui touchent toute l'instance : l'administrateur (lu dans le code, les routes demandent un moteur et des modèles).
   const index = readFileSync(resolve("gateway/src/index.ts"), "utf8");
   const corpsDe = (nom) => {
