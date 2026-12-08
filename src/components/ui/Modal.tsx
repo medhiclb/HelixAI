@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -21,6 +21,9 @@ const sizeClass = {
   xl: "max-w-3xl",
 };
 
+/** Modales ouvertes, de la plus ancienne à celle du dessus. */
+const pileModales: symbol[] = [];
+
 /** Fenetre modale centree, fermeture au clic sur le fond, Echap et bouton X. */
 export function Modal({
   open,
@@ -30,12 +33,29 @@ export function Modal({
   hideClose,
   className,
 }: ModalProps) {
+  const fermerRef = useRef(onClose);
+  fermerRef.current = onClose;
+  /*
+   * Échap ne ferme que la modale du dessus (08/12/2026). Chacune écoutait le
+   * clavier pour elle-même : dans une base de connaissances, Échap sur
+   * « Ajouter des documents » fermait aussi la base. La pile ne dépend que
+   * de `open` : une fonction `onClose` recréée à chaque rendu ne fait pas
+   * remonter une modale du dessous.
+   */
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const moi = Symbol("modale");
+    pileModales.push(moi);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && pileModales[pileModales.length - 1] === moi) fermerRef.current();
+    };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      const i = pileModales.indexOf(moi);
+      if (i >= 0) pileModales.splice(i, 1);
+    };
+  }, [open]);
 
   if (!open) return null;
 
