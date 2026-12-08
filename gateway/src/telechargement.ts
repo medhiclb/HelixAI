@@ -3,6 +3,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, ren
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { pipeline } from "node:stream/promises";
 import type http from "node:http";
 import { nomProduit } from "./marque.ts";
 import { t, tf } from "./langue.ts";
@@ -236,7 +237,15 @@ export async function servir(res: http.ServerResponse, plateforme: Plateforme): 
     "Content-Disposition": `attachment; filename="${basename(chemin)}"`,
     "Cache-Control": "no-store",
   });
-  createReadStream(chemin).pipe(res);
+  /*
+   * `pipeline` plutôt que `pipe` (revue du 08/12/2026) : une erreur de lecture
+   * (fichier retiré pendant l'envoi) laissait la réponse ouverte et le
+   * descripteur de fichier avec elle ; une connexion coupée par le poste ne
+   * fermait pas la lecture. Les deux s'arrêtent ensemble, et c'est noté.
+   */
+  pipeline(createReadStream(chemin), res).catch((err: unknown) => {
+    console.error(`[telechargement] envoi de ${basename(chemin)} interrompu : ${err instanceof Error ? err.message : String(err)}`);
+  });
 }
 
 /* ------------------------------------------------------------------ */
