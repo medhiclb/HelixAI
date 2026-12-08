@@ -29,3 +29,9 @@ assert.equal((await db.query(`select * from crm_members where user_id='${B}'`)).
 await db.exec(`reset role;delete from crm_members where workspace_id='${W}' and user_id='${B}';set role authenticated;`);
 assert.deepEqual((await db.query('select subject from crm_messages')).rows.map(r=>r.subject),['Autre espace'],'retrait de l’équipe effectif immédiatement');
 }finally{await db.close()}});
+test('en-têtes : HTTPS imposé, pas de cadre, de plugin ni de balise base étrangère',async()=>{
+ // 08/12/2026 : X-Frame-Options seul ne couvre pas base-uri ni object-src, et rien n’imposait HTTPS.
+ const headers=Object.fromEntries(JSON.parse(await readFile(new URL('../vercel.json',import.meta.url),'utf8')).headers[0].headers.map(h=>[h.key,h.value]));
+ assert.match(headers['Strict-Transport-Security'],/max-age=\d{7,}/);
+ for(const rule of ["base-uri 'self'","object-src 'none'","frame-ancestors 'none'"])assert.ok(headers['Content-Security-Policy'].includes(rule),rule);
+});
