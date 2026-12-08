@@ -45,6 +45,8 @@ export class ErreurSmtp extends Error {
 }
 
 const DELAI_MS = 30_000;
+/** La négociation TLS après STARTTLS ; modifiable pour les essais seulement. */
+const DELAI_TLS_MS = Number(process.env.HELIX_SMTP_DELAI_TLS_MS) > 0 ? Number(process.env.HELIX_SMTP_DELAI_TLS_MS) : 15_000;
 const LIGNE_MAX = 16 * 1024;
 
 interface Reponse {
@@ -148,10 +150,27 @@ class Session {
     }
     this.detacher();
     const brut = this.socket as Socket;
+    /*
+     * Un délai pour la négociation TLS (revue du 08/12/2026) : les écouteurs
+     * de la session sont détachés pendant ce temps, et un serveur qui se tait
+     * après « 220 » suspendait l'envoi sans fin. Quinze secondes, comme
+     * l'ouverture de la connexion (`ouvrir`) et IMAP (courrier.ts).
+     */
     const securise = await new Promise<TLSSocket>((ok, ko) => {
       const s = connecterTls({ socket: brut, servername: serveur, rejectUnauthorized: true, minVersion: "TLSv1.2" });
-      s.once("secureConnect", () => ok(s));
-      s.once("error", (e) => ko(traduire(e)));
+      const minuteur = setTimeout(() => {
+        s.destroy();
+        brut.destroy();
+        ko(new ErreurSmtp(t("Le serveur d'envoi n'a pas répondu à temps.")));
+      }, DELAI_TLS_MS);
+      s.once("secureConnect", () => {
+        clearTimeout(minuteur);
+        ok(s);
+      });
+      s.once("error", (e) => {
+        clearTimeout(minuteur);
+        ko(traduire(e));
+      });
     });
     this.socket = securise;
     this.tampon = "";

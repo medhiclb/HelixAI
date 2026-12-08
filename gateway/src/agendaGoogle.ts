@@ -1,5 +1,6 @@
 import http from "node:http";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { echangeDejaEnCours, memeEtat } from "./retourOauth.ts";
 import { db, type StoredCollection } from "./db.ts";
 import { chiffrer, dechiffrer, chiffrementActif } from "./secret.ts";
 import { journaliser } from "./audit.ts";
@@ -487,25 +488,21 @@ export async function demarrer(qui: string, ecriture = false): Promise<{ ok: boo
   return { ok: true, message: t("Autorisez l'accès dans la fenêtre Google qui s'ouvre. Cette demande expire dans dix minutes."), url: `${CONSENTEMENT}?${p.toString()}` };
 }
 
-function memeEtat(recu: string, attendu: string): boolean {
-  const a = Buffer.from(recu, "utf8");
-  const b = Buffer.from(attendu, "utf8");
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 async function recevoir(parametres: URLSearchParams, quiCollage: string | null): Promise<{ ok: boolean; message: string }> {
   if (!flux) return { ok: false, message: t("Aucune connexion Google n'est en cours. Relancez-la depuis les paramètres.") };
   // Un `state` faux n'annule rien : ce serait donner à tout processus du poste le moyen d'interrompre.
   if (!memeEtat(parametres.get("state") ?? "", flux.etat)) {
     return { ok: false, message: t("Cette réponse ne correspond pas à la demande de connexion en cours : elle est ignorée.") };
   }
+  // Un échange en cours n'est interrompu par rien, ni `error=` ni un retour sans code (revue du 08/12/2026, retourOauth.ts).
+  const enCours = echangeDejaEnCours(flux);
+  if (enCours) return enCours;
   const erreur = parametres.get("error");
   if (erreur) {
     return conclure(false, erreur === "access_denied" ? t("Vous avez refusé l'accès dans Google : rien n'a été enregistré.") : t("Google a interrompu l'autorisation : rien n'a été enregistré. Recommencez."));
   }
   const code = parametres.get("code") ?? "";
   if (!code || code.length > 2048) return conclure(false, t("La réponse de Google ne contient pas de code d'autorisation. Recommencez."));
-  if (flux.echangeEnCours) return { ok: false, message: t("La connexion est déjà en train d'aboutir.") };
   flux.echangeEnCours = true;
   const qui = quiCollage ?? flux.qui;
   try {
@@ -759,6 +756,8 @@ export async function creerEvenement(e: EcritureEvenement, agenda: string | null
     throw new ErreurAgendaGoogle("api", `Rien n'a été créé : cette date est passée. Aujourd'hui, nous sommes le ${aujourdhui()}. Recalcule la date à partir d'aujourd'hui.`);
   }
   const cle = `${String(c.corps.summary ?? "").toLowerCase()}|${debut.dateTime ?? debut.date ?? ""}|${agenda ?? ""}`;
+  // Purgée au-delà des quinze minutes où elle sert (revue du 08/12/2026) : elle grossissait sans fin.
+  for (const [k, v] of creesRecemment) if (Date.now() - v.quand >= 15 * 60_000) creesRecemment.delete(k);
   const deja = creesRecemment.get(cle);
   if (deja && Date.now() - deja.quand < 15 * 60_000) {
     return `Déjà fait : cet événement a été créé il y a quelques minutes (identifiant : ${deja.id}). Rien n'a été créé de plus ; ne le recrée pas.`;

@@ -2935,8 +2935,18 @@ export async function nouveauxMessages(max = 20): Promise<MessageRecu[]> {
       if (prochain) await retenir(prochain);
       return [];
     }
-    await retenir(Math.max(prochain, uids[uids.length - 1]! + 1));
-    const bruts = await client.recuperer(uids.slice(-max), LIMITES.fenetreLecture);
+    /*
+     * Les `max` plus anciens, et le curseur juste après le dernier d'entre eux
+     * (revue du 08/12/2026) : il sautait tous les nouveaux alors que seuls
+     * les 20 derniers étaient récupérés, et une arrivée en nombre perdait les
+     * autres pour les missions « à chaque mail ». Le reste vient au tour
+     * suivant.
+     */
+    uids.sort((a, b) => a - b);
+    const pris = uids.slice(0, Math.max(1, max));
+    const reste = uids.length > pris.length;
+    await retenir(reste ? pris[pris.length - 1]! + 1 : Math.max(prochain, uids[uids.length - 1]! + 1));
+    const bruts = await client.recuperer(pris, LIMITES.fenetreLecture);
     return bruts
       .sort((a, b) => a.uid - b.uid)
       .map((b) => {

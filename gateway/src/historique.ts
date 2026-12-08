@@ -100,12 +100,21 @@ export function tenirDansLaPlace(
   let retires = 0;
   const tousPartis: Message[] = [];
 
-  // 1. Les plus anciens tours, entiers : jusqu'au message de la personne suivant.
-  while (total > budget && debut < q) {
-    let fin = debut + 1;
+  /*
+   * 1. Les plus anciens tours, entiers : jusqu'au message de la personne
+   * suivant. La coupure est cherchée d'abord, puis faite d'un seul `splice`
+   * (revue du 08/12/2026) : un `splice` en tête à chaque tour recopiait tout
+   * le reste de la conversation, soit un coût au carré sur un long Chat.
+   */
+  let coupe = debut;
+  while (total > budget && coupe < q) {
+    let fin = coupe + 1;
     while (fin < q && copie[fin]?.role !== "user") fin++;
-    const partis = copie.splice(debut, fin - debut);
-    for (const m of partis) total -= jetonsDunMessage(m);
+    for (let i = coupe; i < fin; i++) total -= jetonsDunMessage(copie[i]!);
+    coupe = fin;
+  }
+  if (coupe > debut) {
+    const partis = copie.splice(debut, coupe - debut);
     tousPartis.push(...partis);
     retires += partis.length;
     q -= partis.length;

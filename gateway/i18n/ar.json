@@ -124,6 +124,7 @@
   "{0} n'a qu'une conversation de {1} jetons : trop peu pour ses outils, il répond cette fois sans eux.": "لا يملك {0} إلا مساحة محادثة من {1} رمزًا: وهي أقل من أن تتسع لأدواته، لذا يجيب هذه المرة من دونها.",
   "{0} n'a qu'une conversation de {1} jetons : trop peu pour tous les outils branchés. {2} sur {3} sont gardés pour cette réponse, ceux de la demande d'abord ; certains outils de {4} n'ont pas tenu.": "مساحة المحادثة لدى {0} هي {1} رمزًا فقط: وهي أقل من أن تتسع لكل الأدوات الموصولة. احتُفظ بـ {2} من {3} لهذه الإجابة، بدءًا بأدوات الطلب؛ ولم تتسع بعض أدوات {4}.",
   "{0} n'autorise pas cette application à se connecter ainsi : vérifiez son type (celui que l'écran de préparation indique) et qu'elle est bien active, puis recommencez. Rien n'a été enregistré.": "{0} لا يسمح لهذا التطبيق بالاتصال بهذه الطريقة: تحقق من نوعه (النوع الذي تحدده شاشة التحضير) ومن أنه نشط فعلًا، ثم أعِد المحاولة. لم يُحفظ شيء.",
+  "{0} n'envoyait plus rien depuis plusieurs minutes : la réponse a été arrêtée. Renvoyez votre message.": "لم يرسل {0} أي شيء منذ عدة دقائق: تم إيقاف الرد. أعد إرسال رسالتك.",
   "{0} n'est pas connecté.": "{0} غير مربوط.",
   "{0} n'est pas proposé avec le moteur llama.cpp.": "{0} غير متاح مع المحرّك llama.cpp.",
   "{0} n'est plus choisi d'office sur cette machine ; il reste sélectionné pour ce Chat : passez en « Auto » ou choisissez un autre modèle.": "{0} لم يعد يُختار تلقائيًا على هذا الجهاز؛ وهو ما زال محددًا لهذا الـ Chat: انتقل إلى «تلقائي» أو اختر نموذجًا آخر.",

@@ -1,5 +1,6 @@
 import http from "node:http";
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { echangeDejaEnCours, memeEtat } from "./retourOauth.ts";
 import { db, type StoredCollection } from "./db.ts";
 import { chiffrer, dechiffrer, chiffrementActif, estChiffreLie } from "./secret.ts";
 import { journaliser } from "./audit.ts";
@@ -1108,12 +1109,6 @@ function conclure(id: IdNatif, ok: boolean, message: string): { ok: boolean; mes
 
 const base64url = (b: Buffer) => b.toString("base64url");
 
-function memeEtat(a: string, b: string): boolean {
-  const x = Buffer.from(a, "utf8");
-  const y = Buffer.from(b, "utf8");
-  return x.length === y.length && timingSafeEqual(x, y);
-}
-
 export const estEtatNatif = (etat: string): boolean => etat.startsWith(PREFIXE_ETAT);
 
 const echapperHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -1283,9 +1278,30 @@ export async function demarrer(brutId: unknown, qui: string, base: string, brutC
     serveur6,
     echangeEnCours: false,
     langue: langueDemande,
-    minuterie: setTimeout(() => dansLaLangue(langueDemande, () => conclure(id, false, t("Le délai de dix minutes est dépassé : rien n'a été enregistré. Recommencez."))), LIMITES.fluxMs),
+    // Seulement la demande qu'elle garde : jamais une demande plus récente du même service (08/12/2026).
+    minuterie: setTimeout(() => {
+      if (flux.get(id) === f) dansLaLangue(langueDemande, () => conclure(id, false, t("Le délai de dix minutes est dépassé : rien n'a été enregistré. Recommencez.")));
+    }, LIMITES.fluxMs),
   };
   f.minuterie.unref?.();
+  /*
+   * Deux « Se connecter » presque simultanés (revue du 08/12/2026) : chacun
+   * fermait l'ancienne demande avant d'ouvrir son port, puis enregistrait la
+   * sienne ; la première restait orpheline, son serveur de boucle ouvert et
+   * sa minuterie armée, qui fermait dix minutes plus tard la demande
+   * courante. Celle installée entre-temps est fermée ici, sauf si son échange
+   * aboutit : c'est alors celle-ci qui renonce.
+   */
+  const installee = flux.get(id);
+  if (installee && installee !== f) {
+    if (installee.echangeEnCours) {
+      clearTimeout(f.minuterie);
+      serveur?.close();
+      serveur6?.close();
+      return { ok: false, message: t("Une connexion est en train d'aboutir. Patientez quelques secondes.") };
+    }
+    fermerFlux(id);
+  }
   flux.set(id, f);
 
   const p = new URLSearchParams({
@@ -1325,7 +1341,8 @@ async function recevoirFlux(f: Flux, parametres: URLSearchParams, quiCollage: st
    * enregistrait pourtant le compte ensuite (tournée des connecteurs du
    * 28/09/2026).
    */
-  if (f.echangeEnCours) return { ok: false, message: t("La connexion est déjà en train d'aboutir.") };
+  const enCours = echangeDejaEnCours(f);
+  if (enCours) return enCours;
   const erreur = parametres.get("error");
   if (erreur) {
     // Microsoft 365 : un code AADSTS dit ce qui manque (consentement de l'administrateur, adresse de retour) ; rien de la réponse n'est recopié.

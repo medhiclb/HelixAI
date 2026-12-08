@@ -31,17 +31,41 @@ const SHELLS = new Set([
 /** Les fichiers qui ne s'exécutent qu'à travers un interpréteur de commandes. */
 const EXTENSIONS_SHELL = new Set([".sh", ".bash", ".zsh", ".ksh", ".csh", ".fish", ".command", ".bat", ".cmd", ".ps1", ".psm1", ".vbs", ".vbe", ".wsf", ".scpt", ".applescript", ".lnk", ".url"]);
 
-/** Les interpréteurs, et les options par lesquelles on leur passe du code en ligne. */
-const CODE_EN_LIGNE: Array<{ nom: RegExp; options: Set<string> }> = [
-  { nom: /^node$/, options: new Set(["-e", "--eval", "-p", "--print", "-pe", "-ep"]) },
-  { nom: /^(python|python\d+(\.\d+)?|py|pypy\d*)$/, options: new Set(["-c"]) },
-  { nom: /^(ruby|perl|php|lua|luajit)$/, options: new Set(["-e", "-E", "-r"]) },
+/**
+ * Les interpréteurs, et les options par lesquelles on leur passe du code en
+ * ligne. `avecValeur` : les options courtes suivies d'une valeur collée
+ * (« -mserveur », « -Wignore ») ; ce qui suit l'une d'elles n'est plus une
+ * option (revue du 08/12/2026, voir `optionCourteCachee`).
+ */
+const CODE_EN_LIGNE: Array<{ nom: RegExp; options: Set<string>; avecValeur?: string }> = [
+  { nom: /^node$/, options: new Set(["-e", "--eval", "-p", "--print", "-pe", "-ep"]), avecValeur: "rC" },
+  { nom: /^(python|python\d+(\.\d+)?|py|pypy\d*)$/, options: new Set(["-c"]), avecValeur: "mWXQ" },
+  { nom: /^(ruby|perl|php|lua|luajit)$/, options: new Set(["-e", "-E", "-r"]), avecValeur: "IMmxCdfcl0i" },
   { nom: /^(deno|bun)$/, options: new Set(["-e", "--eval", "eval", "-p", "--print"]) },
-  { nom: /^(npx|pnpx|bunx)$/, options: new Set(["-c", "--call", "--shell", "-s"]) },
-  { nom: /^(npm|pnpm|yarn)$/, options: new Set(["exec", "x", "run", "run-script", "dlx", "-c", "--call"]) },
-  { nom: /^(uv|uvx)$/, options: new Set(["-c", "--command"]) },
-  { nom: /^(tclsh|wish|Rscript|R|julia|osascript|awk|gawk|sed)$/, options: new Set(["-e", "-c", "--eval", "-E"]) },
+  { nom: /^(npx|pnpx|bunx)$/, options: new Set(["-c", "--call", "--shell", "-s"]), avecValeur: "p" },
+  { nom: /^(npm|pnpm|yarn)$/, options: new Set(["exec", "x", "run", "run-script", "dlx", "-c", "--call"]), avecValeur: "w" },
+  { nom: /^(uv|uvx)$/, options: new Set(["-c", "--command"]), avecValeur: "pw" },
+  { nom: /^(tclsh|wish|Rscript|R|julia|osascript|awk|gawk|sed)$/, options: new Set(["-e", "-c", "--eval", "-E"]), avecValeur: "fvF" },
 ];
+
+/*
+ * Une option de code en ligne cachée dans un groupe d'options courtes, ou
+ * collée à sa valeur (revue du 08/12/2026) : « python3 -Ic … », « -cCODE »,
+ * « perl -we … », « ruby -we … » passaient, la liste ne reconnaissant que
+ * l'option seule. Les lettres sont lues dans l'ordre, comme le fait
+ * l'interpréteur : la première option de code en ligne trouvée est le refus ;
+ * une option suivie d'une valeur (`avecValeur`) arrête la lecture, le reste
+ * étant sa valeur (« python3 -mmcp_serveur » reste permis).
+ */
+function optionCourteCachee(arg: string, options: Set<string>, avecValeur = ""): string | null {
+  if (!/^-[A-Za-z]/.test(arg)) return null;
+  const lettres = new Set([...options].filter((o) => /^-[A-Za-z]$/.test(o)).map((o) => o[1]!));
+  for (const c of arg.slice(1)) {
+    if (lettres.has(c)) return `-${c}`;
+    if (avecValeur.includes(c) || !/[A-Za-z]/.test(c)) return null;
+  }
+  return null;
+}
 
 /** Le nom d'un programme, sans dossier ni extension d'exécutable (« cmd.exe » → « cmd »). */
 export function nomDeProgramme(commande: string): string {
@@ -90,7 +114,9 @@ export function jugerCommande(brute: unknown, argsBruts: unknown): { ok: true; c
   }
   for (const regle of CODE_EN_LIGNE) {
     if (!regle.nom.test(nomBas.replace(/\.(exe|com)$/i, ""))) continue;
-    const option = liste.find((a) => regle.options.has(a) || [...regle.options].some((o) => o.startsWith("--") && a.startsWith(`${o}=`)));
+    const option = liste.find(
+      (a) => regle.options.has(a) || [...regle.options].some((o) => o.startsWith("--") && a.startsWith(`${o}=`)) || optionCourteCachee(a, regle.options, regle.avecValeur) !== null,
+    );
     if (option) return { ok: false, message: tf("« {0} {1} » passe du code en ligne au programme : refusé, c'est un interpréteur de commandes par un autre nom. Donnez plutôt le fichier du serveur (par exemple « node serveur.js »).", nom, option) };
   }
   if (nomBas === "npx") return { ok: true, command: "npx", args: liste };

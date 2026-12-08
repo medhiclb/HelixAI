@@ -1,5 +1,6 @@
 import http from "node:http";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { echangeDejaEnCours, memeEtat } from "./retourOauth.ts";
 import { db, type StoredCollection } from "./db.ts";
 import { chiffrer, dechiffrer, chiffrementActif } from "./secret.ts";
 import { autresUsagesGoogle, clientGoogle, declarerUsageGoogle, messageSansRevocationGoogle } from "./clientGoogle.ts";
@@ -802,12 +803,6 @@ export async function demarrer(qui: string): Promise<{ ok: boolean; message: str
   };
 }
 
-function memeEtat(recu: string, attendu: string): boolean {
-  const a = Buffer.from(recu, "utf8");
-  const b = Buffer.from(attendu, "utf8");
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 /**
  * Réponse de Google, reçue par la boucle locale ou recopiée par la personne.
  *
@@ -829,6 +824,13 @@ async function recevoir(
       message: t("Cette réponse ne correspond pas à la demande de connexion en cours : elle est ignorée."),
     };
   }
+  /*
+   * Un échange en cours n'est interrompu par rien (revue du 08/12/2026) : un
+   * second retour (même `state`, `error=…` ou sans code) concluait la
+   * demande pendant l'échange, qui enregistrait pourtant le compte ensuite.
+   */
+  const enCours = echangeDejaEnCours(flux);
+  if (enCours) return enCours;
 
   const erreur = parametres.get("error");
   if (erreur) {
@@ -844,7 +846,6 @@ async function recevoir(
   if (!code || code.length > 2048) {
     return conclure(false, t("La réponse de Google ne contient pas de code d'autorisation. Recommencez."));
   }
-  if (flux.echangeEnCours) return { ok: false, message: t("La connexion est déjà en train d'aboutir.") };
   flux.echangeEnCours = true;
   const qui = quiCollage ?? flux.qui;
 

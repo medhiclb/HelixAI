@@ -925,6 +925,45 @@ serveurs officiels GitHub, Slack et PostgreSQL publiés sur npm sont déprécié
 d'autres paquets n'existent pas : chaque entrée engage la passerelle à exécuter
 un programme chez le client, on n'en ajoute pas sur une supposition.
 
+**Découverte OAuth d'un serveur distant (revue du 08/12/2026).** Le contrôle
+de l'adresse (`adresseServeurPermise`, mcp.ts) ne portait que sur l'adresse
+saisie. Les adresses que le serveur désigne ensuite pour son autorisation
+(`resource_metadata`, `authorization_servers`, `registration_endpoint`,
+`token_endpoint`) partaient par un `fetch` nu : un serveur complice faisait
+joindre par l'instance une machine du réseau interne ou les métadonnées
+d'hébergeur, et le SDK recopiait le corps de la réponse dans son message
+d'erreur, rendu à l'écran. Désormais chaque requête d'un serveur distant,
+autorisation comprise (les trois appels `auth()` de connecteurs.ts, la base de
+`fetchAutorisation` et celle d'un serveur sans OAuth), passe par
+`fetchDistantSur` : https obligatoire, ni `localhost` ni adresse interne,
+écrite ou obtenue en résolvant le nom, aucune redirection suivie par `fetch`
+(le SDK suit lui-même celles qui restent dans la même origine, et chaque saut
+repasse par le contrôle). Sous `connecteursLibres` (l'intégrateur), un nom
+résolu en adresse interne reste admis, pour les serveurs MCP de l'entreprise ;
+jamais `localhost` ni une adresse IP interne écrite. Les messages d'erreur d'un
+serveur distant perdent le corps brut et tiennent en 300 caractères
+(`messageDistant`). Reste, comme pour les modèles ajoutés par clé
+(`sortieReseau.ts`), le « DNS rebinding » entre le contrôle et la connexion. Essai : `scripts/essai-connecteurs-1208.mjs`.
+
+**Autres points de la même revue (08/12/2026).**
+- *Code en ligne caché dans des options courtes* (mcpPersoRegles.ts) :
+  `python3 -Ic …`, `-cCODE`, `perl -we …`, `ruby -we …` passaient, la liste
+  ne reconnaissant que l'option seule. Les lettres d'un groupe sont lues dans
+  l'ordre, comme l'interpréteur : la première option de code en ligne est un
+  refus ; une option suivie de sa valeur (`-mserveur`, `-r module`) arrête la
+  lecture. Essai : `scripts/essai-unreal-perso.mjs`.
+- *Retours OAuth des connecteurs natifs* (retourOauth.ts) : un échange en
+  cours est testé avant `error=` et l'absence de code dans drive.ts et
+  agendaGoogle.ts aussi (un second retour concluait la demande pendant
+  l'échange) ; la comparaison du `state` n'a plus qu'une copie. Deux
+  « Se connecter » simultanés (oauthNatif.ts) ne laissent plus de serveur de
+  boucle orphelin dont la minuterie fermait la demande courante.
+- *STARTTLS* (smtp.ts) : la négociation TLS a un délai de quinze secondes ;
+  un serveur muet après « 220 » suspendait l'envoi sans fin.
+- *Web des employés* (webGarde.ts) : le corps d'une redirection est abandonné
+  avant de la suivre. Le « DNS rebinding » reste ouvert, pour la raison dite dans
+  `sortieReseau.ts`.
+
 ### 6.2 Barrière d'approbation des actions
 
 `gateway/src/approbation.ts`. Trois niveaux :

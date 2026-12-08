@@ -129,7 +129,38 @@ interface UpstreamResult {
   erreur?: { statut: number; detail: string };
   /** La réflexion reçue : un petit modèle y écrit parfois son appel d'outil (petitsModeles.ts). */
   reflexion?: string;
+  /** Flux coupé par la passerelle : le moteur n'envoyait plus rien (`lireOuSilence`). */
+  silence?: true;
 }
+
+/*
+ * Silence du moteur (revue du 08/12/2026). Un moteur qui cessait d'envoyer
+ * sans fermer la connexion (processus bloqué, service distant qui garde la
+ * connexion ouverte) laissait la réponse, et la bulle à l'écran, suspendues
+ * sans fin. La lecture est coupée après cinq minutes sans un morceau, et
+ * l'erreur est dite. Avant le premier morceau, vingt minutes : la lecture
+ * de la demande est longue sur un processeur seul (146,9 s mesurées le
+ * 25/09/2026 pour un appel de Helix Code, davantage sur une grande place).
+ */
+const SILENCE_MAX_MS = 5 * 60_000;
+const SILENCE_AVANT_PREMIER_MS = 20 * 60_000;
+
+/** Un morceau du flux, ou « silence » si rien n'est venu dans le délai. */
+async function lireOuSilence<T>(reader: ReadableStreamDefaultReader<T>, delaiMs: number): Promise<Awaited<ReturnType<ReadableStreamDefaultReader<T>["read"]>> | "silence"> {
+  let minuterie: ReturnType<typeof setTimeout> | undefined;
+  const silence = new Promise<"silence">((ok) => {
+    minuterie = setTimeout(() => ok("silence"), delaiMs);
+  });
+  try {
+    return await Promise.race([reader.read(), silence]);
+  } finally {
+    clearTimeout(minuterie);
+  }
+}
+
+/** Ce que la personne lit quand la passerelle a coupé un moteur muet. */
+const messageDeSilence = (modele: string): string =>
+  tf("{0} n'envoyait plus rien depuis plusieurs minutes : la réponse a été arrêtée. Renvoyez votre message.", modele);
 
 function sse(res: http.ServerResponse, payload: unknown): void {
   res.write(`data: ${JSON.stringify(payload)}\n\n`);
@@ -213,6 +244,8 @@ async function consumeUpstream(
   const gardes = gardesDeFlux();
   let degenere: Degenerescence | null = null;
   let erreur: { statut: number; detail: string } | null = null;
+  let silence = false;
+  let recuUnMorceau = false;
   /*
    * Réflexion restée dans le texte, entre `<think>` et `</think>` (29/09/2026,
    * reflexionEnLigne.ts) : séparée ici, au fil du flux, et envoyée à l'écran
@@ -275,8 +308,15 @@ async function consumeUpstream(
       await reader.cancel().catch(() => {});
       break;
     }
-    const { done, value } = await reader.read();
+    const lu = await lireOuSilence(reader, recuUnMorceau ? SILENCE_MAX_MS : SILENCE_AVANT_PREMIER_MS);
+    if (lu === "silence") {
+      await reader.cancel().catch(() => {});
+      silence = true;
+      break;
+    }
+    const { done, value } = lu;
     if (done) break;
+    recuUnMorceau = true;
     buffer += decoder.decode(value, { stream: true });
 
     const events = buffer.split("\n\n");
@@ -342,6 +382,9 @@ async function consumeUpstream(
 
   // Ce que le séparateur retenait encore (un bout de balise, une réflexion jamais refermée).
   if (!degenere) rendreSepare(separateur.finir());
+
+  // Moteur muet : les appels d'outils à moitié reçus ne partent pas.
+  if (silence) return { content, toolCalls: [], finishReason: "silence", silence: true };
 
   // Coupé en route : les appels d'outils à moitié reçus ne partent pas.
   if (degenere) return { content, toolCalls: [], finishReason: "boucle", degenere };
@@ -981,7 +1024,33 @@ function surLaMemeMachine(req: http.IncomingMessage): boolean {
   return adresse === "127.0.0.1" || adresse === "::1" || adresse === "";
 }
 
-export async function handleChatRequest(
+export async function handleChatRequest(...args: Parameters<typeof traiterDemandeChat>): Promise<void> {
+  const [body, res] = args;
+  try {
+    await traiterDemandeChat(...args);
+  } catch (err) {
+    /*
+     * Une exception entre l'envoi des en-têtes (200, flux ouvert) et le
+     * `try` principal de la réponse (revue du 08/12/2026) : instructions d'un
+     * agent, documents joints, mémoire du Chat, compétences… Elle remontait à
+     * index.ts, qui ne pouvait plus rien envoyer : le flux se coupait sans
+     * erreur ni « [DONE] », et l'écran restait sur une bulle vide. Elle est
+     * dite ici, au format du flux. Avant les en-têtes, rien ne change.
+     */
+    if (!res.headersSent || res.writableEnded) throw err;
+    const arretee = err instanceof Error && err.message === "arret-demande";
+    if (!arretee && !res.destroyed) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error("[chat] demande interrompue par une erreur :", message);
+      if (typeof body.tools === "boolean") emitHelix(res, { type: "error", message });
+      else sse(res, { error: { message } });
+      res.write("data: [DONE]\n\n");
+    }
+    res.end();
+  }
+}
+
+async function traiterDemandeChat(
   body: ChatRequest,
   res: http.ServerResponse,
   /** Requête d'origine : sert à poser les bons en-têtes sur le flux. */
@@ -1293,6 +1362,8 @@ export async function handleChatRequest(
     interfaceHelix || !Array.isArray(body.tools) || body.tools.length === 0
       ? null
       : suivreAppelModele(req.headers, model.id, backend, JSON.stringify(body.messages).length + JSON.stringify(body.tools).length);
+  // Le suivi s'arrête avec le flux, quelle qu'en soit l'issue : arrêt, exception, retour anticipé (08/12/2026).
+  if (attente) res.once("close", attente.fin);
   if (moteurDeLaMachine(model.backendKind) && model.loaded === false) {
     signaler({ type: "statut", message: tf("Chargement de {0} en mémoire...", model.id) });
     attente?.chargement(true);
@@ -1638,9 +1709,19 @@ export async function handleChatRequest(
           if (typeof delta?.reasoning_content === "string") degenere ??= gardes.reflexion.ajouter(delta.reasoning_content);
         });
         const reader = upstream.body.getReader();
+        let recuUnMorceau = false;
+        let silence = false;
         for (;;) {
-          const { done, value } = await reader.read();
+          // Même délai de silence que pour l'écran (`lireOuSilence`, 08/12/2026).
+          const lu = await lireOuSilence(reader, recuUnMorceau ? SILENCE_MAX_MS : SILENCE_AVANT_PREMIER_MS);
+          if (lu === "silence") {
+            await reader.cancel().catch(() => {});
+            silence = true;
+            break;
+          }
+          const { done, value } = lu;
           if (done) break;
+          recuUnMorceau = true;
           attente?.premierMorceau();
           if (!reponse) res.write(value);
           lire(value);
@@ -1651,6 +1732,8 @@ export async function handleChatRequest(
         }
         if (degenere) {
           signalerErreur(await noterBoucle(model, degenere, !body.model));
+        } else if (silence) {
+          signalerErreur(messageDeSilence(model.id));
         } else if (reponse) {
           const objet = reponse.objet(model.id, sourcesCitees);
           repondreJson("error" in objet ? 502 : 200, objet);
@@ -2059,6 +2142,11 @@ export async function handleChatRequest(
        */
       if (result.degenere) {
         emitHelix(res, { type: "error", message: await noterBoucle(model, result.degenere, !body.model) });
+        return { texte, interrompu: "moteur", modifications, echecs, lectures, derniereErreur, releves, refus };
+      }
+      // Moteur muet depuis plusieurs minutes (08/12/2026) : dit, et compté comme une panne du moteur.
+      if (result.silence) {
+        emitHelix(res, { type: "error", message: messageDeSilence(model.id) });
         return { texte, interrompu: "moteur", modifications, echecs, lectures, derniereErreur, releves, refus };
       }
       // Le fournisseur a dit une erreur en cours de flux (27/09/2026) : dite, et comptée comme une panne du moteur.

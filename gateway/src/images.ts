@@ -679,11 +679,18 @@ async function preparerDescription(texte: string, qui: string, video = false): P
  * d'autre que son auteur peut la voir (`imageVisible`).
  */
 export async function lancerCreation(description: string, format: Format, qui: string, chat?: string): Promise<Travail> {
+  /*
+   * La version du système d'abord, puis le contrôle et la réservation sans
+   * aucun `await` entre eux (revue du 08/12/2026) : deux demandes simultanées
+   * passaient toutes deux le contrôle pendant `versionMac()`, et deux
+   * créations se disputaient la mémoire.
+   */
+  const version = await versionMac();
   if (travailActif || [...travaux.values()].some((x) => x.etat === "preparation" || x.etat === "encours")) {
     throw new Error(t("Une image est déjà en cours de création sur cette machine : attendez qu'elle soit finie."));
   }
   const hw = detectHardware();
-  const moteur = moteurPour(hw, await versionMac());
+  const moteur = moteurPour(hw, version);
   const actif = modeleActif(hw);
   const bin = moteur ? programme(moteur) : null;
   if (!moteur || !bin || !actif) throw new Error(t("La création d'images n'est pas encore installée sur cette machine."));
@@ -1077,11 +1084,18 @@ export async function desinstallerVideos(qui: string, id?: string): Promise<void
 
 /** Lance une vidéo ; elle se suit comme une image (`travail`). */
 export async function lancerVideo(description: string, format: "paysage" | "portrait", qui: string, chat?: string): Promise<Travail> {
+  /*
+   * La version du système d'abord, puis le contrôle et la réservation sans
+   * aucun `await` entre eux (revue du 08/12/2026) : deux demandes simultanées
+   * passaient toutes deux le contrôle pendant `versionMac()`, et deux
+   * créations se disputaient la mémoire.
+   */
+  const version = await versionMac();
   if (travailActif || [...travaux.values()].some((x) => x.etat === "preparation" || x.etat === "encours")) {
     throw new Error(t("Une image ou une vidéo est déjà en cours de création sur cette machine : attendez qu'elle soit finie."));
   }
   const hw = detectHardware();
-  const moteur = moteurPour(hw, await versionMac());
+  const moteur = moteurPour(hw, version);
   const actif = modeleVideoActif(hw);
   const bin = moteur ? programme(moteur) : null;
   if (!moteur || !bin || !actif) throw new Error(t("La création de vidéos n'est pas encore installée sur cette machine."));

@@ -8,6 +8,8 @@ import { deployment } from "./deployment.ts";
 import { journaliser } from "./audit.ts";
 import {
   adresseServeurPermise,
+  fetchDistantSur,
+  messageDistant,
   callTool as appelerOutilMcp,
   outilDuModele,
   declarer,
@@ -1897,11 +1899,12 @@ export async function connecter(
 
   let resultat: string;
   try {
-    resultat = await auth(fournisseur as never, { serverUrl: entree.url, ...(portees ? { scope: portees } : {}) });
+    // Les adresses que le serveur désigne pour son autorisation sont jugées une à une (mcp.ts, `fetchDistantSur`, 08/12/2026).
+    resultat = await auth(fournisseur as never, { serverUrl: entree.url, fetchFn: fetchDistantSur, ...(portees ? { scope: portees } : {}) });
   } catch (err) {
     return {
       ok: false,
-      message: tf("{0} n'a pas pu être contacté : {1}", t(entree.label), err instanceof Error ? err.message : String(err)),
+      message: tf("{0} n'a pas pu être contacté : {1}", t(entree.label), messageDistant(err)),
     };
   }
 
@@ -1987,6 +1990,7 @@ async function achever(
     const resultat = await auth(fournisseur as never, {
       serverUrl: entree.url,
       authorizationCode: code,
+      fetchFn: fetchDistantSur,
       ...(choix?.portees ? { scope: choix.portees } : {}),
     });
     if (resultat !== "AUTHORIZED") {
@@ -1995,7 +1999,7 @@ async function achever(
   } catch (err) {
     return {
       ok: false,
-      message: tf("Échange refusé par {0} : {1}", t(entree.label), err instanceof Error ? err.message : String(err)),
+      message: tf("Échange refusé par {0} : {1}", t(entree.label), messageDistant(err)),
     };
   }
 
@@ -2467,10 +2471,10 @@ async function acheverPerso(attendu: { id: string; url: string; retour: string; 
   if (spec.mode !== "adresse" || spec.url !== attendu.url) return { ok: false, message: t("Connecteur inconnu.") };
   const fournisseur = new FournisseurAutorisation(attendu.id, spec.url, attendu.retour);
   try {
-    const resultat = await auth(fournisseur as never, { serverUrl: spec.url, authorizationCode: code });
+    const resultat = await auth(fournisseur as never, { serverUrl: spec.url, authorizationCode: code, fetchFn: fetchDistantSur });
     if (resultat !== "AUTHORIZED") return { ok: false, message: tf("{0} n'a pas accordé l'autorisation.", t(c.label)) };
   } catch (err) {
-    return { ok: false, message: tf("Échange refusé par {0} : {1}", t(c.label), err instanceof Error ? err.message : String(err)) };
+    return { ok: false, message: tf("Échange refusé par {0} : {1}", t(c.label), messageDistant(err)) };
   }
   memoriserRetour(attendu.id, attendu.retour);
   await stopServer(attendu.id);

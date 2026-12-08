@@ -1089,6 +1089,28 @@ export async function libererPourImage(octets: number): Promise<number> {
  */
 export async function loadModel(modelKey: string, options: { auto?: boolean } = {}): Promise<{ ok: boolean; message: string }> {
   if (rechargementContexte) return { ok: false, message: t("Un rechargement de modèle est déjà en cours.") };
+  /*
+   * Deux demandes simultanées pour le même modèle (deux Chats, deux collègues)
+   * ne font qu'un chargement (revue du 08/12/2026) : chacune lisait `lms ps`
+   * avant que l'autre ait fini, aucune ne le voyait chargé, et la seconde
+   * ouvrait une copie (« …:2 ») de plusieurs gigaoctets. La seconde attend
+   * désormais la première et reçoit sa réponse.
+   */
+  const enCours = chargementsEnCours.get(modelKey);
+  if (enCours) return enCours;
+  const chargement = chargerUneFois(modelKey, options);
+  chargementsEnCours.set(modelKey, chargement);
+  try {
+    return await chargement;
+  } finally {
+    if (chargementsEnCours.get(modelKey) === chargement) chargementsEnCours.delete(modelKey);
+  }
+}
+
+/** Les chargements en cours, par modèle : partagés entre les demandes qui arrivent pendant ce temps. */
+const chargementsEnCours = new Map<string, Promise<{ ok: boolean; message: string }>>();
+
+async function chargerUneFois(modelKey: string, options: { auto?: boolean }): Promise<{ ok: boolean; message: string }> {
   if (moteurOuvert()) return chargerSurMoteurOuvert(modelKey, options);
   const essaye = aEssayer(modelKey) && !/embed|nomic|rerank|bge-|e5-/i.test(modelKey);
   const r = await chargerModele(modelKey);
@@ -1258,6 +1280,22 @@ export async function agrandirLaConversation(model: ModelInfo, auRechargement?: 
   if (!moteurGereParHelix() && !parHelixSansTaille) return { fait: false, avant, raison: "application" };
   if (agrandissementsTentes.has(model.id)) return { fait: false, avant, raison: "deja" };
   if (!/^[A-Za-z0-9@_./:+-]{1,300}$/.test(model.id) || model.id.startsWith("-")) return { fait: false, avant, raison: "inconnu" };
+  /*
+   * Pendant l'agrandissement, aucun autre chargement (revue du 08/12/2026) :
+   * `loadModel` voyait le modèle déchargé entre `unload` et `load`, et en
+   * ouvrait une copie. Le drapeau est posé avant le premier `await`, et un
+   * chargement du même modèle déjà en cours fait attendre l'agrandissement.
+   */
+  if (chargementsEnCours.has(model.id)) return { fait: false, avant, raison: "occupe" };
+  rechargementContexte = true;
+  try {
+    return await agrandirMaintenant(model, avant, visee, auRechargement);
+  } finally {
+    rechargementContexte = false;
+  }
+}
+
+async function agrandirMaintenant(model: ModelInfo, avant: number, visee: number, auRechargement?: () => void): Promise<Agrandissement> {
   const lms = await findLms();
   if (!lms) return { fait: false, avant, raison: "inconnu" };
   let entree: LmsModelEntry | undefined;
@@ -1303,7 +1341,8 @@ let rechargementContexte = false;
 /** Changement demandé par l’administrateur : seulement le moteur local,
  * un modèle au repos, aucun alias partagé ; retour à l’ancienne taille si le chargement échoue. */
 export async function changerContexteLocal(model: ModelInfo, taille: number): Promise<number> {
-  if (rechargementContexte) throw Error(t("Un rechargement de modèle est déjà en cours."));
+  // Un chargement du même modèle en cours (`loadModel`) : même refus, plutôt qu'un déchargement sous lui (08/12/2026).
+  if (rechargementContexte || chargementsEnCours.has(model.id)) throw Error(t("Un rechargement de modèle est déjà en cours."));
   if (model.backendId !== "lmstudio" || model.backendKind !== "lmstudio" || moteurOuvert() || !tailleValide(taille) || (model.contexteMax && taille > model.contexteMax) || !/^[A-Za-z0-9@_./:+-]{1,300}$/.test(model.id) || model.id.startsWith("-")) throw Error(t("Cette taille de contexte n’est pas disponible pour ce modèle local."));
   rechargementContexte = true;
   try {

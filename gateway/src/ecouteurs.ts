@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
+import { readdir, readFile, readlink } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
@@ -62,14 +63,25 @@ async function ecouteursMac(port: number): Promise<Ecouteur[]> {
   return stdout.split("\n").map(Number).filter((n) => Number.isInteger(n) && n > 0).map((pid) => ({ pid, exe: null }));
 }
 
-/** Linux : les sockets à l'écoute sur le port (`/proc/net/tcp`, état 0A), puis le processus qui tient chacune. */
+/*
+ * Linux : les sockets à l'écoute sur le port (`/proc/net/tcp`, état 0A), puis
+ * le processus qui tient chacune.
+ *
+ * En lectures asynchrones depuis la revue du 08/12/2026 : ce parcours de
+ * `/proc` (chaque descripteur de chaque processus) se fait avant chaque
+ * requête vers Unreal Editor (`reconnaitre`, connecteurs.ts) et chaque appel
+ * d'outil de Blender ; synchrone, il arrêtait la passerelle entière le temps
+ * de lire des milliers de liens sur une machine chargée. Le résultat n'est
+ * pas gardé : l'identité du processus est relue à chaque fois, c'est elle qui
+ * protège.
+ */
 async function ecouteursLinux(port: number): Promise<Ecouteur[]> {
   const inodes = new Set<string>();
   const portHex = port.toString(16).toUpperCase().padStart(4, "0");
   for (const f of ["/proc/net/tcp", "/proc/net/tcp6"]) {
     let texte = "";
     try {
-      texte = readFileSync(f, "utf8");
+      texte = await readFile(f, "utf8");
     } catch {
       continue;
     }
@@ -82,18 +94,20 @@ async function ecouteursLinux(port: number): Promise<Ecouteur[]> {
   if (inodes.size === 0) return [];
   const trouves: Ecouteur[] = [];
   const restants = new Set(inodes);
-  for (const d of readdirSync("/proc")) {
+  for (const d of await readdir("/proc")) {
     if (!/^\d+$/.test(d)) continue;
+    // Tout est trouvé : inutile de lire les processus suivants.
+    if (restants.size === 0) break;
     let fds: string[] = [];
     try {
-      fds = readdirSync(`/proc/${d}/fd`);
+      fds = await readdir(`/proc/${d}/fd`);
     } catch {
       continue;
     }
     for (const fd of fds) {
       let lien = "";
       try {
-        lien = readlinkSync(`/proc/${d}/fd/${fd}`);
+        lien = await readlink(`/proc/${d}/fd/${fd}`);
       } catch {
         continue;
       }
@@ -102,7 +116,7 @@ async function ecouteursLinux(port: number): Promise<Ecouteur[]> {
         restants.delete(m[1]!);
         let exe: string | null = null;
         try {
-          exe = readlinkSync(`/proc/${d}/exe`);
+          exe = await readlink(`/proc/${d}/exe`);
         } catch {
           exe = null;
         }

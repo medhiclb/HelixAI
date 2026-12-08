@@ -124,6 +124,7 @@
   "{0} n'a qu'une conversation de {1} jetons : trop peu pour ses outils, il répond cette fois sans eux.": "{0} の会話の容量は {1} トークンしかありません。ツールには足りないため、今回はツールなしで回答します。",
   "{0} n'a qu'une conversation de {1} jetons : trop peu pour tous les outils branchés. {2} sur {3} sont gardés pour cette réponse, ceux de la demande d'abord ; certains outils de {4} n'ont pas tenu.": "{0} の会話の容量は {1} トークンしかなく、接続したすべてのツールには足りません。この回答では {3} 個中 {2} 個を、依頼に関係するものから優先して残しました。{4} の一部のツールは収まりませんでした。",
   "{0} n'autorise pas cette application à se connecter ainsi : vérifiez son type (celui que l'écran de préparation indique) et qu'elle est bien active, puis recommencez. Rien n'a été enregistré.": "{0} はこのアプリのこの接続方法を許可していません。種類（準備画面の指示どおり）と、有効になっていることを確認してから、やり直してください。何も保存されていません。",
+  "{0} n'envoyait plus rien depuis plusieurs minutes : la réponse a été arrêtée. Renvoyez votre message.": "{0} から数分間何も送られてこなかったため、応答を停止しました。メッセージをもう一度送信してください。",
   "{0} n'est pas connecté.": "{0} は接続されていません。",
   "{0} n'est pas proposé avec le moteur llama.cpp.": "{0} は llama.cpp エンジンでは提供されていません。",
   "{0} n'est plus choisi d'office sur cette machine ; il reste sélectionné pour ce Chat : passez en « Auto » ou choisissez un autre modèle.": "{0} はこのマシンで自動的に選ばれなくなりました。このチャットでは選択されたままです。「自動」に切り替えるか、別のモデルを選んでください。",
