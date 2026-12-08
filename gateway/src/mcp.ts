@@ -14,7 +14,7 @@ import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
 import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { deployment } from "./deployment.ts";
 import { lister, t, tf } from "./langue.ts";
-import { cheminProtegeDans, filtrerResultat } from "./zonesProtegees.ts";
+import { cheminProtegeDans, cheminProtegeDansArguments, filtrerResultat } from "./zonesProtegees.ts";
 import { assurerNodePrive, DEPENDANCES_NPM_AVANT, nodePriveInstallable, npxPrive } from "./installationOpenClaw.ts";
 import { retenirOutils } from "./natifs/projetsRegles.ts";
 import { arreterPidArbre } from "./processus.ts";
@@ -432,7 +432,9 @@ function masquer(texte: string, env?: Record<string, string>, entetes?: Record<s
   }
   for (const valeur of Object.values(entetes ?? {})) {
     for (const secret of [valeur, valeur.replace(/^Bearer\s+/i, "")]) {
-      if (secret) sortie = sortie.split(secret).join("[secret masqué]");
+      // Même seuil que pour l'environnement (08/12/2026) : un en-tête court
+      // (« X-Version: 2 ») effaçait chaque « 2 » des résultats d'outils.
+      if (secret.length >= 8) sortie = sortie.split(secret).join("[secret masqué]");
     }
   }
   return sortie;
@@ -1089,7 +1091,8 @@ async function appelerOutil(tool: McpTool, entry: Live, args: Record<string, unk
    */
   const fichiers = tool.serverId === "fichiers";
   if (fichiers || tool.serverId === "rea") {
-    const fautif = cheminProtegeDans(args, espaceCourant);
+    // REA nomme ses chemins autrement (`input_path`…) : tous ses arguments sont lus.
+    const fautif = fichiers ? cheminProtegeDans(args, espaceCourant) : cheminProtegeDansArguments(args, espaceCourant);
     if (fautif) {
       return {
         ok: false,

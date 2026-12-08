@@ -282,6 +282,33 @@ export function cheminProtegeDans(args: Record<string, unknown>, espace: string)
 }
 
 /**
+ * La même barrière pour un serveur dont les arguments de chemin n'ont pas les
+ * noms du serveur de fichiers (08/12/2026). REA reçoit `input_path`, et
+ * d'autres noms selon ses 229 outils : seuls `path`, `source`, `destination`
+ * et `paths` étaient lus, et une analyse de `~/.ssh` ou des données de
+ * l'instance passait la barrière annoncée. Toute chaîne des arguments, même
+ * imbriquée, est donc jugée comme un chemin possible ; un texte ordinaire ne
+ * tombe pas dans une zone, et ne gêne rien.
+ */
+export function cheminProtegeDansArguments(args: Record<string, unknown>, espace: string): string | null {
+  const chaines: string[] = [];
+  const parcourir = (v: unknown, profondeur: number): void => {
+    if (chaines.length >= 200) return;
+    if (typeof v === "string") {
+      // Un chemin tient sur une ligne ; un long texte n'en est pas un.
+      if (v.trim() && v.length <= 4096 && !/[\r\n\0]/.test(v)) chaines.push(v);
+      return;
+    }
+    if (profondeur >= 4 || !v || typeof v !== "object") return;
+    for (const x of Array.isArray(v) ? v : Object.values(v)) parcourir(x, profondeur + 1);
+  };
+  parcourir(args, 0);
+  // `path` (et non `source`) : une analyse lit, elle ne déplace rien.
+  for (const brut of chaines) if (cheminProtegeDans({ path: brut }, espace)) return brut;
+  return null;
+}
+
+/**
  * Retire d'un résultat du serveur de fichiers ce qui est dans une zone.
  *
  * Refuser la lecture ne suffit pas pour deux outils qui parcourent : une
