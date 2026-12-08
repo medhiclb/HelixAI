@@ -6,10 +6,12 @@
  *    interne désignée par le serveur (resource_metadata,
  *    authorization_servers…), et le corps brut d'une réponse ne revient pas à
  *    l'écran.
+ *  - B2 : un serveur SMTP muet après STARTTLS ne suspend plus l'envoi.
  */
 import assert from "node:assert/strict";
 import dnsP from "node:dns/promises";
 import { syncBuiltinESMExports } from "node:module";
+import { createServer } from "node:net";
 import { build } from "esbuild";
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -86,6 +88,30 @@ try {
   assert.equal((await integrateur.fetchDistantSur("https://interne.exemple.test/token")).status, 404);
   await assert.rejects(integrateur.fetchDistantSur("https://127.0.0.1/"));
   await assert.rejects(integrateur.fetchDistantSur("http://interne.exemple.test/"));
+
+  // B2 : un serveur d'envoi qui se tait après « 220 » au STARTTLS ne suspend plus l'envoi.
+  process.env.HELIX_SMTP_DELAI_TLS_MS = "400";
+  const muet = createServer((c) => {
+    c.write("220 essai ESMTP\r\n");
+    c.on("data", (b) => {
+      const l = b.toString();
+      if (/^EHLO/i.test(l)) c.write("250-essai\r\n250 STARTTLS\r\n");
+      else if (/^STARTTLS/i.test(l)) c.write("220 pret\r\n"); // puis plus rien : la négociation ne vient jamais
+    });
+  });
+  await new Promise((ok) => muet.listen(0, "127.0.0.1", ok));
+  try {
+    await build({ entryPoints: [resolve("gateway/src/smtp.ts")], outfile: join(d, "smtp.mjs"), bundle: true, platform: "node", format: "esm", logLevel: "error", packages: "external" });
+    const smtp = await import(join(d, "smtp.mjs"));
+    const debut = Date.now();
+    await assert.rejects(
+      smtp.verifierSmtp({ serveur: "127.0.0.1", port: muet.address().port, chiffrement: "starttls", identifiant: "x", motDePasse: "y" }, "a@exemple.test"),
+      (e) => e.name === "ErreurSmtp" && /in time|à temps/.test(e.message),
+    );
+    assert.ok(Date.now() - debut < 5_000, "rendu par le délai, pas suspendu");
+  } finally {
+    muet.close();
+  }
 
   console.log("Correctifs connecteurs du 08/12/2026 : découverte OAuth des MCP distants bornée au dehors, corps bruts tus.");
 } finally {
