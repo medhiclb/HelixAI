@@ -120,6 +120,8 @@ export function useEmployes() {
  */
 export function MiseAJourOpenClaw({ etat, recharger }: { etat: EtatEmployes; recharger: () => Promise<void> }) {
   const [erreur, setErreur] = useState<string | null>(null);
+  // Demande en route : le bouton ne la relance pas une seconde fois (08/12/2026).
+  const [envoi, setEnvoi] = useState(false);
   const inst = etat.moteur.installation;
   const enCours = ETAPES_EN_COURS.includes(inst.etape);
   useEffect(() => {
@@ -161,11 +163,15 @@ export function MiseAJourOpenClaw({ etat, recharger }: { etat: EtatEmployes; rec
           </p>
           <Button
             size="sm"
+            disabled={envoi}
+            icon={envoi ? Loader2 : undefined}
             onClick={() => {
               setErreur(null);
+              setEnvoi(true);
               void installerOpenClaw()
                 .then(recharger)
-                .catch((err) => setErreur(message(err)));
+                .catch((err) => setErreur(message(err)))
+                .finally(() => setEnvoi(false));
             }}
           >
             {t("Installer les bibliothèques de Microsoft")}
@@ -247,9 +253,10 @@ function DocumentsAgent({ employe }: { employe: Employe }) {
   const [erreur, setErreur] = useState<string | null>(null);
   const choix = useRef<HTMLInputElement>(null);
   useEffect(() => {
+    // Une lecture échouée se dit (08/12/2026) : elle s'affichait « Aucun. », comme un agent sans documents.
     void lireDocuments(employe.id)
       .then(setDocuments)
-      .catch(() => setDocuments([]));
+      .catch((err) => setErreur(tf("Les documents n'ont pas pu être lus : {0}", message(err))));
   }, [employe.id]);
 
   const ajouter = async (fichiers: File[]) => {
@@ -305,7 +312,7 @@ function DocumentsAgent({ employe }: { employe: Employe }) {
               </span>
               <span className="shrink-0 text-xs text-muted-foreground">
                 {taille(d.taille)}
-                {!d.lisible && " · texte illisible"}
+                {!d.lisible && ` · ${t("texte illisible")}`}
               </span>
               <button
                 type="button"
