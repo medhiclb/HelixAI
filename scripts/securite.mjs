@@ -6210,7 +6210,14 @@ console.log("\n14. Chaîne d'approvisionnement : versions figées, empreintes é
     /* pas un dépôt git (archive des sources) : ces contrôles ne s'appliquent pas */
   }
   if (suivis.length) {
-    verifier("dépôt : aucun fichier de clé ou de certificat suivi (.pem, .p12, .p8, .key, .env)", !suivis.some((f) => /\.(pem|p12|p8|key)$|(^|\/)\.env(\.|$)/.test(f)), suivis.filter((f) => /\.(pem|p12|p8|key)$|\.env/.test(f)).join(", "));
+    /*
+     * Un modèle `.env.example` sans aucune valeur (le CRM de l'agence, 08/12/2026)
+     * dit quelles variables poser sans rien révéler : admis tant que chaque
+     * ligne s'arrête au signe égal. Rempli, il redevient un fichier de clé.
+     */
+    const modeleVide = (f) => /(^|\/)\.env\.example$/.test(f) && src(f).split("\n").every((l) => !/^\s*[A-Za-z_][A-Za-z0-9_]*\s*=\s*\S/.test(l));
+    const cles = suivis.filter((f) => (/\.(pem|p12|p8|key)$|(^|\/)\.env(\.|$)/.test(f)) && !modeleVide(f));
+    verifier("dépôt : aucun fichier de clé ou de certificat suivi (.pem, .p12, .p8, .key, .env, hors modèle vide)", !cles.length, cles.join(", "));
     const gitignore = src(".gitignore");
     verifier("dépôt : .gitignore écarte les clés (*.pem, *.p12, *.key, .helix-editeur/)", ["*.pem", "*.p12", "*.key", ".helix-editeur/"].every((m) => gitignore.split("\n").includes(m)), "motif manquant");
     const blocCle = new RegExp(["-----BEGIN", "[A-Z ]*PRIVATE", "KEY-----"].join(" ?"));
