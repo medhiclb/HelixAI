@@ -92,3 +92,20 @@ test('historique : la génération et le lien agenda écrits par la synchronisat
   assert.deepEqual(Object.keys(log[1].details),['name']);
  }finally{await db.close();}
 });
+test('rétention : historique de 180 jours, opérations et états OAuth anciens, réservée au serveur',async()=>{
+ const db=await fixture();try{
+  await save(db,N,{name:'Récent'},null,'notes');
+  await assert.rejects(db.query('select crm_maintenance(180)'),/permission denied/);
+  await assert.rejects(db.query('select crm_backup_identities()'),/permission denied/);
+  await db.exec(`reset role;
+   insert into crm_activity(workspace_id,action,title,created_at) values('${W}','update','Ancien',now()-interval '200 days');
+   insert into crm_outbox(workspace_id,user_id,request_key,kind,status,created_at) values('${W}','${A}',gen_random_uuid(),'mail','accepted',now()-interval '40 days'),('${W}','${A}',gen_random_uuid(),'mail','uncertain',now()-interval '40 days');
+   insert into crm_oauth_states(state,workspace_id,user_id,provider,expires_at) values('vieux','${W}','${A}','google',now()-interval '1 hour');`);
+  const done=(await db.query('select crm_maintenance(180) r')).rows[0].r;
+  assert.deepEqual([done.activity,done.outbox,done.oauth_states],[1,1,1]);
+  assert.deepEqual((await db.query('select title from crm_activity')).rows.map(r=>r.title),['Récent']);
+  assert.equal((await db.query('select status from crm_outbox')).rows[0].status,'uncertain','une opération incertaine reste visible 90 jours');
+  await assert.rejects(db.query('select crm_maintenance(7)'),/trop courte/);
+  assert.equal((await db.query('select crm_backup_identities() r')).rows[0].r.length,2);
+ }finally{await db.close();}
+});

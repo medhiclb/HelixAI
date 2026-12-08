@@ -5,10 +5,24 @@ import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
 const folder=resolve(process.argv[2] || '');
-const snapshot=JSON.parse(await readFile(join(folder,'data.json'),'utf8'));
-const manifest=JSON.parse(await readFile(join(folder,'manifest.json'),'utf8'));
-const hash=createHash('sha256').update(await readFile(join(folder,'data.json'))).digest('hex');
-if(hash!==manifest.snapshot_sha256)throw Error('Empreinte de sauvegarde invalide.');
+// 08/12/2026 : depuis le format v2, la sauvegarde quotidienne est un dossier daily/AAAA-MM-JJ
+// (manifest.json.gz et un fichier compressé par table et par tranche) ; l’ancien export
+// data.json + manifest.json reste accepté.
+const {existsSync}=await import('node:fs');
+const {gunzipSync}=await import('node:zlib');
+let snapshot,manifest;
+if(existsSync(join(folder,'manifest.json.gz'))) {
+ manifest=JSON.parse(gunzipSync(await readFile(join(folder,'manifest.json.gz'))));
+ if(manifest.format!=='helix-crm-business-v2')throw Error('Format de sauvegarde inconnu.');
+ const part=async p=>{const bytes=await readFile(join(folder,p.path.split('/').pop()));if(createHash('sha256').update(bytes).digest('hex')!==p.sha256)throw Error('Empreinte de sauvegarde invalide : '+p.path);return JSON.parse(gunzipSync(bytes));};
+ snapshot={_auth_identities:await part(manifest.identities)};
+ for(const [name,t] of Object.entries(manifest.tables)){snapshot[name]=[];for(const p of t.parts)snapshot[name].push(...await part(p));if(snapshot[name].length!==t.rows)throw Error('Sauvegarde incomplète : '+name);}
+} else {
+ snapshot=JSON.parse(await readFile(join(folder,'data.json'),'utf8'));
+ manifest=JSON.parse(await readFile(join(folder,'manifest.json'),'utf8'));
+ const hash=createHash('sha256').update(await readFile(join(folder,'data.json'))).digest('hex');
+ if(hash!==manifest.snapshot_sha256)throw Error('Empreinte de sauvegarde invalide.');
+}
 const temp=await mkdtemp(join(tmpdir(),'helix-crm-restore-'));
 let db=new PGlite(join(temp,'database'));
 const canonical=x=>JSON.stringify(x,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))):v);

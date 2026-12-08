@@ -14,6 +14,12 @@ Node 24. Installer avec `npm ci`, puis `npm run dev`. En développement, sans pr
 4. Créer un projet de déploiement dédié, à partir de `agence/crm`. Renseigner les variables de `.env.example`, associer le sous-domaine et appliquer les enregistrements indiqués par l’hébergeur. Pour les API et les données CRM, choisir une région européenne. L’option Vercel dans `vercel.json` cible Paris. Générer une clé de chiffrement unique avec `openssl rand -hex 32`.
 5. Pour Gmail ou Microsoft, configurer les applications OAuth de l’agence avec le callback `https://crm.helix-agence.fr/api/callback`. Les comptes IMAP et calendriers externes se connectent dans le CRM. Le coffre de documents supporte les fichiers déposés dans le CRM.
 
+## Tâche quotidienne
+
+`vercel.json` appelle `/api/cron` une fois par jour à 5 h UTC, la fréquence permise par le plan Vercel Hobby. La synchronisation courante se fait depuis les onglets ouverts ; la tâche rattrape les comptes en retard (pages enchaînées dans la limite de 60 s), les agendas externes, la purge des documents supprimés et la rétention : historique des actions conservé 180 jours, opérations d’envoi 30 jours (90 si leur issue est incertaine), créneaux d’agenda passés de plus de 30 jours.
+
+La sauvegarde métier est écrite dans le stockage privé `crm-backups`, sous `daily/AAAA-MM-JJ/` : un fichier compressé par table et par tranche, et un `manifest.json.gz` avec l’empreinte de chaque fichier. Les sept derniers jours sont conservés. Pour vérifier une restauration, télécharger un dossier du jour, y ajouter `schema.sql` et le dossier `migrations`, puis lancer `node scripts/test-crm-restore.mjs <dossier>` : la restauration se fait dans une base PGlite isolée.
+
 ## Accès depuis le site et formulaire
 
 Ajouter un lien « Espace CRM » vers `https://crm.helix-agence.fr` au site de l’agence après vérification de la connexion. Une règle de redirection à intégrer à la configuration Vercel du site est fournie sous `site/redirect.json`.
