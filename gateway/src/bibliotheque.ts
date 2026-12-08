@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { db } from "./db.ts";
@@ -165,11 +166,18 @@ export async function lister(qui: Qui, options: { vue?: string; dossier?: string
   const q = (options.q ?? "").trim();
   if (q) {
     const terme = replier(q).slice(0, 200);
-    const trouves: Element[] = [];
+    /*
+     * Les noms d'abord, sans rien lire ; puis le texte des documents, lu sans
+     * bloquer et dans un temps borné (08/12/2026) : la lecture synchrone de
+     * jusqu'à 20 000 textes de 2 Mo arrêtait toute la passerelle pendant la
+     * recherche, pour tout le monde.
+     */
+    const trouves = visibles.filter((e) => replier(e.nom).includes(terme)).slice(0, RESULTATS_MAX);
+    const fin = Date.now() + RECHERCHE_DUREE_MAX;
     for (const e of visibles) {
-      if (trouves.length >= 200) break;
-      if (replier(e.nom).includes(terme)) trouves.push(e);
-      else if (e.aTexte && replier(lireTexteBrut(e.id).slice(0, TEXTE_MAX)).includes(terme)) trouves.push(e);
+      if (trouves.length >= RESULTATS_MAX || Date.now() > fin) break;
+      if (!e.aTexte || trouves.includes(e)) continue;
+      if (replier((await lireTexteBrutSansBloquer(e.id)).slice(0, TEXTE_MAX)).includes(terme)) trouves.push(e);
     }
     return { ok: true, valeur: { dossier: null, chemin: [], elements: trouves.sort(trier).map((e) => vue(e, qui)) } };
   }
@@ -368,14 +376,22 @@ export async function importerDocumentEnFlux(
 
 /** Un dossier ne peut pas devenir son propre descendant. */
 function descendants(liste: Element[], id: string): Set<string> {
+  // Les enfants de chaque dossier relevés une fois (08/12/2026) : parcourir toute la liste à chaque dossier coûtait n² sur 20 000 éléments.
+  const enfants = new Map<string, string[]>();
+  for (const e of liste) {
+    if (!e.parentId) continue;
+    const freres = enfants.get(e.parentId);
+    if (freres) freres.push(e.id);
+    else enfants.set(e.parentId, [e.id]);
+  }
   const trouves = new Set<string>();
   const pile = [id];
   while (pile.length > 0) {
     const courant = pile.pop()!;
-    for (const e of liste) {
-      if (e.parentId === courant && !trouves.has(e.id)) {
-        trouves.add(e.id);
-        pile.push(e.id);
+    for (const enfant of enfants.get(courant) ?? []) {
+      if (!trouves.has(enfant)) {
+        trouves.add(enfant);
+        pile.push(enfant);
       }
     }
   }
@@ -470,6 +486,20 @@ export function supprimerElement(id: string, qui: Qui): Promise<Resultat<{ suppr
     const documents = liste.filter((x) => partent.has(x.id) && x.type === "document").map((x) => x.id);
     return { ok: true, valeur: { supprimes: partent.size, documents } };
   });
+}
+
+/** Au plus, par recherche : au-delà, on rend ce qui est trouvé plutôt que de faire attendre. */
+const RESULTATS_MAX = 200;
+const RECHERCHE_DUREE_MAX = 5_000;
+
+/** Comme `lireTexteBrut`, sans tenir la boucle d'évènements pendant la lecture du disque. */
+async function lireTexteBrutSansBloquer(id: string): Promise<string> {
+  try {
+    return dechiffrerOctets(await readFile(cheminTexte(id)), `bibliotheque:${id}:texte`).toString("utf8");
+  } catch {
+    // Absent (document sans texte) ou illisible : rien à chercher dedans, comme `lireTexteBrut`.
+    return "";
+  }
 }
 
 function lireTexteBrut(id: string): string {
@@ -658,9 +688,16 @@ export async function callTool(nom: string, args: Record<string, unknown>, qui: 
     const terme = replier(texte);
     const mots = terme.split(/\s+/).filter(Boolean);
     const trouves: { e: Element; extrait: string; score: number; position: number; longueur: number }[] = [];
+    // Lecture sans bloquer, dans un temps borné (voir `lister`, 08/12/2026).
+    const fin = Date.now() + RECHERCHE_DUREE_MAX;
+    let interrompue = false;
     for (const e of await documentsVisibles(qui)) {
+      if (Date.now() > fin) {
+        interrompue = true;
+        break;
+      }
       const nomReplie = replier(e.nom);
-      const corps = e.aTexte ? lireTexteBrut(e.id) : "";
+      const corps = e.aTexte ? await lireTexteBrutSansBloquer(e.id) : "";
       const corpsReplie = plier(corps);
       const score = mots.reduce((n, m) => n + (nomReplie.includes(m) ? 3 : 0) + (corpsReplie.includes(m) ? 1 : 0), 0);
       if (score === 0) continue;
@@ -679,6 +716,9 @@ export async function callTool(nom: string, args: Record<string, unknown>, qui: 
      * interrogé sans outils, y répondait très bien. La suite est donc écrite
      * noir sur blanc : ne pas relancer, répondre avec ce qu'il sait.
      */
+    if (trouves.length === 0 && interrompue) {
+      return { ok: true, content: `La bibliothèque est trop grande pour être parcourue en entier : aucun des documents lus ne parle de « ${texte} ». Essaie des mots plus précis, ou dis à l'utilisateur que la recherche n'a pas tout couvert.` };
+    }
     if (trouves.length === 0) {
       return {
         ok: true,
@@ -702,7 +742,8 @@ export async function callTool(nom: string, args: Record<string, unknown>, qui: 
         ].join("\n");
       }),
     );
-    return { ok: true, content: `${lignes.length} document(s) sur ${trouves.length} trouvé(s) :\n\n${lignes.join("\n\n---\n\n")}` };
+    const partielle = interrompue ? "\n\n[Recherche arrêtée avant la fin : la bibliothèque n'a pas été parcourue en entier.]" : "";
+    return { ok: true, content: `${lignes.length} document(s) sur ${trouves.length} trouvé(s) :\n\n${lignes.join("\n\n---\n\n")}${partielle}` };
   }
   if (nom === "bibliotheque__lire") {
     const id = typeof args.identifiant === "string" ? args.identifiant.trim() : "";

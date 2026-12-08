@@ -94,7 +94,26 @@ try {
   const srcEffacement = readFileSync(resolve("gateway/src/effacement.ts"), "utf8");
   assert.doesNotMatch(srcEffacement, /await db\(\)\.write\("(projects|sessions|tasks|agents|employes)"/);
 
-  console.log("Correctifs du cœur (08/12/2026) : sauvegarde d'OpenClaw remise seulement entière, cache des collections, files d'écriture.");
+  // Bibliothèque : recherche dans le texte sans lecture synchrone, dossier jamais rangé dans son descendant.
+  const bib = await lier("gateway/src/bibliotheque.ts", "bibliotheque.mjs");
+  const moi = { userId: "u1", groupes: [] };
+  const a = await bib.creerDossier({ nom: "Alpha" }, moi);
+  const b = await bib.creerDossier({ nom: "Bravo", parentId: a.valeur.id }, moi);
+  const c = await bib.creerDossier({ nom: "Charlie", parentId: b.valeur.id }, moi);
+  const cycle = await bib.modifierElement(a.valeur.id, { parentId: c.valeur.id }, moi);
+  assert.equal(cycle.ok, false, "un dossier a été rangé dans son propre descendant");
+  assert.equal((await bib.modifierElement(c.valeur.id, { parentId: null }, moi)).ok, true);
+  const doc = await bib.importerDocument({ nom: "notes.txt", contenu: Buffer.from("x").toString("base64"), texte: "Le compte rendu du comité Écureuil." }, moi);
+  assert.equal(doc.ok, true, JSON.stringify(doc));
+  const trouve = await bib.lister(moi, { q: "ecureuil" });
+  assert.deepEqual(trouve.ok && trouve.valeur.elements.map((e) => e.nom), ["notes.txt"]);
+  const outil = await bib.callTool("bibliotheque__chercher", { texte: "comité" }, moi);
+  assert.match(outil.content, /notes\.txt/);
+  const srcBib = readFileSync(resolve("gateway/src/bibliotheque.ts"), "utf8");
+  assert.doesNotMatch(srcBib.slice(srcBib.indexOf("export async function lister"), srcBib.indexOf("export function creerDossier")), /lireTexteBrut\(/);
+  assert.doesNotMatch(srcBib.slice(srcBib.indexOf('nom === "bibliotheque__chercher"'), srcBib.indexOf('nom === "bibliotheque__lire"')), /lireTexteBrut\(/);
+
+  console.log("Correctifs du cœur (08/12/2026) : sauvegarde d'OpenClaw remise seulement entière, cache des collections, files d'écriture, recherche de la bibliothèque.");
 } finally {
   rmSync(d, { recursive: true, force: true });
 }
