@@ -545,13 +545,26 @@ export function installerOpenClaw(qui: string, crochets: Crochets, avant?: strin
       let message = err instanceof Error ? err.message : String(err);
       if (avant && crochets.retablir) {
         etat = { etape: "verification", message: tf("Retour à OpenClaw {0}…", avant) };
+        /*
+         * `retablir` est appelé même si la réinstallation de l'ancienne
+         * version échoue (réseau coupé, 08/12/2026) : sans lui, la maintenance
+         * restait déclarée jusqu'au redémarrage de l'application, OpenClaw
+         * arrêté et les données mises de côté jamais rendues.
+         */
+        let echecRetour: unknown = null;
         try {
           if (paquetChange) await installerPaquet(avant);
-          await crochets.retablir();
-          message = tf("La mise à jour n'a pas abouti ({0}). Vos agents sont revenus à OpenClaw {1}, sans rien perdre.", message.replace(/\.$/, ""), avant);
         } catch (err2) {
-          message = tf("La mise à jour n'a pas abouti, et le retour à OpenClaw {0} non plus : {1}", avant, err2 instanceof Error ? err2.message : String(err2));
+          echecRetour = err2;
         }
+        try {
+          await crochets.retablir();
+        } catch (err3) {
+          echecRetour ??= err3;
+        }
+        message = echecRetour === null
+          ? tf("La mise à jour n'a pas abouti ({0}). Vos agents sont revenus à OpenClaw {1}, sans rien perdre.", message.replace(/\.$/, ""), avant)
+          : tf("La mise à jour n'a pas abouti, et le retour à OpenClaw {0} non plus : {1}", avant, echecRetour instanceof Error ? echecRetour.message : String(echecRetour));
       }
       etat = { etape: "erreur", message };
       journaliser("openclaw.installation_echouee", qui, { raison: message.slice(0, 300), ...(avant ? { de: avant, vers: versionVisee() } : {}) });

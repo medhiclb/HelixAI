@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { deployment } from "./deployment.ts";
 import { cleDonnees } from "./secret.ts";
 import { t } from "./langue.ts";
+import { renommer } from "./processus.ts";
 
 /**
  * Journal d'audit.
@@ -313,6 +314,26 @@ interface Ancre {
   debuts?: Record<string, string>;
 }
 
+/**
+ * L'ancre s'écrit à côté puis se renomme (08/12/2026) : écrite en place, une
+ * coupure au milieu la laissait tronquée, et toute la chaîne passait ensuite
+ * pour falsifiée.
+ */
+function ecrireAncre(ancre: Ancre): void {
+  const provisoire = `${fichierChaine()}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+  try {
+    writeFileSync(provisoire, JSON.stringify(ancre), { mode: 0o600 });
+    renommer(provisoire, fichierChaine());
+  } catch (err) {
+    try {
+      unlinkSync(provisoire);
+    } catch {
+      /* jamais créé */
+    }
+    throw err;
+  }
+}
+
 function lireAncreComplete(): Ancre | null {
   try {
     return JSON.parse(readFileSync(fichierChaine(), "utf8")) as Ancre;
@@ -388,7 +409,7 @@ function purger(): void {
     const ancre = lireAncreComplete();
     if (ancre?.debuts && effacees.some((j) => j in (ancre.debuts ?? {}))) {
       for (const j of effacees) delete ancre.debuts[j];
-      writeFileSync(fichierChaine(), JSON.stringify(ancre), { mode: 0o600 });
+      ecrireAncre(ancre);
     }
   } catch {
     /* la purge est un confort, pas une obligation */
@@ -447,11 +468,7 @@ export function journaliser(
     if (!(jourCourant() in debuts)) debuts[jourCourant()] = sans.precedent;
 
     derniere = entree.empreinte;
-    writeFileSync(
-      fichierChaine(),
-      JSON.stringify({ empreinte: derniere, debuts }),
-      { mode: 0o600 },
-    );
+    ecrireAncre({ empreinte: derniere, debuts });
 
     // Une fois par jour au plus : la purge lit tout le dossier.
     if (Date.now() - dernierePurge > 24 * 3600 * 1000) {
@@ -531,8 +548,17 @@ export function verifier(jour?: string): Verification {
   /*
    * La dernière empreinte du fichier doit être celle que porte l'ancre. Sinon
    * le journal a été tronqué par la fin, ou réécrit en entier.
+   *
+   * Pour une journée passée, la fin attendue n'est pas l'ancre (la dernière
+   * entrée de toutes) mais le point de départ de la journée suivante
+   * (08/12/2026) : comparé à l'ancre, chaque jour passé passait pour tronqué.
+   * Sans point de départ noté pour la journée suivante, la fin n'est pas
+   * jugée.
    */
-  const ancre = lireAncre();
+  const suivante = jours()
+    .filter((j) => j > journee)
+    .sort()[0];
+  const ancre = suivante === undefined ? lireAncre() : (ancreComplete?.debuts?.[suivante] ?? null);
   if (ancre && attendu && ancre !== attendu) {
     return {
       entrees: lignes.length,

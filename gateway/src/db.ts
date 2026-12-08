@@ -6,6 +6,7 @@ import {
   renameSync,
   chmodSync,
   readdirSync,
+  statSync,
   unlinkSync,
 } from "node:fs";
 import { randomBytes } from "node:crypto";
@@ -187,8 +188,59 @@ interface Envelope {
   revision: number;
 }
 
+/**
+ * Une collection telle qu'elle a été lue ou écrite, et l'état du fichier à ce
+ * moment-là (inode, taille, date de modification).
+ */
+interface EnCache {
+  cle: string;
+  revision: number;
+  /** Déchiffrée, et passée par JSON : la même forme qu'une relecture du fichier. */
+  valeur: unknown;
+}
+
 class JsonStore implements Store {
   private readonly dir: string;
+  /*
+   * Cache des collections (08/12/2026). Chaque lecture relisait et
+   * redéchiffrait tout le fichier, et `revision` (chaque poste interroge
+   * toutes les 4 s) analysait l'enveloppe entière ; une seule requête relisait
+   * les comptes plusieurs fois (rôle, séance). La passerelle n'est pas le seul
+   * écrivain : `npm run motdepasse` et les outils locaux écrivent les mêmes
+   * fichiers depuis un autre processus. Le cache n'est donc cru que si le
+   * fichier n'a pas changé (un `stat`, sans lecture) ; sinon, relu. Chaque
+   * lecture rend une copie : les appelants modifient la liste reçue avant de
+   * l'écrire, et une modification abandonnée ne doit pas rester dans le cache.
+   */
+  private readonly cache = new Map<StoredCollection, EnCache>();
+
+  private cleFichier(file: string): string | null {
+    try {
+      const s = statSync(file, { bigint: true });
+      return `${s.ino}:${s.size}:${s.mtimeNs}`;
+    } catch {
+      return null;
+    }
+  }
+
+  private depuisCache(collection: StoredCollection): EnCache | null {
+    const c = this.cache.get(collection);
+    if (!c) return null;
+    if (c.cle === this.cleFichier(this.path(collection))) return c;
+    this.cache.delete(collection);
+    return null;
+  }
+
+  private lireEtGarder(collection: StoredCollection): EnCache {
+    const file = this.path(collection);
+    const avant = this.cleFichier(file);
+    const envelope = this.load(collection);
+    const valeur = dechiffrer(envelope.value, collection);
+    const entree: EnCache = { cle: avant ?? "", revision: envelope.revision, valeur };
+    // Gardé seulement si le fichier n'a pas bougé pendant la lecture, et s'il existe.
+    if (avant !== null && avant === this.cleFichier(file)) this.cache.set(collection, entree);
+    return entree;
+  }
 
   constructor(dir: string) {
     this.dir = dir;
@@ -249,7 +301,8 @@ class JsonStore implements Store {
   async read(collection: StoredCollection): Promise<unknown> {
     // Une installation antérieure au chiffrement se relit telle quelle, puis
     // bascule au démarrage suivant (`migrerChiffrement`) : pas de perte.
-    return dechiffrer(this.load(collection).value, collection);
+    const entree = this.depuisCache(collection) ?? this.lireEtGarder(collection);
+    return structuredClone(entree.valeur);
   }
 
   async readRaw(collection: StoredCollection): Promise<unknown> {
@@ -257,7 +310,7 @@ class JsonStore implements Store {
   }
 
   async revision(collection: StoredCollection): Promise<number> {
-    return this.load(collection).revision;
+    return (this.depuisCache(collection) ?? this.lireEtGarder(collection)).revision;
   }
 
   /**
@@ -270,6 +323,9 @@ class JsonStore implements Store {
     const temp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
     const envelope: Envelope = { value: chiffrer(value, collection), revision: Date.now() };
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+    this.cache.delete(collection);
+    // Ce qu'une relecture rendrait (JSON), gardé en cache une fois le fichier en place.
+    const copie: string | undefined = JSON.stringify(value);
     /*
      * Une écriture ratée ne laisse rien derrière elle (28/09/2026) : disque
      * plein au milieu de l'écriture, ou renommage refusé, le fichier
@@ -280,6 +336,8 @@ class JsonStore implements Store {
     try {
       // 600 dès l'écriture : ces fichiers ne regardent que le compte hôte.
       writeFileSync(temp, JSON.stringify(envelope), { encoding: "utf8", mode: 0o600 });
+      // Relevé sur le fichier provisoire : le renommage garde inode, taille et date.
+      const cle = this.cleFichier(temp);
       /*
        * Sous Windows, un antivirus ou l'indexation tiennent parfois le fichier
        * un instant : le renommage échoue (EPERM, EBUSY), puis passe. Quelques
@@ -288,6 +346,7 @@ class JsonStore implements Store {
       for (let essai = 0; ; essai++) {
         try {
           renameSync(temp, file);
+          if (cle !== null && typeof copie === "string") this.cache.set(collection, { cle, revision: envelope.revision, valeur: JSON.parse(copie) });
           return;
         } catch (err) {
           const code = (err as NodeJS.ErrnoException).code;
@@ -312,6 +371,7 @@ class JsonStore implements Store {
   async mettreDeCote(collection: StoredCollection): Promise<string | null> {
     const file = this.path(collection);
     if (!existsSync(file)) return null;
+    this.cache.delete(collection);
     const garde = `${file}.abimee-${new Date().toISOString().replace(/[:.]/g, "-")}`;
     renameSync(file, garde);
     return garde;
@@ -410,6 +470,23 @@ class PostgresStore implements Store {
   describe(): string {
     return `PostgreSQL${chiffrementActif() ? ", chiffré" : ", EN CLAIR"}`;
   }
+}
+
+/* ------------------------------ files d'écriture --------------------------- */
+
+/**
+ * Une file par collection : ce qui s'y lit puis s'y écrit ne se croise pas.
+ * Ici plutôt que dans index.ts depuis le 08/12/2026 : les agents OpenClaw
+ * (employes.ts) et l'effacement d'un compte (effacement.ts) réécrivaient les
+ * mêmes collections hors de cette file, et une écriture effaçait l'autre.
+ * Ne jamais attendre, dans une file, une autre opération de la même file.
+ */
+const filesDeCollection = new Map<string, Promise<unknown>>();
+export function enFileDeCollection<T>(nom: string, travail: () => Promise<T>): Promise<T> {
+  const avant = filesDeCollection.get(nom) ?? Promise.resolve();
+  const suite = avant.catch(() => undefined).then(travail);
+  filesDeCollection.set(nom, suite.catch(() => undefined));
+  return suite;
 }
 
 /* --------------------------------- fabrique -------------------------------- */

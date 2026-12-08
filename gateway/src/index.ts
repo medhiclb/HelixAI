@@ -29,7 +29,7 @@ import {
   propositions,
   reglerReseau,
 } from "./reseau.ts";
-import { estAdministrateur, origineDuRole } from "./roles.ts";
+import { administrateursParmi, estAdministrateur, origineDuRole } from "./roles.ts";
 import { estProtege } from "./zonesProtegees.ts";
 import { PORT, HOST, surLeReseau, tousLesBackends } from "./config.ts";
 import {
@@ -81,7 +81,7 @@ import { arreterLlama, installerLlamaCpp, llamaCppInstalle, menageLlama } from "
 import { estDefaillant, etatSurCetteMachine } from "./santeModeles.ts";
 import { deployment, autoProvisionEnabled } from "./deployment.ts";
 import { etat as etatRechercheWeb } from "./rechercheWeb.ts";
-import { db, isCollection, COLLECTIONS, migrerChiffrement, type Collection } from "./db.ts";
+import { db, enFileDeCollection, isCollection, COLLECTIONS, migrerChiffrement, type Collection } from "./db.ts";
 import { exporterDonnees } from "./export.ts";
 import * as memoireConversation from "./memoireConversation.ts";
 import * as competences from "./competences.ts";
@@ -1065,6 +1065,11 @@ function apresMiseEnRoute(etat: ReturnType<typeof getProvisionState>): void {
 }
 
 function handleProvisionStart(req: http.IncomingMessage, res: http.ServerResponse): void {
+  // Comme l'installation du moteur (08/12/2026) : un déploiement piloté par l'intégrateur ne télécharge rien depuis l'écran.
+  if (!autoProvisionEnabled()) {
+    send(res, 403, { error: { message: t("Sur ce poste, les modèles sont préparés par l'intégrateur.") } });
+    return;
+  }
   readJson(req)
     .catch(() => ({}))
     .then((body) => {
@@ -2267,14 +2272,6 @@ async function handleDataRead(
   send(res, 200, { collection: name, value: valeur, revision });
 }
 
-/** Une file par collection : ce qui s'y lit puis s'y écrit ne se croise pas. */
-const filesDeCollection = new Map<string, Promise<unknown>>();
-function enFileDeCollection<T>(nom: string, travail: () => Promise<T>): Promise<T> {
-  const avant = filesDeCollection.get(nom) ?? Promise.resolve();
-  const suite = avant.catch(() => undefined).then(travail);
-  filesDeCollection.set(nom, suite.catch(() => undefined));
-  return suite;
-}
 
 async function handleDataWrite(
   req: http.IncomingMessage,
@@ -2465,14 +2462,30 @@ async function handleAuthCreate(
     }
   }
 
-  const result = await createAccount({
-    fullName: body.fullName ?? "",
-    email: emailImpose ?? body.email ?? "",
-    password: body.password,
-    // Ni l'amorçage ni l'invitation : quelqu'un d'autre a choisi ce mot de passe.
-    provisoire: !amorcage && !emailImpose,
-  });
-  if (!result.ok) return send(res, 400, { error: { message: result.reason } });
+  /*
+   * Le code est consommé avant la création (deux créations simultanées n'en
+   * passent qu'une), et rendu si elle échoue (08/12/2026) : un mot de passe
+   * trop court perdait le code, et l'invitée devait en redemander un.
+   */
+  let result: Awaited<ReturnType<typeof createAccount>>;
+  try {
+    result = await createAccount({
+      fullName: body.fullName ?? "",
+      email: emailImpose ?? body.email ?? "",
+      password: body.password,
+      // Ni l'amorçage ni l'invitation : quelqu'un d'autre a choisi ce mot de passe.
+      provisoire: !amorcage && !emailImpose,
+      // Revérifié dans la file des comptes : deux premiers comptes simultanés ne passent plus.
+      premier: amorcage,
+    });
+  } catch (err) {
+    if (emailImpose) await invitations.rendre(body.invitation).catch(() => undefined);
+    throw err;
+  }
+  if (!result.ok) {
+    if (emailImpose) await invitations.rendre(body.invitation).catch(() => undefined);
+    return send(res, 400, { error: { message: result.reason } });
+  }
 
   journaliser("compte.cree", result.account.id, {
     email: result.account.email,
@@ -2648,10 +2661,7 @@ async function handleReinitialiser(req: http.IncomingMessage, res: http.ServerRe
     return send(res, 403, { error: { message: t("Seul l'administrateur de l'instance réinitialise le mot de passe d'un collègue.") } });
   }
   if (req.method === "GET") {
-    const comptes = await publicAccounts();
-    const administrateurs: string[] = [];
-    for (const c of comptes) if (await estAdministrateur(c.id)) administrateurs.push(c.id);
-    return send(res, 200, { administrateurs });
+    return send(res, 200, { administrateurs: administrateursParmi(await publicAccounts()) });
   }
   const body = (await readJson(req).catch(() => ({}))) as Record<string, unknown>;
   const r = await reinitialiserParAdministrateur(qui.userId, body.accountId, body.password, body.code, body.retirerDeuxFacteurs, estAdministrateur);
@@ -4059,9 +4069,19 @@ async function handleWorkspace(
 async function handleMcpToggle(
   req: http.IncomingMessage,
   res: http.ServerResponse,
+  url: URL,
 ): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
   const body = (await readJson(req).catch(() => ({}))) as { id?: string; start?: boolean };
   if (!body.id) return send(res, 400, { error: { message: t("`id` est requis.") } });
+  /*
+   * Même règle que pour les brancher et les retirer (08/12/2026) : un membre
+   * pouvait arrêter le serveur MCP qu'un administrateur avait ajouté, ou un
+   * service de projet qui parle au nom de l'organisation, pour tout le monde.
+   */
+  if (estMcpProjet(body.id) && (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance peut brancher, débrancher ou configurer ces services : ils agissent au nom de toute l'organisation.")))) return;
+  if ((await estPersonnalise(body.id)) && (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance peut retirer ou relancer un serveur MCP ajouté.")))) return;
   if (body.start === false) {
     await stopServer(body.id);
     return send(res, 200, { ok: true, servers: mcpStatus() });
@@ -4629,6 +4649,8 @@ async function handleUsageTarif(
 ): Promise<void> {
   const qui = await demandeur(req, url);
   if (!qui) return send(res, 401, sansSeance());
+  // La table des tarifs vaut pour toute l'instance : un membre changeait le coût affiché à tous (08/12/2026).
+  if (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance renseigne le tarif des modèles : il vaut pour toute l'équipe."))) return;
 
   const body = await readJson(req).catch(() => null);
   const resultat = await usage.definirTarif(body, qui.userId);
@@ -4773,6 +4795,13 @@ async function handleImagesEtat(req: http.IncomingMessage, res: http.ServerRespo
 async function handleImagesInstaller(req: http.IncomingMessage, res: http.ServerResponse, url: URL, action: "installer" | "retirer" | "choisir"): Promise<void> {
   const qui = await demandeur(req, url);
   if (!qui) return send(res, 401, sansSeance());
+  /*
+   * Retirer un modèle d'images ou changer celui de l'instance touche toute
+   * l'équipe (08/12/2026) : un membre effaçait des gigaoctets que les autres
+   * utilisaient. Installer reste ouvert : la puce « Image » du Chat le propose
+   * à chacun, et rien n'est retiré à personne.
+   */
+  if (action !== "installer" && (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance peut retirer ou changer le modèle d'images et de vidéos : il sert à toute l'équipe.")))) return;
   const body = (await readJson(req).catch(() => ({}))) as { modele?: unknown };
   const id = typeof body.modele === "string" ? body.modele : undefined;
   if (action === "retirer") {
@@ -4804,6 +4833,8 @@ async function handleVideos(req: http.IncomingMessage, res: http.ServerResponse,
   const qui = await demandeur(req, url);
   if (!qui) return send(res, 401, sansSeance());
   if (req.method === "GET" && action === "") return send(res, 200, await images.etatVideos());
+  // Même règle que les images (08/12/2026) : retirer ou changer le modèle de l'instance, l'administrateur.
+  if (req.method === "POST" && (action === "desinstaller" || action === "choisir") && (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance peut retirer ou changer le modèle d'images et de vidéos : il sert à toute l'équipe.")))) return;
   const body = (await readJson(req).catch(() => ({}))) as { modele?: unknown; description?: unknown; format?: unknown; chat?: unknown };
   const id = typeof body.modele === "string" ? body.modele : undefined;
   try {
@@ -4855,6 +4886,8 @@ async function handleEntrainement(req: http.IncomingMessage, res: http.ServerRes
         void entrainement.installer(u).catch(() => undefined);
         return send(res, 202, await entrainement.etat(u));
       case "POST desinstaller":
+        // L'outil d'entraînement sert à toute l'équipe : seul l'administrateur le retire (08/12/2026).
+        if (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance peut retirer l'outil d'entraînement : il sert à toute l'équipe."))) return;
         entrainement.desinstaller(u);
         return send(res, 200, await entrainement.etat(u));
       case "POST projets":
@@ -5005,6 +5038,13 @@ async function handleMachineEtat(req: http.IncomingMessage, res: http.ServerResp
 async function handleMachineAction(req: http.IncomingMessage, res: http.ServerResponse, url: URL, action: "demarrer" | "arreter" | "effacer"): Promise<void> {
   const qui = await demandeur(req, url);
   if (!qui) return send(res, 401, sansSeance());
+  /*
+   * Une seule machine pour l'instance (08/12/2026) : un membre l'arrêtait en
+   * plein travail de l'agent d'un collègue, ou l'effaçait. Comme son
+   * activation (Contrôle de l'écran), arrêter et effacer reviennent à
+   * l'administrateur ; la démarrer reste ouvert.
+   */
+  if (action !== "demarrer" && (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance peut arrêter ou effacer la machine des agents : elle sert à toute l'équipe.")))) return;
   /*
    * Effacer rend la place sur le disque (8 Go pour Linux, bien plus pour
    * macOS). Seulement machine non choisie : en service, on la désactive
@@ -5900,6 +5940,8 @@ async function handleEmployes(
   }
   // Canaux : les brancher, les retirer, lier WhatsApp, accepter les personnes qui écrivent.
   if (action === "canaux" && !sous && req.method === "GET") {
+    // L'état de ses messageries (erreurs comprises) : son propriétaire, ou l'administrateur (08/12/2026 : tout compte le lisait).
+    if (!(await estAdministrateur(qui.userId)) && !(await sienOuRefus())) return;
     return send(res, 200, { etat: await employes.etatCanaux(id) });
   }
   if (action === "canaux" && !sous && req.method === "POST") {
@@ -6492,7 +6534,7 @@ const traiter = (
     }
 
     if (req.method === "GET" && path === "/helix/mcp") return handleMcpStatus(res);
-    if (req.method === "POST" && path === "/helix/mcp/toggle") return handleMcpToggle(req, res);
+    if (req.method === "POST" && path === "/helix/mcp/toggle") return handleMcpToggle(req, res, url);
     if (req.method === "POST" && path === "/helix/mcp/workspace")
       return handleWorkspace(req, res, url);
 

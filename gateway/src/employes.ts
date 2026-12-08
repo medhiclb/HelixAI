@@ -5,7 +5,7 @@ import { open as ouvrirFichier, rename as renommer, rm as effacer } from "node:f
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { db } from "./db.ts";
+import { db, enFileDeCollection } from "./db.ts";
 import { deployment } from "./deployment.ts";
 import { journaliser } from "./audit.ts";
 import { publicAccounts } from "./accounts.ts";
@@ -274,6 +274,18 @@ async function charger(): Promise<Employe[]> {
 async function enregistrer(liste: Employe[]): Promise<void> {
   await db().write(COLLECTION, liste);
 }
+
+/**
+ * Ce qui lit la liste des agents, attend (une reconfiguration d'OpenClaw dure
+ * jusqu'à quatre minutes), puis la réécrit, passe ici, une opération à la
+ * fois (08/12/2026). Avant, deux déploiements simultanés prenaient le même
+ * identifiant, et le second enregistrement effaçait le premier agent (resté
+ * orphelin chez OpenClaw) ; une modification pendant un déploiement le
+ * faisait disparaître. Même file que l'effacement d'un compte (db.ts).
+ * L'opération entière est dans la file, reconfiguration comprise : OpenClaw
+ * reçoit alors toujours la liste complète.
+ */
+const enFileEmployes = <T>(travail: () => Promise<T>): Promise<T> => enFileDeCollection(COLLECTION, travail);
 
 async function tousLesEchanges(): Promise<EchangesParPersonne> {
   const v = await db().read(ECHANGES);
@@ -1425,6 +1437,44 @@ async function demarrerProcessus(moteur: Moteur): Promise<void> {
 /** Le temps laissé à OpenClaw pour ouvrir son port : 480 essais espacés d'une demi-seconde, quatre minutes. */
 const OUVERTURE_ESSAIS = 480;
 
+/** Taille au-delà de laquelle le journal de la console d'OpenClaw est tourné. */
+const JOURNAL_CONSOLE_MAX = 10 * 1024 * 1024;
+
+/** Position atteinte dans le journal de la console : sa taille, et son inode (changé s'il a tourné). */
+function repereJournal(journal: string): { lu: number; ino: number } {
+  try {
+    const s = statSync(journal);
+    return { lu: s.size, ino: s.ino };
+  } catch {
+    return { lu: 0, ino: -1 };
+  }
+}
+
+/** Ce qui a été écrit au journal depuis `repere`, sans relire le reste (08/12/2026 : il était relu en entier). */
+async function lireJournalDepuis(journal: string, repere: { lu: number; ino: number }): Promise<string> {
+  const morceau = async (chemin: string, depuis: number): Promise<string> => {
+    try {
+      const f = await ouvrirFichier(chemin, "r");
+      try {
+        const { size } = await f.stat();
+        const debut = Math.max(depuis, size - JOURNAL_CONSOLE_MAX);
+        if (size <= debut) return "";
+        const tampon = Buffer.alloc(size - debut);
+        await f.read(tampon, 0, tampon.length, debut);
+        return tampon.toString("utf8");
+      } finally {
+        await f.close();
+      }
+    } catch {
+      return "";
+    }
+  };
+  const maintenant = repereJournal(journal);
+  // Tourné entre-temps : la fin de l'ancien (devenu `.1`), puis le nouveau en entier.
+  if (repere.ino !== -1 && maintenant.ino !== repere.ino) return (await morceau(`${journal}.1`, repere.lu)) + (await morceau(journal, 0));
+  return morceau(journal, repere.lu);
+}
+
 async function lancerProcessus(moteur: Moteur): Promise<void> {
   if (await portOuvert(portOpenClaw())) await arreterOrphelin();
   if (await portOuvert(portOpenClaw())) {
@@ -1442,9 +1492,27 @@ async function lancerProcessus(moteur: Moteur): Promise<void> {
   });
   processus = p;
   if (p.pid) writeFileSync(join(dossier(), ".pid"), String(p.pid), { mode: 0o600 });
+  /*
+   * Tourné par taille (08/12/2026) : une instance qui tourne jour et nuit
+   * faisait grossir ce fichier sans limite, et la mise à jour le relisait en
+   * entier. Au plus JOURNAL_CONSOLE_MAX octets, et deux générations
+   * précédentes (`.1`, `.2`).
+   */
+  let taille = 0;
+  try {
+    taille = existsSync(sortieConsole) ? statSync(sortieConsole).size : 0;
+  } catch {
+    /* illisible : compté depuis zéro */
+  }
   const ecrire = (b: Buffer) => {
     try {
+      if (taille + b.length > JOURNAL_CONSOLE_MAX && taille > 0) {
+        if (existsSync(`${sortieConsole}.1`)) renameSync(`${sortieConsole}.1`, `${sortieConsole}.2`);
+        renameSync(sortieConsole, `${sortieConsole}.1`);
+        taille = 0;
+      }
       writeFileSync(sortieConsole, b, { flag: "a", mode: 0o600 });
+      taille += b.length;
     } catch {
       /* journal indisponible : sans conséquence */
     }
@@ -2270,7 +2338,14 @@ async function groupesAdmis(v: unknown, qui: string, deja: string[] = []): Promi
 
 const VISIBILITES = ["personnel", "groupes", "organisation"] as const;
 
-export async function deployer(brut: Record<string, unknown>, qui: string, modele: string): Promise<Resultat<Employe>> {
+/** Déployer, modifier, retirer un agent, brancher ses canaux : dans la file de la liste (`enFileEmployes`). */
+export const deployer = (brut: Record<string, unknown>, qui: string, modele: string) => enFileEmployes(() => deployerSansFile(brut, qui, modele));
+export const modifier = (id: string, brut: Record<string, unknown>, qui: string) => enFileEmployes(() => modifierSansFile(id, brut, qui));
+export const supprimer = (id: string, qui: string) => enFileEmployes(() => supprimerSansFile(id, qui));
+export const brancherCanal = (id: string, brut: Record<string, unknown>, qui: string) => enFileEmployes(() => brancherCanalSansFile(id, brut, qui));
+export const retirerCanal = (id: string, type: string, qui: string) => enFileEmployes(() => retirerCanalSansFile(id, type, qui));
+
+async function deployerSansFile(brut: Record<string, unknown>, qui: string, modele: string): Promise<Resultat<Employe>> {
   const nom = typeof brut.nom === "string" ? brut.nom.trim().slice(0, 60) : "";
   const poste = typeof brut.poste === "string" ? brut.poste.trim().slice(0, POSTE_MAX) : "";
   if (!nom) return { ok: false, statut: 400, message: t("Donnez un nom à l'agent.") };
@@ -2365,7 +2440,7 @@ export async function deployer(brut: Record<string, unknown>, qui: string, model
   return { ok: true, valeur: e, ...(avertissement ? { avertissement } : {}) };
 }
 
-export async function modifier(id: string, brut: Record<string, unknown>, qui: string): Promise<Resultat<Employe>> {
+async function modifierSansFile(id: string, brut: Record<string, unknown>, qui: string): Promise<Resultat<Employe>> {
   const liste = await charger();
   const e = liste.find((x) => x.id === id);
   if (!e) return { ok: false, statut: 404, message: t("Agent introuvable.") };
@@ -2480,17 +2555,21 @@ async function retirer(e: Employe, reste: Employe[]): Promise<void> {
   }
   if (reste.length === 0) arreterEmployes();
   await enregistrer(reste);
-  const tout = await tousLesEchanges();
-  for (const parEmploye of Object.values(tout)) delete parEmploye[e.id];
-  await db().write(ECHANGES, tout);
-  const executions = await toutesLesExecutions();
-  if (executions[e.id]) {
-    delete executions[e.id];
-    await db().write(EXECUTIONS, executions);
-  }
+  await enFileDeCollection(ECHANGES, async () => {
+    const tout = await tousLesEchanges();
+    for (const parEmploye of Object.values(tout)) delete parEmploye[e.id];
+    await db().write(ECHANGES, tout);
+  });
+  await enFileDeCollection(EXECUTIONS, async () => {
+    const executions = await toutesLesExecutions();
+    if (executions[e.id]) {
+      delete executions[e.id];
+      await db().write(EXECUTIONS, executions);
+    }
+  });
 }
 
-export async function supprimer(id: string, qui: string): Promise<Resultat<null>> {
+async function supprimerSansFile(id: string, qui: string): Promise<Resultat<null>> {
   const liste = await charger();
   const e = liste.find((x) => x.id === id);
   if (!e) return { ok: false, statut: 404, message: t("Agent introuvable.") };
@@ -2603,13 +2682,16 @@ export function suivreTravail(cle: string, qui: string): Travail | null {
   return t && t.qui === qui ? t : null;
 }
 
+/** Les échanges se lisent puis se réécrivent en entier : une écriture à la fois, sinon deux réponses proches s'effacent (08/12/2026). */
 async function retenirEchange(qui: string, id: string, echange: Echange): Promise<void> {
-  const tout = await tousLesEchanges();
-  const parEmploye = (tout[qui] ??= {});
-  const liste = (parEmploye[id] ??= []);
-  liste.push(echange);
-  if (liste.length > 200) liste.splice(0, liste.length - 200);
-  await db().write(ECHANGES, tout);
+  await enFileDeCollection(ECHANGES, async () => {
+    const tout = await tousLesEchanges();
+    const parEmploye = (tout[qui] ??= {});
+    const liste = (parEmploye[id] ??= []);
+    liste.push(echange);
+    if (liste.length > 200) liste.splice(0, liste.length - 200);
+    await db().write(ECHANGES, tout);
+  });
 }
 
 /** Les échanges d'une personne avec un employé, et d'elle seule. */
@@ -2628,11 +2710,14 @@ export async function echangesDe(qui: string): Promise<Record<string, Echange[]>
  * les employés qu'elle avait déployés.
  */
 export async function oublierPersonne(qui: string): Promise<{ echanges: number; employes: number }> {
-  const tout = await tousLesEchanges();
-  const ids = Object.keys(tout[qui] ?? {});
-  const nombre = ids.reduce((n, id) => n + (tout[qui]?.[id]?.length ?? 0), 0);
-  delete tout[qui];
-  await db().write(ECHANGES, tout);
+  const { ids, nombre } = await enFileDeCollection(ECHANGES, async () => {
+    const tout = await tousLesEchanges();
+    const ids = Object.keys(tout[qui] ?? {});
+    const nombre = ids.reduce((n, id) => n + (tout[qui]?.[id]?.length ?? 0), 0);
+    delete tout[qui];
+    await db().write(ECHANGES, tout);
+    return { ids, nombre };
+  });
   for (const id of ids) {
     const agent = nomOpenClaw(id);
     const cle = `agent:${agent}:${cleSession(qui)}`;
@@ -2641,13 +2726,16 @@ export async function oublierPersonne(qui: string): Promise<{ echanges: number; 
     // Et ses archives : conversation supprimée, et remises à zéro passées.
     await effacerArchives(agent, [cle]);
   }
-  let liste = await charger();
-  const siens = liste.filter((e) => e.ownerId === qui);
-  for (const e of siens) {
-    liste = liste.filter((x) => x.id !== e.id);
-    await retirer(e, liste);
-    journaliser("employe.supprime", qui, { employe: e.id, raison: t("compte supprimé") });
-  }
+  const siens = await enFileEmployes(async () => {
+    let liste = await charger();
+    const siens = liste.filter((e) => e.ownerId === qui);
+    for (const e of siens) {
+      liste = liste.filter((x) => x.id !== e.id);
+      await retirer(e, liste);
+      journaliser("employe.supprime", qui, { employe: e.id, raison: t("compte supprimé") });
+    }
+    return siens;
+  });
   return { echanges: nombre, employes: siens.length };
 }
 
@@ -2808,6 +2896,40 @@ export const crochetsInstallation: Crochets = {
 let enMaintenance = false;
 /** Données d'OpenClaw mises de côté le temps d'une mise à jour, à côté de l'original. */
 const miseDeCote = () => `${dossier()}-avant-mise-a-jour`;
+/** Posée dans la sauvegarde une fois la copie finie : sans elle, `retablir` ne touche à rien. */
+const MARQUE_SAUVEGARDE = ".sauvegarde-complete";
+/** Vrai seulement quand la sauvegarde de la mise à jour en cours est entière. */
+let sauvegardeComplete = false;
+
+/**
+ * Remet les données mises de côté par `preparer`. Rien n'est remis sans une
+ * sauvegarde complète faite par CETTE mise à jour (08/12/2026) : une copie
+ * interrompue, ou une sauvegarde restée d'une mise à jour plus ancienne,
+ * écraserait des données justes.
+ */
+function remettreSauvegarde(): void {
+  if (!sauvegardeComplete || !existsSync(join(miseDeCote(), MARQUE_SAUVEGARDE))) return;
+  /*
+   * Les données en place sont écartées par un renommage, pas effacées
+   * d'abord : un effacement arrêté à mi-chemin laissait l'instance sans
+   * données entières, ni d'un côté ni de l'autre.
+   */
+  const ecartee = `${dossier()}-ecartee`;
+  rmSync(ecartee, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  // Renommages réessayés sous Windows (antivirus, fichier encore tenu).
+  const ecarte = existsSync(dossier());
+  if (ecarte) renommerSur(dossier(), ecartee);
+  try {
+    renommerSur(miseDeCote(), dossier());
+  } catch (err) {
+    // La sauvegarde n'a pas pu prendre la place : les données écartées reviennent, rien ne manque.
+    if (ecarte) renommerSur(ecartee, dossier());
+    throw err;
+  }
+  rmSync(join(dossier(), MARQUE_SAUVEGARDE), { force: true });
+  sauvegardeComplete = false;
+  rmSync(ecartee, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+}
 
 /**
  * Mise à jour d'OpenClaw : l'instance est arrêtée, ses données copiées (hors
@@ -2819,16 +2941,35 @@ const miseDeCote = () => `${dossier()}-avant-mise-a-jour`;
 export const crochetsMiseAJour: Crochets = {
   preparer: async () => {
     enMaintenance = true;
+    sauvegardeComplete = false;
     await arreterProcessus();
+    /*
+     * Copie vers un nom provisoire, marquée complète, puis renommée en
+     * `miseDeCote()` (08/12/2026). Avant, la copie allait directement à sa
+     * place : arrêtée à mi-chemin (disque plein), ou précédée d'un effacement
+     * raté de l'ancienne sauvegarde, `retablir` effaçait les vraies données
+     * et mettait la copie partielle à leur place.
+     */
+    const provisoire = `${miseDeCote()}-en-cours`;
     // Réessayé : sous Windows, un fichier que l'instance vient de lâcher reste pris un instant.
+    rmSync(provisoire, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     rmSync(miseDeCote(), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     if (existsSync(dossier())) {
       const racine = dossier();
-      cpSync(racine, miseDeCote(), {
-        recursive: true,
-        filter: (source) => !/^[/\\](cache|tmp)([/\\]|$)/.test(source.slice(racine.length)),
-      });
-      chmodSync(miseDeCote(), 0o700);
+      try {
+        cpSync(racine, provisoire, {
+          recursive: true,
+          filter: (source) => !/^[/\\](cache|tmp)([/\\]|$)/.test(source.slice(racine.length)),
+        });
+        chmodSync(provisoire, 0o700);
+        writeFileSync(join(provisoire, MARQUE_SAUVEGARDE), new Date().toISOString(), { mode: 0o600 });
+        renommerSur(provisoire, miseDeCote());
+      } catch (err) {
+        // Une copie partielle ne sert à rien et prend la place : effacée, les vraies données restent.
+        rmSync(provisoire, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+        throw err;
+      }
+      sauvegardeComplete = true;
     }
   },
   apres: async () => {
@@ -2848,7 +2989,7 @@ export const crochetsMiseAJour: Crochets = {
     }
     enMaintenance = false;
     const journal = join(dossier(), "journaux", "console.log");
-    const lu = existsSync(journal) ? statSync(journal).size : 0;
+    const repere = repereJournal(journal);
     await assurerMarche();
     if ((await charger()).length > 0 && !processus) throw new Error(t("OpenClaw ne redémarre pas."));
     /*
@@ -2860,24 +3001,25 @@ export const crochetsMiseAJour: Crochets = {
      */
     if ((await charger()).length > 0) {
       await new Promise((r) => setTimeout(r, 15_000));
-      const apres = existsSync(journal) ? readFileSync(journal).subarray(lu).toString("utf8") : "";
+      const apres = await lireJournalDepuis(journal, repere);
       if (/SqliteSchemaMismatchError|Sessions remain unavailable/.test(apres)) {
         throw new Error(t("La nouvelle version d'OpenClaw n'ouvre pas les données de vos agents."));
       }
     }
+    sauvegardeComplete = false;
     rmSync(miseDeCote(), { recursive: true, force: true });
   },
   retablir: async () => {
     enMaintenance = true;
-    await arreterProcessus();
-    if (existsSync(miseDeCote())) {
-      rmSync(dossier(), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-      // Réessayé sous Windows (antivirus, fichier encore tenu) : un échec laisserait l'instance sans données.
-      renommerSur(miseDeCote(), dossier());
+    try {
+      await arreterProcessus();
+      remettreSauvegarde();
+    } finally {
+      // Même raté, le retour lève la maintenance (08/12/2026) : sinon tout restait refusé jusqu'au redémarrage.
+      moteurCache = null;
+      configurationFaite = false;
+      enMaintenance = false;
     }
-    moteurCache = null;
-    configurationFaite = false;
-    enMaintenance = false;
     await assurerMarche();
   },
 };
@@ -2904,7 +3046,7 @@ export function vueCanaux(e: Employe): (CanalEmploye & { nom: string })[] {
  * à OpenClaw par l'environnement ; OpenClaw redémarre pour les lire (les
  * autres employés sont interrompus quelques secondes).
  */
-export async function brancherCanal(id: string, brut: Record<string, unknown>, qui: string): Promise<Resultat<Employe>> {
+async function brancherCanalSansFile(id: string, brut: Record<string, unknown>, qui: string): Promise<Resultat<Employe>> {
   const r = await employeDuProprietaire(id, qui);
   if (!r.ok) return r;
   const { liste, e } = r.valeur;
@@ -2958,6 +3100,7 @@ export async function brancherCanal(id: string, brut: Record<string, unknown>, q
     await enregistrerSecretsCanaux();
   }
   try {
+    statutCanaux = null;
     await reconfigurer(liste, true);
   } catch (err) {
     return { ok: false, statut: 500, message: tf("Branchement impossible : {0}", messageErreur(err)) };
@@ -2967,7 +3110,7 @@ export async function brancherCanal(id: string, brut: Record<string, unknown>, q
   return { ok: true, valeur: e, ...(memoire ? { avertissement: messageMemoireVidee(memoire) } : {}) };
 }
 
-export async function retirerCanal(id: string, type: string, qui: string): Promise<Resultat<Employe>> {
+async function retirerCanalSansFile(id: string, type: string, qui: string): Promise<Resultat<Employe>> {
   const r = await employeDuProprietaire(id, qui);
   if (!r.ok) return r;
   const { liste, e } = r.valeur;
@@ -2979,6 +3122,7 @@ export async function retirerCanal(id: string, type: string, qui: string): Promi
     await enregistrerSecretsCanaux();
   }
   try {
+    statutCanaux = null;
     await reconfigurer(liste, true);
   } catch {
     /* OpenClaw absent : le canal est retiré de Helix quand même */
@@ -3067,11 +3211,30 @@ export async function accepterDemande(id: string, canal: string, code: string, q
   return { ok: true, valeur: null };
 }
 
+/*
+ * `openclaw channels status` lance un processus et dit l'état de tous les
+ * canaux de tous les agents : sa réponse sert quelques secondes, et un appel
+ * en cours est partagé (08/12/2026). Avant, chaque écran ouvert sur un agent
+ * en lançait un, et ils s'empilaient.
+ */
+const STATUT_CANAUX_DUREE = 5_000;
+let statutCanaux: { fini: number | null; promesse: ReturnType<typeof oc> } | null = null;
+function lireStatutCanaux(): ReturnType<typeof oc> {
+  if (statutCanaux && (statutCanaux.fini === null || Date.now() - statutCanaux.fini < STATUT_CANAUX_DUREE)) return statutCanaux.promesse;
+  const entree: { fini: number | null; promesse: ReturnType<typeof oc> } = { fini: null, promesse: oc(["channels", "status", "--json"], 30_000) };
+  statutCanaux = entree;
+  const fin = () => {
+    entree.fini = Date.now();
+  };
+  entree.promesse.then(fin, fin);
+  return entree.promesse;
+}
+
 /** État de chaque canal, vu par OpenClaw : en marche, connecté, ou l'erreur. */
 export async function etatCanaux(id: string): Promise<Record<string, { enMarche: boolean; detail?: string }>> {
   const e = await employe(id);
   if (!e || !e.canaux?.length || !processus) return {};
-  const s = await oc(["channels", "status", "--json"], 30_000);
+  const s = await lireStatutCanaux();
   const d = lireJson<Record<string, unknown>>(s.sortie);
   const sortie: Record<string, { enMarche: boolean; detail?: string }> = {};
   for (const c of e.canaux) {
@@ -3299,12 +3462,15 @@ async function toutesLesExecutions(): Promise<Record<string, Execution[]>> {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, Execution[]>) : {};
 }
 
+/** Une écriture à la fois : deux missions finies ensemble s'effaçaient leur compte rendu (08/12/2026). */
 async function retenirExecution(id: string, x: Execution): Promise<void> {
-  const tout = await toutesLesExecutions();
-  const liste = (tout[id] ??= []);
-  liste.unshift(x);
-  liste.splice(30);
-  await db().write(EXECUTIONS, tout);
+  await enFileDeCollection(EXECUTIONS, async () => {
+    const tout = await toutesLesExecutions();
+    const liste = (tout[id] ??= []);
+    liste.unshift(x);
+    liste.splice(30);
+    await db().write(EXECUTIONS, tout);
+  });
 }
 
 /** Comparaison sans casse ni accents : « Dupont » trouve « DUPONT » et « Dûpont ». */

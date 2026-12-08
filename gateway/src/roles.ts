@@ -1,5 +1,5 @@
 import { deployment } from "./deployment.ts";
-import { publicAccounts } from "./accounts.ts";
+import { publicAccounts, type PublicAccount } from "./accounts.ts";
 
 /**
  * Qui administre cette instance.
@@ -55,12 +55,12 @@ function declarees(): string[] {
   return brut.map(normalise).filter(Boolean);
 }
 
-/** Cette personne administre-t-elle l'instance ? */
-export async function estAdministrateur(accountId: string): Promise<boolean> {
-  const comptes = await publicAccounts();
-  const compte = comptes.find((c) => c.id === accountId);
-  if (!compte) return false;
-
+/**
+ * Les administrateurs parmi ces comptes, en une passe (08/12/2026) : la liste
+ * des administrateurs appelait `estAdministrateur` pour chaque compte, qui
+ * relisait chaque fois tous les comptes.
+ */
+export function administrateursParmi(comptes: readonly PublicAccount[]): string[] {
   const liste = declarees();
   /*
    * Une adresse que la personne s'est déclarée elle-même (changement de
@@ -69,7 +69,7 @@ export async function estAdministrateur(accountId: string): Promise<boolean> {
    * encore de compte pour lire tout le journal et régler l'instance. Même
    * règle que pour les partages (`adresseDePartage`, accounts.ts).
    */
-  if (liste.length > 0) return !compte.adresseDeclareeLe && liste.includes(normalise(compte.email));
+  if (liste.length > 0) return comptes.filter((c) => !c.adresseDeclareeLe && liste.includes(normalise(c.email))).map((c) => c.id);
 
   /*
    * Aucun profil : le compte le plus ancien. `createdAt` est posé à la
@@ -79,7 +79,12 @@ export async function estAdministrateur(accountId: string): Promise<boolean> {
   const premier = [...comptes].sort((a, b) =>
     String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")),
   )[0];
-  return Boolean(premier && premier.id === accountId);
+  return premier ? [premier.id] : [];
+}
+
+/** Cette personne administre-t-elle l'instance ? */
+export async function estAdministrateur(accountId: string): Promise<boolean> {
+  return administrateursParmi(await publicAccounts()).includes(accountId);
 }
 
 /** Comment le rôle a été attribué, pour que l'écran puisse le dire. */

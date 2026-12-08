@@ -1,5 +1,5 @@
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
-import { db } from "./db.ts";
+import { db, enFileDeCollection } from "./db.ts";
 import { journaliser } from "./audit.ts";
 import { nomProduit, NomProduit } from "./marque.ts";
 import { envoiActif, envoyerDeHelix } from "./courrier.ts";
@@ -95,6 +95,13 @@ async function lire(): Promise<InvitationEnregistree[]> {
   );
 }
 
+/**
+ * Lire, modifier, écrire : une opération à la fois (08/12/2026). Deux
+ * invitations simultanées s'effaçaient l'une l'autre, et un même code pouvait
+ * être consommé deux fois.
+ */
+const enFile = <T>(travail: () => Promise<T>): Promise<T> => enFileDeCollection("invitations", travail);
+
 async function ecrire(liste: InvitationEnregistree[]): Promise<void> {
   const maintenant = Date.now();
   // Ménage : une invitation périmée ou consommée depuis longtemps n'a plus d'objet.
@@ -147,31 +154,36 @@ export async function inviter(
     return { ok: false, statut: 400, message: t("Adresse email invalide.") };
   }
 
-  const liste = await lire();
-  /*
-   * L'invitation d'un collègue ne se remplace pas par la sienne (revue du
-   * 26/09/2026) : cela annulait son code et en donnait un neuf à qui voulait
-   * ouvrir le compte de l'invitée à sa place, et hériter de ce qu'on lui avait
-   * partagé.
-   */
-  const enCours = liste.find((i) => i.email === email && !i.utiliseeLe && i.expire > Date.now());
-  if (enCours && enCours.parQui !== parQui && !administrateur) {
-    return { ok: false, statut: 409, message: t("Un collègue a déjà invité cette adresse : son invitation est en attente. Demandez-lui, ou à l'administrateur, de la renvoyer.") };
-  }
-  const code = tirerCode();
-  const expire = Date.now() + DUREE_MS;
+  const pose = await enFile(async (): Promise<Resultat<{ code: string; expire: number }>> => {
+    const liste = await lire();
+    /*
+     * L'invitation d'un collègue ne se remplace pas par la sienne (revue du
+     * 26/09/2026) : cela annulait son code et en donnait un neuf à qui voulait
+     * ouvrir le compte de l'invitée à sa place, et hériter de ce qu'on lui avait
+     * partagé.
+     */
+    const enCours = liste.find((i) => i.email === email && !i.utiliseeLe && i.expire > Date.now());
+    if (enCours && enCours.parQui !== parQui && !administrateur) {
+      return { ok: false, statut: 409, message: t("Un collègue a déjà invité cette adresse : son invitation est en attente. Demandez-lui, ou à l'administrateur, de la renvoyer.") };
+    }
+    const code = tirerCode();
+    const expire = Date.now() + DUREE_MS;
 
-  // Une nouvelle invitation pour la même adresse remplace la précédente : deux
-  // codes vivants pour une personne, c'est un de trop à retenir et à révoquer.
-  const suite = liste.filter((i) => i.email !== email || i.utiliseeLe);
-  suite.push({
-    empreinte: empreinteDe(code),
-    email,
-    parQui,
-    creeLe: new Date().toISOString(),
-    expire,
+    // Une nouvelle invitation pour la même adresse remplace la précédente : deux
+    // codes vivants pour une personne, c'est un de trop à retenir et à révoquer.
+    const suite = liste.filter((i) => i.email !== email || i.utiliseeLe);
+    suite.push({
+      empreinte: empreinteDe(code),
+      email,
+      parQui,
+      creeLe: new Date().toISOString(),
+      expire,
+    });
+    await ecrire(suite);
+    return { ok: true, valeur: { code, expire } };
   });
-  await ecrire(suite);
+  if (!pose.ok) return pose;
+  const { code, expire } = pose.valeur;
   journaliser("compte.invite", parQui, { email, expireLe: new Date(expire).toISOString() });
 
   /*
@@ -335,17 +347,38 @@ export async function verifier(codeBrut: unknown): Promise<Resultat<{ email: str
  * devient l'adresse du compte — sans quoi un code destiné à une personne
  * servirait à en inscrire une autre.
  */
-export async function consommer(codeBrut: unknown): Promise<Resultat<{ email: string }>> {
-  const verdict = await verifier(codeBrut);
-  if (!verdict.ok) return verdict;
+export function consommer(codeBrut: unknown): Promise<Resultat<{ email: string }>> {
+  // Vérifié et marqué dans la même file : deux créations simultanées ne passent plus avec un seul code.
+  return enFile(async () => {
+    const verdict = await verifier(codeBrut);
+    if (!verdict.ok) return verdict;
 
-  const cible = empreinteDe(codeBrut as string);
-  const liste = await lire();
-  const i = liste.findIndex((x) => memeEmpreinte(x.empreinte, cible));
-  if (i < 0) return { ok: false, statut: 403, message: t("Code d'invitation inconnu.") };
-  liste[i] = { ...liste[i]!, utiliseeLe: new Date().toISOString() };
-  await ecrire(liste);
-  return { ok: true, valeur: verdict.valeur };
+    const cible = empreinteDe(codeBrut as string);
+    const liste = await lire();
+    const i = liste.findIndex((x) => memeEmpreinte(x.empreinte, cible));
+    if (i < 0) return { ok: false, statut: 403, message: t("Code d'invitation inconnu.") };
+    liste[i] = { ...liste[i]!, utiliseeLe: new Date().toISOString() };
+    await ecrire(liste);
+    return { ok: true, valeur: verdict.valeur };
+  });
+}
+
+/**
+ * Rend un code consommé quand la création du compte a échoué ensuite
+ * (08/12/2026) : mot de passe trop court, nom manquant, disque plein. Avant,
+ * le code était perdu, et l'invitée devait en redemander un.
+ */
+export function rendre(codeBrut: unknown): Promise<void> {
+  return enFile(async () => {
+    if (typeof codeBrut !== "string") return;
+    const cible = empreinteDe(codeBrut);
+    const liste = await lire();
+    const i = liste.findIndex((x) => memeEmpreinte(x.empreinte, cible));
+    if (i < 0 || !liste[i]!.utiliseeLe) return;
+    const { utiliseeLe: _rendu, ...reste } = liste[i]!;
+    liste[i] = reste;
+    await ecrire(liste);
+  });
 }
 
 /** Invitations en attente, pour l'écran qui les affiche. Jamais les codes. */
@@ -358,15 +391,17 @@ export async function enAttente(qui: string, administrateur: boolean): Promise<{
 }
 
 /** Annule une invitation en attente : le code cesse aussitôt de valoir. */
-export async function annuler(emailBrut: unknown, qui: string, administrateur = false): Promise<Resultat<null>> {
+export function annuler(emailBrut: unknown, qui: string, administrateur = false): Promise<Resultat<null>> {
   const email = normalise(emailBrut);
-  const liste = await lire();
-  // Seulement la sienne (l'administrateur : toutes).
-  const suite = liste.filter((i) => i.email !== email || i.utiliseeLe || (!administrateur && i.parQui !== qui));
-  if (suite.length === liste.length) {
-    return { ok: false, statut: 404, message: t("Aucune invitation en attente pour cette adresse.") };
-  }
-  await ecrire(suite);
-  journaliser("compte.invite", qui, { email, annulee: true });
-  return { ok: true, valeur: null };
+  return enFile(async () => {
+    const liste = await lire();
+    // Seulement la sienne (l'administrateur : toutes).
+    const suite = liste.filter((i) => i.email !== email || i.utiliseeLe || (!administrateur && i.parQui !== qui));
+    if (suite.length === liste.length) {
+      return { ok: false, statut: 404, message: t("Aucune invitation en attente pour cette adresse.") };
+    }
+    await ecrire(suite);
+    journaliser("compte.invite", qui, { email, annulee: true });
+    return { ok: true, valeur: null };
+  });
 }
