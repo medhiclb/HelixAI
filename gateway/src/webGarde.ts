@@ -1,4 +1,4 @@
-import { adresseSortanteSure } from "./sortieReseau.ts";
+import { adresseSortanteSure, fetchFixe } from "./sortieReseau.ts";
 import { t, tf } from "./langue.ts";
 import { parcourirBalises, sansBalises } from "./texteBrut.ts";
 
@@ -165,22 +165,21 @@ async function demander(adresse: string, init: RequestInit = {}): Promise<{ ok: 
   let courante = adresse;
   for (let saut = 0; saut <= 5; saut++) {
     const sure = await adresseSortanteSure(courante, { boucleLocale: false });
-    if (!sure.ok) return { ok: false, message: tf("Refusé : {0} désigne cette machine ou le réseau interne de l'entreprise.", new URL(courante).hostname) };
-    const reponse = await fetch(courante, {
+    if (!sure.ok || sure.valeur === null) return { ok: false, message: tf("Refusé : {0} désigne cette machine ou le réseau interne de l'entreprise.", new URL(courante).hostname) };
+    // Connexion aux adresses jugées ci-dessus, et à elles seules (« DNS rebinding », fermé le 08/12/2026).
+    const reponse = await fetchFixe(courante, {
       ...init,
       redirect: "manual",
       headers: { "User-Agent": NAVIGATEUR, "Accept-Language": "fr,en;q=0.8", ...(init.headers ?? {}) },
       signal: AbortSignal.timeout(20_000),
-    });
+    }, sure.valeur);
     const suite = reponse.headers.get("location");
     if (reponse.status >= 300 && reponse.status < 400 && suite) {
       /*
        * Le corps de la redirection est abandonné avant de suivre (revue du
        * 08/12/2026) : non lu, il gardait la connexion occupée jusqu'au
-       * ramasse-miettes, cinq fois par page au plus. Le « DNS rebinding »
-       * entre le contrôle et la connexion reste ouvert (sortieReseau.ts) :
-       * le fermer demande de fixer l'adresse à la connexion, ce que `fetch`
-       * de Node ne permet pas sans dépendance.
+       * ramasse-miettes, cinq fois par page au plus. L'adresse suivante
+       * repasse par le jugement, et sa connexion est fixée à son tour.
        */
       await reponse.body?.cancel().catch(() => undefined);
       courante = new URL(suite, courante).toString();

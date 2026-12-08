@@ -5,7 +5,7 @@ import { invalidate } from "./router.ts";
 import { journaliser } from "./audit.ts";
 import type { BackendConfig } from "./types.ts";
 import { t, tf } from "./langue.ts";
-import { adresseSortanteSure } from "./sortieReseau.ts";
+import { adresseSortanteSure, fetchSortantSur } from "./sortieReseau.ts";
 import { converse, entetesAvecCle, ErreurListe, listerModelesDistants } from "./modelesCloud.ts";
 
 /**
@@ -237,7 +237,8 @@ export async function essayerCle(fournisseur: string, adresse: unknown, cle: unk
       liste = await listerModelesDistants(
         f.valeur.baseUrl,
         entetesAvecCle({ apiKey: secret, entetes: f.valeur.entetes, cleEnTete: f.valeur.cleEnTete }, true),
-        { redirect: "error", delaiMs: 10_000 },
+        // Connexion aux adresses jugées à cet appel, et à elles seules (« DNS rebinding », 08/12/2026).
+        { redirect: "error", delaiMs: 10_000, fetch: ((e, i) => fetchSortantSur(e, i)) as typeof fetch },
       );
     } catch (err) {
       if (!(err instanceof ErreurListe)) throw err;

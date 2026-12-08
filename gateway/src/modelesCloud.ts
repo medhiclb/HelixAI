@@ -135,13 +135,15 @@ export function entetesAvecCle(
 export async function listerModelesDistants(
   baseUrl: string,
   entetes: Record<string, string>,
-  options: { redirect: "error" | "follow"; delaiMs: number },
+  /** `fetch` : celui qui fixe l'adresse jugée, pour une adresse choisie par une personne (sortieReseau.ts, `fetchPour`). */
+  options: { redirect: "error" | "follow"; delaiMs: number; fetch?: typeof fetch },
 ): Promise<ModeleDistant[]> {
   const tous: ModeleDistant[] = [];
   let suite: string | undefined;
+  const joindre = options.fetch ?? fetch;
   for (let page = 0; page < 10; page++) {
     const adresse = suite ? `${baseUrl}/models?limit=1000&after_id=${encodeURIComponent(suite)}` : `${baseUrl}/models`;
-    const r = await fetch(adresse, { headers: entetes, redirect: options.redirect, signal: AbortSignal.timeout(options.delaiMs) });
+    const r = await joindre(adresse, { headers: entetes, redirect: options.redirect, signal: AbortSignal.timeout(options.delaiMs) });
     if (!r.ok) throw new ErreurListe(r.status, (await r.text().catch(() => "")).slice(0, 2000));
     const lu = lireModeles(await r.json());
     tous.push(...lu.modeles);

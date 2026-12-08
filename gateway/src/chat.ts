@@ -1,5 +1,5 @@
 import { remplirInstructions } from "./instructionsAgents.ts";
-import { redirectionPour, refusSortie } from "./sortieReseau.ts";
+import { fetchPour, redirectionPour, refusSortie } from "./sortieReseau.ts";
 import type http from "node:http";
 import { readFileSync } from "node:fs";
 import { isAbsolute, relative, resolve as resoudreChemin, sep } from "node:path";
@@ -429,11 +429,11 @@ async function callUpstream(
   /** Coupé quand la personne ferme le flux : le moteur cesse alors de générer pour rien. */
   signal?: AbortSignal,
 ): Promise<Response> {
-  // Un modèle ajouté par clé : adresse revérifiée à chaque appel, et aucune redirection suivie (sortieReseau.ts).
+  // Un modèle ajouté par clé : adresse revérifiée à chaque appel, fixée à la connexion, et aucune redirection suivie (sortieReseau.ts).
   const refus = await refusSortie(backend);
   if (refus) return new Response(JSON.stringify({ error: { message: refus } }), { status: 502, headers: { "Content-Type": "application/json" } });
   const envoyer = (corps: Record<string, unknown>) =>
-    fetch(`${backend.baseUrl}/chat/completions`, {
+    fetchPour(backend)(`${backend.baseUrl}/chat/completions`, {
       method: "POST",
       signal,
       redirect: redirectionPour(backend),
