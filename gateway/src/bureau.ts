@@ -7,6 +7,8 @@ import { interpreteur, bureautiquePresente } from "./atelier.ts";
 import { workspace } from "./mcp.ts";
 import { estProtege } from "./zonesProtegees.ts";
 import { pdfDisponible, produirePdf, TEXTE_PDF_MAX } from "./pdf.ts";
+import { DIAPOS_MAX, diapositivesVersPptx, markdownVersDocx, TEXTE_DOCX_MAX, TEXTE_PPTX_MAX } from "./ooxml.ts";
+import { langue } from "./langue.ts";
 
 /**
  * Outils bureautiques de Cowork.
@@ -507,11 +509,72 @@ const outilPdf = () => ({
   },
 });
 
+/**
+ * Word et PowerPoint sans l'atelier (ooxml.ts, 08/12/2026) : la passerelle
+ * écrit elle-même ces deux formats, sans Python ni dépendance. Proposés tant
+ * que l'atelier manque ; quand il est là, ses outils (et leurs schémas) restent
+ * ceux d'avant.
+ */
+const outilDocx = () => ({
+  type: "function" as const,
+  function: {
+    name: "bureau__creer_docx",
+    description:
+      "Crée un document Word (.docx) et l'enregistre dans le dossier de travail. Donne le texte complet dans « contenu », " +
+      "en Markdown (titres #, listes, tableaux, gras, italique, liens) ; toutes les langues sont acceptées. À utiliser dès " +
+      "que la personne demande un document Word, un rapport ou un compte rendu : ne réponds jamais que tu ne peux pas en produire.",
+    parameters: {
+      type: "object",
+      properties: {
+        chemin: CHEMIN,
+        titre: { type: "string", description: "Titre placé en tête du document." },
+        contenu: { type: "string", description: "Le texte complet du document, en Markdown." },
+      },
+      required: ["chemin", "contenu"],
+    },
+  },
+});
+
+const outilPptx = () => ({
+  type: "function" as const,
+  function: {
+    name: "bureau__creer_pptx",
+    description:
+      "Crée une présentation PowerPoint (.pptx, 16:9) et l'enregistre dans le dossier de travail : une diapositive de titre " +
+      "si « titre » est donné, puis une diapositive par entrée, avec un titre, des puces courtes et, si utile, les notes de " +
+      "l'orateur. À utiliser dès que la personne demande une présentation : ne réponds jamais que tu ne peux pas en produire.",
+    parameters: {
+      type: "object",
+      properties: {
+        chemin: CHEMIN,
+        titre: { type: "string", description: "Titre de la présentation, sur la première diapositive." },
+        diapositives: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              titre: { type: "string" },
+              points: {
+                type: "array",
+                items: { type: "string" },
+                description: "Puces de la diapositive, courtes ; deux espaces devant une puce en font un sous-point.",
+              },
+              notes: { type: "string", description: "Notes de l'orateur, facultatives." },
+            },
+            required: ["titre", "points"],
+          },
+        },
+      },
+      required: ["chemin", "diapositives"],
+    },
+  },
+});
+
 export function toolsForModel(): {
   type: "function";
   function: { name: string; description: string; parameters: Record<string, unknown> };
 }[] {
-  if (!atelierPret()) return pdfDisponible() ? [outilPdf()] : [];
+  if (!atelierPret()) return [outilDocx(), outilPptx(), ...(pdfDisponible() ? [outilPdf()] : [])];
 
   const fn = (
     name: string,
@@ -636,8 +699,9 @@ export function toolsForModel(): {
   ];
 }
 
+/** Toujours vrai depuis le 08/12/2026 : Word et PowerPoint s'écrivent sans l'atelier (ooxml.ts). */
 export function hasTools(): boolean {
-  return atelierPret() || pdfDisponible();
+  return true;
 }
 
 /** Réponse d'échec, formulée pour que le modèle sache quoi changer. */
@@ -674,6 +738,9 @@ export async function callTool(
   args: Record<string, unknown>,
 ): Promise<{ ok: boolean; content: string }> {
   const nom = qualifiedName.replace(/^bureau__/, "");
+  // Word et PowerPoint écrits par la passerelle : ni Python, ni atelier (ooxml.ts).
+  if (nom === "creer_docx") return creerDocxSansAtelier(args);
+  if (nom === "creer_pptx") return creerPptxSansAtelier(args);
   const action = ACTIONS[nom];
   if (!action) return refus(`Outil inconnu : ${qualifiedName}.`);
 
@@ -778,4 +845,49 @@ async function creerPdfParLeNavigateur(args: Record<string, unknown>): Promise<{
     return refus(`Le fichier n'a pas pu être écrit : ${(err instanceof Error ? err.message : String(err)).slice(0, 200)}`);
   }
   return { ok: true, content: `PDF écrit (${Math.max(1, Math.round(pdf.length / 1024))} Ko). Chemin : ${verdict.chemin}` };
+}
+
+/** Écrit un fichier produit par la passerelle et dit sa taille, comme le PDF ci-dessus. */
+async function ecrire(chemin: string, contenu: Buffer, annonce: string): Promise<{ ok: boolean; content: string }> {
+  try {
+    await writeFile(chemin, contenu);
+  } catch (err) {
+    return refus(`Le fichier n'a pas pu être écrit : ${(err instanceof Error ? err.message : String(err)).slice(0, 200)}`);
+  }
+  return { ok: true, content: `${annonce} (${Math.max(1, Math.round(contenu.length / 1024))} Ko). Chemin : ${chemin}` };
+}
+
+/** `bureau__creer_docx` : le Markdown du modèle en document Word, écrit par ooxml.ts. */
+async function creerDocxSansAtelier(args: Record<string, unknown>): Promise<{ ok: boolean; content: string }> {
+  const paragraphes = Array.isArray(args.paragraphes) ? args.paragraphes.filter((p): p is string => typeof p === "string") : [];
+  const contenu = typeof args.contenu === "string" && args.contenu.trim() ? args.contenu : paragraphes.join("\n\n");
+  if (!contenu.trim()) return refus("Renseigne « contenu » : le texte complet du document, en Markdown.");
+  if (contenu.length > TEXTE_DOCX_MAX) return refus("Le document dépasse 1 million de caractères : découpe-le en plusieurs fichiers.");
+  const verdict = await cheminSur(args.chemin, ".docx");
+  if (!verdict.ok) return refus(verdict.erreur);
+  const titre = typeof args.titre === "string" ? args.titre.slice(0, 300) : "";
+  return ecrire(verdict.chemin, markdownVersDocx(titre, contenu, langue()), "Document Word écrit");
+}
+
+/** `bureau__creer_pptx` : des diapositives (titre, puces, notes) en présentation PowerPoint, écrite par ooxml.ts. */
+async function creerPptxSansAtelier(args: Record<string, unknown>): Promise<{ ok: boolean; content: string }> {
+  const brutes = Array.isArray(args.diapositives) ? args.diapositives : [];
+  const diapos = brutes
+    .filter((d): d is Record<string, unknown> => typeof d === "object" && d !== null)
+    .map((d) => ({
+      titre: typeof d.titre === "string" ? d.titre.slice(0, 300) : "",
+      // Un modèle donne parfois les puces en une seule chaîne : une ligne, une puce.
+      points: (Array.isArray(d.points) ? d.points : typeof d.points === "string" ? d.points.split("\n") : [])
+        .filter((p): p is string => typeof p === "string" && p.trim() !== ""),
+      notes: typeof d.notes === "string" ? d.notes : undefined,
+    }))
+    .filter((d) => d.titre.trim() || d.points.length);
+  if (!diapos.length) return refus("Renseigne « diapositives » : un tableau d'objets { titre, points }, au moins une diapositive.");
+  if (diapos.length > DIAPOS_MAX) return refus(`Pas plus de ${DIAPOS_MAX} diapositives : découpe la présentation en plusieurs fichiers.`);
+  const total = diapos.reduce((n, d) => n + d.titre.length + (d.notes?.length ?? 0) + d.points.reduce((k, p) => k + p.length, 0), 0);
+  if (total > TEXTE_PPTX_MAX) return refus("La présentation est trop longue : raccourcis les puces ou découpe-la en plusieurs fichiers.");
+  const verdict = await cheminSur(args.chemin, ".pptx");
+  if (!verdict.ok) return refus(verdict.erreur);
+  const titre = typeof args.titre === "string" ? args.titre.slice(0, 300) : "";
+  return ecrire(verdict.chemin, diapositivesVersPptx(titre, diapos, langue()), "Présentation PowerPoint écrite");
 }

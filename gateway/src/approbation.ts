@@ -540,15 +540,17 @@ export function resumerOutil(outil: string, args: Record<string, unknown>): stri
      * L'instance complète l'extension absente (bureau.ts, `cheminSur`) : la
      * carte nommait « rapport » un fichier qui s'écrira « rapport.docx ».
      */
-    const ext = ({ creer_document: ".docx", creer_classeur: ".xlsx", creer_presentation: ".pptx", creer_pdf: ".pdf" } as Record<string, string>)[nom];
+    const ext = ({ creer_document: ".docx", creer_docx: ".docx", creer_classeur: ".xlsx", creer_presentation: ".pptx", creer_pptx: ".pptx", creer_pdf: ".pdf" } as Record<string, string>)[nom];
     const brut = typeof args.chemin === "string" ? args.chemin : "";
     const fichier = texteOu(ext && brut && !brut.toLowerCase().endsWith(ext) ? brut + ext : brut, "un fichier");
     switch (nom) {
       case "creer_document":
+      case "creer_docx":
         return `créer le document Word ${fichier}`;
       case "creer_classeur":
         return `créer le classeur Excel ${fichier}`;
       case "creer_presentation":
+      case "creer_pptx":
         return `créer la présentation ${fichier}`;
       case "creer_pdf":
         return `créer le PDF ${fichier}`;
@@ -1162,7 +1164,8 @@ function fauxDocument(outil: string, args: Record<string, unknown>): string | nu
   if (!FORMATS_BUREAU.test(cible)) return null;
   return (
     `Refusé : ${cible} est un format bureautique binaire, et l'outil de fichiers n'écrit que du texte brut. ` +
-    "Le fichier obtenu ne s'ouvrirait pas. Utilise les outils « bureau__… » s'ils te sont proposés ; " +
+    "Le fichier obtenu ne s'ouvrirait pas. Utilise les outils « bureau__… » s'ils te sont proposés " +
+    "(« bureau__creer_docx » pour un Word, « bureau__creer_pptx » pour une présentation, sans atelier) ; " +
     "sinon, dis à l'utilisateur que l'atelier bureautique n'est pas préparé (panneau de droite de Cowork) " +
     "et propose un fichier .md ou .txt à la place."
   );

@@ -161,6 +161,7 @@ import {
 } from "./atelier.ts";
 import { oublierAtelier } from "./bureau.ts";
 import { pdfDisponible, produirePdf, TEXTE_PDF_MAX } from "./pdf.ts";
+import { markdownVersDocx, TEXTE_DOCX_MAX } from "./ooxml.ts";
 import { lireAudio, transcrire, ErreurDictee } from "./dictee.ts";
 import {
   etat as courrierEtat,
@@ -1135,7 +1136,8 @@ function handleProvisionStream(req: http.IncomingMessage, res: http.ServerRespon
  */
 async function handleAtelierDiagnostic(res: http.ServerResponse): Promise<void> {
   // `pdf` : le PDF ne demande pas l'atelier quand l'application prête son navigateur (pdf.ts, 08/12/2026).
-  send(res, 200, { ...(await atelierDiagnostic()), pdf: pdfDisponible() });
+  // `ooxml` : Word et PowerPoint s'écrivent sans l'atelier (ooxml.ts, 08/12/2026) ; absent d'une instance plus ancienne.
+  send(res, 200, { ...(await atelierDiagnostic()), pdf: pdfDisponible(), ooxml: true });
 }
 
 /**
@@ -1161,6 +1163,38 @@ async function handlePdf(req: http.IncomingMessage, res: http.ServerResponse): P
   if (!pdf) return send(res, 502, { error: { message: t("Le PDF n'a pas pu être mis en page. Réessayez.") } });
   res.writeHead(200, { "Content-Type": "application/pdf", "Content-Length": pdf.length, "Cache-Control": "no-store", ...entetesOrigine(req) });
   res.end(pdf);
+}
+
+/**
+ * `POST /helix/docx` : une réponse du Chat enregistrée en Word (08/12/2026). Même
+ * corps que `/helix/pdf` ; le document est écrit par la passerelle elle-même
+ * (ooxml.ts), sans navigateur ni atelier : une passerelle seule le fait aussi.
+ */
+async function handleDocx(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  let corps: unknown;
+  try {
+    corps = await readJson(req, 4 * 1024 * 1024);
+  } catch (err) {
+    return send(res, 413, { error: { message: err instanceof Error ? err.message : String(err) } });
+  }
+  const c = (corps ?? {}) as Record<string, unknown>;
+  const contenu = typeof c.contenu === "string" ? c.contenu : "";
+  const titre = typeof c.titre === "string" ? c.titre.slice(0, 200) : "";
+  const langue = typeof c.langue === "string" && /^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(c.langue) ? c.langue : "fr";
+  if (!contenu.trim() || contenu.length > TEXTE_DOCX_MAX) return send(res, 400, { error: { message: t("Rien à mettre en Word, ou un texte trop long.") } });
+  let docx: Buffer;
+  try {
+    docx = markdownVersDocx(titre, contenu, langue);
+  } catch {
+    return send(res, 500, { error: { message: t("Le document Word n'a pas pu être écrit. Réessayez.") } });
+  }
+  res.writeHead(200, {
+    "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "Content-Length": docx.length,
+    "Cache-Control": "no-store",
+    ...entetesOrigine(req),
+  });
+  res.end(docx);
 }
 
 /**
@@ -1966,6 +2000,8 @@ async function profilDe(accountId: string): Promise<Demandeur | null> {
 const EXECUTION: { methode: string; chemin: string }[] = [
   // Le navigateur de l'application met une page en PDF (pdf.ts) : une personne identifiée seulement.
   { methode: "POST", chemin: "/helix/pdf" },
+  // Le même texte écrit en Word par la passerelle (ooxml.ts) : une personne identifiée aussi.
+  { methode: "POST", chemin: "/helix/docx" },
   { methode: "POST", chemin: "/helix/competences/importer-lien" },
   { methode: "GET", chemin: "/helix/models/contexte" },
   { methode: "POST", chemin: "/helix/models/contexte" },
@@ -6525,6 +6561,7 @@ const traiter = (
       return avecSeance(req, res, url, (qui) => handleApprobationFlux(req, res, qui));
 
     if (req.method === "POST" && path === "/helix/pdf") return avecSeance(req, res, url, () => handlePdf(req, res));
+    if (req.method === "POST" && path === "/helix/docx") return avecSeance(req, res, url, () => handleDocx(req, res));
     if (req.method === "GET" && path === "/helix/atelier")
       return handleAtelierDiagnostic(res);
     if (req.method === "POST" && path === "/helix/atelier/preparer")

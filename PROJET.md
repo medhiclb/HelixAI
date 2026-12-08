@@ -8564,3 +8564,21 @@ Essai : `scripts/essai-pdf.mjs`. Pas essayé : le bouton dans l'application empa
 avec un vrai modèle.
 Publié dans la version 2026.1208.2 le 08/12/2026, à la demande de Medhi (« oui »).
 
+### 08/12/2026 : Word et PowerPoint depuis l'IA
+
+Suite du PDF : sans l'atelier Python (absent presque partout), le modèle disait encore ne pas
+savoir faire de Word ni de PowerPoint. La passerelle écrit maintenant ces deux formats elle-même
+(`gateway/src/ooxml.ts`, XML à la main et zip par `node:zlib`, aucune dépendance) :
+`markdownVersDocx` (titres, gras, italique, listes imbriquées et numérotées, tableaux, code,
+citations, liens http/https/mailto, droite à gauche par paragraphe pour l'arabe) et
+`diapositivesVersPptx` (16:9, diapositive de titre, titre et puces par diapositive, notes de
+l'orateur, taille des puces réduite pour que tout tienne, fond blanc et trait d'accent).
+Sans atelier, `bureau__creer_docx` et `bureau__creer_pptx` sont offerts (avec `bureau__creer_pdf`
+si l'application prête son navigateur) ; avec l'atelier, rien ne change. Bouton « Word » à côté
+de « PDF » sous chaque réponse (`POST /helix/docx`, séance exigée) ; consignes du Chat et de
+Cowork corrigées (`/helix/atelier` dit `ooxml: true`). Excel et la relecture des documents
+demandent toujours l'atelier.
+Essai : `scripts/essai-ooxml.mjs` ; vu à l'œil dans l'aperçu de macOS (qlmanage). Pas essayé :
+l'ouverture dans Microsoft Word, PowerPoint, LibreOffice ou Keynote (aucun sur la machine de
+l'essai), le bouton dans l'application empaquetée, les outils avec un vrai modèle.
+

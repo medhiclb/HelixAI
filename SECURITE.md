@@ -182,6 +182,7 @@ personne ne se lit qu'avec sa propre séance.
 | `PUT /helix/data/<collection>` | La fusion ne retient que ce que la personne a le droit de toucher. `accounts` est refusé en **403** |
 | `PUT /helix/data/sessions/<id>` | Un seul Chat (08/12/2026) : même fusion, même file, même révision que l'écriture de collection. Le Chat d'un autre est refusé en **403**, rien n'est écrit (§ 7) |
 | `POST /helix/pdf` | Une réponse mise en PDF (08/12/2026) : Markdown échappé par la passerelle (`pdf.ts`), mis en page par le navigateur de l'application (`electron/rendu.cjs`, `POST /pdf`, clé tirée au sort) dans une fenêtre sans JavaScript, sans réseau ni fichier (toute requête autre que la page annulée), sans permission. 1 Mo de texte au plus. Une passerelle seule répond 503 |
+| `POST /helix/docx` | Une réponse écrite en Word (08/12/2026) : document produit par la passerelle elle-même (`ooxml.ts`, sans dépendance ni atelier), tout le texte du modèle échappé, caractères interdits par XML retirés, liens gardés vers http, https et mailto seulement. 4 Mo de corps et 1 Mo de texte au plus, langue validée. Séance exigée (`EXECUTION`) |
 | `GET /helix/audit` | Le journal dit qui s'est connecté et quand |
 | `GET /helix/auth/sessions`, `POST /helix/auth/revoke` | On ne liste et on ne ferme que ses propres séances |
 | `POST /helix/auth/create` | Le **premier** compte se crée sans séance, il faut amorcer l'instance. Ensuite, créer un compte exige une séance. **Un mot de passe de 10 caractères au moins est exigé dans tous les cas**, amorçage compris |
@@ -7361,3 +7362,29 @@ Essai : `scripts/essai-pdf.mjs` (dans `npm run securite`) ; la route figure dans
 chinois et arabe (de droite à gauche) mis en page, balises injectées écrites en texte.
 Pas essayé : le bouton dans l'application empaquetée, l'outil avec un vrai modèle, l'impression de
 repli dans un navigateur distant.
+
+## Word et PowerPoint écrits par l'IA (08/12/2026)
+
+Même cause que pour le PDF : `bureau__creer_document` et `bureau__creer_presentation` demandent
+l'atelier Python, absent presque partout, et le modèle disait ne pas savoir faire de Word ni de
+PowerPoint. La passerelle écrit désormais ces deux formats elle-même (`gateway/src/ooxml.ts`) :
+du XML écrit à la main, zippé avec `node:zlib` et un CRC32 maison, aucune dépendance ajoutée.
+- Sans atelier, `bureau__creer_docx` (Markdown dans `contenu`) et `bureau__creer_pptx`
+  (diapositives : titre, puces, notes) sont offerts, avec `bureau__creer_pdf` quand l'application
+  prête son navigateur. Avec l'atelier, ses outils et leurs schémas restent ceux d'avant. Les deux
+  écrivent par `cheminSur`, donc dans le dossier de travail seulement, hors zones protégées, et
+  passent par l'approbation comme les autres outils `bureau__` (ils modifient).
+- Le texte du modèle n'entre dans le XML que par `texteXml` / `attributXml` : `&`, `<`, `>`,
+  guillemets échappés, caractères que XML 1.0 interdit retirés (un seul rendait le fichier
+  illisible). Un lien n'est gardé que vers http, https ou mailto, en relation externe ; le reste
+  est écrit en texte. Bornes : 1 million de caractères pour un document, 200 diapositives et
+  300 000 caractères pour une présentation.
+- `POST /helix/docx` (bouton « Word » sous une réponse du Chat) : séance exigée, dans les listes
+  401 « sans jeton » et « sans séance » de `scripts/securite.mjs`.
+Essai : `scripts/essai-ooxml.mjs` (dans `npm run securite`) relit les archives sans la
+bibliothèque qui les a écrites (en-têtes, CRC32, tailles), contrôle `[Content_Types].xml`, chaque
+relation et chaque `r:id`, la bonne forme de chaque partie XML, l'échappement d'un texte piégé
+(`<script>`, `&`, `]]>`, caractères de contrôle, lien `javascript:`), et appelle les deux outils
+dans un dossier de travail jetable. Vu à l'œil dans l'aperçu de macOS (qlmanage).
+Pas essayé : l'ouverture dans Microsoft Word, PowerPoint, LibreOffice et Keynote, le bouton dans
+l'application empaquetée, les outils avec un vrai modèle.
