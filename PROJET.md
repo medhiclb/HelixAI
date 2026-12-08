@@ -8550,4 +8550,4 @@ electron-builder n'y lit pas le dépôt git, d'où `-c.extraMetadata.homepage=�
 Pas essayé : l'application de bureau avec un vrai modèle après ces changements, les connexions
 fixées avec de vrais services (fournisseur par clé en flux, MCP distant avec OAuth, vraie page,
 vraie boutique), la synchronisation Gmail réelle, PostgreSQL pour l'écriture d'un seul Chat.
-Migrations CRM et déploiement Vercel : à faire par Medhi (connexion Supabase et Vercel).
+Migrations CRM : le CRM de production (projet Vercel helix-crm) se déploie seul à chaque poussée sur main et tourne en mode PostgreSQL sur Neon, pas sur Supabase : le code de b0a8f38 est donc parti avant ses migrations. 202612080001 à 0003 appliquées le soir même sur Neon, en une transaction (8 index, colonne last_attempt_at, crm_maintenance et crm_backup_identities ; 59 fiches et 75 entrées d'historique intactes). Désormais : appliquer une migration du CRM sur Neon avant de pousser le code qui en dépend.
