@@ -116,7 +116,9 @@ import { listerEspace, lireFichierEspace } from "./espace.ts";
 import { consommationDe } from "./usage.ts";
 import { servirOutils, auteurEmploye } from "./serveurOutils.ts";
 import { servirOutilsCode, noterDemande as noterDemandeCode, rafraichirOutilsCode } from "./outilsCode.ts";
-import { FAMILLES, outilsDeFamille } from "./outils.ts";
+import { executerOutil, FAMILLES, outilsDeFamille } from "./outils.ts";
+import { toolsForModel as outilsNatifsOfferts } from "./outilsNatifs.ts";
+import { lireRapport } from "./rapportsPdf.ts";
 import {
   publicAccounts,
   createAccount,
@@ -1647,6 +1649,30 @@ async function handleAgendaOublier(
  * Les routes d'état, au jeton seul, disent si un compte est branché et lequel,
  * jamais un jeton ni un contenu.
  */
+/**
+ * Rapports PDF des tâches programmées (08/12/2026), sous séance :
+ *  - `GET /helix/taches-programmees/rapports` : ce que l'écran peut proposer
+ *    (le PDF demande l'application ; l'envoi, Outlook branché pour envoyer),
+ *    et les emplacements où choisir le dossier ;
+ *  - `GET /helix/taches-programmees/<id>/pdf?quand=<date de l'exécution>` : le
+ *    PDF qu'une exécution de SA tâche a écrit. Le chemin n'est jamais reçu :
+ *    il est relu dans l'exécution, puis revérifié (emplacement ouvert, hors
+ *    zone protégée, sans lien, bien un PDF).
+ */
+async function handleRapportsTaches(res: http.ServerResponse, qui: Demandeur): Promise<void> {
+  send(res, 200, { ...tachesProgrammees.possibilitesRapport(), dossiers: workspaces(), principal: workspace(), administrateur: await estAdministrateur(qui.userId) });
+}
+
+async function handlePdfTache(res: http.ServerResponse, url: URL, path: string, qui: Demandeur): Promise<void> {
+  const id = path.split("/")[3] ?? "";
+  const quand = url.searchParams.get("quand") ?? "";
+  const chemin = await tachesProgrammees.pdfDe(id, quand, qui.userId).catch(() => null);
+  const pdf = chemin ? await lireRapport(chemin) : null;
+  if (!pdf) return send(res, 404, { error: { message: t("Ce rapport PDF est introuvable : il a peut-être été déplacé ou effacé.") } });
+  res.writeHead(200, { ...entetesOrigine(res.req), ...ENTETES_SECURITE, "Content-Type": "application/pdf", "Content-Length": pdf.length, "Cache-Control": "no-store" });
+  res.end(pdf);
+}
+
 /** Les tâches programmées de la personne : chacune ne voit et ne touche que les siennes. */
 async function handleTachesProgrammees(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
   const qui = await demandeur(req, url);
@@ -6559,7 +6585,9 @@ const traiter = (
     if (req.method === "POST" && path === "/helix/agenda/oublier")
       return handleAgendaOublier(req, res, url);
 
-    // Tâches programmées (tachesProgrammees.ts).
+    // Tâches programmées (tachesProgrammees.ts) ; leurs rapports PDF (rapportsPdf.ts, 08/12/2026).
+    if (req.method === "GET" && path === "/helix/taches-programmees/rapports") return avecSeance(req, res, url, (qui) => handleRapportsTaches(res, qui));
+    if (req.method === "GET" && /^\/helix\/taches-programmees\/[^/]+\/pdf$/.test(path)) return avecSeance(req, res, url, (qui) => handlePdfTache(res, url, path, qui));
     if (path === "/helix/taches-programmees" || path.startsWith("/helix/taches-programmees/")) return handleTachesProgrammees(req, res, url, path);
     // Application Google de l'instance (clientGoogle.ts), partagée par Drive et Google Agenda.
     if (req.method === "GET" && path === "/helix/google/client") return handleClientGoogleEtat(req, res, url);
@@ -7085,6 +7113,26 @@ void preparerMagasin().then(() => server.listen(PORT, HOST, () => {
 const CLE_TACHES = randomBytes(32).toString("base64url");
 
 function demarrerTachesProgrammees(url: string): void {
+  /*
+   * L'envoi d'un rapport PDF par mail (08/12/2026) : Outlook seul joint un
+   * fichier. Même chemin qu'un appel du Chat : la barrière d'abord
+   * (`verifierOutil`, carte à chaque fois pour outlook__envoyer, même au niveau
+   * « Tout approuver »), puis l'outil, qui revérifie connexion, droit
+   * d'administrer, pièce dans le dossier de travail et limites d'envoi.
+   */
+  tachesProgrammees.definirEnvoiMail({
+    disponible: () => outilsNatifsOfferts().some((o) => o.function.name === "outlook__envoyer"),
+    envoyer: async (ownerId, args, titreTache) => {
+      const portee = approbation.ouvrirDemande();
+      try {
+        const verdict = await approbation.verifierOutil(portee, "outlook__envoyer", args, ownerId, undefined, false, "chat", undefined, titreTache);
+        if (!verdict.autorise) return { ok: false, content: t("Le mail n'est pas parti : l'envoi n'a pas été accepté sur la carte d'accord (refusé, ou sans réponse dans les deux minutes).") };
+        return await executerOutil("outlook__envoyer", args, { userId: ownerId, groupes: await groupes.groupesDe(ownerId) });
+      } finally {
+        approbation.fermerDemande(portee);
+      }
+    },
+  });
   tachesProgrammees.demarrer(async (ownerId, messages, options) => {
     const reponse = await fetch(`${url}/v1/chat/completions`, {
       method: "POST",

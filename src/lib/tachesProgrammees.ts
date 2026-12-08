@@ -12,6 +12,18 @@ export interface Execution {
   dureeMs: number;
   /** L'agent qui l'a faite, s'il y en avait un. */
   agent?: string;
+  /** Le rapport PDF écrit par cette exécution (chemin sur la machine de l'instance). */
+  pdf?: string;
+  /** Pourquoi le PDF demandé n'a pas été écrit. */
+  pdfErreur?: string;
+  /** L'envoi du PDF par mail. */
+  mail?: { ok: boolean; message: string };
+}
+
+/** Rapport PDF à chaque exécution (08/12/2026) : dossier de destination, et destinataires par Outlook. */
+export interface OptionRapport {
+  dossier: string;
+  envoyerA?: string[];
 }
 
 export interface TacheProgrammee {
@@ -23,6 +35,8 @@ export interface TacheProgrammee {
   outils: boolean;
   /** L'agent personnalisé chargé de la tâche ; sans lui, l'agent du Chat. */
   agentId?: string;
+  /** Absent des tâches d'avant le 08/12/2026, et de celles sans rapport. */
+  rapport?: OptionRapport;
   active: boolean;
   creeLe: string;
   prochaine: string;
@@ -42,8 +56,8 @@ async function appel<T>(chemin: string, init?: RequestInit): Promise<{ ok: true;
 }
 const json = (corps: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
 
-/** Ce qu'on envoie : `agentId: null` rend la tâche à l'agent du Chat. */
-type Envoi = Partial<Omit<TacheProgrammee, "agentId">> & { agentId?: string | null };
+/** Ce qu'on envoie : `agentId: null` rend la tâche à l'agent du Chat ; `rapport: null` retire le rapport PDF. */
+type Envoi = Partial<Omit<TacheProgrammee, "agentId" | "rapport">> & { agentId?: string | null; rapport?: { dossier: string; envoyerA?: string[] | string } | null };
 
 /** Les agents que la personne peut charger d'une tâche, tels que l'instance les voit. */
 export interface AgentPossible {
@@ -57,6 +71,42 @@ export const creerTache = (x: Envoi) => appel<{ tache: TacheProgrammee }>("/heli
 export const modifierTache = (id: string, x: Envoi) => appel<{ tache: TacheProgrammee }>(`/helix/taches-programmees/${encodeURIComponent(id)}`, json(x));
 export const supprimerTache = (id: string) => appel<{ supprimee: null }>(`/helix/taches-programmees/${encodeURIComponent(id)}`, { method: "DELETE" });
 export const lancerTache = (id: string) => appel<{ execution: Execution }>(`/helix/taches-programmees/${encodeURIComponent(id)}/lancer`, json({}));
+
+/** Ce que l'instance permet pour les rapports : le PDF (application ouverte), l'envoi (Outlook branché pour envoyer). */
+export interface PossibilitesRapport {
+  pdf: boolean;
+  mail: boolean;
+  /** Les emplacements ouverts à l'agent, où choisir le dossier ; le premier est le dossier de travail. */
+  dossiers: string[];
+  principal: string;
+  administrateur: boolean;
+}
+export const possibilitesRapport = () => appel<PossibilitesRapport>("/helix/taches-programmees/rapports");
+
+/** Le nom du fichier, tel qu'écrit sur la machine de l'instance. */
+export const nomDuFichier = (chemin: string) => chemin.split(/[\\/]/).pop() ?? chemin;
+
+/** Le PDF d'une exécution, relu par l'instance et enregistré sur ce poste. */
+export async function telechargerPdf(id: string, quand: string, chemin: string): Promise<string | null> {
+  try {
+    const res = await apiFetch(`/helix/taches-programmees/${encodeURIComponent(id)}/pdf?quand=${encodeURIComponent(quand)}`);
+    if (!res.ok || !res.headers.get("Content-Type")?.startsWith("application/pdf")) {
+      const j = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      return j.error?.message ?? t("Ce rapport PDF est introuvable : il a peut-être été déplacé ou effacé.");
+    }
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = nomDuFichier(chemin);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return null;
+  } catch {
+    return t("L'instance n'a pas répondu. Vérifiez qu'elle est démarrée, puis recommencez.");
+  }
+}
 
 const JOURS = () => [t("dimanche"), t("lundi"), t("mardi"), t("mercredi"), t("jeudi"), t("vendredi"), t("samedi")];
 export const joursSemaine = JOURS;

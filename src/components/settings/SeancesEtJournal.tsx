@@ -96,6 +96,7 @@ const LIBELLES: Record<string, string> = {
   "tache_programmee.creee": t("Tâche programmée créée"),
   "tache_programmee.supprimee": t("Tâche programmée supprimée"),
   "tache_programmee.executee": t("Tâche programmée exécutée"),
+  "tache_programmee.pdf": t("Rapport PDF d'une tâche programmée enregistré"),
   "slack.branche": t("Slack connecté"),
   "slack.debranche": t("Slack déconnecté"),
   "slack.acces_perdu": t("Accès à Slack perdu"),

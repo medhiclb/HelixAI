@@ -3,8 +3,10 @@ import { db } from "./db.ts";
 import { journaliser } from "./audit.ts";
 import { filtrer } from "./authz.ts";
 import { groupesDe } from "./groupes.ts";
-import { phraseLangue } from "./plan.ts";
-import { t, tf } from "./langue.ts";
+import { langueDe, phraseLangue } from "./plan.ts";
+import { langue, t, tf } from "./langue.ts";
+import { pdfDisponible } from "./pdf.ts";
+import { dansLeDossierDeTravail, dateDuJour, dossierSur, ecrireRapport, lireDestinataires, type OptionRapport } from "./rapportsPdf.ts";
 
 /**
  * Les tâches programmées : une consigne, un rythme, et Helix l'exécute avec les
@@ -28,6 +30,11 @@ import { t, tf } from "./langue.ts";
  * Ce qui reste : le compte rendu de chaque exécution (les vingt dernières),
  * lisible dans l'écran Tâches. Rien n'est écrit dans les Chats : l'écran propose
  * d'ouvrir un compte rendu dans un Chat.
+ *
+ * Rapports en PDF (08/12/2026) : une tâche peut aussi enregistrer chaque
+ * compte rendu réussi en PDF dans un dossier choisi (rapportsPdf.ts), et
+ * l'envoyer par Outlook, chaque envoi sous la carte d'accord de tout envoi
+ * Outlook. Champ facultatif : une tâche d'avant se lit et s'exécute comme avant.
  */
 
 export type Rythme =
@@ -43,6 +50,12 @@ export interface Execution {
   dureeMs: number;
   /** Le nom de l'agent qui l'a faite, tel qu'il était ce jour-là. */
   agent?: string;
+  /** Le rapport PDF écrit (chemin complet), si la tâche en demande un. */
+  pdf?: string;
+  /** Pourquoi le PDF demandé n'a pas été écrit. */
+  pdfErreur?: string;
+  /** L'envoi du PDF par mail : parti, refusé, ou sans réponse à la carte d'accord. */
+  mail?: { ok: boolean; message: string };
 }
 
 export interface TacheProgrammee {
@@ -62,6 +75,8 @@ export interface TacheProgrammee {
    * agents », Medhi).
    */
   agentId?: string;
+  /** Rapport PDF à chaque exécution (08/12/2026). Absent des tâches d'avant : rien ne change pour elles. */
+  rapport?: OptionRapport;
   active: boolean;
   creeLe: string;
   prochaine: string;
@@ -213,6 +228,28 @@ async function lireAgent(v: unknown, ownerId: string): Promise<{ ok: true; id: s
   if (typeof v !== "string") return { ok: false };
   return (await agentDe(ownerId, v).catch(() => null)) ? { ok: true, id: v } : { ok: false };
 }
+/**
+ * `rapport` reçu : absent (inchangé), `null` ou vide (plus de PDF), ou
+ * `{ dossier, envoyerA? }`. Le dossier est vérifié et gardé par son chemin
+ * réel ; l'envoi demande Outlook branché avec l'envoi, et un dossier dans le
+ * dossier de travail (seul endroit d'où Outlook joint un fichier).
+ */
+async function lireRapportOption(v: unknown): Promise<{ ok: true; valeur: OptionRapport | undefined } | { ok: false; message: string }> {
+  if (v === null || v === "" || v === false) return { ok: true, valeur: undefined };
+  if (typeof v !== "object" || Array.isArray(v)) return { ok: false, message: t("Le rapport PDF n'est pas compris.") };
+  const r = v as { dossier?: unknown; envoyerA?: unknown };
+  if (!pdfDisponible()) return { ok: false, message: t("Les rapports PDF demandent l'application ouverte sur la machine de l'instance.") };
+  const dossier = await dossierSur(r.dossier);
+  if (!dossier.ok) return dossier;
+  const dest = lireDestinataires(r.envoyerA);
+  if (!dest.ok) return dest;
+  if (dest.valeur.length > 0) {
+    if (!envoiMail?.disponible()) return { ok: false, message: t("L'envoi par mail demande Outlook branché avec le droit d'envoyer (Réglages, Connecteurs).") };
+    if (!(await dansLeDossierDeTravail(dossier.valeur))) return { ok: false, message: t("Pour envoyer le PDF par mail, choisissez un dossier dans le dossier de travail : Outlook ne joint que ce qui s'y trouve.") };
+  }
+  return { ok: true, valeur: { dossier: dossier.valeur, ...(dest.valeur.length > 0 ? { envoyerA: dest.valeur } : {}) } };
+}
+
 const AGENT_INCONNU = () => t("Cet agent est introuvable, ou il ne vous est pas partagé.");
 
 export async function lister(ownerId: string): Promise<TacheProgrammee[]> {
@@ -233,6 +270,8 @@ export async function creer(brut: Record<string, unknown>, ownerId: string): Pro
   if (!heure) return { ok: false, statut: 400, message: t("L'heure n'est pas comprise : écrivez-la HH:MM, par exemple 08:30.") };
   const agent = brut.agentId === undefined ? { ok: true as const, id: undefined } : await lireAgent(brut.agentId, ownerId);
   if (!agent.ok) return { ok: false, statut: 400, message: AGENT_INCONNU() };
+  const rapport = brut.rapport === undefined ? { ok: true as const, valeur: undefined } : await lireRapportOption(brut.rapport);
+  if (!rapport.ok) return { ok: false, statut: 400, message: rapport.message };
   const tache: TacheProgrammee = {
     id: nouvelId(),
     ownerId,
@@ -242,6 +281,7 @@ export async function creer(brut: Record<string, unknown>, ownerId: string): Pro
     heure,
     outils: brut.outils !== false,
     ...(agent.id ? { agentId: agent.id } : {}),
+    ...(rapport.valeur ? { rapport: rapport.valeur } : {}),
     active: true,
     creeLe: new Date().toISOString(),
     prochaine: prochaineOccurrence(rythme, heure, new Date()).toISOString(),
@@ -289,6 +329,12 @@ export async function modifier(id: string, brut: Record<string, unknown>, ownerI
     if (agent.id) suite.agentId = agent.id;
     else delete suite.agentId;
   }
+  if (brut.rapport !== undefined) {
+    const r = await lireRapportOption(brut.rapport);
+    if (!r.ok) return { ok: false, statut: 400, message: r.message };
+    if (r.valeur) suite.rapport = r.valeur;
+    else delete suite.rapport;
+  }
   suite.prochaine = prochaineOccurrence(suite.rythme, suite.heure, new Date()).toISOString();
   // Appliquée d'un coup, sur l'objet en place : une exécution en cours garde la même tâche.
   for (const k of Object.keys(x) as (keyof TacheProgrammee)[]) if (!(k in suite)) delete x[k];
@@ -330,6 +376,31 @@ export interface OptionsAppel {
 }
 type AppelChat = (ownerId: string, messages: { role: string; content: string }[], options: OptionsAppel) => Promise<string>;
 let appeler: AppelChat | null = null;
+
+/**
+ * L'envoi du PDF par mail, fourni par index.ts : Outlook (`outlook__envoyer`),
+ * le seul connecteur de mail qui joint un fichier, sous la barrière
+ * d'approbation (`verifierOutil`) comme tout envoi Outlook, carte à chaque fois
+ * quel que soit le niveau. Personne devant l'écran : la carte expire, rien ne part.
+ */
+export interface EnvoiMail {
+  disponible: () => boolean;
+  envoyer: (ownerId: string, args: { a: string[]; objet: string; texte: string; pieces: string[] }, titreTache: string) => Promise<{ ok: boolean; content: string }>;
+}
+let envoiMail: EnvoiMail | null = null;
+export function definirEnvoiMail(e: EnvoiMail): void {
+  envoiMail = e;
+}
+/** Ce que l'écran peut proposer : le PDF (l'application est là), l'envoi (Outlook branché pour envoyer). */
+export function possibilitesRapport(): { pdf: boolean; mail: boolean } {
+  return { pdf: pdfDisponible(), mail: Boolean(envoiMail?.disponible()) };
+}
+
+/** Le PDF d'une exécution, s'il a été écrit par elle : jamais un chemin reçu de l'écran. */
+export async function pdfDe(id: string, quand: string, ownerId: string): Promise<string | null> {
+  const x = (await charger()).find((y) => y.id === id && y.ownerId === ownerId);
+  return x?.executions.find((e) => e.quand === quand)?.pdf ?? null;
+}
 let minuterie: ReturnType<typeof setInterval> | null = null;
 let occupe = false;
 
@@ -369,11 +440,31 @@ async function executer(x: TacheProgrammee): Promise<Execution> {
   } catch (err) {
     resultat = err instanceof Error ? err.message : String(err);
   }
+  const suites = ok && x.rapport ? await rapportDe(x, x.rapport, resultat, new Date(debut)) : {};
   x.enCours = false;
-  const e: Execution = { quand: new Date(debut).toISOString(), ok, resultat: resultat.slice(0, RESULTAT_MAX), dureeMs: Date.now() - debut, ...(nomAgent ? { agent: nomAgent } : {}) };
+  const e: Execution = { quand: new Date(debut).toISOString(), ok, resultat: resultat.slice(0, RESULTAT_MAX), dureeMs: Date.now() - debut, ...(nomAgent ? { agent: nomAgent } : {}), ...suites };
   x.executions = [e, ...x.executions].slice(0, EXECUTIONS_GARDEES);
   journaliser("tache_programmee.executee", x.ownerId, { id: x.id, ok, dureeMs: e.dureeMs });
   return e;
+}
+
+/** Le PDF d'un compte rendu réussi, puis son envoi s'il est demandé. Rien ici ne fait échouer l'exécution elle-même. */
+async function rapportDe(x: TacheProgrammee, option: OptionRapport, resultat: string, quand: Date): Promise<Pick<Execution, "pdf" | "pdfErreur" | "mail">> {
+  const ecrit = await ecrireRapport(option.dossier, x.titre, resultat, langueDe(resultat) ?? langue(), quand).catch((err: unknown) => ({ ok: false as const, message: err instanceof Error ? err.message : String(err) }));
+  if (!ecrit.ok) return { pdfErreur: ecrit.message };
+  journaliser("tache_programmee.pdf", x.ownerId, { id: x.id });
+  if (!option.envoyerA?.length) return { pdf: ecrit.valeur };
+  if (!envoiMail?.disponible()) return { pdf: ecrit.valeur, mail: { ok: false, message: t("Le mail n'est pas parti : Outlook n'est plus branché avec le droit d'envoyer.") } };
+  const r = await envoiMail
+    .envoyer(x.ownerId, {
+      a: option.envoyerA,
+      objet: `${x.titre} (${dateDuJour(quand)})`,
+      texte: tf("Rapport de la tâche programmée « {0} », en pièce jointe.", x.titre),
+      pieces: [ecrit.valeur],
+    }, x.titre)
+    .catch((err: unknown) => ({ ok: false, content: err instanceof Error ? err.message : String(err) }));
+  // Le compte rendu d'Outlook s'adresse au modèle (« ne le renvoie pas ») : l'écran reçoit sa propre phrase.
+  return { pdf: ecrit.valeur, mail: r.ok ? { ok: true, message: tf("PDF envoyé par Outlook à {0}.", option.envoyerA.join(", ")) } : { ok: false, message: r.content.slice(0, 600) } };
 }
 
 /** Un tour : les tâches dont l'heure est passée, une à la fois. */
