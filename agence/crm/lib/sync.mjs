@@ -42,8 +42,8 @@ export async function meetingsForPage(client,connection,events) {
     if(!byExternal.has(r.data.external_id))byExternal.set(r.data.external_id,r);
   return {byId,byCrmId,byExternal};
 }
-export function syncConnection(client, connection) {
-  return withBudget(() => syncImplementation(client, connection));
+export function syncConnection(client, connection, milliseconds = 45000) {
+  return withBudget(() => syncImplementation(client, connection), milliseconds);
 }
 async function syncImplementation(client, connection) {
   if (connection.workspace_id !== SHARED_WORKSPACE) throw new AppError("Espace Helix requis.",403);
