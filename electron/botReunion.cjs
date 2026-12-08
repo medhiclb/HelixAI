@@ -1,4 +1,4 @@
-const { BrowserWindow, ipcMain, session } = require("electron");
+const { app, BrowserWindow, ipcMain, session } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -40,6 +40,8 @@ let fenetrePrincipale = () => null;
 let autorisationAuto = null;
 let minuterieAuto = null;
 const dejaLances = new Set();
+/** Événements dont la demande à l'instance est en cours : deux tours ne la font pas deux fois. */
+const enLancement = new Set();
 
 /** Le navigateur que Meet s'attend à voir, selon le système réel (il disait « Macintosh » partout). */
 function uaChrome() {
@@ -133,9 +135,21 @@ async function appeler(passerelle, chemin, options = {}) {
       ...(options.type ? { "Content-Type": options.type } : {}),
     },
     body: options.body,
+    /*
+     * Une instance qui ne répond plus (réseau coupé, machine en veille)
+     * laissait l'appel pendre sans fin (08/12/2026) : la file des morceaux
+     * de son se bloquait derrière lui, et la fin de la réunion ne partait
+     * jamais. Une minute laisse le temps d'envoyer un morceau sur un lien lent.
+     */
+    signal: AbortSignal.timeout(60_000),
   });
   const corps = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(corps?.error?.message ?? `L'instance a répondu ${r.status}.`);
+  if (!r.ok) {
+    const err = new Error(corps?.error?.message ?? `L'instance a répondu ${r.status}.`);
+    // Lu par l'envoi automatique : un refus de l'instance (4xx) ne se retente pas, une coupure si.
+    err.status = r.status;
+    throw err;
+  }
   return corps;
 }
 
@@ -144,6 +158,11 @@ async function appeler(passerelle, chemin, options = {}) {
 /**
  * Lu dans la page toutes les deux secondes. Fait une seule action par passage
  * (un clic, ou le nom à écrire) et rend la phase reconnue.
+ *
+ * Gabarit de texte : une barre oblique inverse s'y double (`\\s`, `\\d`).
+ * Seule, elle disparaissait (08/12/2026) : `/\s+/` devenait `/s+/` dans la
+ * page, qui retirait les « s » des libellés (« ask to join » ne se
+ * reconnaissait plus) et de l'extrait du diagnostic.
  */
 function scriptPassage(nom) {
   return `(() => {
@@ -151,7 +170,7 @@ function scriptPassage(nom) {
     const boutons = [...document.querySelectorAll('button, [role="button"]')];
     const libelle = (b) => ((b.innerText || "") + " " + (b.getAttribute("aria-label") || "")).replace(/\\s+/g, " ").trim();
     const bouton = (re) => boutons.find((b) => re.test(libelle(b)) && !b.disabled && b.offsetParent !== null);
-    const extrait = texte.replace(/\s+/g, " ").trim().slice(0, 300);
+    const extrait = texte.replace(/\\s+/g, " ").trim().slice(0, 300);
     // Le refus d'abord : sa page montre aussi « Revenir à l'écran d'accueil », qui passait pour une fin de réunion.
     if (/a refusé votre demande|denied your request|vous ne pouvez pas (participer|rejoindre)|you can't join|you cannot join|impossible de rejoindre|this meeting has been locked|réunion est verrouillée|n'avez pas été autorisé|not allowed to join/i.test(texte)) return { phase: "refus", extrait };
     if (/vous avez quitté|l'appel est terminé|la réunion est terminée|vous avez été (exclu|retiré)|you left the (meeting|call)|you've been removed|the (call|meeting) (has )?ended|return to home screen|revenir à l'écran d'accueil/i.test(texte)) return { phase: "fin", extrait };
@@ -173,7 +192,7 @@ function scriptPassage(nom) {
      */
     const centre = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; };
     // Une bulle d'avertissement (« Aucun micro détecté ») posée sur la page : on la ferme, elle peut masquer le bouton.
-    const seul = (b) => [b.innerText || "", b.getAttribute("aria-label") || ""].map((x) => x.replace(/\s+/g, " ").trim());
+    const seul = (b) => [b.innerText || "", b.getAttribute("aria-label") || ""].map((x) => x.replace(/\\s+/g, " ").trim());
     const fermer = boutons.find((b) => b.offsetParent !== null && b.closest('[role="dialog"], [role="alertdialog"]') && seul(b).some((x) => /^(fermer|close|ok|j'ai compris|got it|ignorer|dismiss)$/i.test(x)));
     if (fermer) return { phase: "preparation", clic: centre(fermer), extrait };
     const sans = bouton(/continuer sans (micro|microphone)|continue without (microphone|mic)/i);
@@ -181,7 +200,7 @@ function scriptPassage(nom) {
     const champ = [...document.querySelectorAll("input")].find((i) => /nom|name/i.test((i.getAttribute("aria-label") || "") + " " + (i.placeholder || "")) && i.offsetParent !== null);
     if (champ && champ.value.trim() !== ${JSON.stringify(nom)}) return { phase: "nom", saisie: centre(champ), extrait };
     // Le libellé peut être « Participer », ou le texte suivi de son aria-label identique : on compare les deux séparément.
-    const entrer = boutons.find((b) => !b.disabled && b.offsetParent !== null && [b.innerText || "", b.getAttribute("aria-label") || ""].some((x) => /^(demander à participer|participer|rejoindre maintenant|rejoindre|ask to join|join now|join)$/i.test(x.replace(/\s+/g, " ").trim())));
+    const entrer = boutons.find((b) => !b.disabled && b.offsetParent !== null && [b.innerText || "", b.getAttribute("aria-label") || ""].some((x) => /^(demander à participer|participer|rejoindre maintenant|rejoindre|ask to join|join now|join)$/i.test(x.replace(/\\s+/g, " ").trim())));
     if (entrer) return { phase: "demande", clic: centre(entrer), extrait };
     if (/connectez-vous|sign in to|se connecter pour|utilisez un compte|you need to sign in/i.test(texte) && !champ) return { phase: "connexion-requise", extrait };
     return { phase: "chargement", extrait };
@@ -207,7 +226,7 @@ async function vraiClic(fenetre, { x, y }) {
 }
 
 /*
- * Ce que le bot lit à chaque passage, dans un fichier temporaire de la machine
+ * Ce que le bot lit à chaque passage, dans un fichier de journal de la machine
  * (jamais envoyé nulle part) : phase et début du texte de la page d'accueil de
  * la réunion. Il sert à comprendre un blocage sans rejouer la réunion ; il est
  * écrasé à chaque bot, et ne contient rien une fois l'enregistrement commencé.
@@ -215,10 +234,18 @@ async function vraiClic(fenetre, { x, y }) {
 function diagnostic(bot, lu) {
   try {
     const ligne = `${new Date().toISOString()} ${lu?.phase ?? "?"} ${lu?.clic ? `clic(${lu.clic.x},${lu.clic.y}) ` : ""}${lu?.saisie ? "saisie " : ""}${bot.debutEnregistrement ? "" : (lu?.extrait ?? "")}\n`;
+    /*
+     * Dans le dossier des journaux de l'application, propre au compte
+     * (08/12/2026). Sous Linux, le dossier temporaire est `/tmp`, commun à
+     * tous les comptes : un autre compte pouvait y poser ce nom fixe avant
+     * le bot (lien vers un autre fichier) ou le lire.
+     */
+    const fichier = path.join(app.getPath("logs"), "helix-bot-diagnostic.txt");
     if (!bot.diagOuvert) {
-      fs.writeFileSync(path.join(os.tmpdir(), "helix-bot-diagnostic.txt"), ligne, { mode: 0o600 });
+      fs.mkdirSync(path.dirname(fichier), { recursive: true, mode: 0o700 });
+      fs.writeFileSync(fichier, ligne, { mode: 0o600 });
       bot.diagOuvert = true;
-    } else fs.appendFileSync(path.join(os.tmpdir(), "helix-bot-diagnostic.txt"), ligne);
+    } else fs.appendFileSync(fichier, ligne);
   } catch {
     /* sans diagnostic, le bot fonctionne pareil */
   }
@@ -488,17 +515,26 @@ async function tourAutomatique() {
     return;
   }
   for (const r of liste) {
-    if (dejaLances.has(r.evenement)) continue;
-    dejaLances.add(r.evenement);
+    if (dejaLances.has(r.evenement) || enLancement.has(r.evenement)) continue;
+    /*
+     * Retenue seulement une fois la réunion créée, ou refusée par l'instance
+     * (08/12/2026). Notée avant, une coupure passagère pendant la demande
+     * faisait manquer la réunion pour toute la séance.
+     */
+    enLancement.add(r.evenement);
     try {
       const { reunion } = await appeler(a.passerelle, "/helix/reunions", {
         method: "POST",
         type: "application/json",
         body: JSON.stringify({ source: "bot", lien: r.lien, titre: r.titre, evenement: r.evenement }),
       });
+      dejaLances.add(r.evenement);
       demarrerBot({ reunionId: reunion.id, lien: r.lien, titre: reunion.titre, nom: a.nom, passerelle: a.passerelle });
-    } catch {
-      /* déjà envoyé depuis un autre poste, ou lien refusé : rien à faire */
+    } catch (err) {
+      // Déjà envoyé depuis un autre poste, ou lien refusé : rien à refaire. Coupure ou erreur de l'instance : au tour suivant.
+      if (err && err.status >= 400 && err.status < 500) dejaLances.add(r.evenement);
+    } finally {
+      enLancement.delete(r.evenement);
     }
   }
 }
