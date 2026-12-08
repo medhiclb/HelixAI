@@ -18,7 +18,9 @@ import { cheminProtegeDans, cheminProtegeDansArguments, filtrerResultat } from "
 import { assurerNodePrive, DEPENDANCES_NPM_AVANT, nodePriveInstallable, npxPrive } from "./installationOpenClaw.ts";
 import { retenirOutils } from "./natifs/projetsRegles.ts";
 import { arreterPidArbre } from "./processus.ts";
-import { interne } from "./sortieReseau.ts";
+import { fetchFixe, interne, type AdresseResolue } from "./sortieReseau.ts";
+// Pour les essais qui assemblent ce module à part (scripts/essai-connecteurs-1208.mjs) : leur faux web.
+export { remplacerConnexionPourEssais } from "./sortieReseau.ts";
 import { lookup } from "node:dns/promises";
 
 /**
@@ -482,35 +484,38 @@ function masquer(texte: string, env?: Record<string, string>, entetes?: Record<s
  * décidée pour les serveurs MCP de l'entreprise ; jamais `localhost` ni une
  * adresse IP interne écrite, comme pour l'adresse du serveur elle-même. La
  * boucle locale reste celle des applications déclarées (`fetchLocal`), sans
- * OAuth. Reste le « DNS rebinding » entre ce contrôle et la connexion, comme
- * pour les modèles ajoutés par clé (sortieReseau.ts).
+ * OAuth. Le « DNS rebinding » entre ce contrôle et la connexion est fermé
+ * depuis le 08/12/2026 : le nom est résolu une fois, ici, et la connexion part
+ * vers les adresses jugées (`fetchFixe`, sortieReseau.ts), sous
+ * `connecteursLibres` aussi.
  */
-async function refusAdresseDistante(brute: string): Promise<string | null> {
+async function refusAdresseDistante(brute: string): Promise<{ refus: string } | { adresses: AdresseResolue[] }> {
   let cible: URL;
   try {
     cible = new URL(brute);
   } catch {
-    return t("Adresse de serveur illisible.");
+    return { refus: t("Adresse de serveur illisible.") };
   }
-  if (cible.protocol !== "https:") return t("Adresse de serveur distant refusée : https est exigé.");
+  if (cible.protocol !== "https:") return { refus: t("Adresse de serveur distant refusée : https est exigé.") };
   const hote = cible.hostname.replace(/^\[|\]$/g, "").toLowerCase();
   const refusInterne = t("Adresse de serveur refusée : une adresse interne n'est permise qu'à une application locale déclarée par le catalogue.");
-  if (hote === "localhost" || hote.endsWith(".localhost") || interne(hote)) return refusInterne;
-  if (deployment().connecteursLibres === true) return null;
-  let adresses: { address: string }[];
+  if (hote === "localhost" || hote.endsWith(".localhost") || interne(hote)) return { refus: refusInterne };
+  let adresses: AdresseResolue[];
   try {
     adresses = await lookup(hote, { all: true });
   } catch {
-    return tf("Nom introuvable : {0}.", hote);
+    return { refus: tf("Nom introuvable : {0}.", hote) };
   }
-  return adresses.some((a) => interne(a.address)) ? refusInterne : null;
+  if (adresses.length === 0) return { refus: tf("Nom introuvable : {0}.", hote) };
+  if (deployment().connecteursLibres === true) return { adresses };
+  return adresses.some((a) => interne(a.address)) ? { refus: refusInterne } : { adresses };
 }
 
-/** Le `fetch` des serveurs distants et de leur autorisation OAuth : chaque adresse jugée avant d'être jointe. */
+/** Le `fetch` des serveurs distants et de leur autorisation OAuth : chaque adresse jugée avant d'être jointe, et seule jointe. */
 export const fetchDistantSur: typeof fetch = async (entree, init) => {
-  const refus = await refusAdresseDistante(entree instanceof Request ? entree.url : String(entree));
-  if (refus) throw new Error(refus);
-  return fetch(entree, { ...init, redirect: init?.redirect === "error" ? "error" : "manual" });
+  const juge = await refusAdresseDistante(entree instanceof Request ? entree.url : String(entree));
+  if ("refus" in juge) throw new Error(juge.refus);
+  return fetchFixe(entree, { ...init, redirect: init?.redirect === "error" ? "error" : "manual" }, juge.adresses);
 };
 
 /**

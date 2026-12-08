@@ -1,5 +1,5 @@
 import { backendLocalSur } from "./optimisationLocale.ts";
-import { redirectionPour, refusSortie } from "./sortieReseau.ts";
+import { fetchPour, redirectionPour, refusSortie } from "./sortieReseau.ts";
 import { models, resolve } from "./router.ts";
 import { backendById, loadModel } from "./backends.ts";
 import * as usage from "./usage.ts";
@@ -111,8 +111,9 @@ export async function completer(
   const refus = await refusSortie(backend);
   if (refus) return { ok: false, message: refus };
   const limite = AbortSignal.timeout(options.delaiMs ?? 10 * 60_000);
+  // Un modèle ajouté par clé : connexion à l'adresse jugée (sortieReseau.ts, « DNS rebinding »).
   const envoyer = (corps: Record<string, unknown>) =>
-    fetch(`${backend.baseUrl}/chat/completions`, {
+    fetchPour(backend)(`${backend.baseUrl}/chat/completions`, {
       method: "POST",
       redirect: options.localSeulement ? "error" : redirectionPour(backend),
       headers: {

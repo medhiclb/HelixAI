@@ -57,6 +57,8 @@ try {
  const base=`http://127.0.0.1:${serveur.address().port}`;
  globalThis.fetch=(u,i)=>{const v=new URL(u instanceof Request?u.url:String(u));assert.equal(v.origin,'https://mcp.exemple.test');return fetchOriginal(base+v.pathname,i)};
  const m=await import('../gateway/src/mcp.ts');
+ // La connexion fixée à l'adresse jugée (08/12/2026, « DNS rebinding ») passe ici par le faux serveur.
+ (await import('../gateway/src/sortieReseau.ts')).remplacerConnexionPourEssais((e,i)=>globalThis.fetch(e,i));
  m.declarer({id:'prive-fictif',label:'Privé fictif',description:'Essai',url:'https://mcp.exemple.test/mcp',entetes:{authorization:'Bearer secret-1113-ne-pas-enregistrer','x-api-key':'cle-1113-ne-pas-enregistrer'}});
  assert.equal((await m.startServer('prive-fictif')).ok,true);
  const resultat=await m.callTool('prive-fictif__lire',{});assert.match(JSON.stringify(resultat),/lecture authentifiée/);

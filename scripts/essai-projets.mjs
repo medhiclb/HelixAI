@@ -375,6 +375,9 @@ globalThis.fetch = (entree, options = {}) => {
   if (["127.0.0.1", "localhost", "[::1]"].includes(a.hostname)) return fetchOrigine(entree, options);
   return Promise.reject(new TypeError("fetch failed (essai : aucune sortie)"));
 };
+// La connexion fixée à l'adresse jugée (08/12/2026, « DNS rebinding ») passe aussi par le faux serveur.
+const { remplacerConnexionPourEssais } = await import(${JSON.stringify(pathToFileURL(join(RACINE, "gateway", "src", "sortieReseau.ts")).href)});
+remplacerConnexionPourEssais((entree, init) => globalThis.fetch(entree, init));
 `,
 );
 writeFileSync(join(AUX, "profil.json"), JSON.stringify({ chiffrement: "fichier", backends: [{ id: "lmstudio", enabled: false }, { id: "exo", enabled: false }, { id: "essai", label: "Essai", baseUrl: `http://127.0.0.1:${PORT_FAUX}/v1` }] }));

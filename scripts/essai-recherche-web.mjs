@@ -31,7 +31,7 @@ import { createServer as serveurHttp } from "node:http";
 import { createServer as serveurTcp } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -290,6 +290,9 @@ dnsp.lookup = async (nom, options = {}) => {
   return options.all ? [r] : r;
 };
 syncBuiltinESMExports();
+// La connexion fixée à l'adresse jugée (08/12/2026, « DNS rebinding ») passe aussi par le faux web.
+const { remplacerConnexionPourEssais } = await import(${JSON.stringify(pathToFileURL(join(RACINE, "gateway", "src", "sortieReseau.ts")).href)});
+remplacerConnexionPourEssais((entree, init) => globalThis.fetch(entree, init));
 `,
 );
 

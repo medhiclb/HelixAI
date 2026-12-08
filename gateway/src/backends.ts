@@ -1,5 +1,5 @@
 import { optionsContexte, tailleValide, delaiVeilleSecondes } from "./contextesModeles.ts";
-import { redirectionPour, refusSortie } from "./sortieReseau.ts";
+import { fetchPour, redirectionPour, refusSortie } from "./sortieReseau.ts";
 import { execFile, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { promisify } from "node:util";
@@ -565,6 +565,7 @@ async function listeDistante(backend: BackendConfig): Promise<ModeleDistant[]> {
   const modeles = await listerModelesDistants(backend.baseUrl, entetesAvecCle(backend, true), {
     redirect: redirectionPour(backend),
     delaiMs: 8000,
+    fetch: fetchPour(backend),
   });
   listesDistantes.set(cle, { at: Date.now(), modeles });
   return modeles;

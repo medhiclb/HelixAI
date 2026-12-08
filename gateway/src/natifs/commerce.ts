@@ -6,7 +6,7 @@ import { journaliser } from "../audit.ts";
 import { requeteHttps, borner, critereSur, dateFrancaise, ErreurTransport, type DemandeHttps, type ReponseHttps } from "../clientHttps.ts";
 import { estAdministrateur } from "../roles.ts";
 import { lookup } from "node:dns/promises";
-import { interne } from "../sortieReseau.ts";
+import { interne, type AdresseResolue } from "../sortieReseau.ts";
 import { ErreurNatif, messageUtilisateur } from "../oauthNatif.ts";
 import { avecLangueDe, langue, lister, t, tf, type Langue } from "../langue.ts";
 import { refusLisible } from "../refusOauth.ts";
@@ -314,20 +314,25 @@ let resoudre: Resolution = resolutionSysteme;
 /**
  * Le nom du site WooCommerce mène-t-il au réseau interne ? Vérifié à
  * l'enregistrement et avant chaque appel : un nom qui se met à désigner une
- * machine de l'entreprise ne reçoit plus la clé. Reste le changement de
- * réponse entre ce contrôle et la connexion (« DNS rebinding », comme pour
- * sortieReseau.ts) ; seul l'administrateur choisit ce nom, et le certificat
- * doit être valable pour lui.
+ * machine de l'entreprise ne reçoit plus la clé. Le changement de réponse
+ * entre ce contrôle et la connexion (« DNS rebinding ») est fermé depuis le
+ * 08/12/2026 : chaque requête part vers les adresses jugées par `hoteJuge`,
+ * et elles seules (`envoyer`, clientHttps.ts).
  */
-async function hoteInterne(hote: string): Promise<string | null> {
+async function hoteJuge(hote: string): Promise<{ refus: string } | { adresses: AdresseResolue[] }> {
   let adresses: string[];
   try {
     adresses = await resoudre(hote);
   } catch {
-    return tf("Nom introuvable : {0}.", hote);
+    return { refus: tf("Nom introuvable : {0}.", hote) };
   }
-  if (adresses.length === 0 || adresses.some((a) => interne(a))) return t("Cette adresse désigne une machine du réseau interne : la clé n'y sera pas envoyée.");
-  return null;
+  if (adresses.length === 0 || adresses.some((a) => interne(a))) return { refus: t("Cette adresse désigne une machine du réseau interne : la clé n'y sera pas envoyée.") };
+  return { adresses: adresses.map((a) => ({ address: a, family: a.includes(":") ? 6 : 4 })) };
+}
+
+async function hoteInterne(hote: string): Promise<string | null> {
+  const juge = await hoteJuge(hote);
+  return "refus" in juge ? juge.refus : null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -440,6 +445,13 @@ export async function envoyer(
     }
     if (typeof requete !== "string" || !REQUETES_SHOPIFY.has(requete)) throw new ErreurNatif("config", "Requête Shopify non permise : rien n'est parti.");
   }
+  // WooCommerce : le nom choisi par l'administrateur, résolu et jugé ici, et la connexion fixée à ces adresses (08/12/2026).
+  let adresses: AdresseResolue[] | undefined;
+  if (id === "woocommerce") {
+    const juge = await hoteJuge(d.hote);
+    if ("refus" in juge) throw new ErreurNatif("config", juge.refus);
+    adresses = juge.adresses;
+  }
   const r = await transport(
     {
       methode: d.methode,
@@ -452,6 +464,7 @@ export async function envoyer(
       delaiMs: LIMITES.delaiMs,
       delaiTotalMs: LIMITES.delaiTotalMs,
       agentUtilisateur: AGENT,
+      ...(adresses ? { adresses } : {}),
     },
     def.nom,
   );

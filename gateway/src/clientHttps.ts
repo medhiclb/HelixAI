@@ -2,6 +2,7 @@ import https from "node:https";
 import type { IncomingHttpHeaders, IncomingMessage } from "node:http";
 // Les messages de transport s'affichent aussi à l'écran (connexion d'un service) : traduits depuis la tournée des connecteurs du 28/09/2026.
 import { tf } from "./langue.ts";
+import { rechercheFixee } from "./sortieReseau.ts";
 
 /**
  * Client HTTPS minimal des connecteurs Google Drive et Slack.
@@ -54,6 +55,13 @@ export interface DemandeHttps {
   delaiTotalMs: number;
   /** Identifie le connecteur auprès du service, sans rien dire de plus. */
   agentUtilisateur: string;
+  /**
+   * Les adresses déjà résolues et jugées pour `hote`, quand ce nom vient d'un
+   * administrateur (WooCommerce) : la connexion part vers elles seules, sans
+   * nouvelle résolution (« DNS rebinding », 08/12/2026). Le nom reste celui du
+   * SNI, de l'en-tête Host et du certificat.
+   */
+  adresses?: { address: string; family: number }[];
 }
 
 export interface ReponseHttps {
@@ -120,6 +128,7 @@ export function requeteHttps(demande: DemandeHttps, service: string): Promise<Re
         minVersion: "TLSv1.2",
         // Pas de mise en commun : la socket est refermée à chaque réponse.
         agent: false,
+        ...(demande.adresses ? { lookup: rechercheFixee(demande.adresses) } : {}),
         headers: {
           ...(demande.entetes ?? {}),
           ...(charge ? { "Content-Length": String(charge.length) } : {}),
