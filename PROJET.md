@@ -10,9 +10,9 @@ refaite à l'envers.
 
 | | |
 |---|---|
-| Version | 2026.1208.2 (`package.json`), publiée sur GitHub |
-| Dernière mise à jour | 8 décembre 2026 |
-| Vérifié | 2026.1208.2 : typecheck, build, 2 750 contrôles sans échec ; catalogues 4 542 interface et 1 741 passerelle complets dans six langues ; PDF produit par la vraie fenêtre Electron (japonais, chinois, arabe de droite à gauche, injection neutralisée) ; quatre paquets construits ; essai Windows de GitHub vert sur 5663932. Pas essayé : le bouton PDF dans l’application empaquetée, l’outil `bureau__creer_pdf` avec un vrai modèle, l’application de bureau elle-même avec un vrai modèle, PDF et documents dans Code sur le poste, les connexions fixées (DNS rebinding) avec de vrais services, la synchronisation Gmail réelle, PostgreSQL pour l’écriture d’un seul Chat. |
+| Version | 2026.1209.1 (`package.json`), publiée sur GitHub |
+| Dernière mise à jour | 9 décembre 2026 |
+| Vérifié | 2026.1209.1 : typecheck, build, 2 760 contrôles sans échec (un premier passage avait vu `essai-contexte.mjs` échouer deux fois sous la charge de la batterie ; seul, il passe quatre fois sur quatre, et le second passage complet est vert) ; catalogues 4 595 interface et 1 763 passerelle complets dans six langues ; .docx et .pptx relus (archive, relations, XML) et vus dans l'aperçu de macOS ; quatre paquets construits. Pas essayé : Word, PowerPoint et LibreOffice sur les fichiers produits, le mode voix avec un vrai micro et une vraie voix, un rapport programmé avec un vrai modèle et un envoi Outlook réel, le bouton PDF et Word dans l'application empaquetée, la connexion Google durable du CRM, l'application de bureau avec un vrai modèle. |
 | Reste à essayer | sur les vraies machines : § 5, « Ce qui reste à essayer sur les postes de Medhi » |
 | Documents liés | [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITE.md](SECURITE.md), [SCREENS.md](SCREENS.md), [SIGNATURE.md](SIGNATURE.md), [README.md](README.md), [docs/GUIDE.md](docs/GUIDE.md) |
 
