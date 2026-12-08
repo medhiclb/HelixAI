@@ -1065,6 +1065,11 @@ function apresMiseEnRoute(etat: ReturnType<typeof getProvisionState>): void {
 }
 
 function handleProvisionStart(req: http.IncomingMessage, res: http.ServerResponse): void {
+  // Comme l'installation du moteur (08/12/2026) : un déploiement piloté par l'intégrateur ne télécharge rien depuis l'écran.
+  if (!autoProvisionEnabled()) {
+    send(res, 403, { error: { message: t("Sur ce poste, les modèles sont préparés par l'intégrateur.") } });
+    return;
+  }
   readJson(req)
     .catch(() => ({}))
     .then((body) => {
@@ -4051,9 +4056,19 @@ async function handleWorkspace(
 async function handleMcpToggle(
   req: http.IncomingMessage,
   res: http.ServerResponse,
+  url: URL,
 ): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
   const body = (await readJson(req).catch(() => ({}))) as { id?: string; start?: boolean };
   if (!body.id) return send(res, 400, { error: { message: t("`id` est requis.") } });
+  /*
+   * Même règle que pour les brancher et les retirer (08/12/2026) : un membre
+   * pouvait arrêter le serveur MCP qu'un administrateur avait ajouté, ou un
+   * service de projet qui parle au nom de l'organisation, pour tout le monde.
+   */
+  if (estMcpProjet(body.id) && (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance peut brancher, débrancher ou configurer ces services : ils agissent au nom de toute l'organisation.")))) return;
+  if ((await estPersonnalise(body.id)) && (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance peut retirer ou relancer un serveur MCP ajouté.")))) return;
   if (body.start === false) {
     await stopServer(body.id);
     return send(res, 200, { ok: true, servers: mcpStatus() });
@@ -4621,6 +4636,8 @@ async function handleUsageTarif(
 ): Promise<void> {
   const qui = await demandeur(req, url);
   if (!qui) return send(res, 401, sansSeance());
+  // La table des tarifs vaut pour toute l'instance : un membre changeait le coût affiché à tous (08/12/2026).
+  if (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance renseigne le tarif des modèles : il vaut pour toute l'équipe."))) return;
 
   const body = await readJson(req).catch(() => null);
   const resultat = await usage.definirTarif(body, qui.userId);
@@ -4765,6 +4782,13 @@ async function handleImagesEtat(req: http.IncomingMessage, res: http.ServerRespo
 async function handleImagesInstaller(req: http.IncomingMessage, res: http.ServerResponse, url: URL, action: "installer" | "retirer" | "choisir"): Promise<void> {
   const qui = await demandeur(req, url);
   if (!qui) return send(res, 401, sansSeance());
+  /*
+   * Retirer un modèle d'images ou changer celui de l'instance touche toute
+   * l'équipe (08/12/2026) : un membre effaçait des gigaoctets que les autres
+   * utilisaient. Installer reste ouvert : la puce « Image » du Chat le propose
+   * à chacun, et rien n'est retiré à personne.
+   */
+  if (action !== "installer" && (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance peut retirer ou changer le modèle d'images et de vidéos : il sert à toute l'équipe.")))) return;
   const body = (await readJson(req).catch(() => ({}))) as { modele?: unknown };
   const id = typeof body.modele === "string" ? body.modele : undefined;
   if (action === "retirer") {
@@ -4796,6 +4820,8 @@ async function handleVideos(req: http.IncomingMessage, res: http.ServerResponse,
   const qui = await demandeur(req, url);
   if (!qui) return send(res, 401, sansSeance());
   if (req.method === "GET" && action === "") return send(res, 200, await images.etatVideos());
+  // Même règle que les images (08/12/2026) : retirer ou changer le modèle de l'instance, l'administrateur.
+  if (req.method === "POST" && (action === "desinstaller" || action === "choisir") && (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance peut retirer ou changer le modèle d'images et de vidéos : il sert à toute l'équipe.")))) return;
   const body = (await readJson(req).catch(() => ({}))) as { modele?: unknown; description?: unknown; format?: unknown; chat?: unknown };
   const id = typeof body.modele === "string" ? body.modele : undefined;
   try {
@@ -4847,6 +4873,8 @@ async function handleEntrainement(req: http.IncomingMessage, res: http.ServerRes
         void entrainement.installer(u).catch(() => undefined);
         return send(res, 202, await entrainement.etat(u));
       case "POST desinstaller":
+        // L'outil d'entraînement sert à toute l'équipe : seul l'administrateur le retire (08/12/2026).
+        if (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance peut retirer l'outil d'entraînement : il sert à toute l'équipe."))) return;
         entrainement.desinstaller(u);
         return send(res, 200, await entrainement.etat(u));
       case "POST projets":
@@ -4997,6 +5025,13 @@ async function handleMachineEtat(req: http.IncomingMessage, res: http.ServerResp
 async function handleMachineAction(req: http.IncomingMessage, res: http.ServerResponse, url: URL, action: "demarrer" | "arreter" | "effacer"): Promise<void> {
   const qui = await demandeur(req, url);
   if (!qui) return send(res, 401, sansSeance());
+  /*
+   * Une seule machine pour l'instance (08/12/2026) : un membre l'arrêtait en
+   * plein travail de l'agent d'un collègue, ou l'effaçait. Comme son
+   * activation (Contrôle de l'écran), arrêter et effacer reviennent à
+   * l'administrateur ; la démarrer reste ouvert.
+   */
+  if (action !== "demarrer" && (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance peut arrêter ou effacer la machine des agents : elle sert à toute l'équipe.")))) return;
   /*
    * Effacer rend la place sur le disque (8 Go pour Linux, bien plus pour
    * macOS). Seulement machine non choisie : en service, on la désactive
@@ -6484,7 +6519,7 @@ const traiter = (
     }
 
     if (req.method === "GET" && path === "/helix/mcp") return handleMcpStatus(res);
-    if (req.method === "POST" && path === "/helix/mcp/toggle") return handleMcpToggle(req, res);
+    if (req.method === "POST" && path === "/helix/mcp/toggle") return handleMcpToggle(req, res, url);
     if (req.method === "POST" && path === "/helix/mcp/workspace")
       return handleWorkspace(req, res, url);
 

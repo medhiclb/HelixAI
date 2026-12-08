@@ -113,7 +113,22 @@ try {
   assert.doesNotMatch(srcBib.slice(srcBib.indexOf("export async function lister"), srcBib.indexOf("export function creerDossier")), /lireTexteBrut\(/);
   assert.doesNotMatch(srcBib.slice(srcBib.indexOf('nom === "bibliotheque__chercher"'), srcBib.indexOf('nom === "bibliotheque__lire"')), /lireTexteBrut\(/);
 
-  console.log("Correctifs du cœur (08/12/2026) : sauvegarde d'OpenClaw remise seulement entière, cache des collections, files d'écriture, recherche de la bibliothèque.");
+  // Actions qui touchent toute l'instance : l'administrateur (lu dans le code, les routes demandent un moteur et des modèles).
+  const index = readFileSync(resolve("gateway/src/index.ts"), "utf8");
+  const corpsDe = (nom) => {
+    const debut = index.indexOf(`function ${nom}(`);
+    return index.slice(debut, index.indexOf("\n}\n", debut));
+  };
+  assert.match(corpsDe("handleMcpToggle"), /estPersonnalise\(body\.id\)\)\s*&&\s*\(await reserveeALAdministration/);
+  assert.match(corpsDe("handleMcpToggle"), /estMcpProjet\(body\.id\)\s*&&\s*\(await reserveeALAdministration/);
+  assert.match(corpsDe("handleUsageTarif"), /reserveeALAdministration/);
+  assert.match(corpsDe("handleImagesInstaller"), /action !== "installer" && \(await reserveeALAdministration/);
+  assert.match(corpsDe("handleVideos"), /action === "desinstaller" \|\| action === "choisir"\) && \(await reserveeALAdministration/);
+  assert.match(corpsDe("handleEntrainement"), /case "POST desinstaller":\s*\n\s*\/\/[^\n]*\n\s*if \(await reserveeALAdministration/);
+  assert.match(corpsDe("handleMachineAction"), /action !== "demarrer" && \(await reserveeALAdministration/);
+  assert.ok(corpsDe("handleProvisionStart").indexOf("autoProvisionEnabled()") < corpsDe("handleProvisionStart").indexOf("ensureLocalModel"));
+
+  console.log("Correctifs du cœur (08/12/2026) : sauvegarde d'OpenClaw remise seulement entière, cache des collections, files d'écriture, recherche de la bibliothèque, réglages de l'instance à l'administrateur.");
 } finally {
   rmSync(d, { recursive: true, force: true });
 }

@@ -7180,3 +7180,27 @@ résultats d'outils. OAuth existant inchangé quand les champs sont vides. Le re
 supprime le serveur enregistré ; changer la clé passe actuellement par retirer
 puis ajouter le serveur. Essais avec serveur et secrets fictifs ; pas de clé
 OnlyChat réelle disponible.
+
+### Réglages de toute l'instance réservés à l'administrateur (08/12/2026)
+
+Revue du cœur de la passerelle : une séance de membre suffisait pour des actions qui touchent
+toute l'équipe. Elles passent désormais par `reserveeALAdministration` (403, trace
+`reglage.refuse`) :
+
+- `POST /helix/mcp/toggle` : arrêter ou relancer un serveur MCP ajouté par l'administrateur, ou
+  un service de projet (Trello, Monday…), suit la règle de leur branchement et de leur retrait.
+  Les serveurs intégrés restent pilotables par chacun.
+- `POST /helix/images/desinstaller`, `/helix/images/choisir`, `/helix/videos/desinstaller`,
+  `/helix/videos/choisir` : retirer un modèle d'images ou de vidéos, ou changer celui de
+  l'instance. Installer reste ouvert : la puce « Image » du Chat le propose à chacun.
+- `POST /helix/entrainement/desinstaller` : retirer l'outil d'entraînement.
+- `POST /helix/machine/arreter` et `/helix/machine/effacer` : une seule machine des agents pour
+  l'instance ; la démarrer reste ouvert.
+- `POST /helix/usage/tarif` : la table des tarifs vaut pour tous.
+
+`POST /helix/provision/start` refuse aussi (403) quand le profil réserve les modèles à
+l'intégrateur (`autoProvision: false`), comme l'installation du moteur.
+
+Laissé ouvert, et voulu : `POST /helix/models/load`. Charger un modèle peut décharger celui
+d'un collègue quand la mémoire manque, mais c'est l'usage normal du sélecteur de modèle du
+Chat ; rien dans PROJET.md ne le réserve.
