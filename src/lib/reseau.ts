@@ -106,7 +106,19 @@ export async function reglerReseau(
 
   const pont = (window as unknown as { helix?: { redemarrerPasserelle?: () => Promise<unknown> } })
     .helix?.redemarrerPasserelle;
-  if (pont) await pont().catch(() => undefined);
+  if (pont) {
+    await pont().catch(() => undefined);
+    /*
+     * Rechargement de la page (08/12/2026) : l'adresse de la passerelle
+     * (`GATEWAY_BASE`) et la politique de contenu de la page sont lues au
+     * chargement. Sans lui, la page visait encore `http` une passerelle
+     * passée en `https` (ou l'inverse) et tous les appels échouaient jusqu'à
+     * la relance de l'application. Le protocole `helix://` recalcule la
+     * politique à chaque chargement ; l'écran relu montre l'état et les
+     * adresses à transmettre.
+     */
+    window.location.reload();
+  }
 
   return { ok: true, adresse };
 }

@@ -29,6 +29,7 @@ const repartirDeZero = require("./repartirDeZero.cjs");
 if (process.env.HELIX_PROFIL_ESSAI) app.setPath("userData", process.env.HELIX_PROFIL_ESSAI);
 const path = require("node:path");
 const http = require("node:http");
+const https = require("node:https");
 const fs = require("node:fs");
 const os = require("node:os");
 const moteurWindows = require("./moteurWindows.cjs");
@@ -159,11 +160,29 @@ const NOM_AFFICHE = (() => {
 /** Arrêt volontaire : empêche le redémarrage automatique à la fermeture. */
 let arretDemande = false;
 let redemarrages = 0;
+/** Relance programmée par le superviseur, annulée par un arrêt voulu (08/12/2026). */
+let relanceProgrammee = null;
 
-/** Vérifie que la passerelle répond. */
+/**
+ * Vérifie que la passerelle répond.
+ *
+ * En http et en https à la fois (08/12/2026) : une fois l'instance ouverte
+ * aux collègues, le port ne parle plus que TLS, et la seule sonde http
+ * échouait 40 fois (environ 16 s) avant chaque ouverture de la fenêtre. Le
+ * certificat est auto-signé et la sonde ne lit que le code de `/health` sur
+ * la boucle locale : on ne le vérifie donc pas ici.
+ */
 function ping(port) {
+  const options = { host: "127.0.0.1", port, path: "/health", timeout: 1200 };
+  return Promise.all([
+    sonder(http, options),
+    sonder(https, { ...options, rejectUnauthorized: false }),
+  ]).then(([clair, chiffre]) => clair || chiffre);
+}
+
+function sonder(module, options) {
   return new Promise((resolve) => {
-    const req = http.get({ host: "127.0.0.1", port, path: "/health", timeout: 1200 }, (res) => {
+    const req = module.get(options, (res) => {
       res.resume();
       resolve(res.statusCode === 200);
     });
@@ -203,7 +222,7 @@ async function startGateway() {
    */
   if (isDev && (await ping(GATEWAY_PORT))) {
     console.log("[helix] passerelle déjà active, réutilisée (développement).");
-    return;
+    return true;
   }
 
   /*
@@ -314,7 +333,8 @@ async function startGateway() {
     redemarrages += 1;
     const attente = Math.min(1000 * 2 ** (redemarrages - 1), ATTENTE_MAX_MS);
     console.error(`[helix] nouvelle tentative dans ${attente} ms (${redemarrages}).`);
-    setTimeout(() => {
+    relanceProgrammee = setTimeout(() => {
+      relanceProgrammee = null;
       void startGateway();
     }, attente);
   });
@@ -323,11 +343,13 @@ async function startGateway() {
     if (await ping(GATEWAY_PORT)) {
       // Un démarrage réussi solde les échecs précédents.
       redemarrages = 0;
-      return;
+      return true;
     }
     await new Promise((r) => setTimeout(r, 400));
   }
   console.error("[helix] la passerelle n'a pas démarré à temps.");
+  // Rendu à l'écran qui l'a demandée (helix:passerelle-redemarrer), à qui l'on disait toujours « ok » (08/12/2026).
+  return false;
 }
 
 /** Réponses attendues de la passerelle, par numéro de demande. */
@@ -369,6 +391,11 @@ function demanderNodePrive() {
 function stopGateway() {
   // Arrêt voulu : le superviseur ne doit pas la relancer derrière nous.
   arretDemande = true;
+  // Une relance déjà programmée rallumerait la passerelle derrière cet arrêt (08/12/2026).
+  if (relanceProgrammee) {
+    clearTimeout(relanceProgrammee);
+    relanceProgrammee = null;
+  }
   const enfant = gateway;
   gateway = null;
   return arreterPasserelle(enfant);
@@ -676,7 +703,7 @@ ipcMain.handle("helix:passerelle-redemarrer", async (event) => {
   // `stopGateway` a posé l'arrêt volontaire : on le lève pour le redémarrage.
   arretDemande = false;
   const vivante = await startGateway();
-  return { ok: vivante !== false };
+  return { ok: vivante === true };
 });
 
 /** La ligne de commande `helix` dans le PATH (electron/ligneDeCommande.cjs). */
