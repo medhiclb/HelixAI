@@ -52,9 +52,15 @@ export function postgresQuery(body) {
   if (!Array.isArray(filters) || filters.length > 10 || !Array.isArray(orders) || orders.length > 4) {
     throw new AppError("Requête invalide.", 400);
   }
-  const where = filters.map(([name, value]) => {
+  const where = filters.map(([name, value, operator = "eq"]) => {
+    if (operator === "in") {
+      if (!Array.isArray(value) || value.length > 200 || value.some(v => typeof v !== "string")) throw new AppError("Filtre invalide.", 400);
+      return "r." + column(name) + "::text = any(" + bind(value) + "::text[])";
+    }
     if (!["string", "boolean", "number"].includes(typeof value)) throw new AppError("Filtre invalide.", 400);
-    return "r." + column(name) + "=" + bind(value);
+    const signs = { eq: "=", gte: ">=", lt: "<" };
+    if (!Object.hasOwn(signs, operator)) throw new AppError("Filtre invalide.", 400);
+    return "r." + column(name) + signs[operator] + bind(value);
   });
   const ordering = orders.map(([name, ascending]) => `r.${column(name)} ${ascending === false ? "desc" : "asc"}`);
   const offset = body.offset ?? 0;

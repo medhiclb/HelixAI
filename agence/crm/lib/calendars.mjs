@@ -64,6 +64,9 @@ export async function syncExternalCalendar(client,account) {
  else {const {dav,calendars}=await discoverCalendars(secret);const calendar=calendars.find(c=>c.url===account.calendar_url);if(!calendar)throw new AppError('Agenda introuvable. Reconnectez-le.',422);const objects=await dav.fetchCalendarObjects({calendar,timeRange:{start:new Date(Date.now()-30*864e5).toISOString(),end:new Date(Date.now()+180*864e5).toISOString()}});texts=objects.map(o=>o.data);}
  const slots=texts.flatMap(t=>parseCalendar(t)).map(s=>({id:stableId(account.id+':'+s.external_id),workspace_id:account.workspace_id,account_id:account.id,user_id:account.user_id,external_id:s.external_id,starts_at:s.starts_at,ends_at:s.ends_at,title:account.share_details&&!s.private?s.title:null}));
  // Commit the complete generation atomically; a failed import preserves the previous planning.
- check(await client.rpc('crm_replace_external_slots',{account:account.id,slots,expected_sync:account.last_sync_at||null}));
+ const replaced=await client.rpc('crm_replace_external_slots',{account:account.id,slots,expected_sync:account.last_sync_at||null});
+ // 08/12/2026 : un autre onglet ou le cron vient d’importer cet agenda. Ce n’est pas une panne.
+ if(/plus récente/.test(replaced.error?.message||''))throw new AppError('Cet agenda vient d’être synchronisé par un autre passage.',409);
+ check(replaced);
  return {count:slots.length};
 }

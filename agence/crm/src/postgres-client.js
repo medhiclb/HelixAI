@@ -20,6 +20,10 @@ function query(action, initial) {
   const builder = {
     select(columns) { body.columns = columns; return builder; },
     eq(name, value) { body.filters.push([name, value]); return builder; },
+    // 08/12/2026 : plages et listes, pour lire le planning et la boîte commune sans tout charger.
+    gte(name, value) { body.filters.push([name, value, "gte"]); return builder; },
+    lt(name, value) { body.filters.push([name, value, "lt"]); return builder; },
+    in(name, values) { body.filters.push([name, values, "in"]); return builder; },
     order(name, options) { body.orders.push([name, options?.ascending ?? true]); return builder; },
     range(start, end) { body.offset = start; body.limit = end - start + 1; return builder; },
     limit(value) { body.limit = value; return builder; },
