@@ -942,8 +942,27 @@ repasse par le contrôle). Sous `connecteursLibres` (l'intégrateur), un nom
 résolu en adresse interne reste admis, pour les serveurs MCP de l'entreprise ;
 jamais `localhost` ni une adresse IP interne écrite. Les messages d'erreur d'un
 serveur distant perdent le corps brut et tiennent en 300 caractères
-(`messageDistant`). Reste, comme au § 15, le « DNS rebinding » entre le
-contrôle et la connexion. Essai : `scripts/essai-connecteurs-1208.mjs`.
+(`messageDistant`). Reste, comme pour les modèles ajoutés par clé
+(`sortieReseau.ts`), le « DNS rebinding » entre le contrôle et la connexion. Essai : `scripts/essai-connecteurs-1208.mjs`.
+
+**Autres points de la même revue (08/12/2026).**
+- *Code en ligne caché dans des options courtes* (mcpPersoRegles.ts) :
+  `python3 -Ic …`, `-cCODE`, `perl -we …`, `ruby -we …` passaient, la liste
+  ne reconnaissant que l'option seule. Les lettres d'un groupe sont lues dans
+  l'ordre, comme l'interpréteur : la première option de code en ligne est un
+  refus ; une option suivie de sa valeur (`-mserveur`, `-r module`) arrête la
+  lecture. Essai : `scripts/essai-unreal-perso.mjs`.
+- *Retours OAuth des connecteurs natifs* (retourOauth.ts) : un échange en
+  cours est testé avant `error=` et l'absence de code dans drive.ts et
+  agendaGoogle.ts aussi (un second retour concluait la demande pendant
+  l'échange) ; la comparaison du `state` n'a plus qu'une copie. Deux
+  « Se connecter » simultanés (oauthNatif.ts) ne laissent plus de serveur de
+  boucle orphelin dont la minuterie fermait la demande courante.
+- *STARTTLS* (smtp.ts) : la négociation TLS a un délai de quinze secondes ;
+  un serveur muet après « 220 » suspendait l'envoi sans fin.
+- *Web des employés* (webGarde.ts) : le corps d'une redirection est abandonné
+  avant de la suivre. Le « DNS rebinding » reste ouvert, pour la raison dite dans
+  `sortieReseau.ts`.
 
 ### 6.2 Barrière d'approbation des actions
 
