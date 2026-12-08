@@ -64,7 +64,7 @@
     "lucide-react": "^0.469.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^7.18.2"
+    "react-router-dom": "^7.18.5"
   },
   "build": {
     "appId": "fr.helix.plateforme",

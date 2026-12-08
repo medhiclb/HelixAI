@@ -549,7 +549,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-#### cross-spawn 7.0.6 (MIT)
+#### cross-spawn 7.1.2 (MIT)
 
 `LICENSE` :
 
@@ -1547,7 +1547,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-#### react-router 7.18.4 (MIT)
+#### react-router 7.18.5 (MIT)
 
 `LICENSE.md` :
 
@@ -1577,7 +1577,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-#### react-router-dom 7.18.4 (MIT)
+#### react-router-dom 7.18.5 (MIT)
 
 `LICENSE.md` :
 
@@ -1750,7 +1750,7 @@ SOFTWARE.
 | cookie | 1.1.1 | MIT |
 | cookie-signature | 1.2.2 | MIT |
 | cors | 2.8.6 | MIT |
-| cross-spawn | 7.0.6 | MIT |
+| cross-spawn | 7.1.2 | MIT |
 | debug | 4.4.3 | MIT |
 | depd | 2.0.0 | MIT |
 | dunder-proto | 1.0.1 | MIT |
@@ -1819,8 +1819,8 @@ SOFTWARE.
 | raw-body | 3.0.2 | MIT |
 | react | 18.3.1 | MIT |
 | react-dom | 18.3.1 | MIT |
-| react-router | 7.18.4 | MIT |
-| react-router-dom | 7.18.4 | MIT |
+| react-router | 7.18.5 | MIT |
+| react-router-dom | 7.18.5 | MIT |
 | require-from-string | 2.0.2 | MIT |
 | router | 2.2.0 | MIT |
 | safer-buffer | 2.1.2 | MIT |
