@@ -4,22 +4,37 @@ import {db} from '../store';
 import {HelixDrive} from './HelixDrive.jsx';
 import {driveLinks} from '../drive-documents.mjs';
 
-export function DriveDocuments({records, showEmpty = false}) {
+export function DriveDocuments({ records, showEmpty = false, collapsible = false }) {
  const [selected, setSelected] = useState(null);
  const links = driveLinks(records);
- const preview = links.find(link => link.href === selected);
  if (!links.length) return showEmpty ? <p>Aucun document Drive lié aux fiches.</p> : null;
- return <section className="panel team-tools">
+
+ const list = <ul className="linked-drive-list">
+  {links.map(link => {
+   const open = selected === link.href;
+   return <li key={link.href}>
+    <div className="team-row">
+     <div><strong>{link.label}</strong></div>
+     <button type="button" className="secondary" aria-expanded={open}
+      onClick={() => setSelected(open ? null : link.href)}>
+      {open ? "Fermer" : link.file ? "Ouvrir ici" : "Parcourir ici"}
+     </button>
+     <a href={link.href} target="_blank" rel="noopener noreferrer">Ouvrir dans Drive</a>
+    </div>
+    {open && link.file && <iframe className="linked-drive-preview" title={"Aperçu : " + link.label}
+     src={link.previewUrl} />}
+    {open && link.folder && <HelixDrive key={link.folder}
+     initialFolder={{ id: link.folder, name: link.label, resourceKey: link.resourceKey }} />}
+   </li>;
+  })}
+ </ul>;
+
+ return collapsible ? <details className="record-tools linked-drive-tools">
+  <summary>Documents Drive liés à cette fiche ({links.length})</summary>
+  {list}
+ </details> : <section className="panel team-tools">
   <h2>Documents Google Drive</h2>
-  {links.map(link => <div className="team-row" key={link.href}>
-   <div><strong>{link.label}</strong></div>
-   <button type="button" className="secondary" aria-pressed={selected === link.href}
-    onClick={() => setSelected(selected === link.href ? null : link.href)}>
-    {link.file ? "Ouvrir ici" : "Parcourir ici"}
-   </button>
-  </div>)}
-  {preview?.file && <iframe title={'Aperçu : ' + preview.label} src={'https://drive.google.com/file/d/' + preview.file + '/preview'} style={{ width: '100%', height: 'min(65vh, 650px)', border: 0 }} />}
-  {preview?.folder && <HelixDrive key={preview.folder} initialFolder={{ id: preview.folder, name: preview.label }} />}
+  {list}
  </section>;
 }
 

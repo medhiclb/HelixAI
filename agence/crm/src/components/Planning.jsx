@@ -9,7 +9,7 @@ import {
   weekOf,
   overlaps,
 } from "../planning.mjs";
-export default function Planning({ data, busy, members, onEdit, onCreate, googleUser }) {
+export default function Planning({ data, busy, members, onEdit, onCreate, googleUser, agendaCredential, setAgendaCredential }) {
   const [anchor, setAnchor] = useState(new Date()),
     [member, setMember] = useState(""),
     [kind, setKind] = useState("");
@@ -20,7 +20,7 @@ export default function Planning({ data, busy, members, onEdit, onCreate, google
   const days = daysOf(anchor);
   const nextWeek = new Date(days[6]);
   nextWeek.setDate(nextWeek.getDate() + 1);
-  const agenda = useGoogleAgenda(googleUser, days[0].toISOString(), nextWeek.toISOString());
+  const agenda = useGoogleAgenda(googleUser, days[0].toISOString(), nextWeek.toISOString(), agendaCredential, setAgendaCredential);
   // 08/12/2026 : calculs mémorisés et rapprochement par clés (Set) au lieu de parcourir toutes
   // les fiches du CRM pour chaque événement Google.
   const crmItems = useMemo(() => scheduleItems(data, busy, members), [data, busy, members]);
@@ -129,6 +129,34 @@ export default function Planning({ data, busy, members, onEdit, onCreate, google
         <small>
           Fuseau : {Intl.DateTimeFormat().resolvedOptions().timeZone}
         </small>
+      </div>
+      <div className="planning-mobile">
+        {days.map(day => {
+          const tomorrow = new Date(day);
+          tomorrow.setDate(day.getDate() + 1);
+          const daily = items.filter(item => overlaps(item, { starts_at: day, ends_at: tomorrow }))
+            .sort((a, b) => Number(Boolean(b.all_day)) - Number(Boolean(a.all_day)) ||
+              +new Date(a.starts_at) - +new Date(b.starts_at));
+          return <section key={+day} className="planning-mobile-day">
+            <div className="planning-mobile-day-heading">
+              <h3>{day.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</h3>
+              <button type="button" className="secondary" aria-label={`Ajouter un rendez-vous le ${day.toLocaleDateString("fr-FR")}`}
+                onClick={() => create(day)}><Plus size={18} /></button>
+            </div>
+            {daily.length === 0 && <p>Aucun créneau</p>}
+            {daily.map(item => {
+              const label = <>
+                <strong>{item.name}</strong>
+                <small>{item.all_day ? "Toute la journée" : new Date(item.starts_at).toLocaleTimeString("fr-FR", {
+                  hour: "2-digit", minute: "2-digit",
+                })} · {item.entity === "google" ? "Google Agenda" : memberName(item.owner)}</small>
+              </>;
+              return item.entity === "busy" || (item.entity === "google" && !item.sourceUrl)
+                ? <div key={item.id} className="planning-mobile-item">{label}</div>
+                : <button key={item.id} className="planning-mobile-item" type="button" onClick={() => openItem(item)}>{label}</button>;
+            })}
+          </section>;
+        })}
       </div>
       <div className="planning-scroll" ref={scroll}>
         <div className="week-grid">

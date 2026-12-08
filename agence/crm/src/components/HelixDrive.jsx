@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { ArrowLeft, ChevronRight, FileText, Folder, HardDrive, Search } from "lucide-react";
-import { useGoogleClient, requestGoogleToken } from "./googleToken.js";
+import { GoogleSessions } from "../google-sessions.js";
+import { useGoogleConfig, connectGoogle } from "./googleToken.js";
 
 const root = { id: "1yJ7sJrrPaDbrLPTKQNG-N_n3HvDcR_1y", name: "Helix" };
 const actelyo = { id: "1htXBnWwDxNOqDjDmfw_ipa4rnzDj0aJa", name: "Actelyo" };
@@ -11,8 +12,9 @@ const actelyoFolders = [
   { id: "1gvdEux09EPN2Goe4YguZG8pckh_iWpdb", name: "Stratégie et prospection" },
   { id: "1CUkLAS3h1YGUIK_B8yFrhilc7Df7gM5d", name: "Documentation du logiciel" },
 ];
+const myDrive = { id: "root", name: "Mon Drive" };
 const shortcuts = [
-  root, ...actelyoFolders,
+  myDrive, { id: "sharedWithMe", name: "Partagés avec moi" }, root, ...actelyoFolders,
   { id: "1x8hS9NYoYOtlluJMNcO5PPAyZyRmsjHV", name: "Comptes rendus Helix" },
   { id: "19c9IpbJatJIiRpAI-s43lyOuEvGHY7Os", name: "Clients Helix" },
   { id: "1CqeNfxTaHZ4V8oGmndM7BN9WGotPru1H", name: "Livrables de prospection Helix" },
@@ -29,8 +31,9 @@ function targetId(file) {
 }
 
 export function HelixDrive({ actelyoOnly = false, initialFolder }) {
-  const [credential, setCredential] = useState(null);
-  const [path, setPath] = useState([initialFolder || (actelyoOnly ? actelyo : root)]);
+  const [account, setAccount] = useState("");
+  const { driveCredential: credential, setDriveCredential: setCredential } = useContext(GoogleSessions);
+  const [path, setPath] = useState([initialFolder || (actelyoOnly ? actelyo : myDrive)]);
   const [page, setPage] = useState({ files: [] });
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState("");
@@ -39,16 +42,28 @@ export function HelixDrive({ actelyoOnly = false, initialFolder }) {
   const [search, setSearch] = useState("");
   const folder = path.at(-1);
 
-  const clientId = useGoogleClient(setError);
+  const { clientId, offline } = useGoogleConfig(setError);
 
-  function connect() {
-    requestGoogleToken({
-      clientId, scope, onError: setError,
+  function connect(prompt) {
+    connectGoogle({
+      service: "drive", offline, clientId, scope, prompt, onError: setError,
       denied: "L’accès en lecture aux métadonnées Drive n’a pas été autorisé.",
       interrupted: "La connexion Drive a été interrompue.",
-      onToken: response => setCredential({ token: response.access_token, expires: Date.now() + Number(response.expires_in) * 1000 }),
+      onCredential: next => { setAccount(""); setCredential(next); },
     });
   }
+
+  useEffect(() => {
+    if (!credential) return;
+    const controller = new AbortController();
+    fetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)", {
+      headers: { Authorization: "Bearer " + credential.token },
+      signal: controller.signal,
+    }).then(response => response.ok ? response.json() : null).then(profile => {
+      if (!controller.signal.aborted) setAccount(profile?.user?.emailAddress || "");
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [credential]);
 
   async function list(signal, nextPage) {
     if (credential.expires <= Date.now()) {
@@ -61,7 +76,7 @@ export function HelixDrive({ actelyoOnly = false, initialFolder }) {
     setError("");
     try {
       const params = new URLSearchParams({
-        q: `'${folder.id}' in parents and trashed = false`,
+        q: (folder.id === "sharedWithMe" ? "sharedWithMe" : `'${folder.id}' in parents`) + " and trashed = false",
         fields: "nextPageToken,files(id,name,mimeType,shortcutDetails(targetId,targetMimeType))",
         supportsAllDrives: "true",
         includeItemsFromAllDrives: "true",
@@ -74,11 +89,14 @@ export function HelixDrive({ actelyoOnly = false, initialFolder }) {
       }
       if (nextPage) params.set("pageToken", nextPage);
       const response = await fetch("https://www.googleapis.com/drive/v3/files?" + params, {
-        headers: { Authorization: "Bearer " + credential.token },
+        headers: {
+          Authorization: "Bearer " + credential.token,
+          ...(folder.resourceKey && { "X-Goog-Drive-Resource-Keys": folder.id + "/" + folder.resourceKey }),
+        },
         signal,
       });
       if (response.status === 401 && !signal.aborted) {
-        setCredential(null);
+        setCredential(active => active === credential ? null : active);
         throw new Error("Reconnecte Google Drive pour continuer.");
       }
       if (!response.ok) {
@@ -133,6 +151,14 @@ export function HelixDrive({ actelyoOnly = false, initialFolder }) {
               <button type="button" onClick={() => navigate(path.slice(0, index + 1))}>{item.name}</button>}
           </React.Fragment>)}
         </nav>
+        {credential && <div>
+          {account && <small>Compte Drive : {account}</small>}
+          <button type="button" className="secondary" onClick={() => {
+            setAccount("");
+            setCredential(null);
+            connect("select_account");
+          }}>Changer de compte Google</button>
+        </div>}
         {credential && !preview && <div className="drive-search">
           <Search size={16} aria-hidden="true" />
           <input type="search" aria-label="Rechercher dans ce dossier" placeholder="Rechercher dans ce dossier"
@@ -151,13 +177,15 @@ export function HelixDrive({ actelyoOnly = false, initialFolder }) {
         {!credential && <div className="drive-empty">
           <Folder size={30} aria-hidden="true" />
           <h3>Ouvrir ce dossier</h3>
-          <button type="button" className="primary" disabled={!clientId} onClick={connect}>Connecter Google Drive</button>
+          <button type="button" className="primary" disabled={!clientId} onClick={() => connect()}>Connecter Google Drive</button>
         </div>}
         {error && <p role="alert" className="error">{error}</p>}
         {credential && (preview ? <div className="drive-preview">
           <div className="drive-preview-header">
             <button type="button" className="secondary" onClick={() => setPreview(null)}><ArrowLeft size={16} /> Retour aux fichiers</button>
             <strong>{preview.name}</strong>
+            <a href={`https://drive.google.com/open?id=${encodeURIComponent(targetId(preview))}`}
+              target="_blank" rel="noopener noreferrer">Ouvrir dans Google Drive</a>
           </div>
           <iframe title={preview.name} src={`https://drive.google.com/file/d/${encodeURIComponent(targetId(preview))}/preview`} />
         </div> : <>

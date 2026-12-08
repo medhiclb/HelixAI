@@ -1,3 +1,5 @@
+import { GoogleSessions, useGoogleSession } from "./google-sessions.js";
+import { LiensDuCompteRendu } from "./components/SourceLinks.jsx";
 import { PlanningImport } from "./components/PlanningImport.jsx";
 import { GmailAttachments } from "./components/GmailAttachments.jsx";
 import { HelixDrive } from "./components/HelixDrive.jsx";
@@ -257,6 +259,10 @@ function App() {
     [spaces, setSpaces] = useState([]),
     [syncing, setSyncing] = useState(false);
   const exchangingPostgresLink = useRef(nativePostgres && new URLSearchParams(location.hash.slice(1)).has("crm_access"));
+  const googleUserId = nativePostgres ? session?.user.id : undefined;
+  const [gmailCredential, setGmailCredential] = useGoogleSession("gmail", googleUserId);
+  const [driveCredential, setDriveCredential] = useGoogleSession("drive", googleUserId);
+  const [agendaCredential, setAgendaCredential] = useGoogleSession("agenda", googleUserId);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const activeWorkspace = useRef(workspace);
   activeWorkspace.current = workspace;
@@ -716,6 +722,7 @@ function App() {
     );
   const [, pageTitle, PageIcon] = pages.find(([id]) => id === page) || pages[0];
   return (
+    <GoogleSessions.Provider value={{ gmailCredential, setGmailCredential, driveCredential, setDriveCredential }}>
     <div className={`app crm-shell${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
       <CrmSidebar pages={pages} page={page} collapsed={sidebarCollapsed}
         onToggle={() => setSidebarCollapsed(value => !value)}
@@ -782,6 +789,8 @@ function App() {
             {workspace && session?.user.id && <PlanningImport workspace={workspace} owner={session.user.id} refresh={refresh} />}
             <Planning
               googleUser={nativePostgres ? session?.user : undefined}
+              agendaCredential={agendaCredential}
+              setAgendaCredential={setAgendaCredential}
               data={{ ...data, tasks: commercialTasks }}
               busy={busySlots}
               members={members}
@@ -799,20 +808,21 @@ function App() {
             />
             </>
           ) : page === "mailbox" ? (
-            <>
-            {nativePostgres && <GmailAttachments key={session?.user.id} email={session?.user.email} />}
-            <Mailbox
-              key={workspace}
-              workspace={workspace}
-              session={session}
-              connections={connections}
-              api={api}
-              cabinets={data.cabinets}
-              members={members}
-              onNotice={setNotice}
-              onCompose={setCompose}
-            />
-            </>
+            nativePostgres ? (
+              <GmailAttachments key={session?.user.id} email={session?.user.email} />
+            ) : (
+              <Mailbox
+                key={workspace}
+                workspace={workspace}
+                session={session}
+                connections={connections}
+                api={api}
+                cabinets={data.cabinets}
+                members={members}
+                onNotice={setNotice}
+                onCompose={setCompose}
+              />
+            )
           ) : page === "dashboard" ? (
             <>
               <div className="stats">
@@ -1096,13 +1106,9 @@ function App() {
                   )}
                 </section>
               ) : page === "notes" ? (
-                <div className="cards">
+                <div className="cards notes-cards">
                   {filtered(page).map((x) => (
-                    <button
-                      className="panel note-card"
-                      key={x.id}
-                      onClick={() => edit(page, x)}
-                    >
+                    <article className="panel note-card" key={x.id}>
                       <span className="badge">{cabinet(x.cabinet_id)}</span>
                       <h2>{x.name}</h2>
                       <p>{x.description}</p>
@@ -1115,7 +1121,11 @@ function App() {
                       <small>
                         {member(x.owner)} · {date(x.created_at)}
                       </small>
-                    </button>
+                      <LiensDuCompteRendu texte={x.description} />
+                      <button type="button" className="secondary" onClick={() => edit(page, x)}>
+                        Ouvrir le compte rendu
+                      </button>
+                    </article>
                   ))}
                   {!filtered(page).length && <Empty tools={rowTools} entity={page} />}
                 </div>
@@ -1123,31 +1133,32 @@ function App() {
                 <section className="panel table-panel">
                   {filtered(page).length ? (
                     <div className="table-scroll">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>
+                      <table className="crm-record-table" role="table">
+                        <thead role="rowgroup">
+                          <tr role="row">
+                            <th role="columnheader">
                               {page === "cabinets"
                                 ? "Entreprise"
                                 : page === "contacts"
                                 ? "Contact"
                                 : "Événement"}
                             </th>
-                            <th>
+                            <th role="columnheader">
                               {page === "cabinets"
                                 ? "Ville / spécialité"
                                 : page === "contacts"
                                 ? "Entreprise"
                                 : "Date"}
                             </th>
-                            <th>{page === "events" ? "Lieu" : "Contact"}</th>
-                            <th>Responsable</th>
+                            <th role="columnheader">{page === "events" ? "Lieu" : "Contact"}</th>
+                            <th role="columnheader">Responsable</th>
                             <th />
                           </tr>
                         </thead>
-                        <tbody>
+                        <tbody role="rowgroup">
                           {filtered(page).map((x) => (
                             <tr
+                              role="row"
                               key={x.id}
                               onClick={() => edit(page, x)}
                               tabIndex={0}
@@ -1155,7 +1166,7 @@ function App() {
                                 e.key === "Enter" && edit(page, x)
                               }
                             >
-                              <td>
+                              <td role="cell">
                                 <div className="table-name">
                                   <div className="cabinet-icon">
                                     {x.name?.slice(0, 2).toUpperCase()}
@@ -1166,7 +1177,7 @@ function App() {
                                   </div>
                                 </div>
                               </td>
-                              <td>
+                              <td role="cell" data-label={page === "cabinets" ? "Ville / spécialité" : page === "contacts" ? "Entreprise" : "Date"}>
                                 {page === "cabinets" ? (
                                   <>
                                     {x.city || "·"}
@@ -1178,7 +1189,7 @@ function App() {
                                   date(x.starts_at, true)
                                 )}
                               </td>
-                              <td>
+                              <td role="cell" data-label={page === "events" ? "Lieu" : "Coordonnées"}>
                                 {page === "events" ? (
                                   x.location
                                 ) : (
@@ -1188,10 +1199,10 @@ function App() {
                                   </>
                                 )}
                               </td>
-                              <td>
+                              <td role="cell" data-label="Responsable">
                                 <span className="badge">{member(x.owner)}</span>
                               </td>
-                              <td>
+                              <td role="cell">
                                 <ChevronRight size={16} />
                               </td>
                             </tr>
@@ -1232,7 +1243,7 @@ function App() {
         >
           <section
             key={`${modal.record.id || "new"}:${modal.record._revision || 0}`}
-            className="modal"
+            className={modal.entity === "notes" ? "modal note-modal" : "modal"}
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-title"
@@ -1249,6 +1260,7 @@ function App() {
                 <X size={20} />
               </button>
             </div>
+            {modal.entity === "notes" && <LiensDuCompteRendu texte={modal.record.description} />}
             {modal.record.id&&<details className="record-tools"><summary>Documents et historique de cette fiche</summary><Documents workspace={workspace} api={api} recordId={modal.record.id}/><Activity workspace={workspace} members={members} recordId={modal.record.id}/></details>}
             {error && (
               <div className="error" role="alert">
@@ -1337,7 +1349,7 @@ function App() {
                         <textarea
                           name={key}
                           required={required}
-                          rows={4}
+                          rows={modal.entity === "notes" && key === "description" ? 14 : 4}
                           value={modal.record[key] || ""}
                           onChange={(e) =>
                             setModal({
@@ -1371,18 +1383,6 @@ function App() {
                   )
                 )}
               </div>
-              {modal.entity === "cabinets" && modal.record.id &&
-                modal.record.name?.trim().toLowerCase() === "actelyo" && (
-                  <details className="record-tools">
-                    <summary>Parcourir les dossiers Drive Actelyo</summary>
-                    <HelixDrive actelyoOnly />
-                  </details>
-                )}
-              {["cabinets", "notes"].includes(modal.entity) && (
-                <DriveDocuments records={modal.entity === "notes" ? [modal.record] : [
-                  modal.record, ...data.notes.filter(note => note.cabinet_id === modal.record.id && modal.record.id),
-                ]} />
-              )}
               {modal.entity === "cabinets" && modal.record.id && (
                 <div className="related">
                   <h3>Historique de l’entreprise</h3>
@@ -1537,10 +1537,21 @@ function App() {
                 </button>
               </div>
             </form>
+            {modal.record.id && ["cabinets", "notes"].includes(modal.entity) && (
+              <DriveDocuments records={[modal.record]} collapsible />
+            )}
+            {modal.entity === "cabinets" && modal.record.id &&
+              modal.record.name?.trim().toLowerCase() === "actelyo" && (
+                <details className="record-tools">
+                  <summary>Parcourir les dossiers Drive Actelyo</summary>
+                  <HelixDrive actelyoOnly />
+                </details>
+              )}
           </section>
         </div>
       )}
     </div>
+    </GoogleSessions.Provider>
   );
 }
 function Emails({ workspace, cabinetId }) {

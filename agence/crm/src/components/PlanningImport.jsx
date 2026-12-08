@@ -49,6 +49,7 @@ export function PlanningImport({ workspace, owner, refresh, contactsOnly = false
   async function save() {
     setBusy(true);
     let added = 0;
+    let updated = 0;
     let skipped = 0;
     try {
       const current = await readAll(workspace);
@@ -61,10 +62,31 @@ export function PlanningImport({ workspace, owner, refresh, contactsOnly = false
       for (const record of [...records].sort((a, b) => order.indexOf(a.entity) - order.indexOf(b.entity))) {
         const candidates = ["meetings", "events"].includes(record.entity)
           ? [...current.meetings, ...current.events] : current[record.entity];
-        const existing = resolved.get(record.source_key) ||
-          candidates.find(item => key(item, record.entity) === key(record, record.entity))?.id;
+        const existing = candidates.find(item => item.id === resolved.get(record.source_key)) ||
+          candidates.find(item => key(item, record.entity) === key(record, record.entity)) ||
+          (record.entity === "contacts"
+            ? candidates.find(item => (!item.email?.trim() || !record.email?.trim()) &&
+                item.name?.trim().toLowerCase() === record.name.trim().toLowerCase() &&
+                (!item.cabinet_id || !resolved.has(record.cabinet_source) ||
+                  item.cabinet_id === resolved.get(record.cabinet_source)))
+            : undefined);
+        const cabinetId = resolved.get(record.cabinet_source);
+        const contactId = resolved.get(record.contact_source);
         if (existing) {
-          resolved.set(record.source_key, existing);
+          resolved.set(record.source_key, existing.id);
+          if (record.entity === "contacts") {
+            const missing = {};
+            for (const field of ["email", "role", "phone"]) {
+              if (!existing[field]?.trim() && record[field]?.trim()) missing[field] = record[field].trim();
+            }
+            if (!existing.cabinet_id && cabinetId) missing.cabinet_id = cabinetId;
+            if (Object.keys(missing).length) {
+              const saved = await saveRecord(record.entity, { ...existing, ...missing }, workspace);
+              Object.assign(existing, saved);
+              updated++;
+              continue;
+            }
+          }
           skipped++;
           continue;
         }
@@ -81,15 +103,15 @@ export function PlanningImport({ workspace, owner, refresh, contactsOnly = false
         }
         if (record.all_day === true) fields.all_day = true;
         if (record.source_key.startsWith("google-calendar:")) fields.source = "Google Agenda";
-        if (record.cabinet_source && resolved.has(record.cabinet_source)) fields.cabinet_id = resolved.get(record.cabinet_source);
-        if (record.contact_source && resolved.has(record.contact_source)) fields.contact_id = resolved.get(record.contact_source);
+        if (cabinetId) fields.cabinet_id = cabinetId;
+        if (contactId) fields.contact_id = contactId;
         const saved = await saveRecord(record.entity, fields, workspace);
         current[record.entity].push(saved);
         resolved.set(record.source_key, saved.id);
         added++;
       }
       setRecords([]);
-      setMessage(added + " ajout(s), " + skipped + " déjà présent(s).");
+      setMessage(added + " ajout(s), " + updated + " contact(s) complété(s), " + skipped + " déjà présent(s).");
     } catch (error) {
       setMessage(added + " ajout(s) avant l’arrêt. Relance l’import pour les éléments restants. " + error.message);
     } finally {

@@ -1,3 +1,4 @@
+import { googleOffline, googleOfflineReady } from "./google-offline.mjs";
 import { googleIdentity } from "./google-identity.mjs";
 import { postgresData } from "./postgres-data.mjs";
 import { createHash, randomBytes } from "node:crypto";
@@ -36,7 +37,7 @@ export async function postgresAccess(req, res) {
       if (action === "google_challenge") {
         const nonce = opaqueToken();
         res.setHeader("Set-Cookie", cookie(nonce, 300, challengeName));
-        return res.json({ clientId, nonce });
+        return res.json({ clientId, nonce, offline: googleOfflineReady() });
       }
       const nonce = req.headers.cookie?.split(/;\s*/).find(value => value.startsWith(challengeName + "="))?.slice(challengeName.length + 1);
       if (!validToken(nonce)) throw new AppError("Rechargez la page avant de vous connecter.", 401);
@@ -102,6 +103,12 @@ export async function postgresAccess(req, res) {
       if (validToken(current)) await sql`select public.crm_native_signout(${digest(current)})`;
       res.setHeader("Set-Cookie", cookie("", 0));
       return res.json({ ok: true });
+    }
+    if (action === "google_offline_exchange" || action === "google_offline_refresh") {
+      if (!validToken(current)) throw new AppError("Session expirée.", 401);
+      const [{ user }] = await sql`select public.crm_native_user(${digest(current)}) as "user"`;
+      if (user?.email !== ownerEmail) throw new AppError("Accès refusé.", 403);
+      return await googleOffline(req, res, user);
     }
     if (action === "select" || action === "rpc") {
       if (!validToken(current)) throw new AppError("Session expirée.", 401);

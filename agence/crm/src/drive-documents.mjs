@@ -14,7 +14,13 @@ export function driveLinks(records) {
     const folder = url.hostname === "drive.google.com" && url.pathname.match(/^\/drive\/folders\/([\w-]+)\/?$/)?.[1];
     if ((!file && !folder) || links.has(file || folder)) continue;
     const label = line.slice(0, match.index).trim().replace(/[:–—]+\s*$/, "").trim();
-    links.set(file || folder, { href, file, folder, label: label || record.name || "Document Drive" });
+    const resourceKey = url.searchParams.get("resourcekey");
+    const preview = file && new URL(url.pathname.replace(
+      /^(\/(?:file|document|spreadsheets|presentation)\/d\/[\w-]+)(?:\/.*)?$/, "$1/preview"
+    ), url.origin);
+    if (preview && resourceKey) preview.searchParams.set("resourcekey", resourceKey);
+    links.set(file || folder, { href, file, folder, resourceKey, previewUrl: preview?.href,
+      label: label || record.name || "Document Drive" });
    }
   }
  }

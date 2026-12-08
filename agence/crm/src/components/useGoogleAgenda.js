@@ -1,23 +1,36 @@
 import { useEffect, useState } from "react";
-import { useGoogleClient, requestGoogleToken } from "./googleToken.js";
+import { useGoogleConfig, connectGoogle } from "./googleToken.js";
 
 const scope = "https://www.googleapis.com/auth/calendar.events.readonly";
 
-export function useGoogleAgenda(user, weekStart, weekEnd) {
-  const [token, setToken] = useState("");
+// 22/11/2026 : l’autorisation vient de l’application (google-sessions.js) pour survivre
+// aux changements d’écran et de semaine.
+export function useGoogleAgenda(user, weekStart, weekEnd, credential, setCredential) {
+  const currentCredential = credential?.userId === user?.id ? credential : null;
+  const token = currentCredential && currentCredential.expiresAt > Date.now() ? currentCredential.token : "";
+  const expired = currentCredential && !token;
   const [items, setItems] = useState([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const clientId = useGoogleClient(setError, !!user, user?.id);
+  const { clientId, offline } = useGoogleConfig(setError, !!user, user?.id);
 
   function connect() {
-    requestGoogleToken({
-      clientId, scope, hint: user.email, onError: setError,
+    connectGoogle({
+      service: "agenda", offline, userId: user.id, clientId, scope, hint: user.email, onError: setError,
       denied: "Google Agenda n’a pas autorisé la lecture des événements.",
       interrupted: "Connexion Google Agenda interrompue.",
-      onToken: result => setToken(result.access_token),
+      onCredential: setCredential,
     });
   }
+
+  useEffect(() => {
+    if (!token) return;
+    const timer = setTimeout(() => {
+      setCredential(current => current?.token === token ? null : current);
+      setError("La session Google Agenda a expiré. Reconnecte ton compte.");
+    }, Math.max(0, currentCredential.expiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [token, currentCredential, setCredential]);
 
   useEffect(() => {
     setItems([]);
@@ -40,7 +53,7 @@ export function useGoogleAgenda(user, weekStart, weekEnd) {
           });
           if (!response.ok) {
             if (response.status === 401) {
-              setToken("");
+              setCredential(current => current?.token === token ? null : current);
               throw new Error("La session Google Agenda a expiré. Reconnecte ton compte.");
             }
             const details = await response.json().catch(() => null);
@@ -77,7 +90,7 @@ export function useGoogleAgenda(user, weekStart, weekEnd) {
     }
     load();
     return () => controller.abort();
-  }, [token, user?.id, weekStart, weekEnd]);
+  }, [token, user?.id, weekStart, weekEnd, setCredential]);
 
-  return { items, error, busy: !!token && busy, connected: !!token, canConnect: !!clientId, connect };
+  return { items: token ? items : [], error: error || (expired ? "La session Google Agenda a expiré. Reconnecte ton compte." : ""), busy: !!token && busy, connected: !!token, canConnect: !!clientId, connect };
 }

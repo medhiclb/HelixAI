@@ -1,3 +1,4 @@
+import { LienGmail, TexteAvecLiens } from "./SourceLinks.jsx";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Mail, Plus, Send, Reply, Search, X, RefreshCw } from "lucide-react";
 import {MailWork,InboundAttachments} from "./TeamTools";
@@ -158,7 +159,8 @@ export function Compose({
     </div>
   );
 }
-const listColumns="id,user_id,provider,cabinet_id,subject,sender,sent_at,snippet,recipients,direction,shared,collaboration_key";
+// thread_id et external_id : lien « Ouvrir dans Gmail » du message sélectionné.
+const listColumns="id,user_id,provider,cabinet_id,subject,sender,sent_at,snippet,recipients,direction,shared,collaboration_key,thread_id,external_id";
 function MailBody({ message, workspace }) {
   const [body, setBody] = useState(null);
   useEffect(() => {
@@ -167,9 +169,10 @@ function MailBody({ message, workspace }) {
       .then(({ data }) => { if (current) setBody(data?.body_text || ""); });
     return () => { current = false; };
   }, [message.id, workspace]);
+  const texte = body || message.snippet;
   return (
     <div className="mail-body" aria-busy={body === null}>
-      {body || message.snippet || (body === null ? "Chargement…" : "Aucun contenu texte disponible.")}
+      {texte ? <TexteAvecLiens texte={texte} /> : body === null ? "Chargement…" : "Aucun contenu texte disponible."}
     </div>
   );
 }
@@ -384,6 +387,8 @@ export default function Mailbox({
                 <br />
                 {new Date(selected.sent_at).toLocaleString("fr-FR")}
               </p>
+              {selected.provider === "google" && selected.user_id === session?.user.id &&
+                <LienGmail id={selected.thread_id || selected.external_id} email={session.user.email} />}
               <InboundAttachments key={selected.id+"attachments"} message={selected} api={api}/>
               <MailBody key={selected.id+"body"} message={selected} workspace={workspace}/>
               {selected.user_id === session?.user.id &&
