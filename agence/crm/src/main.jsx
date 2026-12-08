@@ -4,7 +4,7 @@ import { HelixDrive } from "./components/HelixDrive.jsx";
 import { CrmSidebar } from "./components/CrmSidebar.jsx";
 import { CrmPageHeader } from "./components/CrmPageHeader.jsx";
 import { GoogleLogin } from "./components/GoogleLogin.jsx";
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   LayoutDashboard,
@@ -167,6 +167,76 @@ const date = (x, time = false) =>
         ...(time ? { hour: "2-digit", minute: "2-digit" } : {}),
       })
     : "·";
+// 08/12/2026 : composants de liste sortis de App. Définis à l’intérieur, ils étaient recréés
+// à chaque rendu et React démontait puis remontait toutes les lignes.
+function TaskRow({ task, tools }) {
+  return (
+    <div className="task-row">
+      <button
+        className="tick"
+        aria-label="Terminer la tâche"
+        onClick={() => tools.persist("tasks", { ...task, done: !task.done })}
+      >
+        {task.done && <Check size={13} />}
+      </button>
+      <button
+        className="text-button grow"
+        onClick={() => tools.edit("tasks", task)}
+      >
+        <strong>{task.name}</strong>
+        <small>
+          {isProductTask(task) ? (task.source || "Helix AI") : tools.cabinet(task.cabinet_id)} · {tools.member(task.owner)}
+        </small>
+      </button>
+      {githubTaskURL.test(task.source_url || "") && (
+        <a className="secondary" href={task.source_url} target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={14} /></a>
+      )}
+      <span className={isOverdue(task) ? "badge red" : "badge"}>
+        {task.due_at ? date(task.due_at) : "Sans échéance"}
+      </span>
+    </div>
+  );
+}
+function MeetingCard({ meeting, tools }) {
+  return (
+    <button
+      className="meeting-card"
+      onClick={() => tools.edit("meetings", meeting)}
+    >
+      <div className="date-block">
+        <b>{new Date(meeting.starts_at).getDate()}</b>
+        <span>
+          {new Date(meeting.starts_at).toLocaleDateString("fr-FR", {
+            month: "short",
+          })}
+        </span>
+      </div>
+      <div className="grow">
+        <strong>{meeting.name}</strong>
+        <small>{tools.cabinet(meeting.cabinet_id)}</small>
+        <small>
+          {date(meeting.starts_at, true)} · {tools.member(meeting.owner)}
+        </small>
+      </div>
+      <ChevronRight size={16} />
+    </button>
+  );
+}
+function Empty({ entity, tools, text = "Votre prochaine relation commence ici." }) {
+  return (
+    <div className="empty">
+      <Building2 size={28} />
+      <h3>Aucun élément pour le moment</h3>
+      <p>{text}</p>
+      {entity && (
+        <button className="primary" onClick={() => tools.add(entity)}>
+          <Plus size={15} />
+          Créer le premier élément
+        </button>
+      )}
+    </div>
+  );
+}
 function App() {
   const [page, setPage] = useState("dashboard"),
     [data, setData] = useState(blank()),
@@ -511,10 +581,12 @@ function App() {
       setError(e.message);
     }
   }
-  const cabinet = (id) =>
-    data.cabinets.find((c) => c.id === id)?.name || "Sans entreprise";
-  const member = (id) =>
-    members.find((m) => m.user_id === id)?.display_name || id || "Non attribué";
+  // 08/12/2026 : tables de noms calculées une fois par changement, au lieu d’un parcours
+  // des entreprises et des membres pour chaque ligne affichée.
+  const cabinetNames = useMemo(() => new Map(data.cabinets.map((c) => [c.id, c.name])), [data.cabinets]);
+  const memberNames = useMemo(() => new Map(members.map((m) => [m.user_id, m.display_name])), [members]);
+  const cabinet = (id) => cabinetNames.get(id) || "Sans entreprise";
+  const member = (id) => memberNames.get(id) || id || "Non attribué";
   const filtered = (entity) =>
     data[entity].filter(
       (x) =>
@@ -564,6 +636,7 @@ function App() {
       if (value[key]) value[key] = localInput(value[key]);
     setModal({ entity, record: value });
   };
+  const rowTools = { cabinet, member, persist, edit, add };
   function download(entity) {
     const blob = new Blob([exportCsv(entity === "product" || entity === "tasks" ? taskView : data[entity])], {
       type: "text/csv;charset=utf-8;",
@@ -574,74 +647,6 @@ function App() {
     a.download = `helix-${entity}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-  }
-  function TaskRow({ task }) {
-    return (
-      <div className="task-row">
-        <button
-          className="tick"
-          aria-label="Terminer la tâche"
-          onClick={() => persist("tasks", { ...task, done: !task.done })}
-        >
-          {task.done && <Check size={13} />}
-        </button>
-        <button
-          className="text-button grow"
-          onClick={() => edit("tasks", task)}
-        >
-          <strong>{task.name}</strong>
-          <small>
-            {isProductTask(task) ? (task.source || "Helix AI") : cabinet(task.cabinet_id)} · {member(task.owner)}
-          </small>
-        </button>
-        {githubTaskURL.test(task.source_url || "") && (
-          <a className="secondary" href={task.source_url} target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={14} /></a>
-        )}
-        <span className={isOverdue(task) ? "badge red" : "badge"}>
-          {task.due_at ? date(task.due_at) : "Sans échéance"}
-        </span>
-      </div>
-    );
-  }
-  function MeetingCard({ meeting }) {
-    return (
-      <button
-        className="meeting-card"
-        onClick={() => edit("meetings", meeting)}
-      >
-        <div className="date-block">
-          <b>{new Date(meeting.starts_at).getDate()}</b>
-          <span>
-            {new Date(meeting.starts_at).toLocaleDateString("fr-FR", {
-              month: "short",
-            })}
-          </span>
-        </div>
-        <div className="grow">
-          <strong>{meeting.name}</strong>
-          <small>{cabinet(meeting.cabinet_id)}</small>
-          <small>
-            {date(meeting.starts_at, true)} · {member(meeting.owner)}
-          </small>
-        </div>
-        <ChevronRight size={16} />
-      </button>
-    );
-  }
-  function Empty({ entity, text = "Votre prochaine relation commence ici." }) {
-    return (
-      <div className="empty">
-        <Building2 size={28} />
-        <h3>Aucun élément pour le moment</h3>
-        <p>{text}</p>
-        {entity && (
-          <button className="primary" onClick={() => add(entity)}>
-            <Plus size={15} />
-            Créer le premier élément
-          </button>
-        )}
-      </div>
-    );
   }
   if (db && session && !workspace)
     return (
@@ -864,9 +869,9 @@ function App() {
                   {pending.length ? (
                     pending
                       .slice(0, 6)
-                      .map((t) => <TaskRow key={t.id} task={t} />)
+                      .map((t) => <TaskRow key={t.id} task={t} tools={rowTools} />)
                   ) : (
-                    <Empty
+                    <Empty tools={rowTools}
                       entity="tasks"
                       text="Planifiez une première relance et gardez le fil."
                     />
@@ -883,9 +888,9 @@ function App() {
                   {upcoming.length ? (
                     upcoming
                       .slice(0, 4)
-                      .map((m) => <MeetingCard key={m.id} meeting={m} />)
+                      .map((m) => <MeetingCard key={m.id} meeting={m} tools={rowTools} />)
                   ) : (
-                    <Empty
+                    <Empty tools={rowTools}
                       entity="meetings"
                       text="Démonstrations, découvertes et points de suivi."
                     />
@@ -1075,9 +1080,9 @@ function App() {
                           Number(a.done || false) - Number(b.done || false) ||
                           (a.due_at || "").localeCompare(b.due_at || "")
                       )
-                      .map((t) => <TaskRow key={t.id} task={t} />)
+                      .map((t) => <TaskRow key={t.id} task={t} tools={rowTools} />)
                   ) : (
-                    <Empty entity="tasks" text={page === "product" ? "Ajoutez une tâche liée au produit Helix AI." : "Planifiez une relance commerciale."} />
+                    <Empty tools={rowTools} entity="tasks" text={page === "product" ? "Ajoutez une tâche liée au produit Helix AI." : "Planifiez une relance commerciale."} />
                   )}
                 </section>
               ) : page === "meetings" ? (
@@ -1085,9 +1090,9 @@ function App() {
                   {filtered(page).length ? (
                     filtered(page)
                       .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
-                      .map((m) => <MeetingCard key={m.id} meeting={m} />)
+                      .map((m) => <MeetingCard key={m.id} meeting={m} tools={rowTools} />)
                   ) : (
-                    <Empty entity={page} />
+                    <Empty tools={rowTools} entity={page} />
                   )}
                 </section>
               ) : page === "notes" ? (
@@ -1112,7 +1117,7 @@ function App() {
                       </small>
                     </button>
                   ))}
-                  {!filtered(page).length && <Empty entity={page} />}
+                  {!filtered(page).length && <Empty tools={rowTools} entity={page} />}
                 </div>
               ) : (
                 <section className="panel table-panel">
@@ -1195,7 +1200,7 @@ function App() {
                       </table>
                     </div>
                   ) : (
-                    <Empty entity={page} />
+                    <Empty tools={rowTools} entity={page} />
                   )}
                 </section>
               )}
