@@ -198,6 +198,12 @@ export function ModelBehaviorPicker({
    */
   const [installables, setInstallables] = useState<ModeleInstallable[]>([]);
   const [installation, setInstallation] = useState<EtatInstallation | undefined>();
+  /*
+   * L'état d'avant, lu hors de `setInstallation` (08/12/2026) : la fonction
+   * passée à un `set` doit rester sans effet de bord, et React peut
+   * l'appeler deux fois ; la liste des modèles était alors relue deux fois.
+   */
+  const installationRef = useRef(installation);
   // Des modèles s'installent sur cette machine (pas d'intégrateur qui les prépare) : la page « Modèles » a un sens.
   const [catalogueLocal, setCatalogueLocal] = useState(false);
   const enCours = installation && ["checking", "downloading", "loading"].includes(installation.phase);
@@ -210,11 +216,11 @@ export function ModelBehaviorPicker({
           if (!actif) return;
           setInstallables(liste);
           setCatalogueLocal(local);
-          setInstallation((avant) => {
-            const avantEnCours = avant && ["checking", "downloading", "loading"].includes(avant.phase);
-            if (avantEnCours && etat && !["checking", "downloading", "loading"].includes(etat.phase)) refresh();
-            return etat;
-          });
+          const avant = installationRef.current;
+          installationRef.current = etat;
+          setInstallation(etat);
+          const avantEnCours = avant && ["checking", "downloading", "loading"].includes(avant.phase);
+          if (avantEnCours && etat && !["checking", "downloading", "loading"].includes(etat.phase)) refresh();
         })
         .catch(() => {});
     void lire();
