@@ -202,8 +202,16 @@ const NOTABLE = new Set([
 const heure = (iso: string) => formaterDateHeure(iso);
 
 export function SeancesEtJournal() {
-  const [seances, setSeances] = useState<Seance[]>([]);
-  const [entrees, setEntrees] = useState<Entree[]>([]);
+  /*
+   * `null` : pas encore lues. Une lecture qui échoue garde ce qui était
+   * affiché et le dit (08/12/2026) : elle s'affichait « Aucune séance
+   * ouverte. » ou « Aucune activité enregistrée. », ce qui est faux.
+   */
+  const [seances, setSeances] = useState<Seance[] | null>(null);
+  const [entrees, setEntrees] = useState<Entree[] | null>(null);
+  const [erreurSeances, setErreurSeances] = useState(false);
+  const [erreurJournal, setErreurJournal] = useState(false);
+  const [erreurFermeture, setErreurFermeture] = useState<string | null>(null);
   const [integrite, setIntegrite] = useState<Integrite | null>(null);
   /*
    * Qui regarde quoi. Chacun voit ses propres traces ; l'administrateur de
@@ -216,12 +224,21 @@ export function SeancesEtJournal() {
 
   const charger = useCallback(() => {
     void apiFetch("/helix/auth/sessions")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { sessions?: Seance[] } | null) => setSeances(d?.sessions ?? []))
-      .catch(() => setSeances([]));
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json();
+      })
+      .then((d: { sessions?: Seance[] }) => {
+        setSeances(d?.sessions ?? []);
+        setErreurSeances(false);
+      })
+      .catch(() => setErreurSeances(true));
 
     void apiFetch("/helix/audit?limite=50")
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json();
+      })
       .then(
         (
           d: {
@@ -229,24 +246,39 @@ export function SeancesEtJournal() {
             integrite?: Integrite;
             conservationJours?: number;
             administrateur?: "profil" | "premier" | null;
-          } | null,
+          },
         ) => {
         setEntrees(d?.entrees ?? []);
+        setErreurJournal(false);
         setIntegrite(d?.integrite ?? null);
         setConservation(d?.conservationJours ?? null);
         setAdministrateur(d?.administrateur ?? null);
       })
-      .catch(() => setEntrees([]));
+      .catch(() => setErreurJournal(true));
   }, []);
 
   useEffect(charger, [charger]);
 
+  /*
+   * Le refus de l'instance se dit (08/12/2026) : la réponse n'était pas lue,
+   * le poste restait dans la liste sans explication, et une instance
+   * injoignable laissait une promesse rejetée sans suite.
+   */
   const fermer = async (id: string) => {
-    await apiFetch("/helix/auth/revoke", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    });
+    setErreurFermeture(null);
+    try {
+      const r = await apiFetch("/helix/auth/revoke", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (!r.ok) {
+        const corps = (await r.json().catch(() => ({}))) as { error?: { message?: string } };
+        setErreurFermeture(corps.error?.message ?? t("La séance n'a pas pu être fermée."));
+      }
+    } catch {
+      setErreurFermeture(t("L'instance n'a pas répondu."));
+    }
     charger();
   };
 
@@ -258,7 +290,17 @@ export function SeancesEtJournal() {
           {t("Fermez une séance et le poste concerné perd immédiatement l'accès, sans toucher aux autres.")}
         </p>
 
-        {seances.length === 0 ? (
+        {erreurFermeture && (
+          <InfoBox tone="warning" className="mb-3">
+            {erreurFermeture}
+          </InfoBox>
+        )}
+        {erreurSeances && (
+          <InfoBox tone="warning" className="mb-3">
+            {t("Les séances ouvertes n'ont pas pu être lues.")}
+          </InfoBox>
+        )}
+        {seances === null ? null : seances.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("Aucune séance ouverte.")}</p>
         ) : (
           <ul className="space-y-1.5">
@@ -332,17 +374,22 @@ export function SeancesEtJournal() {
             }
           >
             {integrite.intact ? (
-              <>{t("Journal intact :")}{" "}{integrite.entrees}{" "}{t("entrée(s) vérifiée(s).")}</>
+              tf("Journal intact : {0} entrée(s) vérifiée(s).", integrite.entrees)
             ) : (
-              <>
-                <strong>{t("Journal altéré")}</strong>{" "}{t("à la ligne")}{" "}{integrite.anomalie?.ligne}&nbsp;:{" "}
-                {integrite.anomalie?.raison}.
-              </>
+              // Une phrase entière (08/12/2026) : les morceaux ne se traduisaient pas dans le bon ordre.
+              <strong className="font-semibold">
+                {tf("Journal altéré à la ligne {0} : {1}.", integrite.anomalie?.ligne ?? "?", integrite.anomalie?.raison ?? "")}
+              </strong>
             )}
           </InfoBox>
         )}
 
-        {entrees.length === 0 ? (
+        {erreurJournal && (
+          <InfoBox tone="warning" className="mb-3">
+            {t("Le journal d'activité n'a pas pu être lu.")}
+          </InfoBox>
+        )}
+        {entrees === null ? null : entrees.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("Aucune activité enregistrée.")}</p>
         ) : (
           <ul className="max-h-80 space-y-0.5 overflow-y-auto">
