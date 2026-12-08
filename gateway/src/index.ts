@@ -81,7 +81,7 @@ import { arreterLlama, installerLlamaCpp, llamaCppInstalle, menageLlama } from "
 import { estDefaillant, etatSurCetteMachine } from "./santeModeles.ts";
 import { deployment, autoProvisionEnabled } from "./deployment.ts";
 import { etat as etatRechercheWeb } from "./rechercheWeb.ts";
-import { db, isCollection, COLLECTIONS, migrerChiffrement, type Collection } from "./db.ts";
+import { db, enFileDeCollection, isCollection, COLLECTIONS, migrerChiffrement, type Collection } from "./db.ts";
 import { exporterDonnees } from "./export.ts";
 import * as memoireConversation from "./memoireConversation.ts";
 import * as competences from "./competences.ts";
@@ -2267,14 +2267,6 @@ async function handleDataRead(
   send(res, 200, { collection: name, value: valeur, revision });
 }
 
-/** Une file par collection : ce qui s'y lit puis s'y écrit ne se croise pas. */
-const filesDeCollection = new Map<string, Promise<unknown>>();
-function enFileDeCollection<T>(nom: string, travail: () => Promise<T>): Promise<T> {
-  const avant = filesDeCollection.get(nom) ?? Promise.resolve();
-  const suite = avant.catch(() => undefined).then(travail);
-  filesDeCollection.set(nom, suite.catch(() => undefined));
-  return suite;
-}
 
 async function handleDataWrite(
   req: http.IncomingMessage,

@@ -5,7 +5,7 @@ import { open as ouvrirFichier, rename as renommer, rm as effacer } from "node:f
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { db } from "./db.ts";
+import { db, enFileDeCollection } from "./db.ts";
 import { deployment } from "./deployment.ts";
 import { journaliser } from "./audit.ts";
 import { publicAccounts } from "./accounts.ts";
@@ -274,6 +274,18 @@ async function charger(): Promise<Employe[]> {
 async function enregistrer(liste: Employe[]): Promise<void> {
   await db().write(COLLECTION, liste);
 }
+
+/**
+ * Ce qui lit la liste des agents, attend (une reconfiguration d'OpenClaw dure
+ * jusqu'à quatre minutes), puis la réécrit, passe ici, une opération à la
+ * fois (08/12/2026). Avant, deux déploiements simultanés prenaient le même
+ * identifiant, et le second enregistrement effaçait le premier agent (resté
+ * orphelin chez OpenClaw) ; une modification pendant un déploiement le
+ * faisait disparaître. Même file que l'effacement d'un compte (db.ts).
+ * L'opération entière est dans la file, reconfiguration comprise : OpenClaw
+ * reçoit alors toujours la liste complète.
+ */
+const enFileEmployes = <T>(travail: () => Promise<T>): Promise<T> => enFileDeCollection(COLLECTION, travail);
 
 async function tousLesEchanges(): Promise<EchangesParPersonne> {
   const v = await db().read(ECHANGES);
@@ -2270,7 +2282,14 @@ async function groupesAdmis(v: unknown, qui: string, deja: string[] = []): Promi
 
 const VISIBILITES = ["personnel", "groupes", "organisation"] as const;
 
-export async function deployer(brut: Record<string, unknown>, qui: string, modele: string): Promise<Resultat<Employe>> {
+/** Déployer, modifier, retirer un agent, brancher ses canaux : dans la file de la liste (`enFileEmployes`). */
+export const deployer = (brut: Record<string, unknown>, qui: string, modele: string) => enFileEmployes(() => deployerSansFile(brut, qui, modele));
+export const modifier = (id: string, brut: Record<string, unknown>, qui: string) => enFileEmployes(() => modifierSansFile(id, brut, qui));
+export const supprimer = (id: string, qui: string) => enFileEmployes(() => supprimerSansFile(id, qui));
+export const brancherCanal = (id: string, brut: Record<string, unknown>, qui: string) => enFileEmployes(() => brancherCanalSansFile(id, brut, qui));
+export const retirerCanal = (id: string, type: string, qui: string) => enFileEmployes(() => retirerCanalSansFile(id, type, qui));
+
+async function deployerSansFile(brut: Record<string, unknown>, qui: string, modele: string): Promise<Resultat<Employe>> {
   const nom = typeof brut.nom === "string" ? brut.nom.trim().slice(0, 60) : "";
   const poste = typeof brut.poste === "string" ? brut.poste.trim().slice(0, POSTE_MAX) : "";
   if (!nom) return { ok: false, statut: 400, message: t("Donnez un nom à l'agent.") };
@@ -2365,7 +2384,7 @@ export async function deployer(brut: Record<string, unknown>, qui: string, model
   return { ok: true, valeur: e, ...(avertissement ? { avertissement } : {}) };
 }
 
-export async function modifier(id: string, brut: Record<string, unknown>, qui: string): Promise<Resultat<Employe>> {
+async function modifierSansFile(id: string, brut: Record<string, unknown>, qui: string): Promise<Resultat<Employe>> {
   const liste = await charger();
   const e = liste.find((x) => x.id === id);
   if (!e) return { ok: false, statut: 404, message: t("Agent introuvable.") };
@@ -2480,17 +2499,21 @@ async function retirer(e: Employe, reste: Employe[]): Promise<void> {
   }
   if (reste.length === 0) arreterEmployes();
   await enregistrer(reste);
-  const tout = await tousLesEchanges();
-  for (const parEmploye of Object.values(tout)) delete parEmploye[e.id];
-  await db().write(ECHANGES, tout);
-  const executions = await toutesLesExecutions();
-  if (executions[e.id]) {
-    delete executions[e.id];
-    await db().write(EXECUTIONS, executions);
-  }
+  await enFileDeCollection(ECHANGES, async () => {
+    const tout = await tousLesEchanges();
+    for (const parEmploye of Object.values(tout)) delete parEmploye[e.id];
+    await db().write(ECHANGES, tout);
+  });
+  await enFileDeCollection(EXECUTIONS, async () => {
+    const executions = await toutesLesExecutions();
+    if (executions[e.id]) {
+      delete executions[e.id];
+      await db().write(EXECUTIONS, executions);
+    }
+  });
 }
 
-export async function supprimer(id: string, qui: string): Promise<Resultat<null>> {
+async function supprimerSansFile(id: string, qui: string): Promise<Resultat<null>> {
   const liste = await charger();
   const e = liste.find((x) => x.id === id);
   if (!e) return { ok: false, statut: 404, message: t("Agent introuvable.") };
@@ -2603,13 +2626,16 @@ export function suivreTravail(cle: string, qui: string): Travail | null {
   return t && t.qui === qui ? t : null;
 }
 
+/** Les échanges se lisent puis se réécrivent en entier : une écriture à la fois, sinon deux réponses proches s'effacent (08/12/2026). */
 async function retenirEchange(qui: string, id: string, echange: Echange): Promise<void> {
-  const tout = await tousLesEchanges();
-  const parEmploye = (tout[qui] ??= {});
-  const liste = (parEmploye[id] ??= []);
-  liste.push(echange);
-  if (liste.length > 200) liste.splice(0, liste.length - 200);
-  await db().write(ECHANGES, tout);
+  await enFileDeCollection(ECHANGES, async () => {
+    const tout = await tousLesEchanges();
+    const parEmploye = (tout[qui] ??= {});
+    const liste = (parEmploye[id] ??= []);
+    liste.push(echange);
+    if (liste.length > 200) liste.splice(0, liste.length - 200);
+    await db().write(ECHANGES, tout);
+  });
 }
 
 /** Les échanges d'une personne avec un employé, et d'elle seule. */
@@ -2628,11 +2654,14 @@ export async function echangesDe(qui: string): Promise<Record<string, Echange[]>
  * les employés qu'elle avait déployés.
  */
 export async function oublierPersonne(qui: string): Promise<{ echanges: number; employes: number }> {
-  const tout = await tousLesEchanges();
-  const ids = Object.keys(tout[qui] ?? {});
-  const nombre = ids.reduce((n, id) => n + (tout[qui]?.[id]?.length ?? 0), 0);
-  delete tout[qui];
-  await db().write(ECHANGES, tout);
+  const { ids, nombre } = await enFileDeCollection(ECHANGES, async () => {
+    const tout = await tousLesEchanges();
+    const ids = Object.keys(tout[qui] ?? {});
+    const nombre = ids.reduce((n, id) => n + (tout[qui]?.[id]?.length ?? 0), 0);
+    delete tout[qui];
+    await db().write(ECHANGES, tout);
+    return { ids, nombre };
+  });
   for (const id of ids) {
     const agent = nomOpenClaw(id);
     const cle = `agent:${agent}:${cleSession(qui)}`;
@@ -2641,13 +2670,16 @@ export async function oublierPersonne(qui: string): Promise<{ echanges: number; 
     // Et ses archives : conversation supprimée, et remises à zéro passées.
     await effacerArchives(agent, [cle]);
   }
-  let liste = await charger();
-  const siens = liste.filter((e) => e.ownerId === qui);
-  for (const e of siens) {
-    liste = liste.filter((x) => x.id !== e.id);
-    await retirer(e, liste);
-    journaliser("employe.supprime", qui, { employe: e.id, raison: t("compte supprimé") });
-  }
+  const siens = await enFileEmployes(async () => {
+    let liste = await charger();
+    const siens = liste.filter((e) => e.ownerId === qui);
+    for (const e of siens) {
+      liste = liste.filter((x) => x.id !== e.id);
+      await retirer(e, liste);
+      journaliser("employe.supprime", qui, { employe: e.id, raison: t("compte supprimé") });
+    }
+    return siens;
+  });
   return { echanges: nombre, employes: siens.length };
 }
 
@@ -2958,7 +2990,7 @@ export function vueCanaux(e: Employe): (CanalEmploye & { nom: string })[] {
  * à OpenClaw par l'environnement ; OpenClaw redémarre pour les lire (les
  * autres employés sont interrompus quelques secondes).
  */
-export async function brancherCanal(id: string, brut: Record<string, unknown>, qui: string): Promise<Resultat<Employe>> {
+async function brancherCanalSansFile(id: string, brut: Record<string, unknown>, qui: string): Promise<Resultat<Employe>> {
   const r = await employeDuProprietaire(id, qui);
   if (!r.ok) return r;
   const { liste, e } = r.valeur;
@@ -3021,7 +3053,7 @@ export async function brancherCanal(id: string, brut: Record<string, unknown>, q
   return { ok: true, valeur: e, ...(memoire ? { avertissement: messageMemoireVidee(memoire) } : {}) };
 }
 
-export async function retirerCanal(id: string, type: string, qui: string): Promise<Resultat<Employe>> {
+async function retirerCanalSansFile(id: string, type: string, qui: string): Promise<Resultat<Employe>> {
   const r = await employeDuProprietaire(id, qui);
   if (!r.ok) return r;
   const { liste, e } = r.valeur;
@@ -3353,12 +3385,15 @@ async function toutesLesExecutions(): Promise<Record<string, Execution[]>> {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, Execution[]>) : {};
 }
 
+/** Une écriture à la fois : deux missions finies ensemble s'effaçaient leur compte rendu (08/12/2026). */
 async function retenirExecution(id: string, x: Execution): Promise<void> {
-  const tout = await toutesLesExecutions();
-  const liste = (tout[id] ??= []);
-  liste.unshift(x);
-  liste.splice(30);
-  await db().write(EXECUTIONS, tout);
+  await enFileDeCollection(EXECUTIONS, async () => {
+    const tout = await toutesLesExecutions();
+    const liste = (tout[id] ??= []);
+    liste.unshift(x);
+    liste.splice(30);
+    await db().write(EXECUTIONS, tout);
+  });
 }
 
 /** Comparaison sans casse ni accents : « Dupont » trouve « DUPONT » et « Dûpont ». */

@@ -412,6 +412,23 @@ class PostgresStore implements Store {
   }
 }
 
+/* ------------------------------ files d'écriture --------------------------- */
+
+/**
+ * Une file par collection : ce qui s'y lit puis s'y écrit ne se croise pas.
+ * Ici plutôt que dans index.ts depuis le 08/12/2026 : les agents OpenClaw
+ * (employes.ts) et l'effacement d'un compte (effacement.ts) réécrivaient les
+ * mêmes collections hors de cette file, et une écriture effaçait l'autre.
+ * Ne jamais attendre, dans une file, une autre opération de la même file.
+ */
+const filesDeCollection = new Map<string, Promise<unknown>>();
+export function enFileDeCollection<T>(nom: string, travail: () => Promise<T>): Promise<T> {
+  const avant = filesDeCollection.get(nom) ?? Promise.resolve();
+  const suite = avant.catch(() => undefined).then(travail);
+  filesDeCollection.set(nom, suite.catch(() => undefined));
+  return suite;
+}
+
 /* --------------------------------- fabrique -------------------------------- */
 
 let store: Store | null = null;
