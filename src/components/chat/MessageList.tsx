@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   TriangleAlert,
@@ -492,7 +492,12 @@ function SourcesWeb({ message }: { message: Message }) {
   );
 }
 
-function Bubble({ message, onContinuer }: { message: Message; onContinuer?: () => void }) {
+/*
+ * Redessinée seulement quand son message change (08/12/2026). Chaque morceau
+ * de réponse reçu remplace le seul message en cours (`patch`, useChat.ts) :
+ * les autres gardent le même objet, et n'ont plus à être remis en forme.
+ */
+const Bubble = memo(function Bubble({ message, onContinuer }: { message: Message; onContinuer?: () => void }) {
   const isUser = message.role === "user";
 
   if (isUser) {
@@ -607,7 +612,7 @@ function Bubble({ message, onContinuer }: { message: Message; onContinuer?: () =
       </div>
     </div>
   );
-}
+});
 
 /**
  * La durée de la réponse entière, discrète, sous la réponse (27/09/2026).

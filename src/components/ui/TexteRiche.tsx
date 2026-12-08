@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useMemo, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 /**
@@ -28,7 +28,8 @@ import { cn } from "@/lib/cn";
 type Bloc =
   | { type: "paragraphe"; lignes: string[] }
   | { type: "titre"; niveau: number; texte: string }
-  | { type: "liste"; ordonnee: boolean; elements: string[] }
+  /** `debut` : numéro du premier élément d'une liste numérotée (« 4. » après un paragraphe). */
+  | { type: "liste"; ordonnee: boolean; elements: string[]; debut?: number }
   | { type: "citation"; lignes: string[] }
   | { type: "code"; texte: string };
 
@@ -65,7 +66,12 @@ function decouper(texte: string): Bloc[] {
       const elements: string[] = [];
       for (; i < lignes.length && motif.test(lignes[i] ?? ""); i++) elements.push(motif.exec(lignes[i] ?? "")?.[1] ?? "");
       i--;
-      blocs.push({ type: "liste", ordonnee, elements });
+      /*
+       * Une liste numérotée coupée par un paragraphe reprend à son numéro
+       * (08/12/2026) : « 3. » après une explication s'affichait « 1. ».
+       */
+      const debut = ordonnee ? Number(/^\s*(\d+)/.exec(ligne)?.[1] ?? 1) : undefined;
+      blocs.push({ type: "liste", ordonnee, elements, ...(debut !== undefined && debut !== 1 ? { debut } : {}) });
       continue;
     }
     const corps: string[] = [];
@@ -139,58 +145,64 @@ function formater(texte: string, base: number): ReactNode[] {
 }
 
 export function TexteRiche({ texte, className, liens = false }: { texte: string; className?: string; liens?: boolean }) {
-  return (
-    <div className={cn("space-y-2 break-words", className)}>
-      {decouper(texte).map((b, i) => {
-        switch (b.type) {
-          case "titre":
-            return (
-              <p key={i} dir="auto" className="font-semibold text-foreground">
-                {enLigne(b.texte, liens)}
-              </p>
-            );
-          case "liste": {
-            const Liste = b.ordonnee ? "ol" : "ul";
-            return (
-              <Liste key={i} dir="auto" className={cn("space-y-0.5 ps-5", b.ordonnee ? "list-decimal" : "list-disc")}>
-                {b.elements.map((e, j) => (
-                  <li key={j}>{enLigne(e, liens)}</li>
-                ))}
-              </Liste>
-            );
-          }
-          case "citation":
-            return (
-              <blockquote key={i} dir="auto" className="border-s-2 border-border ps-3 text-muted-foreground">
-                {b.lignes.map((l, j) => (
-                  <Fragment key={j}>
-                    {j > 0 && <br />}
-                    {enLigne(l, liens)}
-                  </Fragment>
-                ))}
-              </blockquote>
-            );
-          case "code":
-            return (
-              <pre key={i} dir="ltr" className="overflow-x-auto rounded-lg bg-muted px-3 py-2 text-[0.85em] leading-relaxed">
-                {b.texte}
-              </pre>
-            );
-          default:
-            return (
-              <p key={i} dir="auto">
-                {b.lignes.map((l, j) => (
-                  <Fragment key={j}>
-                    {j > 0 && <br />}
-                    {enLigne(l, liens)}
-                  </Fragment>
-                ))}
-              </p>
-            );
-        }
-      })}
-    </div>
-  );
+  /*
+   * Découpé et mis en forme une fois par texte (08/12/2026) : chaque morceau
+   * de réponse reçu redessine le Chat, et tous les messages étaient
+   * ré-analysés à chaque fois, même ceux qui n'avaient pas changé.
+   */
+  const blocs = useMemo(() => rendre(texte, liens), [texte, liens]);
+  return <div className={cn("space-y-2 break-words", className)}>{blocs}</div>;
+}
+
+function rendre(texte: string, liens: boolean): ReactNode[] {
+  return decouper(texte).map((b, i) => {
+    switch (b.type) {
+      case "titre":
+        return (
+          <p key={i} dir="auto" className="font-semibold text-foreground">
+            {enLigne(b.texte, liens)}
+          </p>
+        );
+      case "liste": {
+        const Liste = b.ordonnee ? "ol" : "ul";
+        return (
+          <Liste key={i} dir="auto" start={b.debut} className={cn("space-y-0.5 ps-5", b.ordonnee ? "list-decimal" : "list-disc")}>
+            {b.elements.map((e, j) => (
+              <li key={j}>{enLigne(e, liens)}</li>
+            ))}
+          </Liste>
+        );
+      }
+      case "citation":
+        return (
+          <blockquote key={i} dir="auto" className="border-s-2 border-border ps-3 text-muted-foreground">
+            {b.lignes.map((l, j) => (
+              <Fragment key={j}>
+                {j > 0 && <br />}
+                {enLigne(l, liens)}
+              </Fragment>
+            ))}
+          </blockquote>
+        );
+      case "code":
+        return (
+          <pre key={i} dir="ltr" className="overflow-x-auto rounded-lg bg-muted px-3 py-2 text-[0.85em] leading-relaxed">
+            {b.texte}
+          </pre>
+        );
+      default:
+        return (
+          <p key={i} dir="auto">
+            {b.lignes.map((l, j) => (
+              <Fragment key={j}>
+                {j > 0 && <br />}
+                {enLigne(l, liens)}
+              </Fragment>
+            ))}
+          </p>
+        );
+    }
+  });
 }
 
 export default TexteRiche;
