@@ -81,3 +81,12 @@ test('agendas partagés : remplacement atomique et refus d’une génération ob
   assert.equal((await db.query('select * from crm_external_slots')).rows.length,1,'les anciens créneaux survivent à un import obsolète');
  }finally{await db.close();}
 });
+test('historique : la génération et le lien agenda écrits par la synchronisation ne créent pas de ligne',async()=>{
+ const db=await fixture();try{
+  await save(db,N,{name:'Point client',generation:'a'},null,'meetings');
+  await db.exec(`reset role;update crm_records set data=data||'{"generation":"b","calendar_linked":true}' where id='${N}';update crm_records set data=data||'{"name":"Point déplacé","generation":"c"}' where id='${N}';set role authenticated;`);
+  const log=(await db.query('select action,details from crm_activity order by created_at')).rows;
+  assert.equal(log.length,2,'création puis vrai changement seulement');
+  assert.deepEqual(Object.keys(log[1].details),['name']);
+ }finally{await db.close();}
+});

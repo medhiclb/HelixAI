@@ -79,6 +79,8 @@ export function normalizeMicrosoftEvent(e) {
     cancelled: e.isCancelled || false,
     free: e.showAs === "free",
     can_edit: !!e.isOrganizer,
+    // 08/12/2026 : la publication envoie transactionId = identifiant de la fiche CRM.
+    crm_id: e.transactionId || undefined,
     remote_etag: e["@odata.etag"],
   };
 }

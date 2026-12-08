@@ -8,6 +8,12 @@ const requestBudget = new AsyncLocalStorage();
 export function withBudget(fn, milliseconds = 45000) {
   return requestBudget.run(Date.now() + milliseconds, fn);
 }
+// 08/12/2026 : la boucle d’agenda s’arrête avant la limite de la fonction et reprend
+// la même page au passage suivant, au lieu d’échouer au milieu des écritures.
+export function remainingBudget() {
+  const deadline = requestBudget.getStore();
+  return deadline ? deadline - Date.now() : Infinity;
+}
 export const admin = () => {
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY)
     throw new AppError("Base partagée non configurée sur le serveur.", 503);

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { access, check, withBudget, decrypt } from "./server.mjs";
+import { access, check, withBudget, decrypt, remainingBudget } from "./server.mjs";
 import { stableId, emails, AppError } from "./crm.mjs";
 import { messagePage, calendarPage } from "./providers.mjs";
 import { imapPage } from "./imap.mjs";
@@ -13,6 +13,34 @@ export async function recordsForSync(client,workspace,entities,contains) {
     rows.push(...page);
     if(page.length<500)return rows;
   }
+}
+export function chunks(values,size) {
+  const out=[];
+  for(let i=0;i<values.length;i+=size)out.push(values.slice(i,i+size));
+  return out;
+}
+// 08/12/2026 : comparaison stable d’une fiche de rendez-vous, sans la génération du cycle
+// (qui change à chaque passage) ni l’ordre des clés.
+const canonical=value=>JSON.stringify(value,(_k,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).filter(([k,x])=>k!=="generation"&&x!==undefined).sort(([a],[b])=>a.localeCompare(b))):v);
+export const sameMeeting=(before,after)=>canonical(before)===canonical(after);
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// 08/12/2026 : fiches déjà connues pour une page d’agenda, en lectures groupées.
+// crm_id (helix_id côté Google, transactionId côté Microsoft) rattache un événement publié
+// depuis le CRM même si la mise à jour de la fiche après publication a échoué : sans cela,
+// la synchronisation créait un doublon. On ne rattache qu’une fiche du même propriétaire,
+// pas encore liée à un autre compte.
+export async function meetingsForPage(client,connection,events) {
+  const select=()=>client.from("crm_records").select("id,data,revision").eq("workspace_id",connection.workspace_id).eq("entity","meetings");
+  const byId=new Map(),byCrmId=new Map(),byExternal=new Map();
+  const ids=events.map(e=>stableId(`${connection.id}:${connection.calendar_id}:${e.external_id}`));
+  for(const part of chunks(ids,50))for(const r of check(await select().in("id",part)))byId.set(r.id,r);
+  const crmIds=[...new Set(events.map(e=>e.crm_id).filter(x=>typeof x==="string"&&uuid.test(x)))];
+  for(const part of chunks(crmIds,50))for(const r of check(await select().in("id",part)))
+    if(r.data?.owner===connection.user_id&&(!r.data.external_id||r.data.connection_id===connection.id))byCrmId.set(r.id,r);
+  const externals=[...new Set(events.map(e=>e.external_id).filter(Boolean))];
+  for(const part of chunks(externals,20))for(const r of check(await select().contains("data",{connection_id:connection.id}).in("data->>external_id",part)))
+    if(!byExternal.has(r.data.external_id))byExternal.set(r.data.external_id,r);
+  return {byId,byCrmId,byExternal};
 }
 export function syncConnection(client, connection) {
   return withBudget(() => syncImplementation(client, connection));
@@ -122,22 +150,34 @@ async function syncImplementation(client, connection) {
     };
     const page = await calendarPage(connection, token, state.calendar);
     const generation = state.calendar.generation;
+    // 08/12/2026 : un rendez-vous inchangé n’est plus réécrit à chaque cycle (une ligne
+    // d’historique et une révision de plus par minute). On retient seulement son identifiant,
+    // pour ne pas le croire supprimé de l’agenda en fin de cycle.
+    const kept = new Set(state.calendar.kept || []);
+    const known = await meetingsForPage(client, connection, page.items);
+    const busy = [],
+      released = [];
+    let interrupted = false;
     for (const event of page.items) {
+      // Assez de temps pour finir proprement : la même page reprendra au passage suivant.
+      if (remainingBudget() < 5000) {
+        interrupted = true;
+        break;
+      }
       const id = stableId(
         `${connection.id}:${connection.calendar_id}:${event.external_id}`
       );
-      const common = {
-        workspace_id: connection.workspace_id,
-        user_id: connection.user_id,
-        connection_id: connection.id,
-        external_id: event.external_id,
-        generation,
-      };
+      // A calendar event created in the CRM keeps its original record identity (no duplicate).
+      const existing =
+        known.byId.get(id) ||
+        known.byCrmId.get(event.crm_id) ||
+        known.byExternal.get(event.external_id) ||
+        null;
       if (event.cancelled) {
-        check(await client.from("crm_busy_slots").delete().eq("id", id));
-        const cancelled=check(await client.from("crm_records").select("data,revision").eq("id",id).maybeSingle());
-        if(cancelled) {
-          const changed=check(await client.from("crm_records").update({data:{...cancelled.data,status:"Annulé"}}).eq("id",id).eq("revision",cancelled.revision).select("id").maybeSingle());
+        released.push(id);
+        // Déjà annulé : rien à réécrire.
+        if (existing && existing.data.status !== "Annulé") {
+          const changed=check(await client.from("crm_records").update({data:{...existing.data,status:"Annulé"}}).eq("id",existing.id).eq("revision",existing.revision).select("id").maybeSingle());
           if(!changed)throw new AppError("Ce rendez-vous a changé pendant la synchronisation. Réessayez.",409);
         }
         continue;
@@ -151,28 +191,6 @@ async function syncImplementation(client, connection) {
       const cabinet_id = event.private
         ? null
         : event.attendees.map((x) => lookup.get(x.toLowerCase())).find(Boolean);
-      let existing = check(
-        await client
-          .from("crm_records")
-          .select("id,data,revision")
-          .eq("id", id)
-          .maybeSingle()
-      );
-      // A calendar event created in the CRM keeps its original record identity (no duplicate).
-      if (!existing) {
-        existing = check(
-          await client
-            .from("crm_records")
-            .select("id,data,revision")
-            .eq("workspace_id", connection.workspace_id)
-            .eq("entity", "meetings")
-            .contains("data", {
-              connection_id: connection.id,
-              external_id: event.external_id,
-            })
-            .maybeSingle()
-        );
-      }
       if (cabinet_id || existing) {
         if (event.private) {
           if (existing)
@@ -208,31 +226,46 @@ async function syncImplementation(client, connection) {
                   existing?.data?.status === "Réalisé" ? "Réalisé" : "Prévu",
                 calendar_linked: true,
               };
-          const write=existing
-            ? client.from("crm_records").update({data:recordData}).eq("id",recordId).eq("revision",existing.revision)
-            : client.from("crm_records").insert({id:recordId,workspace_id:connection.workspace_id,entity:"meetings",data:recordData});
-          const written=check(await write.select("id").maybeSingle());
-          if(!written)throw new AppError("Un rendez-vous a changé pendant la synchronisation. Elle reprendra sans écraser vos modifications.",409);
-          eventCount++;
+          if (existing && sameMeeting(existing.data, recordData)) {
+            kept.add(existing.id);
+          } else {
+            const write=existing
+              ? client.from("crm_records").update({data:recordData}).eq("id",recordId).eq("revision",existing.revision)
+              : client.from("crm_records").insert({id:recordId,workspace_id:connection.workspace_id,entity:"meetings",data:recordData});
+            const written=check(await write.select("id").maybeSingle());
+            if(!written)throw new AppError("Un rendez-vous a changé pendant la synchronisation. Elle reprendra sans écraser vos modifications.",409);
+            kept.delete(recordId);
+            eventCount++;
+          }
         }
       }
       // Busy slots contain no title, participants, location or description.
       if (!event.free)
-        check(
-          await client.from("crm_busy_slots").upsert(
-            {
-              id,
-              ...common,
-              starts_at: event.starts_at,
-              ends_at: event.ends_at,
-            },
-            { onConflict: "connection_id,external_id" }
-          )
-        );
-      else check(await client.from("crm_busy_slots").delete().eq("id", id));
+        busy.push({
+          id,
+          workspace_id: connection.workspace_id,
+          user_id: connection.user_id,
+          connection_id: connection.id,
+          external_id: event.external_id,
+          generation,
+          starts_at: event.starts_at,
+          ends_at: event.ends_at,
+        });
+      else released.push(id);
     }
-    if (page.next) {
-      state.calendar = { ...state.calendar, next: page.next };
+    // 08/12/2026 : créneaux écrits en une fois par page plutôt qu’un appel par événement.
+    if (busy.length)
+      check(
+        await client
+          .from("crm_busy_slots")
+          .upsert(busy, { onConflict: "connection_id,external_id" })
+      );
+    for (const ids of chunks(released, 50))
+      check(await client.from("crm_busy_slots").delete().in("id", ids));
+    if (interrupted) {
+      state.calendar = { ...state.calendar, kept: [...kept] };
+    } else if (page.next) {
+      state.calendar = { ...state.calendar, kept: [...kept], next: page.next };
     } else {
       check(
         await client
@@ -243,10 +276,21 @@ async function syncImplementation(client, connection) {
           .gte("starts_at", state.calendar.start)
           .lt("starts_at", state.calendar.end)
       );
+      // 08/12/2026 : la fenêtre avance chaque jour ; sans cette purge, les créneaux passés
+      // s’accumulaient et le planning relisait des milliers de lignes inutiles.
+      check(
+        await client
+          .from("crm_busy_slots")
+          .delete()
+          .eq("connection_id", connection.id)
+          .lt("ends_at", new Date(Date.now() - 30 * 86400000).toISOString())
+      );
       const imported=await recordsForSync(client,connection.workspace_id,["meetings"],{connection_id:connection.id});
       for (const r of imported) {
         if (
           r.data.generation !== generation &&
+          !kept.has(r.id) &&
+          r.data.status !== "Annulé" &&
           r.data.starts_at >= state.calendar.start &&
           r.data.starts_at < state.calendar.end
         ) {
@@ -256,7 +300,7 @@ async function syncImplementation(client, connection) {
       }
       state.calendar = null;
     }
-    const pending = !!state.mail?.next || !!state.calendar?.next;
+    const pending = interrupted || !!state.mail?.next || !!state.calendar?.next;
     check(
       await client
         .from("crm_connections")
