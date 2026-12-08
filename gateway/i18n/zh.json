@@ -124,6 +124,7 @@
   "{0} n'a qu'une conversation de {1} jetons : trop peu pour ses outils, il répond cette fois sans eux.": "{0} 的对话空间只有 {1} 个令牌：放不下它的工具，因此这次它在没有工具的情况下回答。",
   "{0} n'a qu'une conversation de {1} jetons : trop peu pour tous les outils branchés. {2} sur {3} sont gardés pour cette réponse, ceux de la demande d'abord ; certains outils de {4} n'ont pas tenu.": "{0} 的对话空间只有 {1} 个令牌：放不下所有已连接的工具。本次回答保留了 {3} 个中的 {2} 个，优先保留请求所需的工具；{4} 的部分工具没能放下。",
   "{0} n'autorise pas cette application à se connecter ainsi : vérifiez son type (celui que l'écran de préparation indique) et qu'elle est bien active, puis recommencez. Rien n'a été enregistré.": "{0} 不允许此应用以这种方式连接：请检查其类型（按准备界面所示）以及它是否已启用，然后重试。未保存任何内容。",
+  "{0} n'envoyait plus rien depuis plusieurs minutes : la réponse a été arrêtée. Renvoyez votre message.": "{0} 已有数分钟没有发送任何内容：回复已停止。请重新发送您的消息。",
   "{0} n'est pas connecté.": "{0} 未连接。",
   "{0} n'est pas proposé avec le moteur llama.cpp.": "llama.cpp 引擎不提供 {0}。",
   "{0} n'est plus choisi d'office sur cette machine ; il reste sélectionné pour ce Chat : passez en « Auto » ou choisissez un autre modèle.": "{0} 在这台机器上不再被自动选用；它仍是此 Chat 所选的模型：请切换到“自动”或选择其他模型。",
