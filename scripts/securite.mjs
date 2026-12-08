@@ -383,6 +383,8 @@ console.log("\n1. Sans jeton d'instance, rien ne s'ouvre");
 const ROUTES = [
   ["GET", "/helix/models"], ["GET", "/v1/models"], ["POST", "/v1/chat/completions"],
   ["GET", "/helix/data/sessions"], ["GET", "/helix/export"], ["GET", "/helix/audit"], ["PUT", "/helix/data/sessions/chat_x"], ["POST", "/helix/pdf"], ["POST", "/helix/docx"],
+  // Rapports PDF des tâches programmées (08/12/2026).
+  ["GET", "/helix/taches-programmees/rapports"], ["GET", "/helix/taches-programmees/tp_x/pdf?quand=x"],
   ["GET", "/helix/espace/fichier?chemin=README.md"], ["GET", "/helix/courrier"],
   ["GET", "/helix/connecteurs"], ["GET", "/helix/telecharger"], ["GET", "/helix/telecharger/macos"],
   ["GET", "/helix/employes"], ["GET", "/helix/auth/sessions"], ["POST", "/helix/auth/create"],
@@ -416,6 +418,8 @@ for (const [methode, chemin] of ROUTES) {
 console.log("\n2. Le jeton d'un poste ne suffit pas pour les données d'une personne");
 const SEANCE_REQUISE = [
   ["GET", "/helix/data/sessions"], ["GET", "/helix/export"], ["GET", "/helix/audit"], ["PUT", "/helix/data/sessions/chat_x"], ["POST", "/helix/pdf"], ["POST", "/helix/docx"],
+  // Rapports PDF des tâches programmées (08/12/2026).
+  ["GET", "/helix/taches-programmees/rapports"], ["GET", "/helix/taches-programmees/tp_x/pdf?quand=x"],
   ["GET", "/helix/espace/fichier?chemin=README.md"], ["GET", "/helix/telecharger"],
   ["GET", "/helix/telecharger/macos"], ["GET", "/helix/employes"], ["GET", "/helix/bibliotheque"],
   ["GET", "/helix/reunions"], ["GET", "/helix/fournisseurs"], ["POST", "/helix/flux/ticket"],
@@ -10600,7 +10604,7 @@ console.log("\n54. Mot de passe oublié : administrateur, machine de l'instance,
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs"]) {
   try {
     execFileSync(process.execPath, [join(RACINE, "scripts", script)], { cwd: RACINE, timeout: 120_000, stdio: "pipe" });
     verifier(script, true, "");

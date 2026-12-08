@@ -624,6 +624,14 @@ activé par l'administrateur), supprimer un événement, programmer une tâche. 
 **Tâches programmées** (`gateway/src/tachesProgrammees.ts`) : routes
 `/helix/taches-programmees` (séance exigée, chacun les siennes) ; exécution par la route
 du Chat sur la boucle locale, avec une clé tirée au sort à chaque démarrage.
+Rapport PDF facultatif (`gateway/src/rapportsPdf.ts`, 08/12/2026) : à chaque exécution
+réussie, le compte rendu est mis en page par l'application (`gateway/src/pdf.ts`) et écrit
+dans un dossier choisi parmi les emplacements ouverts à l'agent, sous le nom
+« titre AAAA-MM-JJ.pdf », suffixé « (2) », « (3) »… plutôt que d'écraser. Envoi possible
+par Outlook (`outlook__envoyer`), sous la carte d'accord de tout envoi Outlook, depuis un
+dossier du dossier de travail. Routes `GET /helix/taches-programmees/rapports` et
+`GET /helix/taches-programmees/<id>/pdf?quand=` (séance exigée). Sans l'application
+(passerelle seule), l'option est grisée.
 
 **Vidéos** (`gateway/src/images.ts`) : routes `/helix/videos` (état, `installer`,
 `choisir`, `desinstaller`, `creer`) ; suivi et fichier par `/helix/images/travail/<id>` et

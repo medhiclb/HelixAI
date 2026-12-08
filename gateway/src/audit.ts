@@ -109,6 +109,7 @@ export type AuditAction =
   | "tache_programmee.creee"
   | "tache_programmee.supprimee"
   | "tache_programmee.executee"
+  | "tache_programmee.pdf"
   | "slack.branche"
   | "slack.debranche"
   | "slack.acces_perdu"

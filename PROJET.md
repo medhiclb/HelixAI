@@ -8634,3 +8634,35 @@ passage : plusieurs secondes avant le premier mot ; il faudrait une transcriptio
 une voix gardée en mémoire), interruption plus fine (détection de voix entraînée plutôt
 qu'un seuil, et garder les premiers mots dits pendant la lecture, aujourd'hui perdus le temps
 que l'enregistrement s'ouvre).
+
+### 08/12/2026 : rapports programmés en PDF
+
+Demande : une tâche programmée produit à chaque exécution un rapport PDF, enregistré dans un
+dossier choisi, et éventuellement envoyé par mail. Réutilise le planificateur des tâches
+programmées (`tachesProgrammees.ts`), pas de second. Champ facultatif `rapport: { dossier,
+envoyerA? }` : une tâche d'avant se lit, se modifie et s'exécute comme avant, rien n'est
+migré. À chaque exécution **réussie**, le compte rendu est mis en page par `produirePdf`
+(pdf.ts) et écrit par `rapportsPdf.ts` : dossier vérifié comme `cheminSur` (bureau.ts),
+dans l'un des `workspaces()` hors zone protégée, à l'enregistrement et de nouveau à chaque
+exécution ; nom « titre AAAA-MM-JJ.pdf » (le titre de la tâche plutôt que « Rapport » : deux
+tâches dans le même dossier restent distinctes), création exclusive (`O_EXCL`), suffixe
+« (2) », « (3) »… sans rien écraser. Un échec du PDF n'échoue pas l'exécution, il est noté
+(`pdfErreur`). Écran Tâches : case « Enregistrer le résultat en PDF », dossier, « Envoyer
+par mail à » ; grisée avec la raison sans l'application (`pdfDisponible()` faux) ;
+« Modifier » sur chaque tâche ; dans le compte rendu, « Télécharger le PDF » (l'application
+refuse d'ouvrir une fenêtre, d'où un téléchargement) et la liste des rapports précédents.
+Routes `GET /helix/taches-programmees/rapports` et `…/<id>/pdf?quand=`, sous `avecSeance`.
+
+Mail : seul **Outlook** (connecteur natif, `outlook__envoyer`) joint un fichier ; le
+courrier IMAP/SMTP (Gmail compris) n'a pas de pièce jointe, donc pas d'envoi par lui.
+L'envoi passe par `verifierOutil` (carte à chaque fois, même au niveau « Tout approuver »)
+puis par l'outil (administrateur seul, pièce dans le dossier de travail principal, 2 Mo au
+plus, limites d'envoi). La carte expire en deux minutes : sans personne devant l'écran à
+l'heure de la tâche, le mail ne part pas, et le compte rendu le dit.
+
+Pas fait : les missions des employés OpenClaw (autre planificateur, dans OpenClaw) ne
+produisent pas de PDF ; une tâche confiée à un agent personnalisé, si.
+Essai : `scripts/essai-rapports-pdf.mjs` (faux navigateur d'application, faux Chat, faux
+envoi). Pas essayé : dans l'application empaquetée (vrai rendu, écran, téléchargement),
+avec un vrai modèle, l'envoi Outlook réel et sa carte d'accord, `npm run securite` (à lancer).
+

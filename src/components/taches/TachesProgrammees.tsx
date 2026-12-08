@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Select } from "@/components/ui/Select";
 import { useNavigate } from "react-router-dom";
-import { Bot, CalendarClock, Check, ChevronDown, ChevronRight, Loader2, MessageSquare, Pause, Play, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { Bot, CalendarClock, Check, ChevronDown, ChevronRight, FileText, Loader2, MessageSquare, Pause, Play, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import {
   creerTache,
   decrireRythme,
@@ -10,8 +10,13 @@ import {
   lancerTache,
   listerTaches,
   modifierTache,
+  nomDuFichier,
+  possibilitesRapport,
   supprimerTache,
+  telechargerPdf,
   type AgentPossible,
+  type Execution,
+  type PossibilitesRapport,
   type Rythme,
   type TacheProgrammee,
 } from "@/lib/tachesProgrammees";
@@ -35,7 +40,14 @@ import { branding } from "@/config/branding";
 
 type TypeRythme = Rythme["type"];
 
-const vide = { titre: "", consigne: "", type: "jour" as TypeRythme, jourSemaine: 1, jourMois: 1, heure: "08:00", outils: true, agentId: "" };
+/** Le rapport PDF, tel que le formulaire le tient (08/12/2026). */
+type Rapport = { actif: boolean; dossier: string; envoyerA: string };
+const sansRapport: Rapport = { actif: false, dossier: "", envoyerA: "" };
+
+const vide = { titre: "", consigne: "", type: "jour" as TypeRythme, jourSemaine: 1, jourMois: 1, heure: "08:00", outils: true, agentId: "", rapport: sansRapport };
+
+/** Ce qui part vers l'instance : `null` retire le rapport. */
+const rapportEnvoye = (r: Rapport) => (r.actif ? { dossier: r.dossier.trim(), ...(r.envoyerA.trim() ? { envoyerA: r.envoyerA } : {}) } : null);
 
 function rythmeDe(f: typeof vide): Rythme {
   if (f.type === "semaine") return { type: "semaine", jour: f.jourSemaine };
@@ -68,6 +80,82 @@ function ChoixAgent({ agents, valeur, onChange, disabled, compact }: { agents: A
   );
 }
 
+/**
+ * « Enregistrer le résultat en PDF » : un dossier parmi les emplacements
+ * ouverts à l'agent, et des destinataires si Outlook peut envoyer. Grisé, avec
+ * la raison, quand l'instance tourne sans l'application (pas de mise en page).
+ */
+function ChampsRapport({ valeur, onChange, possibles }: { valeur: Rapport; onChange: (r: Rapport) => void; possibles: PossibilitesRapport | null }) {
+  const pdf = Boolean(possibles?.pdf);
+  const mail = Boolean(possibles?.mail && possibles.administrateur);
+  return (
+    <div className="space-y-2">
+      <label className={`flex items-start gap-2 text-sm ${pdf ? "text-foreground" : "text-muted-foreground"}`}>
+        <input
+          type="checkbox"
+          className="mt-1"
+          disabled={!pdf}
+          checked={pdf && valeur.actif}
+          onChange={(e) => onChange({ ...valeur, actif: e.target.checked, dossier: valeur.dossier || possibles?.principal || "" })}
+        />
+        <span>
+          {t("Enregistrer le résultat en PDF")}{" "}
+          <span className="text-muted-foreground">
+            {pdf
+              ? t("À chaque exécution réussie, un fichier daté (titre et date du jour), sans jamais écraser un rapport existant.")
+              : t("Indisponible ici : la mise en page du PDF demande l'application ouverte sur la machine de l'instance.")}
+          </span>
+        </span>
+      </label>
+      {pdf && valeur.actif && (
+        <div className="space-y-2 ps-6">
+          <Field label={t("Dossier de destination")} hint={possibles?.dossiers.length ? tf("Dans l'un des emplacements ouverts à l'agent : {0}", possibles.dossiers.join(", ")) : undefined}>
+            <Input value={valeur.dossier} onChange={(e) => onChange({ ...valeur, dossier: e.target.value })} placeholder={possibles?.principal ?? ""} />
+          </Field>
+          {mail ? (
+            <Field
+              label={t("Envoyer par mail à")}
+              hint={t("Facultatif. Par Outlook, depuis un dossier situé dans le dossier de travail. Chaque envoi vous demande votre accord sur une carte ; sans réponse dans les deux minutes, le mail ne part pas.")}
+            >
+              <Input value={valeur.envoyerA} onChange={(e) => onChange({ ...valeur, envoyerA: e.target.value })} placeholder={t("adresse@exemple.fr, autre@exemple.fr")} />
+            </Field>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {t("L'envoi par mail du PDF passe par Outlook, branché avec le droit d'envoyer (Réglages, Connecteurs), et reste réservé à l'administrateur de l'instance.")}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Le rapport d'une exécution : télécharger le PDF, ou dire pourquoi il manque, et ce qu'est devenu l'envoi. */
+function RapportExecution({ tache, e, onErreur }: { tache: TacheProgrammee; e: Execution; onErreur: (m: string) => void }) {
+  if (!e.pdf && !e.pdfErreur && !e.mail) return null;
+  return (
+    <div className="space-y-1 text-xs">
+      {e.pdf && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={FileText}
+            onClick={() => void telechargerPdf(tache.id, e.quand, e.pdf ?? "").then((m) => m && onErreur(m))}
+          >
+            {t("Télécharger le PDF")}
+          </Button>
+          <span className="min-w-0 truncate text-muted-foreground" title={e.pdf}>
+            {tf("Enregistré sur la machine de l'instance : {0}", e.pdf)}
+          </span>
+        </div>
+      )}
+      {e.pdfErreur && <p className="text-warning">{tf("Rapport PDF non écrit : {0}", e.pdfErreur)}</p>}
+      {e.mail && <p className={e.mail.ok ? "text-muted-foreground" : "text-warning"}>{e.mail.message}</p>}
+    </div>
+  );
+}
+
 export function TachesProgrammees() {
   const navigate = useNavigate();
   const [taches, setTaches] = useState<TacheProgrammee[] | null>(null);
@@ -77,6 +165,10 @@ export function TachesProgrammees() {
   const [ouverte, setOuverte] = useState<string | null>(null);
   /** Les agents personnalisés (écran Agents) qu'on peut charger d'une tâche. */
   const [agents, setAgents] = useState<AgentPossible[]>([]);
+  /** Ce que l'instance permet pour les rapports PDF ; `null` tant que ce n'est pas lu (tout reste grisé). */
+  const [possibles, setPossibles] = useState<PossibilitesRapport | null>(null);
+  /** La tâche dont on modifie le rapport PDF, et le brouillon de ce rapport. */
+  const [rapportEdite, setRapportEdite] = useState<{ id: string; rapport: Rapport } | null>(null);
 
   const relire = useCallback(async () => {
     const r = await listerTaches();
@@ -87,6 +179,7 @@ export function TachesProgrammees() {
 
   useEffect(() => {
     void listerAgentsPossibles().then((r) => r.ok && setAgents(r.valeur.agents));
+    void possibilitesRapport().then((r) => r.ok && setPossibles(r.valeur));
   }, []);
 
   useEffect(() => {
@@ -99,7 +192,8 @@ export function TachesProgrammees() {
     if (!formulaire) return;
     setErreur(null);
     setEnCours("creation");
-    const r = await creerTache({ titre: formulaire.titre, consigne: formulaire.consigne, rythme: rythmeDe(formulaire), heure: formulaire.heure, outils: formulaire.outils, ...(formulaire.agentId ? { agentId: formulaire.agentId } : {}) });
+    const rapport = rapportEnvoye(formulaire.rapport);
+    const r = await creerTache({ titre: formulaire.titre, consigne: formulaire.consigne, rythme: rythmeDe(formulaire), heure: formulaire.heure, outils: formulaire.outils, ...(formulaire.agentId ? { agentId: formulaire.agentId } : {}), ...(rapport ? { rapport } : {}) });
     setEnCours(null);
     if (!r.ok) return setErreur(r.message);
     setFormulaire(null);
@@ -217,6 +311,7 @@ export function TachesProgrammees() {
                 <span className="text-muted-foreground">{t("Ce qui modifie quelque chose attend votre accord, sauf au niveau « Tout approuver ».")}</span>
               </span>
             </label>
+            <ChampsRapport possibles={possibles} valeur={formulaire.rapport} onChange={(rapport) => setFormulaire({ ...formulaire, rapport })} />
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={() => setFormulaire(null)}>
                 {t("Annuler")}
@@ -270,6 +365,26 @@ export function TachesProgrammees() {
                       onChange={(agentId) => void action(x.id, () => modifierTache(x.id, { agentId: agentId || null }))}
                     />
                   </div>
+                  <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                    <FileText size={13} strokeWidth={1.75} className="shrink-0" />
+                    <span className="min-w-0 truncate" title={x.rapport?.dossier}>
+                      {x.rapport
+                        ? x.rapport.envoyerA?.length
+                          ? tf("Rapport PDF dans {0}, envoyé à {1}", x.rapport.dossier, x.rapport.envoyerA.join(", "))
+                          : tf("Rapport PDF dans {0}", x.rapport.dossier)
+                        : t("Sans rapport PDF")}
+                    </span>
+                    {rapportEdite?.id !== x.id && (
+                      <button
+                        type="button"
+                        className="shrink-0 text-foreground underline-offset-2 hover:underline disabled:opacity-50"
+                        disabled={Boolean(enCours) || x.enCours}
+                        onClick={() => setRapportEdite({ id: x.id, rapport: x.rapport ? { actif: true, dossier: x.rapport.dossier, envoyerA: x.rapport.envoyerA?.join(", ") ?? "" } : { ...sansRapport } })}
+                      >
+                        {t("Modifier")}
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <Button variant="ghost" size="sm" icon={enCours === x.id || x.enCours ? Loader2 : Play} disabled={Boolean(enCours) || x.enCours} onClick={() => void action(x.id, () => lancerTache(x.id))}>
@@ -283,6 +398,34 @@ export function TachesProgrammees() {
                   </Button>
                 </div>
               </div>
+              {rapportEdite?.id === x.id && (
+                <div className="mt-3 space-y-2 border-t border-border pt-3">
+                  <ChampsRapport possibles={possibles} valeur={rapportEdite.rapport} onChange={(rapport) => setRapportEdite({ id: x.id, rapport })} />
+                  <div className="flex justify-end gap-2">
+                    <Button variant="ghost" size="sm" onClick={() => setRapportEdite(null)}>
+                      {t("Annuler")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      icon={enCours === x.id ? Loader2 : Check}
+                      disabled={Boolean(enCours)}
+                      onClick={() =>
+                        void (async () => {
+                          setErreur(null);
+                          setEnCours(x.id);
+                          const r = await modifierTache(x.id, { rapport: rapportEnvoye(rapportEdite.rapport) });
+                          setEnCours(null);
+                          if (!r.ok) return setErreur(r.message);
+                          setRapportEdite(null);
+                          await relire();
+                        })()
+                      }
+                    >
+                      {t("Enregistrer")}
+                    </Button>
+                  </div>
+                </div>
+              )}
               {derniere && (
                 <div className="mt-3 border-t border-border pt-3">
                   <button type="button" className="flex w-full items-center gap-1.5 text-start text-xs text-muted-foreground" onClick={() => setOuverte(deplie ? null : x.id)}>
@@ -293,9 +436,30 @@ export function TachesProgrammees() {
                   {deplie && (
                     <div className="mt-2 space-y-2">
                       <p className="whitespace-pre-wrap text-sm text-foreground">{derniere.resultat}</p>
+                      <RapportExecution tache={x} e={derniere} onErreur={setErreur} />
                       <Button variant="secondary" size="sm" icon={MessageSquare} onClick={() => ouvrirDansUnChat(x)}>
                         {t("Ouvrir dans un Chat")}
                       </Button>
+                      {x.executions.slice(1).some((e) => e.pdf) && (
+                        <div className="space-y-1 border-t border-border pt-2">
+                          <p className="text-xs font-medium text-muted-foreground">{t("Rapports PDF précédents")}</p>
+                          <ul className="space-y-0.5">
+                            {x.executions.slice(1).filter((e) => e.pdf).map((e) => (
+                              <li key={e.quand}>
+                                <button
+                                  type="button"
+                                  className="flex min-w-0 items-center gap-1.5 text-start text-xs text-foreground underline-offset-2 hover:underline"
+                                  title={e.pdf}
+                                  onClick={() => void telechargerPdf(x.id, e.quand, e.pdf ?? "").then((m) => m && setErreur(m))}
+                                >
+                                  <FileText size={12} strokeWidth={1.75} className="shrink-0" />
+                                  <span className="truncate">{`${formaterDate(new Date(e.quand))} · ${nomDuFichier(e.pdf ?? "")}`}</span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
