@@ -195,12 +195,33 @@ export class Enregistreur {
   private flux: MediaStream | null = null;
   private recorder: MediaRecorder | null = null;
   private morceaux: Blob[] = [];
+  /*
+   * Abandonné pendant que le système ouvrait le micro (08/12/2026) : écran
+   * quitté pendant la demande d'autorisation. `abandonner` n'avait alors pas
+   * encore de flux à refermer, et celui qui arrivait ensuite restait ouvert,
+   * voyant du micro allumé, jusqu'à la fermeture de l'application.
+   */
+  private abandonne = false;
+  private ouverture = false;
 
   async demarrer(observerFlux?: (flux: MediaStream) => void): Promise<void> {
-    this.flux = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-      video: false,
-    });
+    // Un seul flux par enregistreur : un second appel aurait laissé le premier ouvert.
+    if (this.ouverture || this.flux) throw new DOMException("Micro déjà ouvert.", "InvalidStateError");
+    this.ouverture = true;
+    let flux: MediaStream;
+    try {
+      flux = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+        video: false,
+      });
+    } finally {
+      this.ouverture = false;
+    }
+    if (this.abandonne) {
+      flux.getTracks().forEach((piste) => piste.stop());
+      throw new DOMException("Dictée abandonnée.", "AbortError");
+    }
+    this.flux = flux;
     try { observerFlux?.(this.flux); } catch (e) { this.relacher(); throw e; }
     const mimeType = formatEnregistrement();
     this.morceaux = [];
@@ -236,6 +257,7 @@ export class Enregistreur {
   }
 
   abandonner(): void {
+    this.abandonne = true;
     try {
       if (this.recorder && this.recorder.state !== "inactive") this.recorder.stop();
     } catch {
