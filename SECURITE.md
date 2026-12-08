@@ -7201,6 +7201,7 @@ toute l'équipe. Elles passent désormais par `reserveeALAdministration` (403, t
 `POST /helix/provision/start` refuse aussi (403) quand le profil réserve les modèles à
 l'intégrateur (`autoProvision: false`), comme l'installation du moteur.
 
-Laissé ouvert, et voulu : `POST /helix/models/load`. Charger un modèle peut décharger celui
-d'un collègue quand la mémoire manque, mais c'est l'usage normal du sélecteur de modèle du
-Chat ; rien dans PROJET.md ne le réserve.
+Laissé ouvert : `POST /helix/models/load`. Charger un modèle peut décharger celui d'un
+collègue quand la mémoire manque, mais c'est l'usage normal du sélecteur de modèle du Chat, et
+rien dans PROJET.md ne le réserve. **Limite dite**, à trancher par Medhi s'il faut un partage
+plus fin de la mémoire entre membres.
