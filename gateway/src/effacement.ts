@@ -1,6 +1,6 @@
 import { oublierEntretiens } from "./entretiens.ts";
 import { oublierVps } from "./vps.ts";
-import { db } from "./db.ts";
+import { db, enFileDeCollection, type StoredCollection } from "./db.ts";
 import { publicAccounts, retirerCompte } from "./accounts.ts";
 import { revokeAll } from "./usersession.ts";
 import { oublierCompte } from "./usage.ts";
@@ -90,6 +90,55 @@ export interface Apercu {
   mentionsRetirees: number;
 }
 
+type Decompte = Pick<Apercu, "projetsSupprimes" | "projetsConfies" | "mentionsRetirees">;
+
+/** Les projets sans la personne : les siens confiés ou supprimés, ses mentions retirées. */
+function projetsSans(projets: Enregistrement[], userId: string, email: string, nomDe: (id: string) => string, apercu: Decompte): Enregistrement[] {
+  const projetsApres: Enregistrement[] = [];
+  for (const p of projets) {
+    const membres = Array.isArray(p.members) ? p.members : [];
+    if (p.ownerId === userId) {
+      const suivant = successeurs(p, userId, email)[0];
+      if (!suivant) {
+        apercu.projetsSupprimes.push(String(p.name ?? "Projet"));
+        continue;
+      }
+      apercu.projetsConfies.push({ projet: String(p.name ?? "Projet"), a: nomDe(suivant.userId) });
+      projetsApres.push({
+        ...p,
+        ownerId: suivant.userId,
+        // Le nouveau propriétaire n'est plus un simple membre de son projet.
+        members: membres.filter((m) => !designe(m, userId, email) && !designe(m, suivant.userId, "")),
+        updatedAt: new Date().toISOString(),
+      });
+      continue;
+    }
+    if (membres.some((m) => designe(m, userId, email))) {
+      apercu.mentionsRetirees += 1;
+      projetsApres.push({ ...p, members: membres.filter((m) => !designe(m, userId, email)) });
+      continue;
+    }
+    projetsApres.push(p);
+  }
+  return projetsApres;
+}
+
+/** Les Chats sans la personne : les siens partent, ses partages sont retirés. */
+function sessionsSans(sessions: Enregistrement[], userId: string, email: string, apercu: Decompte): Enregistrement[] {
+  const sessionsApres: Enregistrement[] = [];
+  for (const s of sessions) {
+    if (s.ownerId === userId) continue;
+    const partages = Array.isArray(s.sharedWith) ? s.sharedWith : [];
+    if (partages.some((x) => designe(x, userId, email))) {
+      apercu.mentionsRetirees += 1;
+      sessionsApres.push({ ...s, sharedWith: partages.filter((x) => !designe(x, userId, email)) });
+      continue;
+    }
+    sessionsApres.push(s);
+  }
+  return sessionsApres;
+}
+
 async function calculer(userId: string, email: string) {
   const comptes = await publicAccounts();
   const nomDe = (id: string) => comptes.find((c) => c.id === id)?.fullName ?? "un membre";
@@ -118,53 +167,26 @@ async function calculer(userId: string, email: string) {
     mentionsRetirees: 0,
   };
 
-  const projetsApres: Enregistrement[] = [];
-  for (const p of projets) {
-    const membres = Array.isArray(p.members) ? p.members : [];
-    if (p.ownerId === userId) {
-      const suivant = successeurs(p, userId, email)[0];
-      if (!suivant) {
-        apercu.projetsSupprimes.push(String(p.name ?? "Projet"));
-        continue;
-      }
-      apercu.projetsConfies.push({ projet: String(p.name ?? "Projet"), a: nomDe(suivant.userId) });
-      projetsApres.push({
-        ...p,
-        ownerId: suivant.userId,
-        // Le nouveau propriétaire n'est plus un simple membre de son projet.
-        members: membres.filter((m) => !designe(m, userId, email) && !designe(m, suivant.userId, "")),
-        updatedAt: new Date().toISOString(),
-      });
-      continue;
-    }
-    if (membres.some((m) => designe(m, userId, email))) {
-      apercu.mentionsRetirees += 1;
-      projetsApres.push({ ...p, members: membres.filter((m) => !designe(m, userId, email)) });
-      continue;
-    }
-    projetsApres.push(p);
-  }
+  const projetsApres = projetsSans(projets, userId, email, nomDe, apercu);
+  const sessionsApres = sessionsSans(sessions, userId, email, apercu);
 
-  const sessionsApres: Enregistrement[] = [];
-  for (const s of sessions) {
-    if (s.ownerId === userId) continue;
-    const partages = Array.isArray(s.sharedWith) ? s.sharedWith : [];
-    if (partages.some((x) => designe(x, userId, email))) {
-      apercu.mentionsRetirees += 1;
-      sessionsApres.push({ ...s, sharedWith: partages.filter((x) => !designe(x, userId, email)) });
-      continue;
-    }
-    sessionsApres.push(s);
-  }
+  return { apercu, nomDe, projetsApres, sessionsApres };
+}
 
-  return {
-    apercu,
-    projetsApres,
-    sessionsApres,
-    tachesApres: taches.filter((t) => t.ownerId !== userId),
-    agentsApres: agents.filter((a) => a.ownerId !== userId),
-    employesApres: employes.filter((e) => e.ownerId !== userId),
-  };
+/**
+ * Relit, transforme et réécrit une collection dans sa file (db.ts), comme les
+ * écritures des postes (08/12/2026) : l'effacement réécrivait projets, Chats,
+ * tâches, agents et employés d'après une lecture faite plus tôt, hors file, et
+ * effaçait ce qu'un collègue venait d'y ajouter. Absente ou qui n'est pas
+ * une liste : laissée telle quelle. Illisible : `read` lève, et rien n'est
+ * écrit par-dessus.
+ */
+function reecrire(nom: StoredCollection, f: (liste: Enregistrement[]) => Enregistrement[]): Promise<void> {
+  return enFileDeCollection(nom, async () => {
+    const v = await db().read(nom);
+    if (!Array.isArray(v)) return;
+    await db().write(nom, f(tableau(v)));
+  });
 }
 
 /** Ce que la suppression ferait, pour que l'écran le dise avant la confirmation. */
@@ -186,44 +208,46 @@ export async function effacerCompte(
   // Ses clés d'API aussi, d'abord : un programme qui les porte ne doit plus rien obtenir pendant l'effacement.
   const clesApi = await oublierClesDe(userId);
 
-  const { apercu, projetsApres, sessionsApres, tachesApres, agentsApres, employesApres } = await calculer(
-    userId,
-    email,
-  );
-  await db().write("projects", projetsApres);
+  const { apercu, nomDe } = await calculer(userId, email);
+  // Relus dans la file au moment d'écrire ; le décompte de l'aperçu, lui, est gardé pour le journal.
+  const decompte = (): Decompte => ({ projetsSupprimes: [], projetsConfies: [], mentionsRetirees: 0 });
+  await reecrire("projects", (projets) => projetsSans(projets, userId, email, nomDe, decompte()));
   // Ses Chats partent : la mémoire qu'en gardaient les personnes avec qui il les partageait part avec eux.
-  const chatsPartis = tableau(await db().read("sessions"))
-    .map((s) => String(s.id))
-    .filter((id) => !sessionsApres.some((s) => String(s.id) === id));
-  await db().write("sessions", sessionsApres);
+  let chatsPartis: string[] = [];
+  await reecrire("sessions", (sessions) => {
+    const apres = sessionsSans(sessions, userId, email, decompte());
+    const restants = new Set(apres.map((s) => String(s.id)));
+    chatsPartis = sessions.map((s) => String(s.id)).filter((id) => !restants.has(id));
+    return apres;
+  });
   await oublierChatsPartout(chatsPartis).catch(() => 0);
-  await db().write("tasks", tachesApres);
-  await db().write("agents", agentsApres);
-  await db().write("employes", employesApres);
+  for (const nom of ["tasks", "agents", "employes"] as const) await reecrire(nom, (liste) => liste.filter((x) => x.ownerId !== userId));
   /*
    * Ses compétences et ses tâches programmées (consignes et vingt derniers
    * comptes rendus, souvent des résumés de ses mails) : oubliées jusqu'à la
    * revue du 26/09/2026, elles survivaient à l'effacement du compte.
    */
-  const competences = await db().read("competences");
-  if (Array.isArray(competences)) await db().write("competences", tableau(competences).filter((c) => c.ownerId !== userId));
+  await reecrire("competences", (liste) => liste.filter((c) => c.ownerId !== userId));
   const tachesProgrammees = await oublierTachesProgrammees(userId);
   // Ses clés de modèles cloud, personnelles comme partagées : elles engagent son moyen de paiement.
-  const cles = await db().read("clesModeles");
-  if (Array.isArray(cles)) await db().write("clesModeles", tableau(cles).filter((c) => c.ownerId !== userId));
-  const echanges = await db().read("echangesEmployes");
-  if (echanges && typeof echanges === "object" && !Array.isArray(echanges)) {
-    const reste = { ...(echanges as Record<string, unknown>) };
-    delete reste[userId];
-    await db().write("echangesEmployes", reste);
-  }
+  await reecrire("clesModeles", (liste) => liste.filter((c) => c.ownerId !== userId));
+  await enFileDeCollection("echangesEmployes", async () => {
+    const echanges = await db().read("echangesEmployes");
+    if (echanges && typeof echanges === "object" && !Array.isArray(echanges)) {
+      const reste = { ...(echanges as Record<string, unknown>) };
+      delete reste[userId];
+      await db().write("echangesEmployes", reste);
+    }
+  });
 
-  const profils = await db().read("profiles");
-  if (profils && typeof profils === "object" && !Array.isArray(profils)) {
-    const sac = { ...(profils as Record<string, unknown>) };
-    delete sac[`profile:${userId}`];
-    await db().write("profiles", sac);
-  }
+  await enFileDeCollection("profiles", async () => {
+    const profils = await db().read("profiles");
+    if (profils && typeof profils === "object" && !Array.isArray(profils)) {
+      const sac = { ...(profils as Record<string, unknown>) };
+      delete sac[`profile:${userId}`];
+      await db().write("profiles", sac);
+    }
+  });
 
   // Ses groupes : il en sort ; un groupe resté vide disparaît, un groupe sans responsable en reçoit un.
   const groupesQuittes = await oublierPersonneGroupes(userId);
