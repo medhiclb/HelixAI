@@ -1,5 +1,6 @@
 import { oublierClesDe } from "./clesApi.ts";
-import { pbkdf2Sync, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { pbkdf2, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
 import { db } from "./db.ts";
 import { journaliser } from "./audit.ts";
 import { deployment } from "./deployment.ts";
@@ -154,8 +155,16 @@ export function motDePasseRefuse(valeur: unknown): string | null {
   return null;
 }
 
-function derive(password: string, salt: string, iterations = ITERATIONS): string {
-  return pbkdf2Sync(password, salt, iterations, KEYLEN, DIGEST).toString("hex");
+const pbkdf2EnFond = promisify(pbkdf2);
+
+/**
+ * Asynchrone depuis le 08/12/2026 : 600 000 itérations prennent un temps
+ * sensible, et `pbkdf2Sync` arrêtait toute la passerelle (Chats, agents,
+ * synchronisation des postes) à chaque connexion ou confirmation d'identité.
+ * Le calcul se fait maintenant hors de la boucle d'évènements.
+ */
+async function derive(password: string, salt: string, iterations = ITERATIONS): Promise<string> {
+  return (await pbkdf2EnFond(password, salt, iterations, KEYLEN, DIGEST)).toString("hex");
 }
 
 /**
@@ -170,17 +179,17 @@ function renforcerEmpreinte(accountId: string, ancienne: string, motDePasse: str
     if (!compte || compte.passwordHash !== ancienne) return;
     const salt = randomBytes(16).toString("hex");
     compte.salt = salt;
-    compte.passwordHash = derive(motDePasse, salt);
+    compte.passwordHash = await derive(motDePasse, salt);
     compte.iterations = ITERATIONS;
     await save(accounts);
   }).catch(() => undefined);
 }
 
 /** Le mot de passe donné est-il celui du compte ? Au nombre d'itérations de son empreinte. */
-function motDePasseJuste(compte: StoredAccount, donne: string): boolean {
+async function motDePasseJuste(compte: StoredAccount, donne: string): Promise<boolean> {
   if (!compte.passwordHash || !compte.salt) return false;
   const attendu = Buffer.from(compte.passwordHash, "hex");
-  const calcule = Buffer.from(derive(donne, compte.salt, compte.iterations ?? ITERATIONS_ANCIENNES), "hex");
+  const calcule = Buffer.from(await derive(donne, compte.salt, compte.iterations ?? ITERATIONS_ANCIENNES), "hex");
   return attendu.length === calcule.length && timingSafeEqual(attendu, calcule);
 }
 
@@ -356,7 +365,7 @@ async function creerCompte(input: {
     organisationId: input.organisationId ?? "org_default",
     createdAt: new Date().toISOString(),
     salt,
-    passwordHash: derive(input.password as string, salt),
+    passwordHash: await derive(input.password as string, salt),
     iterations: ITERATIONS,
     ...(input.provisoire ? { motDePasseProvisoire: true } : {}),
   };
@@ -418,7 +427,7 @@ async function redefinir(
 ): Promise<void> {
   const salt = randomBytes(16).toString("hex");
   compte.salt = salt;
-  compte.passwordHash = derive(motDePasse, salt);
+  compte.passwordHash = await derive(motDePasse, salt);
   compte.iterations = ITERATIONS;
   if (options.provisoire) {
     compte.motDePasseProvisoire = true;
@@ -563,7 +572,7 @@ export function reinitialiserParAdministrateur(
     const cible = accounts.find((a) => a.id === cibleId);
     if (!admin) return { ok: false, statut: 404, reason: t("Compte introuvable.") };
     // Le mot de passe de l'administrateur d'abord : sans lui, rien ne se dit, pas même si le compte visé existe.
-    const refus = controlerMotDePasse(admin, motDePasseAdministrateur);
+    const refus = await controlerMotDePasse(admin, motDePasseAdministrateur);
     if (refus) return refus;
     if (admin.deuxFacteurs && !consommerCode(admin.deuxFacteurs, codeAdministrateur)) {
       noterEchec(admin.id);
@@ -636,7 +645,7 @@ export function creerCodesRecuperation(
     const accounts = await load();
     const compte = accounts.find((a) => a.id === accountId);
     if (!compte) return { ok: false, statut: 404, reason: t("Compte introuvable.") };
-    const refus = controlerMotDePasse(compte, motDePasse);
+    const refus = await controlerMotDePasse(compte, motDePasse);
     if (refus) return refus;
     if (compte.deuxFacteurs && !consommerCode(compte.deuxFacteurs, code)) {
       noterEchec(accountId);
@@ -722,7 +731,7 @@ export function definirPremierMotDePasse(
 
     const salt = randomBytes(16).toString("hex");
     compte.salt = salt;
-    compte.passwordHash = derive(motDePasse as string, salt);
+    compte.passwordHash = await derive(motDePasse as string, salt);
     compte.iterations = ITERATIONS;
     await save(accounts);
     journaliser("motdepasse.defini", accountId, {});
@@ -748,7 +757,7 @@ export function remplacerMotDePasseProvisoire(
     if (!compte || !compte.passwordHash || !compte.salt) return { ok: false, reason: t("Compte introuvable."), statut: 404 };
     if (!compte.motDePasseProvisoire) return { ok: false, reason: t("Ce compte a déjà son propre mot de passe."), statut: 409 };
     if (provisoireExpire(compte)) return { ok: false, reason: t("Ce mot de passe provisoire a expiré. Demandez-en un nouveau à l'administrateur."), statut: 410 };
-    if (typeof provisoire !== "string" || !motDePasseJuste(compte, provisoire)) {
+    if (typeof provisoire !== "string" || !await motDePasseJuste(compte, provisoire)) {
       noterEchec(accountId);
       journaliser("connexion.refusee", accountId, { motif: "mot de passe provisoire incorrect" });
       return { ok: false, reason: t("Mot de passe provisoire incorrect."), statut: 401 };
@@ -758,7 +767,7 @@ export function remplacerMotDePasseProvisoire(
     if (nouveau === provisoire) return { ok: false, reason: t("Choisissez un mot de passe différent de celui qu'on vous a donné."), statut: 400 };
     const salt = randomBytes(16).toString("hex");
     compte.salt = salt;
-    compte.passwordHash = derive(nouveau as string, salt);
+    compte.passwordHash = await derive(nouveau as string, salt);
     compte.iterations = ITERATIONS;
     delete compte.motDePasseProvisoire;
     delete compte.provisoireExpire;
@@ -829,7 +838,7 @@ export async function verifyAccount(
     return { ok: false, reason: t("Mot de passe requis.") };
   }
 
-  const valid = motDePasseJuste(account, password);
+  const valid = await motDePasseJuste(account, password);
 
   if (!valid) {
     noterEchec(accountId);
@@ -1066,7 +1075,7 @@ async function appliquerProfil(
             reason: t("Votre mot de passe actuel est requis pour changer d'adresse."),
           };
         }
-        if (!motDePasseJuste(compte, motDePasse)) {
+        if (!await motDePasseJuste(compte, motDePasse)) {
           noterEchec(accountId);
           // Le mot de passe essayé ne figure évidemment pas dans la trace.
           journaliser("compte.adresse_refusee", accountId, { motif: "mot de passe incorrect" });
@@ -1195,7 +1204,7 @@ function refusBlocage(accountId: string): Refus | null {
  * facteur : une séance laissée ouverte sur un poste ne doit suffire ni à
  * l'activer avec le téléphone d'un autre, ni à le retirer.
  */
-function controlerMotDePasse(compte: StoredAccount, motDePasse: unknown): Refus | null {
+async function controlerMotDePasse(compte: StoredAccount, motDePasse: unknown): Promise<Refus | null> {
   const blocage = refusBlocage(compte.id);
   if (blocage) return blocage;
   if (!compte.passwordHash || !compte.salt) {
@@ -1204,7 +1213,7 @@ function controlerMotDePasse(compte: StoredAccount, motDePasse: unknown): Refus 
   if (typeof motDePasse !== "string" || !motDePasse) {
     return { ok: false, statut: 400, reason: t("Votre mot de passe est requis.") };
   }
-  if (!motDePasseJuste(compte, motDePasse)) {
+  if (!await motDePasseJuste(compte, motDePasse)) {
     noterEchec(compte.id);
     journaliser("connexion.refusee", compte.id, { motif: "mot de passe incorrect", pour: "second facteur" });
     return { ok: false, statut: 403, reason: t("Mot de passe incorrect.") };
@@ -1331,7 +1340,7 @@ export function preparerDeuxFacteurs(
     if (compte.deuxFacteurs) {
       return { ok: false, statut: 409, reason: t("La vérification en deux étapes est déjà active.") };
     }
-    const refus = controlerMotDePasse(compte, motDePasse);
+    const refus = await controlerMotDePasse(compte, motDePasse);
     if (refus) return refus;
 
     const secret = nouveauSecret();
@@ -1497,7 +1506,7 @@ export function desactiverDeuxFacteurs(
         reason: t("Votre instance impose la double authentification : elle ne peut pas être retirée."),
       };
     }
-    const refus = controlerMotDePasse(compte, motDePasse);
+    const refus = await controlerMotDePasse(compte, motDePasse);
     if (refus) return refus;
     if (!consommerCode(compte.deuxFacteurs, code)) {
       noterEchec(accountId);
@@ -1524,7 +1533,7 @@ export function regenererCodesDeSecours(
     if (!compte.deuxFacteurs) {
       return { ok: false, statut: 409, reason: t("La vérification en deux étapes n'est pas active.") };
     }
-    const refus = controlerMotDePasse(compte, motDePasse);
+    const refus = await controlerMotDePasse(compte, motDePasse);
     if (refus) return refus;
     if (!consommerCode(compte.deuxFacteurs, code)) {
       noterEchec(accountId);
@@ -1581,7 +1590,7 @@ export function confirmerIdentite(
     const accounts = await load();
     const compte = accounts.find((a) => a.id === accountId);
     if (!compte) return { ok: false, statut: 404, reason: t("Compte introuvable.") };
-    const refus = controlerMotDePasse(compte, motDePasse);
+    const refus = await controlerMotDePasse(compte, motDePasse);
     if (refus) return refus;
     if (compte.deuxFacteurs) {
       if (!consommerCode(compte.deuxFacteurs, code)) {
