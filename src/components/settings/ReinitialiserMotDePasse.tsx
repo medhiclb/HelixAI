@@ -188,7 +188,7 @@ export function ReinitialiserMotDePasse() {
           {erreur}
         </InfoBox>
       )}
-      {administrateurs.some((id) => id !== moi.id) && (
+      {administrateurs?.some((id) => id !== moi.id) && (
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
           {t("Les comptes qui administrent aussi l'instance n'apparaissent pas : leur mot de passe se retrouve sur la machine de l'instance, ou avec un code de récupération.")}
         </p>
