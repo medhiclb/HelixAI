@@ -84,23 +84,31 @@ export function normalizeMicrosoftEvent(e) {
     remote_etag: e["@odata.etag"],
   };
 }
+// 08/12/2026 : la relève lit d’abord les en-têtes (expéditeur, destinataires, objet) ; le corps
+// n’est demandé que pour les messages qui concernent un contact du CRM (messageBody), au lieu
+// de télécharger chaque mail en entier pour en écarter la plupart. Les brouillons sont exclus,
+// et un message Outlook placé dans « Éléments supprimés » est marqué supprimé.
+const mailHeaders = (token) => ({
+  Authorization: `Bearer ${token}`,
+  Prefer: 'outlook.body-content-type="text"',
+});
 export async function messagePage(connection, token, state) {
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    Prefer: 'outlook.body-content-type="text"',
-  };
+  const headers = mailHeaders(token);
   if (connection.provider === "google") {
     const params = new URLSearchParams({
       maxResults: "25",
       q: `after:${Math.floor(
         new Date(state.since).getTime() / 1000
-      )} -in:trash -in:spam`,
+      )} -in:trash -in:spam -in:drafts`,
     });
     if (state.next) params.set("pageToken", state.next);
     const page = await jsonFetch(
       "https://gmail.googleapis.com/gmail/v1/users/me/messages?" + params,
       { headers }
     );
+    const metadata = new URLSearchParams({ format: "metadata" });
+    for (const name of ["From", "To", "Cc", "Subject", "Message-ID"])
+      metadata.append("metadataHeaders", name);
     const result = [];
     for (let i = 0; i < (page.messages || []).length; i += 5) {
       const batch = await Promise.all(
@@ -110,15 +118,22 @@ export async function messagePage(connection, token, state) {
             jsonFetch(
               `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(
                 m.id
-              )}?format=full`,
+              )}?${metadata}`,
               { headers }
-            ).then(googleMessage)
+            )
           )
       );
-      result.push(...batch);
+      result.push(
+        ...batch
+          .filter((m) => !(m.labelIds || []).includes("DRAFT"))
+          .map((m) => ({ ...googleMessage(m), body_text: undefined }))
+      );
     }
     return { items: result, next: page.nextPageToken || null };
   }
+  if (!state.deleted_folder)
+    state.deleted_folder =
+      (await jsonFetch(graph + "/me/mailFolders/deleteditems?$select=id", { headers })).id || null;
   const url = state.next
     ? safeNext(state.next, "microsoft")
     : graph +
@@ -126,15 +141,38 @@ export async function messagePage(connection, token, state) {
       new URLSearchParams({
         $top: "25",
         $orderby: "lastModifiedDateTime asc",
-        $filter: `lastModifiedDateTime ge ${state.since}`,
+        $filter: `lastModifiedDateTime ge ${state.since} and isDraft eq false`,
         $select:
-          "id,subject,from,toRecipients,ccRecipients,sentDateTime,receivedDateTime,bodyPreview,body,conversationId,internetMessageId",
+          "id,subject,from,toRecipients,ccRecipients,sentDateTime,receivedDateTime,bodyPreview,conversationId,internetMessageId,parentFolderId,isDraft",
       });
   const page = await jsonFetch(url, { headers });
   return {
-    items: (page.value || []).map(microsoftMessage),
+    items: (page.value || [])
+      .filter((m) => !m.isDraft)
+      .map((m) => ({
+        ...microsoftMessage(m),
+        body_text: undefined,
+        deleted: !!state.deleted_folder && m.parentFolderId === state.deleted_folder,
+      })),
     next: page["@odata.nextLink"] || null,
   };
+}
+export async function messageBody(connection, token, message) {
+  const headers = mailHeaders(token);
+  if (connection.provider === "google") {
+    const full = await jsonFetch(
+      `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(
+        message.external_id
+      )}?format=full`,
+      { headers }
+    );
+    return googleBody(full.payload).slice(0, 100000);
+  }
+  const full = await jsonFetch(
+    graph + "/me/messages/" + encodeURIComponent(message.external_id) + "?$select=body,bodyPreview",
+    { headers }
+  );
+  return microsoftMessage(full).body_text;
 }
 export async function calendarPage(connection, token, state) {
   const headers = {

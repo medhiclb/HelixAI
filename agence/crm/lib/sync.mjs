@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { access, check, withBudget, decrypt, remainingBudget } from "./server.mjs";
 import { stableId, emails, AppError } from "./crm.mjs";
-import { messagePage, calendarPage } from "./providers.mjs";
+import { messagePage, messageBody, calendarPage } from "./providers.mjs";
 import { imapPage } from "./imap.mjs";
 import { isAllowedEmail, SHARED_WORKSPACE } from "./access.mjs";
 export async function recordsForSync(client,workspace,entities,contains) {
@@ -78,13 +78,15 @@ async function syncImplementation(client, connection) {
     if (!owner?.user?.email_confirmed_at || !(await isAllowedEmail(client, owner.user.email))) throw new AppError("Accès révoqué.",403);
     const token = connection.provider === "imap" ? null : await access(client, connection);
     const records=await recordsForSync(client,connection.workspace_id,["cabinets","contacts"]);
+    // 08/12/2026 : un contact sans entreprise compte aussi (comme l’annonce la boîte commune) ;
+    // sa valeur est null, et seul le rattachement à une entreprise reste facultatif.
     const lookup = new Map(
       records
         .map((r) => [
           r.data.email?.trim().toLowerCase(),
-          r.entity === "cabinets" ? r.id : r.data.cabinet_id,
+          r.entity === "cabinets" ? r.id : r.data.cabinet_id || null,
         ])
-        .filter(([email, id]) => email && id)
+        .filter(([email]) => email)
     );
     if (connection.provider === "imap") {
       let page;
@@ -109,12 +111,16 @@ async function syncImplementation(client, connection) {
         sender,
         ...m.recipients.map((x) => x.toLowerCase()),
       ].filter((x) => x !== connection.email.toLowerCase());
-      const cabinet_id = related.map((x) => lookup.get(x)).find(Boolean);
-      if (!cabinet_id) continue;
+      const contacts = related.filter((x) => lookup.has(x));
+      if (!contacts.length) continue;
+      const cabinet_id = contacts.map((x) => lookup.get(x)).find(Boolean) || null;
+      // Corps lu seulement pour un message retenu, et pas pour un message supprimé.
+      const body_text = m.deleted ? undefined : await messageBody(connection, token, m);
       check(
         await client.from("crm_messages").upsert(
           {
             ...m,
+            body_text,
             workspace_id: connection.workspace_id,
             user_id: connection.user_id,
             provider: connection.provider,

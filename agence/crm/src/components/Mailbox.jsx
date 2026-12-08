@@ -353,7 +353,7 @@ export default function Mailbox({
               <small>{({new:"À traiter",in_progress:"En cours",done:"Traité"})[workOf(r)?.status||"new"]}{workOf(r)?.assigned_to?" · "+nameOf(workOf(r).assigned_to):""}</small>
               <p>{r.snippet}</p>
               <span className="badge">
-                {cabinets.find((c) => c.id === r.cabinet_id)?.name || "Entreprise"}{" "}
+                {cabinets.find((c) => c.id === r.cabinet_id)?.name || "Sans entreprise"}{" "}
                 · {r.shared ? "Partagé" : "Privé"} · {nameOf(r.user_id)} · {r.provider === "google" ? "Gmail" : r.provider === "microsoft" ? "Outlook" : "IMAP"}
               </span>
             </button>

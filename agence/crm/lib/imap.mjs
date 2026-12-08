@@ -83,8 +83,10 @@ export async function imapPage(settings,state,lookupEntreprise,createClient=imap
         if (!msg) {last=uid;continue;}
         const sender=msg.envelope?.from?.[0]?.address || "";
         const recipients=[...(msg.envelope?.to || []),...(msg.envelope?.cc || [])].map(x=>x.address).filter(Boolean);
-        const cabinet_id=[sender,...recipients].map(x=>lookupEntreprise.get(x.toLowerCase())).find(Boolean);
-        if (cabinet_id && !msg.flags.has("\\Deleted")) {
+        // 08/12/2026 : un contact sans entreprise est retenu aussi (cabinet_id null).
+        const known=[sender,...recipients].map(x=>x.toLowerCase()).filter(x=>lookupEntreprise.has(x));
+        const cabinet_id=known.map(x=>lookupEntreprise.get(x)).find(Boolean)||null;
+        if (known.length && !msg.flags.has("\\Deleted")) {
           let text="";
           if (msg.size<=1024*1024) {
             const full=await client.fetchOne(String(uid),{source:true},{uid:true});

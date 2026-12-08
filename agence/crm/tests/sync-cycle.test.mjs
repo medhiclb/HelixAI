@@ -2,10 +2,11 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {fakeSupabase} from './fake-supabase.mjs';
 import {encrypt} from '../lib/server.mjs';
 import {syncConnection,sameMeeting} from '../lib/sync.mjs';
+import {messagePage} from '../lib/providers.mjs';
 import {SHARED_WORKSPACE as W} from '../lib/access.mjs';
 const U='10000000-0000-4000-a000-000000000001',C='20000000-0000-4000-a000-000000000001',CAB='30000000-0000-4000-a000-000000000001',M='30000000-0000-4000-a000-000000000002',X='30000000-0000-4000-a000-000000000003';
 const soon=h=>new Date(Date.now()+h*3600000).toISOString();
-function setup(events){
+function setup(events,mail={}){
  process.env.TOKEN_ENCRYPTION_KEY='b'.repeat(64);
  const tables={
   crm_connections:[{id:C,workspace_id:W,user_id:U,provider:'google',email:'medhi@example.test',calendar_id:'primary',sync_state:{},share_emails:true,encrypted_tokens:encrypt({access_token:'t',expires_at:Date.now()+3600000}),sync_lock_id:null}],
@@ -23,14 +24,19 @@ function setup(events){
   rpc:{crm_claim_sync:({c,lock_id},t)=>{t.crm_connections.find(r=>r.id===c).sync_lock_id=lock_id;return true;}},
   users:{[U]:{email:'medhi@example.test',email_confirmed_at:'2026-11-01T00:00:00Z'}},
  });
- const previous=globalThis.fetch;
+ const previous=globalThis.fetch,fetched=[];
  globalThis.fetch=async url=>{
   const u=String(url);
-  if(u.includes('gmail.googleapis.com'))return new Response(JSON.stringify({messages:[]}));
+  if(u.includes('gmail.googleapis.com')){
+   fetched.push(u);
+   const id=decodeURIComponent(u.match(/messages\/([^?]+)/)?.[1]||'');
+   if(!id)return new Response(JSON.stringify({messages:Object.keys(mail).map(id=>({id}))}));
+   return new Response(JSON.stringify(mail[id]));
+  }
   if(u.includes('/events?'))return new Response(JSON.stringify({items:events}));
   throw Error('URL inattendue '+u);
  };
- return {tables,client,restore:()=>{globalThis.fetch=previous;}};
+ return {tables,client,fetched,restore:()=>{globalThis.fetch=previous;}};
 }
 test('agenda : un cycle sans changement n’écrit aucune fiche et ne réannule rien',async()=>{
  const events=[
@@ -64,4 +70,41 @@ test('agenda : un événement publié depuis le CRM retrouve sa fiche par helix_
 test('agenda : la génération seule ne compte pas comme un changement',()=>{
  assert.ok(sameMeeting({a:1,b:{c:2},generation:'x'},{b:{c:2},a:1,generation:'y'}));
  assert.ok(!sameMeeting({a:1,generation:'x'},{a:2,generation:'x'}));
+});
+test('messagerie : en-têtes d’abord, corps pour les seuls messages retenus, brouillons exclus',async()=>{
+ const tables0={};
+ const headers=(from,to)=>[{name:'From',value:from},{name:'To',value:to},{name:'Subject',value:'Objet'}];
+ tables0.contact={id:'30000000-0000-4000-a000-000000000004',workspace_id:W,entity:'contacts',revision:1,data:{name:'Sans entreprise',email:'seul@exemple.fr'}};
+ const mail={
+  m1:{id:'m1',internalDate:String(Date.now()),labelIds:['INBOX'],payload:{headers:headers('seul@exemple.fr','medhi@example.test')}},
+  m2:{id:'m2',internalDate:String(Date.now()),labelIds:['DRAFT'],payload:{headers:headers('medhi@example.test','client@cabinet.fr')}},
+  m3:{id:'m3',internalDate:String(Date.now()),labelIds:['INBOX'],payload:{headers:headers('inconnu@ailleurs.fr','medhi@example.test')}},
+ };
+ const {tables,client,fetched,restore}=setup([],mail);
+ tables.crm_records.push(tables0.contact);
+ // La lecture complète (format=full) n’existe que pour m1.
+ const full={...mail.m1,payload:{...mail.m1.payload,mimeType:'text/plain',body:{data:Buffer.from('Bonjour').toString('base64url')}}};
+ const base=globalThis.fetch;
+ globalThis.fetch=async url=>String(url).includes('format=full')?(fetched.push(String(url)),new Response(JSON.stringify(full))):base(url);
+ try{
+  await syncConnection(client,tables.crm_connections[0]);
+  assert.ok(fetched.some(u=>u.includes('-in%3Adrafts')),'brouillons exclus de la recherche');
+  assert.deepEqual(fetched.filter(u=>u.includes('format=full')).map(u=>u.match(/messages\/(\w+)/)[1]),['m1']);
+  assert.ok(fetched.filter(u=>u.includes('format=metadata')).length===3);
+  assert.deepEqual(tables.crm_messages.map(m=>[m.external_id,m.cabinet_id,m.body_text]),[['m1',null,'Bonjour']]);
+ }finally{restore();}
+});
+test('messagerie Outlook : brouillons filtrés, élément supprimé marqué, corps non demandé',async()=>{
+ const previous=globalThis.fetch,urls=[];
+ globalThis.fetch=async url=>{const u=decodeURIComponent(String(url).replaceAll('+',' '));urls.push(u);
+  if(u.includes('/mailFolders/deleteditems'))return new Response(JSON.stringify({id:'corbeille'}));
+  return new Response(JSON.stringify({value:[{id:'a',parentFolderId:'inbox',from:{emailAddress:{address:'x@y.fr'}}},{id:'b',parentFolderId:'corbeille'},{id:'c',isDraft:true}]}));};
+ try{
+  const state={since:'2026-12-01T00:00:00Z'};
+  const page=await messagePage({provider:'microsoft'},'t',state);
+  assert.deepEqual(page.items.map(m=>[m.external_id,m.deleted]),[['a',false],['b',true]]);
+  const list=urls.find(u=>u.includes('/me/messages?'));
+  assert.ok(list.includes('isDraft eq false'));assert.ok(!/[,=]body[,&]/.test(list),'pas de corps dans la liste');
+  assert.equal(page.items[0].body_text,undefined);
+ }finally{globalThis.fetch=previous;}
 });
