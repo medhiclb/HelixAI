@@ -46,6 +46,9 @@ const LIBELLES_OUTILS: Record<string, string> = {
   bureau__creer_document: t("Création d'un document Word"),
   bureau__creer_classeur: t("Création d'un classeur Excel"),
   bureau__creer_presentation: t("Création d'une présentation"),
+  // Les mêmes, écrits par l'instance sans l'atelier (gateway/src/ooxml.ts, 08/12/2026).
+  bureau__creer_docx: t("Création d'un document Word"),
+  bureau__creer_pptx: t("Création d'une présentation"),
   bureau__creer_pdf: t("Création d'un PDF"),
   bureau__lire_document: t("Lecture d'un document"),
   bibliotheque__chercher: t("Recherche dans la bibliothèque"),

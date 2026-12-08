@@ -17,10 +17,12 @@ export function titreDuTexte(texte: string): string {
 }
 
 /** Un nom de fichier sûr sur les trois systèmes, lettres de toutes les langues gardées. */
-export function nomDeFichierPdf(titre: string): string {
+export function nomDeFichier(titre: string, extension: string): string {
   const base = titre.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60);
-  return `${base || t("document")}.pdf`;
+  return `${base || t("document")}${extension}`;
 }
+
+export const nomDeFichierPdf = (titre: string): string => nomDeFichier(titre, ".pdf");
 
 function telecharger(blob: Blob, nom: string): void {
   const url = URL.createObjectURL(blob);
@@ -76,4 +78,28 @@ export async function exporterPdf(texte: string, html: string): Promise<void> {
     throw new Error(corps?.error?.message ?? t("Le PDF n'a pas pu être mis en page. Réessayez."));
   }
   imprimer(html, titre);
+}
+
+const TYPE_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/**
+ * Enregistre `texte` (Markdown) en document Word (08/12/2026). L'instance écrit
+ * le fichier elle-même (gateway/src/ooxml.ts), sans navigateur ni atelier : il
+ * n'y a donc pas de repli par l'impression. Une instance plus ancienne (404) le
+ * dit au lieu d'échouer en silence.
+ */
+export async function exporterDocx(texte: string): Promise<void> {
+  const titre = titreDuTexte(texte);
+  const res = await apiFetch("/helix/docx", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ titre, contenu: texte, langue: langue() }),
+  }).catch(() => null);
+  if (res?.ok && res.headers.get("Content-Type")?.startsWith(TYPE_DOCX)) {
+    telecharger(await res.blob(), nomDeFichier(titre, ".docx"));
+    return;
+  }
+  if (res?.status === 404) throw new Error(t("Cette instance ne sait pas encore écrire de document Word : mettez-la à jour."));
+  const corps = res ? ((await res.json().catch(() => null)) as { error?: { message?: string } } | null) : null;
+  throw new Error(corps?.error?.message ?? t("Le document Word n'a pas pu être écrit. Réessayez."));
 }

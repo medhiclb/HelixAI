@@ -191,6 +191,24 @@ const PDF_SEUL_ROLE = [
   t("un PDF à la place, ou indique qu'il peut préparer l'atelier depuis le panneau de droite de Cowork."),
 ].join("\n");
 
+/**
+ * Sans atelier, avec Word et PowerPoint écrits par l'instance (gateway/src/ooxml.ts,
+ * 08/12/2026) : le modèle disait encore ne pas savoir faire de Word ni de
+ * PowerPoint. Seuls Excel et la relecture des documents demandent l'atelier.
+ */
+const sansAtelierRole = (pdf: boolean) =>
+  [
+    ``,
+    t("Pour un document Word (rapport, compte rendu, note), utilise l'outil « bureau__creer_docx » : donne le texte complet en Markdown dans « contenu »."),
+    t("Pour une présentation PowerPoint, utilise « bureau__creer_pptx » : une diapositive par entrée, un titre, des puces courtes, et des notes si utile."),
+    pdf
+      ? t("Pour un PDF, utilise l'outil « bureau__creer_pdf » : donne le texte complet en Markdown dans « contenu ».")
+      : t("Pour un PDF, écris le document en Markdown dans ta réponse : la personne l'enregistre avec le bouton « PDF » qui est dessous."),
+    t("N'écris jamais un fichier .docx, .xlsx, .pptx ou .pdf avec les outils de fichiers. Un classeur Excel et la relecture d'un"),
+    t("document demandent l'atelier bureautique, qui n'est pas préparé sur cette machine : pour des chiffres, propose un tableau"),
+    t("dans un document Word, ou indique qu'il peut préparer l'atelier depuis le panneau de droite de Cowork."),
+  ].join("\n");
+
 /** Ce qu'importent les outils bureautiques de l'instance (bureau.ts, `bureautiquePresente`). */
 const BIBLIOTHEQUES_BUREAU = ["python-docx", "python-pptx", "openpyxl", "reportlab", "pdfplumber"];
 
@@ -333,7 +351,15 @@ export function CoworkPage() {
           ecranUtilisable && capaciteEcran?.mode === "sandbox"
             ? "\n" + (capaciteEcran.systeme === "macos" ? MACHINE_MACOS_ROLE : MACHINE_ROLE)
             : "",
-          bureauPret ? "\n" + BUREAU_ROLE : atelierConnu?.pdf ? "\n" + PDF_SEUL_ROLE : atelierConnu ? "\n" + SANS_BUREAU_ROLE : "",
+          bureauPret
+            ? "\n" + BUREAU_ROLE
+            : atelierConnu?.ooxml
+              ? "\n" + sansAtelierRole(Boolean(atelierConnu.pdf))
+              : atelierConnu?.pdf
+                ? "\n" + PDF_SEUL_ROLE
+                : atelierConnu
+                  ? "\n" + SANS_BUREAU_ROLE
+                  : "",
           /*
            * Le chemin est donné en toutes lettres, avec un exemple construit
            * dessus. Les consignes portaient un marqueur abstrait,

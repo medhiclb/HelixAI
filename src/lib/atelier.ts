@@ -44,6 +44,8 @@ export interface Diagnostic {
   tailleEstimeeMo: number;
   /** Le PDF est produit par l'application, sans l'atelier (gateway/src/pdf.ts). Absent d'une instance plus ancienne. */
   pdf?: boolean;
+  /** Word et PowerPoint sont écrits par l'instance, sans l'atelier (gateway/src/ooxml.ts). Absent d'une instance plus ancienne. */
+  ooxml?: boolean;
 }
 
 export interface Progres {

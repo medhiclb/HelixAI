@@ -7,7 +7,8 @@
  *  - le document est demandé au navigateur de l'application par `POST /pdf`,
  *    avec la clé (un faux service le vérifie ici) ;
  *  - sans atelier, l'outil `bureau__creer_pdf` n'est offert que si
- *    l'application prête son navigateur, et alors seul ;
+ *    l'application prête son navigateur (avec Word et PowerPoint depuis le
+ *    08/12/2026, voir essai-ooxml.mjs) ;
  *  - la route `POST /helix/pdf` exige une séance, et la fenêtre qui imprime
  *    n'exécute rien et ne charge rien (electron/rendu.cjs).
  *
@@ -97,7 +98,8 @@ try {
 
 // 4. Le câblage : l'outil sans atelier, la route sous séance, la fenêtre fermée.
 const bureau = readFileSync("gateway/src/bureau.ts", "utf8");
-assert.match(bureau, /if \(!atelierPret\(\)\) return pdfDisponible\(\) \? \[outilPdf\(\)\] : \[\];/);
+// Depuis le 08/12/2026, Word et PowerPoint l'accompagnent sans atelier (ooxml.ts, essai-ooxml.mjs).
+assert.match(bureau, /if \(!atelierPret\(\)\) return \[outilDocx\(\), outilPptx\(\), \.\.\.\(pdfDisponible\(\) \? \[outilPdf\(\)\] : \[\]\)\];/);
 assert.match(bureau, /if \(nom === "creer_pdf" && pdfDisponible\(\)\) return creerPdfParLeNavigateur\(args\);/);
 assert.match(bureau, /const verdict = await cheminSur\(args\.chemin, "\.pdf"\);/, "le PDF reste dans le dossier de travail");
 const index = readFileSync("gateway/src/index.ts", "utf8");

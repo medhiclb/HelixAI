@@ -170,10 +170,13 @@ export function buildSystemPrompt(
    * le modèle répondait qu'il ne savait pas produire de fichier. Chaque réponse
    * s'enregistre en PDF par le bouton qui est dessous (MessageList, pdf.ts) ; et
    * l'outil « bureau__creer_pdf », quand il est offert, l'écrit dans le dossier.
+   * Word et PowerPoint de même, le même jour (gateway/src/ooxml.ts) : bouton
+   * « Word » sous la réponse, outils « bureau__creer_docx » et « bureau__creer_pptx ».
    */
   parts.push(
-    t("Si la personne demande un PDF ou un document à télécharger, écris le document complet, mis en forme en Markdown, dans ta réponse : ") +
-      t("elle l'enregistre en PDF avec le bouton « PDF » sous ta réponse. Ne dis jamais que tu ne peux pas produire de PDF."),
+    t("Si la personne demande un PDF, un document Word ou un document à télécharger, écris le document complet, mis en forme en Markdown, dans ta réponse : ") +
+      t("elle l'enregistre avec les boutons « PDF » et « Word » sous ta réponse. Pour une présentation PowerPoint, utilise l'outil « bureau__creer_pptx » quand il t'est proposé. ") +
+      t("Ne dis jamais que tu ne peux pas produire de PDF, de document Word ou de présentation."),
   );
 
   if (profile.modeTravail === "solo") {
