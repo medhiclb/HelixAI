@@ -93,8 +93,10 @@ export function OuvrirInstance() {
       {etat.parLeProfil ? (
         <>
           <InfoBox className="mt-4" leading={<Check size={15} strokeWidth={2.5} />}>
-            {t("Cette instance est réglée par son profil de déploiement")}
-            {etat.ouverte ? " et ouverte aux autres postes." : t(" et fermée.")}{" "}{t("Ce réglage ne se change pas depuis cet écran.")}
+            {/* Phrases entières (08/12/2026) : « et ouverte aux autres postes » restait en français, et un morceau se traduit mal. */}
+            {etat.ouverte
+              ? t("Cette instance est réglée par son profil de déploiement et ouverte aux autres postes.")
+              : t("Cette instance est réglée par son profil de déploiement et fermée.")}{" "}{t("Ce réglage ne se change pas depuis cet écran.")}
           </InfoBox>
           {etat.ouverte && <Chemins etat={etat} />}
         </>

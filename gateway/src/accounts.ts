@@ -585,7 +585,7 @@ export function reinitialiserParAdministrateur(
     // Le mot de passe de l'administrateur d'abord : sans lui, rien ne se dit, pas même si le compte visé existe.
     const refus = await controlerMotDePasse(admin, motDePasseAdministrateur);
     if (refus) return refus;
-    if (admin.deuxFacteurs && !consommerCode(admin.deuxFacteurs, codeAdministrateur)) {
+    if (admin.deuxFacteurs && !(await consommerCode(admin.deuxFacteurs, codeAdministrateur))) {
       noterEchec(admin.id);
       journaliser("connexion.refusee", admin.id, { motif: "code de vérification incorrect", pour: "réinitialisation" });
       return { ok: false, statut: 403, reason: t("Code de vérification incorrect (celui de l'application, ou un code de secours).") };
@@ -658,11 +658,11 @@ export function creerCodesRecuperation(
     if (!compte) return { ok: false, statut: 404, reason: t("Compte introuvable.") };
     const refus = await controlerMotDePasse(compte, motDePasse);
     if (refus) return refus;
-    if (compte.deuxFacteurs && !consommerCode(compte.deuxFacteurs, code)) {
+    if (compte.deuxFacteurs && !(await consommerCode(compte.deuxFacteurs, code))) {
       noterEchec(accountId);
       return { ok: false, statut: 403, reason: t("Code de vérification incorrect (celui de l'application, ou un code de secours).") };
     }
-    const serie = nouveauxCodesDeSecours();
+    const serie = await nouveauxCodesDeSecours();
     const remplace = Boolean(compte.recuperation);
     compte.recuperation = { empreintes: serie.empreintes, sel: serie.sel, creeLe: new Date().toISOString() };
     await save(accounts);
@@ -696,7 +696,7 @@ export function recupererParCode(
     const compte = accounts.find((a) => a.id === accountId);
     const indice =
       compte?.recuperation && typeof code === "string" && code.length <= 64
-        ? trouverSecours(code, compte.recuperation.sel, compte.recuperation.empreintes)
+        ? await trouverSecours(code, compte.recuperation.sel, compte.recuperation.empreintes)
         : -1;
     if (!compte || !compte.recuperation || indice < 0) {
       /*
@@ -1242,17 +1242,17 @@ async function controlerMotDePasse(compte: StoredAccount, motDePasse: unknown): 
  * Modifie le compte en mémoire (pas consommé, code de secours retiré) ; à
  * l'appelant d'enregistrer.
  */
-function consommerCode(
+async function consommerCode(
   df: DeuxFacteurs,
   code: unknown,
-): { facteur: "application" | "code de secours" } | null {
+): Promise<{ facteur: "application" | "code de secours" } | null> {
   if (typeof code !== "string" || !code.trim() || code.length > 64) return null;
   const pas = verifierCode(df.secret, code, df.dernierPas);
   if (pas !== null) {
     df.dernierPas = pas;
     return { facteur: "application" };
   }
-  const indice = trouverSecours(code, df.selSecours, df.secours);
+  const indice = await trouverSecours(code, df.selSecours, df.secours);
   if (indice >= 0) {
     df.secours.splice(indice, 1);
     return { facteur: "code de secours" };
@@ -1286,7 +1286,7 @@ export function validerSecondFacteur(
       return { ok: false, statut: 401, expire: true, reason: t("Saisissez de nouveau votre mot de passe.") };
     }
 
-    const reconnu = consommerCode(compte.deuxFacteurs, code);
+    const reconnu = await consommerCode(compte.deuxFacteurs, code);
     if (!reconnu) {
       noterEchec(compte.id);
       d.essais += 1;
@@ -1399,7 +1399,7 @@ export function activerDeuxFacteurs(
       };
     }
 
-    const secours = nouveauxCodesDeSecours();
+    const secours = await nouveauxCodesDeSecours();
     compte.deuxFacteurs = {
       secret: attente.secret,
       activeLe: new Date().toISOString(),
@@ -1477,7 +1477,7 @@ export function activerInscription(
     const accounts = await load();
     const compte = accounts.find((a) => a.id === d.accountId);
     if (!compte) return { ok: false, statut: 404, reason: t("Compte introuvable.") };
-    const secours = nouveauxCodesDeSecours();
+    const secours = await nouveauxCodesDeSecours();
     compte.deuxFacteurs = {
       secret: d.secret,
       activeLe: new Date().toISOString(),
@@ -1524,7 +1524,7 @@ export function desactiverDeuxFacteurs(
     }
     const refus = await controlerMotDePasse(compte, motDePasse);
     if (refus) return refus;
-    if (!consommerCode(compte.deuxFacteurs, code)) {
+    if (!(await consommerCode(compte.deuxFacteurs, code))) {
       noterEchec(accountId);
       return { ok: false, statut: 403, reason: t("Code incorrect.") };
     }
@@ -1551,11 +1551,11 @@ export function regenererCodesDeSecours(
     }
     const refus = await controlerMotDePasse(compte, motDePasse);
     if (refus) return refus;
-    if (!consommerCode(compte.deuxFacteurs, code)) {
+    if (!(await consommerCode(compte.deuxFacteurs, code))) {
       noterEchec(accountId);
       return { ok: false, statut: 403, reason: t("Code incorrect.") };
     }
-    const secours = nouveauxCodesDeSecours();
+    const secours = await nouveauxCodesDeSecours();
     compte.deuxFacteurs.secours = secours.empreintes;
     compte.deuxFacteurs.selSecours = secours.sel;
     await save(accounts);
@@ -1609,7 +1609,7 @@ export function confirmerIdentite(
     const refus = await controlerMotDePasse(compte, motDePasse);
     if (refus) return refus;
     if (compte.deuxFacteurs) {
-      if (!consommerCode(compte.deuxFacteurs, code)) {
+      if (!(await consommerCode(compte.deuxFacteurs, code))) {
         noterEchec(accountId);
         return {
           ok: false,

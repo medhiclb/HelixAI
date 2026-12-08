@@ -1,4 +1,7 @@
-import { createHmac, pbkdf2Sync, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHmac, pbkdf2, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+
+const pbkdf2Async = promisify(pbkdf2);
 
 /**
  * Codes à usage unique fondés sur le temps (TOTP, RFC 6238 sur HOTP, RFC 4226).
@@ -134,11 +137,16 @@ export function normaliserSecours(saisie: string): string {
   return saisie.toLowerCase().replace(/[\s-]/g, "");
 }
 
-function empreinteSecours(code: string, sel: string): string {
-  return pbkdf2Sync(normaliserSecours(code), sel, ITERATIONS_SECOURS, 32, "sha256").toString("hex");
+/*
+ * Asynchrone depuis le 08/12/2026, comme l'empreinte du mot de passe
+ * (accounts.ts) : dix codes à 20 000 itérations tenaient la boucle
+ * d'évènements, donc toutes les requêtes, à chaque création de codes.
+ */
+async function empreinteSecours(code: string, sel: string): Promise<string> {
+  return (await pbkdf2Async(normaliserSecours(code), sel, ITERATIONS_SECOURS, 32, "sha256")).toString("hex");
 }
 
-export function nouveauxCodesDeSecours(): { codes: string[]; sel: string; empreintes: string[] } {
+export async function nouveauxCodesDeSecours(): Promise<{ codes: string[]; sel: string; empreintes: string[] }> {
   const sel = randomBytes(16).toString("hex");
   const codes: string[] = [];
   for (let i = 0; i < NOMBRE_SECOURS; i++) {
@@ -146,14 +154,14 @@ export function nouveauxCodesDeSecours(): { codes: string[]; sel: string; emprei
     for (let j = 0; j < 10; j++) brut += ALPHABET_SECOURS[randomInt(ALPHABET_SECOURS.length)];
     codes.push(`${brut.slice(0, 5)}-${brut.slice(5)}`);
   }
-  return { codes, sel, empreintes: codes.map((c) => empreinteSecours(c, sel)) };
+  return { codes, sel, empreintes: await Promise.all(codes.map((c) => empreinteSecours(c, sel))) };
 }
 
 /** Indice du code de secours reconnu, ou -1. */
-export function trouverSecours(saisie: string, sel: string, empreintes: string[]): number {
+export async function trouverSecours(saisie: string, sel: string, empreintes: string[]): Promise<number> {
   const normal = normaliserSecours(saisie);
   if (normal.length !== 10) return -1;
-  const donnee = Buffer.from(empreinteSecours(normal, sel), "hex");
+  const donnee = Buffer.from(await empreinteSecours(normal, sel), "hex");
   let trouve = -1;
   empreintes.forEach((e, i) => {
     const attendue = Buffer.from(e, "hex");
