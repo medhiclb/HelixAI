@@ -91,7 +91,11 @@ try {
   }
   assert.match(srcEmployes, /async function retenirEchange[^]*?enFileDeCollection\(ECHANGES/);
   assert.match(srcEmployes, /async function retenirExecution[^]*?enFileDeCollection\(EXECUTIONS/);
-  const srcEffacement = readFileSync(resolve("gateway/src/effacement.ts"), "utf8");
+  // Journal de la console d'OpenClaw : tourné par taille, relu depuis la position notée seulement.
+  assert.match(srcEmployes, /const JOURNAL_CONSOLE_MAX = 10 \* 1024 \* 1024;/);
+  assert.match(srcEmployes, /renameSync\(sortieConsole, `\$\{sortieConsole\}\.1`\)/);
+  assert.doesNotMatch(srcEmployes, /readFileSync\(journal\)/);
+  const srcEffacement =readFileSync(resolve("gateway/src/effacement.ts"), "utf8");
   assert.doesNotMatch(srcEffacement, /await db\(\)\.write\("(projects|sessions|tasks|agents|employes)"/);
 
   // Bibliothèque : recherche dans le texte sans lecture synchrone, dossier jamais rangé dans son descendant.

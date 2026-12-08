@@ -1437,6 +1437,44 @@ async function demarrerProcessus(moteur: Moteur): Promise<void> {
 /** Le temps laissé à OpenClaw pour ouvrir son port : 480 essais espacés d'une demi-seconde, quatre minutes. */
 const OUVERTURE_ESSAIS = 480;
 
+/** Taille au-delà de laquelle le journal de la console d'OpenClaw est tourné. */
+const JOURNAL_CONSOLE_MAX = 10 * 1024 * 1024;
+
+/** Position atteinte dans le journal de la console : sa taille, et son inode (changé s'il a tourné). */
+function repereJournal(journal: string): { lu: number; ino: number } {
+  try {
+    const s = statSync(journal);
+    return { lu: s.size, ino: s.ino };
+  } catch {
+    return { lu: 0, ino: -1 };
+  }
+}
+
+/** Ce qui a été écrit au journal depuis `repere`, sans relire le reste (08/12/2026 : il était relu en entier). */
+async function lireJournalDepuis(journal: string, repere: { lu: number; ino: number }): Promise<string> {
+  const morceau = async (chemin: string, depuis: number): Promise<string> => {
+    try {
+      const f = await ouvrirFichier(chemin, "r");
+      try {
+        const { size } = await f.stat();
+        const debut = Math.max(depuis, size - JOURNAL_CONSOLE_MAX);
+        if (size <= debut) return "";
+        const tampon = Buffer.alloc(size - debut);
+        await f.read(tampon, 0, tampon.length, debut);
+        return tampon.toString("utf8");
+      } finally {
+        await f.close();
+      }
+    } catch {
+      return "";
+    }
+  };
+  const maintenant = repereJournal(journal);
+  // Tourné entre-temps : la fin de l'ancien (devenu `.1`), puis le nouveau en entier.
+  if (repere.ino !== -1 && maintenant.ino !== repere.ino) return (await morceau(`${journal}.1`, repere.lu)) + (await morceau(journal, 0));
+  return morceau(journal, repere.lu);
+}
+
 async function lancerProcessus(moteur: Moteur): Promise<void> {
   if (await portOuvert(portOpenClaw())) await arreterOrphelin();
   if (await portOuvert(portOpenClaw())) {
@@ -1454,9 +1492,27 @@ async function lancerProcessus(moteur: Moteur): Promise<void> {
   });
   processus = p;
   if (p.pid) writeFileSync(join(dossier(), ".pid"), String(p.pid), { mode: 0o600 });
+  /*
+   * Tourné par taille (08/12/2026) : une instance qui tourne jour et nuit
+   * faisait grossir ce fichier sans limite, et la mise à jour le relisait en
+   * entier. Au plus JOURNAL_CONSOLE_MAX octets, et deux générations
+   * précédentes (`.1`, `.2`).
+   */
+  let taille = 0;
+  try {
+    taille = existsSync(sortieConsole) ? statSync(sortieConsole).size : 0;
+  } catch {
+    /* illisible : compté depuis zéro */
+  }
   const ecrire = (b: Buffer) => {
     try {
+      if (taille + b.length > JOURNAL_CONSOLE_MAX && taille > 0) {
+        if (existsSync(`${sortieConsole}.1`)) renameSync(`${sortieConsole}.1`, `${sortieConsole}.2`);
+        renameSync(sortieConsole, `${sortieConsole}.1`);
+        taille = 0;
+      }
       writeFileSync(sortieConsole, b, { flag: "a", mode: 0o600 });
+      taille += b.length;
     } catch {
       /* journal indisponible : sans conséquence */
     }
@@ -2933,7 +2989,7 @@ export const crochetsMiseAJour: Crochets = {
     }
     enMaintenance = false;
     const journal = join(dossier(), "journaux", "console.log");
-    const lu = existsSync(journal) ? statSync(journal).size : 0;
+    const repere = repereJournal(journal);
     await assurerMarche();
     if ((await charger()).length > 0 && !processus) throw new Error(t("OpenClaw ne redémarre pas."));
     /*
@@ -2945,7 +3001,7 @@ export const crochetsMiseAJour: Crochets = {
      */
     if ((await charger()).length > 0) {
       await new Promise((r) => setTimeout(r, 15_000));
-      const apres = existsSync(journal) ? readFileSync(journal).subarray(lu).toString("utf8") : "";
+      const apres = await lireJournalDepuis(journal, repere);
       if (/SqliteSchemaMismatchError|Sessions remain unavailable/.test(apres)) {
         throw new Error(t("La nouvelle version d'OpenClaw n'ouvre pas les données de vos agents."));
       }
