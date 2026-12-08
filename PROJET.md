@@ -10,9 +10,9 @@ refaite à l'envers.
 
 | | |
 |---|---|
-| Version | 2026.1118.1 (`package.json`), publiée sur GitHub |
-| Dernière mise à jour | 18 novembre 2026 |
-| Vérifié | 2026.1118.1 : typecheck, build, 2 737 contrôles sans échec ; catalogues 4 527 interface et 1 729 passerelle complets dans six langues ; session Code avec vrai OpenCode et fournisseur fictif (9), diagnostic de refus de démarrage (5), Roblox/Blender (56) ; quatre paquets conformes, signatures et 21 fichiers GitHub contrôlés. Windows, Code Linux et réflexion Linux réussis sur le code b25f2e5 (44313437044) ; notes et test VM seuls ajoutés jusqu’à la révision publiée 095c417. |
+| Version | 2026.1208.1 (`package.json`), publiée sur GitHub |
+| Dernière mise à jour | 8 décembre 2026 |
+| Vérifié | 2026.1208.1 : typecheck, build, 2 747 contrôles sans échec ; catalogues 4 531 interface et 1 735 passerelle complets dans six langues ; CRM 56 tests ; quatre paquets construits (Mac ARM et Intel signés ad hoc et par la clé de l’éditeur, fusibles fermés sur Mac, Windows et Linux), passerelle empaquetée lancée sur une instance jetable ; essais Windows de GitHub verts sur faab567 et b0a8f38. Pas essayé : l’application de bureau elle-même avec un vrai modèle, PDF et documents dans Code sur le poste, les connexions fixées (DNS rebinding) avec de vrais services, la synchronisation Gmail réelle, PostgreSQL pour l’écriture d’un seul Chat. |
 | Reste à essayer | sur les vraies machines : § 5, « Ce qui reste à essayer sur les postes de Medhi » |
 | Documents liés | [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITE.md](SECURITE.md), [SCREENS.md](SCREENS.md), [SIGNATURE.md](SIGNATURE.md), [README.md](README.md), [docs/GUIDE.md](docs/GUIDE.md) |
 
@@ -8525,3 +8525,29 @@ le choix de fichier et le glisser-déposer était écouté, mais `CodePage.tsx` 
   Codex, et la lecture en parties d'un très long document par l'agent de code. Si le souci du Chat
   décrit par Medhi venait d'un autre PDF (scanné, protégé), il reste à le reproduire avec ce fichier.
   Essai : `scripts/essai-documents-code.mjs` (dans `npm run securite`).
+
+### 08/12/2026 : audit complet, version 2026.1208.1
+
+Medhi : « tout doit être parfait code propre scalable sans bg », puis « fais tout toi-même ».
+Audit de tout HelixAI et du CRM par sept agents, corrections fusionnées dans main (faab567, puis
+b0a8f38) :
+- passerelle : sauvegarde d'OpenClaw sous nom provisoire et marqueur, routes réservées aux
+  administrateurs, invitations en file, rotation du journal console à 10 Mo, PBKDF2 et codes de
+  secours asynchrones (chaque `consommerCode` attendu ; essai `essai-deux-facteurs.mjs`) ;
+- connecteurs : délai TLS du SMTP, curseur IMAP, cache de mémoire borné, chargements de modèles
+  dédoublonnés, `lms --json` à nom exact ;
+- réseau : DNS rebinding fermé (`fetchFixe`, connexion fixée à l'adresse jugée : web, MCP distant
+  et OAuth, modèles par clé, WooCommerce ; `essai-rebinding.mjs`), et `interne()` lit l'IPv6 en
+  entier (IPv4 compatible, NAT64, multidiffusion, 240/4, site local) ;
+- interface : rechargement après redémarrage de la passerelle, pile des fenêtres pour Échap,
+  Chats en mémoire, écriture d'un seul Chat (`PUT /helix/data/sessions/<id>`,
+  `essai-chat-par-chat.mjs`, repli sur l'envoi complet avec une ancienne passerelle) ;
+- CRM : migrations 202612080001 à 0003 (à appliquer dans l'ordre, 0003 avant le déploiement),
+  suppressions Gmail suivies par l'historique de Gmail sans migration (point gardé dans
+  `sync_state`), 56 tests.
+Batterie : 2 747 contrôles, aucun échec. Essai Windows de b0a8f38 : premier passage arrêté par le téléchargement de Qwen3.5 2B coupé quatre fois par la connexion de GitHub (provision.ts inchangé depuis faab567), relance verte. Paquets construits depuis une copie de travail :
+electron-builder n'y lit pas le dépôt git, d'où `-c.extraMetadata.homepage=…` pour le .deb.
+Pas essayé : l'application de bureau avec un vrai modèle après ces changements, les connexions
+fixées avec de vrais services (fournisseur par clé en flux, MCP distant avec OAuth, vraie page,
+vraie boutique), la synchronisation Gmail réelle, PostgreSQL pour l'écriture d'un seul Chat.
+Migrations CRM et déploiement Vercel : à faire par Medhi (connexion Supabase et Vercel).
