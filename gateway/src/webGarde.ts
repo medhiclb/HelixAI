@@ -174,6 +174,15 @@ async function demander(adresse: string, init: RequestInit = {}): Promise<{ ok: 
     });
     const suite = reponse.headers.get("location");
     if (reponse.status >= 300 && reponse.status < 400 && suite) {
+      /*
+       * Le corps de la redirection est abandonné avant de suivre (revue du
+       * 08/12/2026) : non lu, il gardait la connexion occupée jusqu'au
+       * ramasse-miettes, cinq fois par page au plus. Le « DNS rebinding »
+       * entre le contrôle et la connexion reste ouvert (sortieReseau.ts) :
+       * le fermer demande de fixer l'adresse à la connexion, ce que `fetch`
+       * de Node ne permet pas sans dépendance.
+       */
+      await reponse.body?.cancel().catch(() => undefined);
       courante = new URL(suite, courante).toString();
       // Une redirection change de méthode, comme un navigateur le ferait.
       init = { headers: init.headers };
