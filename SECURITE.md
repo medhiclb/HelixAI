@@ -942,8 +942,50 @@ repasse par le contrôle). Sous `connecteursLibres` (l'intégrateur), un nom
 résolu en adresse interne reste admis, pour les serveurs MCP de l'entreprise ;
 jamais `localhost` ni une adresse IP interne écrite. Les messages d'erreur d'un
 serveur distant perdent le corps brut et tiennent en 300 caractères
-(`messageDistant`). Reste, comme pour les modèles ajoutés par clé
-(`sortieReseau.ts`), le « DNS rebinding » entre le contrôle et la connexion. Essai : `scripts/essai-connecteurs-1208.mjs`.
+(`messageDistant`). Le « DNS rebinding » entre le contrôle et la connexion
+est fermé le même jour (paragraphe suivant). Essai : `scripts/essai-connecteurs-1208.mjs`.
+
+**« DNS rebinding » fermé (08/12/2026).** Partout où l'instance juge une
+adresse avant de la joindre, le nom était résolu une fois pour le contrôle,
+puis `fetch` de Node le résolvait à nouveau pour se connecter : un serveur de
+noms complice répondait une adresse publique au contrôle, puis 127.0.0.1 ou
+une machine de l'entreprise à la connexion. Reproduit dans l'essai : contrôle
+réussi, puis `fetch` nu, le faux service local de la machine est lu.
+Désormais le nom est résolu **une fois**, chaque adresse jugée, et la
+connexion part vers ces adresses-là et elles seules (`fetchFixe`,
+sortieReseau.ts) : `http.request`/`https.request` de Node avec l'option
+`lookup` qui rend les adresses jugées, sans dépendance. Le nom reste celui de
+l'en-tête Host, du SNI et de la vérification du certificat ; la réponse est
+une `Response` comme celle de `fetch` (statut, en-têtes, corps en flux
+décompressé, annulation par `signal`) ; aucune redirection n'est suivie par
+la connexion, chaque saut repasse par le jugement ; pas de mise en commun des
+connexions (`agent: false`), pour qu'une connexion ouverte sous un autre
+jugement ne resserve pas. Points fermés :
+- le web des employés (`demander`, webGarde.ts : `web__lire`, recherche,
+  chaque redirection) ;
+- les serveurs MCP distants et leur autorisation OAuth (`fetchDistantSur`,
+  mcp.ts) ; sous `connecteursLibres`, le nom est aussi résolu une fois et
+  fixé (l'exception de l'intégrateur, un nom résolu en adresse interne, est
+  gardée) ;
+- les modèles ajoutés par clé (`fetchPour`, sortieReseau.ts : chat.ts,
+  completion.ts, la liste des modèles de backends.ts, l'essai de la clé de
+  fournisseurs.ts) ; la boucle locale écrite (`localhost`, 127.0.0.1) reste
+  admise telle quelle, c'est un moteur de la machine ;
+- WooCommerce (`envoyer`, natifs/commerce.ts, et `adresses` de
+  clientHttps.ts) : le nom de la boutique, jugé à chaque requête, et la
+  connexion fixée à ses adresses.
+L'import de compétences (importCompetences.ts) fixait déjà l'adresse.
+Essai : `scripts/essai-rebinding.mjs` (un nom résolu d'abord en adresse
+publique puis en 127.0.0.1 : une seule résolution, le faux service local ne
+reçoit rien ; l'adresse jugée passée à la connexion pour le web, le MCP
+distant, le modèle par clé ; aucune résolution à la connexion pour
+WooCommerce). Les essais qui simulent le web désignent leur faux web à
+`fetchFixe` par `remplacerConnexionPourEssais`, qu'aucune route ne connaît.
+Essayé aussi à part, contre un serveur HTTPS local à certificat propre au
+nom : SNI et certificat jugés sur le nom, connexion à l'adresse fixée, un
+autre nom refusé (`ERR_TLS_CERT_ALTNAME_INVALID`), flux SSE, gzip et brotli,
+délai et annulation pendant le corps. Pas essayé : un vrai fournisseur, un
+vrai serveur MCP distant, une vraie boutique, à travers ce chemin.
 
 **Autres points de la même revue (08/12/2026).**
 - *Code en ligne caché dans des options courtes* (mcpPersoRegles.ts) :
@@ -961,8 +1003,8 @@ serveur distant perdent le corps brut et tiennent en 300 caractères
 - *STARTTLS* (smtp.ts) : la négociation TLS a un délai de quinze secondes ;
   un serveur muet après « 220 » suspendait l'envoi sans fin.
 - *Web des employés* (webGarde.ts) : le corps d'une redirection est abandonné
-  avant de la suivre. Le « DNS rebinding » reste ouvert, pour la raison dite dans
-  `sortieReseau.ts`.
+  avant de la suivre. Le « DNS rebinding » est fermé (paragraphe
+  « DNS rebinding » fermé, plus haut).
 
 ### 6.2 Barrière d'approbation des actions
 
@@ -3101,7 +3143,7 @@ constat a été relu avant d'être corrigé ; les corrections sont vérifiées p
 | Connecteurs | Les commandes des connecteurs enregistrés n'étaient pas revérifiées au démarrage (une ligne écrite dans la base aurait lancé `/bin/sh`) | Commande du catalogue imposée hors régime libre |
 | Connecteurs | Le champ `KUBECONFIG` pouvait désigner un fichier qui déclare une commande à lancer | Fichier refusé s'il en déclare une ; le serveur reçoit une copie vérifiée |
 | Connecteurs | Liste des connecteurs illisible puis écrasée par un ajout | Plus aucune écriture tant qu'elle n'est pas relue |
-| Réseau | Les modèles ajoutés par clé suivaient les redirections vers le réseau interne après le premier essai (reproduit) | Adresse revérifiée à chaque appel, aucune redirection suivie (`sortieReseau.ts`). Reste : le « DNS rebinding » |
+| Réseau | Les modèles ajoutés par clé suivaient les redirections vers le réseau interne après le premier essai (reproduit) | Adresse revérifiée à chaque appel, aucune redirection suivie (`sortieReseau.ts`). « DNS rebinding » fermé le 08/12/2026 : adresse fixée à la connexion (`fetchPour`, § 6.1) |
 | Mail | STARTTLS : des réponses glissées en clair étaient lues après le chiffrement (reproduit) | Connexion abandonnée |
 | OAuth | Autorisation de connecteur sans limite de temps ; texte de l'appelant affiché sur la page publique de retour | Dix minutes, comparaison à durée constante ; message fixe |
 | Accès | Limite de débit contournée par un en-tête de séance inventé (mesuré) | Compteur par séance valide, sinon par adresse |
@@ -3179,7 +3221,7 @@ installera la première version signée sans la vérifier.
 - **Chiffrement au repos** : une valeur en clair est encore acceptée (reprise
   des installations d'avant le chiffrement). Les connecteurs sont maintenant
   revérifiés au démarrage ; les autres collections, non.
-- **« DNS rebinding »** vers un modèle ajouté par clé : voir `sortieReseau.ts`.
+- ~~**« DNS rebinding »** vers un modèle ajouté par clé~~ : fermé le 08/12/2026, § 6.1 (`fetchFixe`, sortieReseau.ts).
 - ~~**Même personne, deux postes**~~ : fermé le 27/09/2026, § 29.
 
 ## 29. Les ajouts du 27 septembre 2026
@@ -5280,9 +5322,8 @@ correctif (hors du périmètre de cette branche).
 - **Pipedrive** : sans PKCE, un code intercepté sur le retour en http ne s'échange pas sans le secret
   (qui ne quitte pas l'instance) ; `deals:full` permet aussi de supprimer une affaire, que Helix ne
   fait pas.
-- **WooCommerce, « DNS rebinding »** : entre la résolution vérifiée et la connexion, un serveur de
-  noms complice peut changer de réponse ; seul l'administrateur choisit le nom, et le certificat doit
-  être valable pour lui.
+- ~~**WooCommerce, « DNS rebinding »**~~ : fermé le 08/12/2026 (§ 6.1) : le nom est jugé à chaque
+  requête, et la connexion part vers les adresses jugées (`envoyer`, clientHttps.ts `adresses`).
 - **Portées rendues** : Shopify (`scope` du « client credentials »), Salesforce et Zendesk pourraient
   rendre une portée implicite de plus ; la règle la ferait refuser (à voir sur le vrai service).
 - **375 px** : la liste des connecteurs y est très étroite (rail, page, carte, panneau) ; le panneau
@@ -5691,8 +5732,8 @@ bornes) : l'essai échoue à chaque fois (4 échecs), et réussit avec elles.
 - **Un modèle influencé** : ce qu'il lit peut orienter ce qu'il écrit, et, si « Outils » est aussi
   actif, ce qu'il décide de faire ; les outils qui modifient passent toujours par la barrière, et
   l'aide le dit.
-- **Rebinding DNS** : entre le contrôle du nom et la connexion, un serveur de noms complice peut
-  changer de réponse (limite connue de `sortieReseau.ts`).
+- ~~**Rebinding DNS**~~ : fermé le 08/12/2026 (§ 6.1) : le nom est résolu une fois, et la
+  connexion part vers l'adresse jugée (`fetchFixe`, sortieReseau.ts).
 - **Le frein de DuckDuckGo** : quelques recherches rapprochées reçoivent un défi anti-robot ; la
   recherche le dit (« ne répond pas pour l'instant… ») au lieu d'inventer.
 
