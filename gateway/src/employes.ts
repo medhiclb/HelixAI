@@ -2808,6 +2808,40 @@ export const crochetsInstallation: Crochets = {
 let enMaintenance = false;
 /** Données d'OpenClaw mises de côté le temps d'une mise à jour, à côté de l'original. */
 const miseDeCote = () => `${dossier()}-avant-mise-a-jour`;
+/** Posée dans la sauvegarde une fois la copie finie : sans elle, `retablir` ne touche à rien. */
+const MARQUE_SAUVEGARDE = ".sauvegarde-complete";
+/** Vrai seulement quand la sauvegarde de la mise à jour en cours est entière. */
+let sauvegardeComplete = false;
+
+/**
+ * Remet les données mises de côté par `preparer`. Rien n'est remis sans une
+ * sauvegarde complète faite par CETTE mise à jour (08/12/2026) : une copie
+ * interrompue, ou une sauvegarde restée d'une mise à jour plus ancienne,
+ * écraserait des données justes.
+ */
+function remettreSauvegarde(): void {
+  if (!sauvegardeComplete || !existsSync(join(miseDeCote(), MARQUE_SAUVEGARDE))) return;
+  /*
+   * Les données en place sont écartées par un renommage, pas effacées
+   * d'abord : un effacement arrêté à mi-chemin laissait l'instance sans
+   * données entières, ni d'un côté ni de l'autre.
+   */
+  const ecartee = `${dossier()}-ecartee`;
+  rmSync(ecartee, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  // Renommages réessayés sous Windows (antivirus, fichier encore tenu).
+  const ecarte = existsSync(dossier());
+  if (ecarte) renommerSur(dossier(), ecartee);
+  try {
+    renommerSur(miseDeCote(), dossier());
+  } catch (err) {
+    // La sauvegarde n'a pas pu prendre la place : les données écartées reviennent, rien ne manque.
+    if (ecarte) renommerSur(ecartee, dossier());
+    throw err;
+  }
+  rmSync(join(dossier(), MARQUE_SAUVEGARDE), { force: true });
+  sauvegardeComplete = false;
+  rmSync(ecartee, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+}
 
 /**
  * Mise à jour d'OpenClaw : l'instance est arrêtée, ses données copiées (hors
@@ -2819,16 +2853,35 @@ const miseDeCote = () => `${dossier()}-avant-mise-a-jour`;
 export const crochetsMiseAJour: Crochets = {
   preparer: async () => {
     enMaintenance = true;
+    sauvegardeComplete = false;
     await arreterProcessus();
+    /*
+     * Copie vers un nom provisoire, marquée complète, puis renommée en
+     * `miseDeCote()` (08/12/2026). Avant, la copie allait directement à sa
+     * place : arrêtée à mi-chemin (disque plein), ou précédée d'un effacement
+     * raté de l'ancienne sauvegarde, `retablir` effaçait les vraies données
+     * et mettait la copie partielle à leur place.
+     */
+    const provisoire = `${miseDeCote()}-en-cours`;
     // Réessayé : sous Windows, un fichier que l'instance vient de lâcher reste pris un instant.
+    rmSync(provisoire, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     rmSync(miseDeCote(), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     if (existsSync(dossier())) {
       const racine = dossier();
-      cpSync(racine, miseDeCote(), {
-        recursive: true,
-        filter: (source) => !/^[/\\](cache|tmp)([/\\]|$)/.test(source.slice(racine.length)),
-      });
-      chmodSync(miseDeCote(), 0o700);
+      try {
+        cpSync(racine, provisoire, {
+          recursive: true,
+          filter: (source) => !/^[/\\](cache|tmp)([/\\]|$)/.test(source.slice(racine.length)),
+        });
+        chmodSync(provisoire, 0o700);
+        writeFileSync(join(provisoire, MARQUE_SAUVEGARDE), new Date().toISOString(), { mode: 0o600 });
+        renommerSur(provisoire, miseDeCote());
+      } catch (err) {
+        // Une copie partielle ne sert à rien et prend la place : effacée, les vraies données restent.
+        rmSync(provisoire, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+        throw err;
+      }
+      sauvegardeComplete = true;
     }
   },
   apres: async () => {
@@ -2865,19 +2918,20 @@ export const crochetsMiseAJour: Crochets = {
         throw new Error(t("La nouvelle version d'OpenClaw n'ouvre pas les données de vos agents."));
       }
     }
+    sauvegardeComplete = false;
     rmSync(miseDeCote(), { recursive: true, force: true });
   },
   retablir: async () => {
     enMaintenance = true;
-    await arreterProcessus();
-    if (existsSync(miseDeCote())) {
-      rmSync(dossier(), { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
-      // Réessayé sous Windows (antivirus, fichier encore tenu) : un échec laisserait l'instance sans données.
-      renommerSur(miseDeCote(), dossier());
+    try {
+      await arreterProcessus();
+      remettreSauvegarde();
+    } finally {
+      // Même raté, le retour lève la maintenance (08/12/2026) : sinon tout restait refusé jusqu'au redémarrage.
+      moteurCache = null;
+      configurationFaite = false;
+      enMaintenance = false;
     }
-    moteurCache = null;
-    configurationFaite = false;
-    enMaintenance = false;
     await assurerMarche();
   },
 };
