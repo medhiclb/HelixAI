@@ -175,6 +175,12 @@ try {
   assert.match(corpsDe("handleEntrainement"), /case "POST desinstaller":\s*\n\s*\/\/[^\n]*\n\s*if \(await reserveeALAdministration/);
   assert.match(corpsDe("handleMachineAction"), /action !== "demarrer" && \(await reserveeALAdministration/);
   assert.ok(corpsDe("handleProvisionStart").indexOf("autoProvisionEnabled()") < corpsDe("handleProvisionStart").indexOf("ensureLocalModel"));
+  // État des canaux d'un agent : son propriétaire ou l'administrateur, et `channels status` partagé quelques secondes.
+  assert.match(index, /action === "canaux" && !sous && req\.method === "GET"\) \{\s*\n\s*\/\/[^\n]*\n\s*if \(!\(await estAdministrateur\(qui\.userId\)\) && !\(await sienOuRefus\(\)\)\) return;/);
+  assert.match(srcEmployes, /const s = await lireStatutCanaux\(\);/);
+  // Liste des administrateurs en une passe ; échecs notés pour les comptes existants seulement.
+  assert.match(corpsDe("handleReinitialiser"), /administrateursParmi\(await publicAccounts\(\)\)/);
+  assert.match(readFileSync(resolve("gateway/src/accounts.ts"), "utf8"), /if \(compte\) noterEchec\(accountId\);/);
 
   console.log("Correctifs du cœur (08/12/2026) : sauvegarde d'OpenClaw remise seulement entière, cache des collections, files d'écriture, recherche de la bibliothèque, réglages de l'instance à l'administrateur.");
 } finally {

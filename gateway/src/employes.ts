@@ -3100,6 +3100,7 @@ async function brancherCanalSansFile(id: string, brut: Record<string, unknown>, 
     await enregistrerSecretsCanaux();
   }
   try {
+    statutCanaux = null;
     await reconfigurer(liste, true);
   } catch (err) {
     return { ok: false, statut: 500, message: tf("Branchement impossible : {0}", messageErreur(err)) };
@@ -3121,6 +3122,7 @@ async function retirerCanalSansFile(id: string, type: string, qui: string): Prom
     await enregistrerSecretsCanaux();
   }
   try {
+    statutCanaux = null;
     await reconfigurer(liste, true);
   } catch {
     /* OpenClaw absent : le canal est retiré de Helix quand même */
@@ -3209,11 +3211,30 @@ export async function accepterDemande(id: string, canal: string, code: string, q
   return { ok: true, valeur: null };
 }
 
+/*
+ * `openclaw channels status` lance un processus et dit l'état de tous les
+ * canaux de tous les agents : sa réponse sert quelques secondes, et un appel
+ * en cours est partagé (08/12/2026). Avant, chaque écran ouvert sur un agent
+ * en lançait un, et ils s'empilaient.
+ */
+const STATUT_CANAUX_DUREE = 5_000;
+let statutCanaux: { fini: number | null; promesse: ReturnType<typeof oc> } | null = null;
+function lireStatutCanaux(): ReturnType<typeof oc> {
+  if (statutCanaux && (statutCanaux.fini === null || Date.now() - statutCanaux.fini < STATUT_CANAUX_DUREE)) return statutCanaux.promesse;
+  const entree: { fini: number | null; promesse: ReturnType<typeof oc> } = { fini: null, promesse: oc(["channels", "status", "--json"], 30_000) };
+  statutCanaux = entree;
+  const fin = () => {
+    entree.fini = Date.now();
+  };
+  entree.promesse.then(fin, fin);
+  return entree.promesse;
+}
+
 /** État de chaque canal, vu par OpenClaw : en marche, connecté, ou l'erreur. */
 export async function etatCanaux(id: string): Promise<Record<string, { enMarche: boolean; detail?: string }>> {
   const e = await employe(id);
   if (!e || !e.canaux?.length || !processus) return {};
-  const s = await oc(["channels", "status", "--json"], 30_000);
+  const s = await lireStatutCanaux();
   const d = lireJson<Record<string, unknown>>(s.sortie);
   const sortie: Record<string, { enMarche: boolean; detail?: string }> = {};
   for (const c of e.canaux) {

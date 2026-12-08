@@ -29,7 +29,7 @@ import {
   propositions,
   reglerReseau,
 } from "./reseau.ts";
-import { estAdministrateur, origineDuRole } from "./roles.ts";
+import { administrateursParmi, estAdministrateur, origineDuRole } from "./roles.ts";
 import { estProtege } from "./zonesProtegees.ts";
 import { PORT, HOST, surLeReseau, tousLesBackends } from "./config.ts";
 import {
@@ -2661,10 +2661,7 @@ async function handleReinitialiser(req: http.IncomingMessage, res: http.ServerRe
     return send(res, 403, { error: { message: t("Seul l'administrateur de l'instance réinitialise le mot de passe d'un collègue.") } });
   }
   if (req.method === "GET") {
-    const comptes = await publicAccounts();
-    const administrateurs: string[] = [];
-    for (const c of comptes) if (await estAdministrateur(c.id)) administrateurs.push(c.id);
-    return send(res, 200, { administrateurs });
+    return send(res, 200, { administrateurs: administrateursParmi(await publicAccounts()) });
   }
   const body = (await readJson(req).catch(() => ({}))) as Record<string, unknown>;
   const r = await reinitialiserParAdministrateur(qui.userId, body.accountId, body.password, body.code, body.retirerDeuxFacteurs, estAdministrateur);
@@ -5943,6 +5940,8 @@ async function handleEmployes(
   }
   // Canaux : les brancher, les retirer, lier WhatsApp, accepter les personnes qui écrivent.
   if (action === "canaux" && !sous && req.method === "GET") {
+    // L'état de ses messageries (erreurs comprises) : son propriétaire, ou l'administrateur (08/12/2026 : tout compte le lisait).
+    if (!(await estAdministrateur(qui.userId)) && !(await sienOuRefus())) return;
     return send(res, 200, { etat: await employes.etatCanaux(id) });
   }
   if (action === "canaux" && !sous && req.method === "POST") {

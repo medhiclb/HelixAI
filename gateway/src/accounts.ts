@@ -699,7 +699,12 @@ export function recupererParCode(
         ? trouverSecours(code, compte.recuperation.sel, compte.recuperation.empreintes)
         : -1;
     if (!compte || !compte.recuperation || indice < 0) {
-      noterEchec(accountId);
+      /*
+       * Seulement pour un compte qui existe (08/12/2026) : un identifiant
+       * inventé à chaque essai ajoutait une entrée à la table des échecs, qui
+       * grossissait sans fin dans la mémoire de la passerelle.
+       */
+      if (compte) noterEchec(accountId);
       if (compte) journaliser("connexion.refusee", compte.id, { motif: "code de récupération incorrect" });
       return { ok: false, statut: 401, reason: t("Code de récupération incorrect.") };
     }
