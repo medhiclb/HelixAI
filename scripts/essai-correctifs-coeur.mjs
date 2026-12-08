@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -138,6 +138,28 @@ try {
   ]);
   assert.equal([p1, p2].filter((r) => r.ok).length, 1, "deux comptes d'amorçage");
   assert.equal((await comptes.verifyAccount((p1.ok ? p1 : p2).account.id, "Mot2PasseSolide!42")).ok, true);
+
+  // Journal d'audit : une journée passée se vérifie contre le départ de la suivante, pas contre l'ancre.
+  const audit = await lier("gateway/src/audit.ts", "audit.mjs");
+  // Un dossier à lui : chaque module lié plus haut a scellé ses lignes avec sa propre clé de processus.
+  process.env.HELIX_DATA_DIR = join(d, "donnees-audit");
+  const dossierAudit = join(d, "donnees-audit", "audit");
+  const aujourdHui = new Date().toISOString().slice(0, 10);
+  const hier = new Date(Date.now() - 24 * 3600 * 1000).toISOString().slice(0, 10);
+  audit.journaliser("compte.cree", "u1", { essai: 1 });
+  audit.journaliser("compte.cree", "u1", { essai: 2 });
+  renameSync(join(dossierAudit, `audit-${aujourdHui}.jsonl`), join(dossierAudit, `audit-${hier}.jsonl`));
+  const chaine = JSON.parse(readFileSync(join(dossierAudit, "chaine.json"), "utf8"));
+  chaine.debuts = { [hier]: chaine.debuts[aujourdHui] };
+  writeFileSync(join(dossierAudit, "chaine.json"), JSON.stringify(chaine));
+  // Le module garde la dernière empreinte en mémoire : la suite de la chaîne part bien d'hier.
+  audit.journaliser("compte.cree", "u1", { essai: 3 });
+  assert.deepEqual(audit.verifier(hier), { entrees: 2, intact: true }, "journée passée prise pour tronquée");
+  assert.deepEqual(audit.verifier(aujourdHui), { entrees: 1, intact: true });
+  const lignesHier = readFileSync(join(dossierAudit, `audit-${hier}.jsonl`), "utf8").split("\n").filter(Boolean);
+  writeFileSync(join(dossierAudit, `audit-${hier}.jsonl`), `${lignesHier[0]}\n`);
+  assert.equal(audit.verifier(hier).intact, false, "fin de journée retirée sans être vue");
+  assert.ok(!readdirSync(dossierAudit).some((n) => n.endsWith(".tmp")), "ancre provisoire restée");
 
   // Actions qui touchent toute l'instance : l'administrateur (lu dans le code, les routes demandent un moteur et des modèles).
   const index = readFileSync(resolve("gateway/src/index.ts"), "utf8");
