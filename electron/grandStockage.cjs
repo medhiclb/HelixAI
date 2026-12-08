@@ -61,6 +61,15 @@ const copieIllisibleFaite = new Set();
  * fichier abîmé) ; `lecture` : le fichier lui-même ne s'ouvre pas (droits).
  */
 const details = new Map();
+/*
+ * Longueur du texte que le fichier contient, quand cette séance l'a lu ou
+ * écrit (08/12/2026). Chaque écriture déchiffrait l'ancien fichier, en
+ * synchrone, pour savoir s'il rétrécissait (`garderSiReduction`) : avec un
+ * historique de Chats de plusieurs Mo, cela doublait le coût de chaque
+ * écriture. La longueur connue suffit pour décider ; le fichier n'est relu
+ * que s'il faut en garder une copie, ou s'il n'a pas été lu.
+ */
+const longueurs = new Map();
 
 /**
  * Met le fichier illisible de côté dès sa lecture, sans attendre la première
@@ -104,6 +113,7 @@ function lire() {
     }
     try {
       valeurs[cle] = safeStorage.decryptString(brut);
+      longueurs.set(cle, valeurs[cle].length);
       /*
        * Lisible, mais peut-être parce que cette séance l'a réécrit après
        * l'avoir trouvé illisible (fenêtre rechargée) : il ne contient alors que
@@ -170,6 +180,7 @@ function poser(cle, valeur) {
     // Effacer une liste pleine, ou illisible, en garde d'abord une copie.
     garderSiReduction(cle, "");
     fs.rmSync(chemin(cle), { force: true });
+    longueurs.delete(cle);
     return true;
   }
   const texte = String(valeur);
@@ -177,6 +188,7 @@ function poser(cle, valeur) {
   const tmp = `${chemin(cle)}.tmp`;
   fs.writeFileSync(tmp, safeStorage.encryptString(texte), { mode: 0o600 });
   renommer(tmp, chemin(cle));
+  longueurs.set(cle, texte.length);
   return true;
 }
 
@@ -189,6 +201,9 @@ function poser(cle, valeur) {
  * On garde donc l'ancienne version à côté, chiffrée pareil, trois au plus.
  */
 function garderSiReduction(cle, texte) {
+  // Même règle que plus bas, sans déchiffrer : le fichier est celui que cette séance a lu ou écrit.
+  const connue = longueurs.get(cle);
+  if (connue !== undefined && (connue < 200 || texte.length * 2 >= connue)) return;
   let ancien;
   try {
     ancien = fs.readFileSync(chemin(cle));

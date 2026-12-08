@@ -231,10 +231,64 @@ function basculerVersLeNavigateur(cle: string): IssueEcriture {
   }
 }
 
+/*
+ * Une écriture du fichier à la fois par clé, et celles demandées pendant
+ * qu'elle se fait regroupées en une seule, qui part avec la dernière valeur
+ * (08/12/2026). Le processus principal chiffre et écrit en synchrone toute la
+ * liste des Chats à chaque fois : plusieurs écritures de suite (un Chat créé,
+ * puis sa question, puis sa réponse) s'empilaient en autant de chiffrements
+ * complets, dont seul le dernier comptait. Aucun délai n'est ajouté :
+ * l'écriture finale part dès que la précédente est faite.
+ */
+const enVol = new Map<string, Promise<IssueEcriture>>();
+const enFile = new Map<string, { json: string | null; issue: Promise<IssueEcriture> }>();
+
+function lancerEcriture(cle: string, json: string | null): Promise<IssueEcriture> {
+  const p = ecrire(cle, json).finally(() => {
+    if (enVol.get(cle) === p) enVol.delete(cle);
+  });
+  enVol.set(cle, p);
+  return p;
+}
+
+function planifier(cle: string, json: string | null): Promise<IssueEcriture> {
+  const dejaEnFile = enFile.get(cle);
+  if (dejaEnFile) {
+    dejaEnFile.json = json;
+    return dejaEnFile.issue;
+  }
+  const courante = enVol.get(cle);
+  if (!courante) return lancerEcriture(cle, json);
+  const attente: { json: string | null; issue: Promise<IssueEcriture> } = { json, issue: courante };
+  attente.issue = courante
+    .catch(() => undefined)
+    .then(() => {
+      enFile.delete(cle);
+      return lancerEcriture(cle, attente.json);
+    });
+  enFile.set(cle, attente);
+  return attente.issue;
+}
+
+/*
+ * La page se ferme (fenêtre fermée, application quittée, rechargement) avec
+ * une écriture encore en file : elle part tout de suite. Le message est remis
+ * au processus principal même si la page disparaît ensuite ; attendre la fin
+ * de l'écriture en cours, c'était la perdre.
+ */
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => {
+    for (const [cle, attente] of enFile) {
+      enFile.delete(cle);
+      void pont()?.poser(cle, attente.json).catch(() => undefined);
+    }
+  });
+}
+
 export function ecrireGrand(cle: string, json: string | null): void {
   if (json === null) delete valeurs[cle];
   else valeurs[cle] = json;
-  ecritures.set(cle, ecrire(cle, json));
+  ecritures.set(cle, planifier(cle, json));
 }
 
 /**
