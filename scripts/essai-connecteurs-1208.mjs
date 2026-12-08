@@ -13,7 +13,7 @@ import dnsP from "node:dns/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { createServer } from "node:net";
 import { build } from "esbuild";
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 // Dans node_modules : le module assemblé y trouve le SDK MCP, laissé en dehors de l'assemblage.
@@ -113,7 +113,25 @@ try {
     muet.close();
   }
 
-  console.log("Correctifs connecteurs du 08/12/2026 : découverte OAuth des MCP distants bornée au dehors, corps bruts tus.");
+  // B4, B9 : un échange en cours n'est interrompu par rien, testé avant `error=` partout ; `state` comparé par un seul module.
+  await build({ entryPoints: [resolve("gateway/src/retourOauth.ts")], outfile: join(d, "retour.mjs"), bundle: true, platform: "node", format: "esm", logLevel: "error", packages: "external" });
+  const retour = await import(join(d, "retour.mjs"));
+  assert.equal(retour.memeEtat("abc", "abc"), true);
+  assert.equal(retour.memeEtat("abc", "abd"), false);
+  assert.equal(retour.memeEtat("abc", "abcd"), false);
+  assert.equal(retour.echangeDejaEnCours({ echangeEnCours: false }), null);
+  assert.equal(retour.echangeDejaEnCours({ echangeEnCours: true })?.ok, false);
+  for (const fichier of ["drive.ts", "agendaGoogle.ts", "oauthNatif.ts", "natifs/commerce.ts"]) {
+    const source = readFileSync(resolve("gateway/src", fichier), "utf8");
+    assert.doesNotMatch(source, /function memeEtat\(/, `${fichier} : plus de copie de memeEtat`);
+    const ordre = source.indexOf("echangeDejaEnCours(");
+    assert.ok(ordre > 0 && ordre < source.indexOf('parametres.get("error")'), `${fichier} : l'échange en cours est testé avant error=`);
+  }
+  assert.doesNotMatch(readFileSync(resolve("gateway/src/courrierOauth.ts"), "utf8"), /function memeEtat\(/);
+  // B5 : la minuterie d'une demande ne ferme jamais une demande plus récente du même service.
+  assert.match(readFileSync(resolve("gateway/src/oauthNatif.ts"), "utf8"), /if \(flux\.get\(id\) === f\) dansLaLangue/);
+
+  console.log("Correctifs connecteurs du 08/12/2026 : découverte OAuth des MCP distants bornée au dehors, corps bruts tus, STARTTLS borné, retours OAuth dans l'ordre.");
 } finally {
   globalThis.fetch = ancienFetch;
   rmSync(d, { recursive: true, force: true });

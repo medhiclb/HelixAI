@@ -1,5 +1,6 @@
 import http from "node:http";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { memeEtat } from "./retourOauth.ts";
 import { dansLaLangue, langue, t, tf } from "./langue.ts";
 import { requeteHttps } from "./clientHttps.ts";
 import { refusLisible } from "./refusOauth.ts";
@@ -398,13 +399,6 @@ export async function collerRetourCourrier(brut: unknown): Promise<{ ok: boolean
     return { ok: false, message: t("Cette adresse n'est pas celle du retour de Google : elle commence par http://127.0.0.1.") };
   }
   return traiterRetour(boucle, parametres);
-}
-
-/** Comparaison à durée constante de deux `state`. */
-function memeEtat(a: string, b: string): boolean {
-  const x = Buffer.from(a);
-  const y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
 }
 
 export type Resultat =

@@ -1,5 +1,6 @@
 import http from "node:http";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { echangeDejaEnCours, memeEtat } from "./retourOauth.ts";
 import { db, type StoredCollection } from "./db.ts";
 import { chiffrer, dechiffrer, chiffrementActif } from "./secret.ts";
 import { journaliser } from "./audit.ts";
@@ -487,25 +488,21 @@ export async function demarrer(qui: string, ecriture = false): Promise<{ ok: boo
   return { ok: true, message: t("Autorisez l'accès dans la fenêtre Google qui s'ouvre. Cette demande expire dans dix minutes."), url: `${CONSENTEMENT}?${p.toString()}` };
 }
 
-function memeEtat(recu: string, attendu: string): boolean {
-  const a = Buffer.from(recu, "utf8");
-  const b = Buffer.from(attendu, "utf8");
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 async function recevoir(parametres: URLSearchParams, quiCollage: string | null): Promise<{ ok: boolean; message: string }> {
   if (!flux) return { ok: false, message: t("Aucune connexion Google n'est en cours. Relancez-la depuis les paramètres.") };
   // Un `state` faux n'annule rien : ce serait donner à tout processus du poste le moyen d'interrompre.
   if (!memeEtat(parametres.get("state") ?? "", flux.etat)) {
     return { ok: false, message: t("Cette réponse ne correspond pas à la demande de connexion en cours : elle est ignorée.") };
   }
+  // Un échange en cours n'est interrompu par rien, ni `error=` ni un retour sans code (revue du 08/12/2026, retourOauth.ts).
+  const enCours = echangeDejaEnCours(flux);
+  if (enCours) return enCours;
   const erreur = parametres.get("error");
   if (erreur) {
     return conclure(false, erreur === "access_denied" ? t("Vous avez refusé l'accès dans Google : rien n'a été enregistré.") : t("Google a interrompu l'autorisation : rien n'a été enregistré. Recommencez."));
   }
   const code = parametres.get("code") ?? "";
   if (!code || code.length > 2048) return conclure(false, t("La réponse de Google ne contient pas de code d'autorisation. Recommencez."));
-  if (flux.echangeEnCours) return { ok: false, message: t("La connexion est déjà en train d'aboutir.") };
   flux.echangeEnCours = true;
   const qui = quiCollage ?? flux.qui;
   try {

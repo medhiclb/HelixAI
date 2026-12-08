@@ -1,4 +1,5 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { echangeDejaEnCours, memeEtat } from "../retourOauth.ts";
 import { db, type StoredCollection } from "../db.ts";
 import { chiffrer, dechiffrer, chiffrementActif, estChiffreLie } from "../secret.ts";
 import { journaliser } from "../audit.ts";
@@ -987,12 +988,6 @@ function conclure(id: IdCommerce, ok: boolean, message: string): { ok: boolean; 
   return { ok, message };
 }
 
-function memeEtat(a: string, b: string): boolean {
-  const x = Buffer.from(a, "utf8");
-  const y = Buffer.from(b, "utf8");
-  return x.length === y.length && timingSafeEqual(x, y);
-}
-
 export const estEtatCommerce = (etat: string): boolean => etat.startsWith(PREFIXE_ETAT);
 
 /** L'adresse de retour à déclarer chez le service : la route publique de l'instance, telle que le navigateur l'atteint. */
@@ -1071,13 +1066,13 @@ async function conclureRetour(f: Flux, parametres: URLSearchParams): Promise<{ o
    * enregistrait pourtant le compte ensuite, et l'écran disait « refusé »
    * (tournée des connecteurs du 28/09/2026).
    */
-  if (f.echangeEnCours) return { ok: false, message: t("La connexion est déjà en train d'aboutir.") };
+  const enCours = echangeDejaEnCours(f);
+  if (enCours) return enCours;
   const erreur = parametres.get("error");
   // La cause probable et le remède, par le code du protocole (refusOauth.ts, 28/09/2026).
   if (erreur) return { ...conclure(f.id, false, refusLisible(erreur, def.nom)), nom: def.nom };
   const code = parametres.get("code") ?? "";
   if (!code || code.length > 2048) return { ...conclure(f.id, false, t("La réponse ne contient pas de code d'autorisation. Recommencez.")), nom: def.nom };
-  if (f.echangeEnCours) return { ok: false, message: t("La connexion est déjà en train d'aboutir.") };
   f.echangeEnCours = true;
   try {
     return { ...conclure(f.id, true, await echanger(f, code)), nom: def.nom };
