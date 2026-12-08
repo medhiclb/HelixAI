@@ -343,6 +343,7 @@ function BlocCode({ code, libelle }: { code: string; libelle: string }) {
 function Documentation({ etat }: { etat: EtatClesApi }) {
   const [modele, setModele] = useState<string | null>(null);
   const [bases, setBases] = useState<Base[] | null>(null);
+  const [basesIllisibles, setBasesIllisibles] = useState(false);
   useEffect(() => {
     void fetchModels()
       .then((liste) => {
@@ -350,9 +351,10 @@ function Documentation({ etat }: { etat: EtatClesApi }) {
         setModele((conversation.find((m) => m.loaded) ?? conversation[0] ?? liste[0])?.uid ?? null);
       })
       .catch(() => setModele(null));
+    // Une lecture échouée n'est pas « aucune base » (08/12/2026).
     void listerBases()
       .then(setBases)
-      .catch(() => setBases([]));
+      .catch(() => setBasesIllisibles(true));
   }, []);
 
   const base = etat.adresses.locale;
@@ -469,6 +471,9 @@ function Documentation({ etat }: { etat: EtatClesApi }) {
         )}
         {bases && bases.length === 0 && (
           <p className="text-sm text-muted-foreground">{t("Vous ne voyez encore aucune base de connaissances.")}</p>
+        )}
+        {basesIllisibles && (
+          <p className="text-sm text-muted-foreground">{t("La liste de vos bases de connaissances n'a pas pu être lue.")}</p>
         )}
       </section>
 

@@ -111,14 +111,9 @@ function poser(cle, valeur) {
   return ecrire(valeurs);
 }
 
-/** Vide le coffre : déconnexion complète, ou effacement des données du poste. */
-function vider() {
-  try {
-    fs.rmSync(fichier(), { force: true });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-module.exports = { disponible, lire, poser, vider };
+/*
+ * Plus de `vider` (08/12/2026) : aucun écran ne s'en servait, et un canal qui
+ * efface tout le coffre d'un appel n'a pas à rester ouvert à la page pour
+ * rien. Une clé se retire seule, par `poser(cle, null)`.
+ */
+module.exports = { disponible, lire, poser };

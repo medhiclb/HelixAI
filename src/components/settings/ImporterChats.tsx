@@ -15,6 +15,7 @@ import { newId } from "@/lib/store/storage";
 import { notifySessionsChanged } from "@/hooks/useSessions";
 import { creerDossier, importerDocument } from "@/lib/bibliotheque";
 import { enumerer, locale, t, tf } from "@/lib/i18n";
+import { branding } from "@/config/branding";
 
 /**
  * Place que les Chats peuvent occuper sur ce poste, en caractères.
@@ -283,7 +284,7 @@ export function ImporterChats() {
         <Card className="space-y-3">
           <p className="text-sm font-medium text-foreground">{t("Depuis les logiciels de cet ordinateur")}</p>
           <p className="text-sm text-muted-foreground">
-            {t("Helix a trouvé ces logiciels d'IA sur cet ordinateur. Il reprend ce qu'ils y ont laissé, sans export à demander : vous choisissez ensuite ce que vous gardez.")}
+            {tf("{0} a trouvé ces logiciels d'IA sur cet ordinateur. Il reprend ce qu'ils y ont laissé, sans export à demander : vous choisissez ensuite ce que vous gardez.", branding.name)}
           </p>
           {lisibles.map((l) => (
             <div key={l.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3">

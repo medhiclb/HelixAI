@@ -107,7 +107,19 @@ export function ModelesPage() {
     if (avant.current && !enCours) void lire();
     avant.current = enCours;
     if (!enCours) return;
-    const minuterie = window.setInterval(() => void lire(), 1000);
+    /*
+     * Une lecture à la fois (08/12/2026) : une instance lente à répondre
+     * (plus d'une seconde, pendant un téléchargement qui occupe le disque)
+     * empilait les demandes, et leurs réponses arrivaient dans le désordre.
+     */
+    let enVol = false;
+    const minuterie = window.setInterval(() => {
+      if (enVol) return;
+      enVol = true;
+      void lire().finally(() => {
+        enVol = false;
+      });
+    }, 1000);
     return () => window.clearInterval(minuterie);
   }, [enCours, lire]);
 

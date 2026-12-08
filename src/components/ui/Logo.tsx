@@ -76,7 +76,7 @@ export function LogoHome({
   return (
     <Link
       to="/"
-      aria-label={tf("{0} — revenir au Chat", branding.name)}
+      aria-label={tf("{0} : revenir au Chat", branding.name)}
       title={t("Revenir au Chat")}
       /*
         Aucun effet au survol : un logo n'est pas un bouton. Le fond arrondi

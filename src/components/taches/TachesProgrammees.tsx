@@ -23,6 +23,7 @@ import { Field, Input } from "@/components/ui/Field";
 import { InfoBox } from "@/components/ui/InfoBox";
 import { formaterDate } from "@/lib/formats";
 import { locale, t, tf } from "@/lib/i18n";
+import { branding } from "@/config/branding";
 
 /**
  * Les tâches programmées : une consigne, un rythme, et l'instance l'exécute
@@ -157,7 +158,7 @@ export function TachesProgrammees() {
             <Field label={t("Titre")}>
               <Input value={formulaire.titre} onChange={(e) => setFormulaire({ ...formulaire, titre: e.target.value })} placeholder={t("Revue des mails du lundi")} />
             </Field>
-            <Field label={t("Consigne")} hint={t("Ce que Helix doit faire à chaque fois, aussi précisément qu'à un collègue.")}>
+            <Field label={t("Consigne")} hint={tf("Ce que {0} doit faire à chaque fois, aussi précisément qu'à un collègue.", branding.name)}>
               <textarea
                 className="min-h-[88px] w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
                 value={formulaire.consigne}

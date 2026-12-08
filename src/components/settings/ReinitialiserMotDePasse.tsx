@@ -37,7 +37,13 @@ export function ReinitialiserMotDePasse() {
   const moi = useUtilisateurCourant();
   const formats = useFormats();
   const [admin, setAdmin] = useState(false);
-  const [administrateurs, setAdministrateurs] = useState<string[]>([]);
+  /*
+   * `null` : pas lue, ou pas pu l'être (08/12/2026). Une erreur donnait une
+   * liste vide : les autres administrateurs se proposaient alors à la
+   * réinitialisation, que l'instance refuse.
+   */
+  const [administrateurs, setAdministrateurs] = useState<string[] | null>(null);
+  const [lectureEchouee, setLectureEchouee] = useState(false);
   const [monDeuxFacteurs, setMonDeuxFacteurs] = useState(false);
   const [comptes, setComptes] = useState<Account[]>(() => allAccounts());
   const [cible, setCible] = useState<Account | null>(null);
@@ -52,7 +58,12 @@ export function ReinitialiserMotDePasse() {
     void suisAdministrateur().then((oui) => {
       setAdmin(oui);
       if (!oui) return;
-      void comptesAdministrateurs().then(setAdministrateurs).catch(() => setAdministrateurs([]));
+      void comptesAdministrateurs()
+        .then((ids) => {
+          setAdministrateurs(ids);
+          setLectureEchouee(false);
+        })
+        .catch(() => setLectureEchouee(true));
       void etatDeuxFacteurs().then((e) => setMonDeuxFacteurs(e.active)).catch(() => undefined);
     });
     const relire = () => setComptes(allAccounts());
@@ -62,7 +73,7 @@ export function ReinitialiserMotDePasse() {
 
   if (!admin) return null;
 
-  const collegues = comptes.filter((c) => c.id !== moi.id && !administrateurs.includes(c.id));
+  const collegues = administrateurs ? comptes.filter((c) => c.id !== moi.id && !administrateurs.includes(c.id)) : [];
   const pret = Boolean(cible) && motDePasse !== "" && (!monDeuxFacteurs || code.trim() !== "") && !occupe;
 
   const choisir = (c: Account | null) => {
@@ -112,7 +123,9 @@ export function ReinitialiserMotDePasse() {
         </InfoBox>
       )}
 
-      {collegues.length === 0 ? (
+      {lectureEchouee ? (
+        <p className="mt-4 text-sm text-muted-foreground">{t("La liste des comptes n'a pas pu être lue. Rouvrez cet écran pour réessayer.")}</p>
+      ) : administrateurs === null ? null : collegues.length === 0 ? (
         <p className="mt-4 text-sm text-muted-foreground">{t("Aucun autre compte à réinitialiser sur cette instance.")}</p>
       ) : (
         <ul className="mt-4 space-y-2">
@@ -175,7 +188,7 @@ export function ReinitialiserMotDePasse() {
           {erreur}
         </InfoBox>
       )}
-      {administrateurs.some((id) => id !== moi.id) && (
+      {administrateurs?.some((id) => id !== moi.id) && (
         <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
           {t("Les comptes qui administrent aussi l'instance n'apparaissent pas : leur mot de passe se retrouve sur la machine de l'instance, ou avec un code de récupération.")}
         </p>

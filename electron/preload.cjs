@@ -112,7 +112,6 @@ contextBridge.exposeInMainWorld("helix", {
      */
     reprise: coffreInitial.reprise ?? {},
     poser: (cle, valeur) => ipcRenderer.invoke("helix:coffre-poser", cle, valeur),
-    vider: () => ipcRenderer.invoke("helix:coffre-vider"),
   },
   /** Grand stockage des Chats (electron/grandStockage.cjs), sans la limite du navigateur. */
   grand: {

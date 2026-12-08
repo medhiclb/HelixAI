@@ -621,7 +621,8 @@ function EntreeRechercheWeb({
 
 /* --------------------------------- dictée ---------------------------------- */
 
-type ModeDictee = "repos" | "enregistrement" | "transcription";
+/** `ouverture` : le système ouvre le micro (ou demande l'autorisation), le bouton attend. */
+type ModeDictee = "repos" | "ouverture" | "enregistrement" | "transcription";
 
 const minutes = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
@@ -653,6 +654,7 @@ function BoutonDictee({ onTexte }: { onTexte: (texte: string) => void }) {
       vivant = false;
       // Quitter l'écran en pleine dictée referme le micro, sans rien envoyer.
       enregistreur.current?.abandonner();
+      enregistreur.current = null;
     };
   }, []);
 
@@ -668,14 +670,30 @@ function BoutonDictee({ onTexte }: { onTexte: (texte: string) => void }) {
       signaler("erreur", t("Ce poste ne permet pas de capturer le micro."));
       return;
     }
+    /*
+     * Retenu avant l'attente, et le bouton inerte pendant qu'elle dure
+     * (08/12/2026) : un double clic ouvrait deux flux, dont le premier ne se
+     * refermait jamais, et quitter l'écran pendant la demande laissait le
+     * micro ouvert (le démontage n'avait encore rien à abandonner).
+     */
+    if (enregistreur.current) return;
     const nouvel = new dictee.Enregistreur();
+    enregistreur.current = nouvel;
+    setMode("ouverture");
     try {
       await nouvel.demarrer();
     } catch (err) {
+      // Abandonné par le démontage : plus rien à dire, ni à remettre.
+      if (enregistreur.current !== nouvel) return;
+      enregistreur.current = null;
+      setMode("repos");
       signaler("erreur", dictee.messageErreurMicro(err));
       return;
     }
-    enregistreur.current = nouvel;
+    if (enregistreur.current !== nouvel) {
+      nouvel.abandonner();
+      return;
+    }
     setMode("enregistrement");
   };
 
@@ -745,6 +763,9 @@ function BoutonDictee({ onTexte }: { onTexte: (texte: string) => void }) {
         />
       );
     }
+    if (mode === "ouverture") {
+      return <IconButton icon={Mic} label={t("Dicter")} title={t("Ouverture du micro...")} disabled />;
+    }
     if (mode === "enregistrement") {
       return (
         <button
@@ -810,8 +831,10 @@ function BoutonDictee({ onTexte }: { onTexte: (texte: string) => void }) {
             <div>
               <p className="font-medium text-foreground">{t("Dictée locale, à installer")}</p>
               <p className="mt-1 text-muted-foreground">
-                {t("Votre voix est transcrite")}{" "}{instance().remote ? t("par votre instance") : t("sur ce poste")}{" "}
-                {t("par le modèle")}{" "}{diag.modele}{t(". Pendant la dictée, rien ne part vers un service extérieur.")}
+                {/* Une phrase entière par cas (08/12/2026) : les morceaux ne se traduisaient pas dans le bon ordre. */}
+                {instance().remote
+                  ? tf("Votre voix est transcrite par votre instance, par le modèle {0}. Pendant la dictée, rien ne part vers un service extérieur.", diag.modele)
+                  : tf("Votre voix est transcrite sur ce poste par le modèle {0}. Pendant la dictée, rien ne part vers un service extérieur.", diag.modele)}
               </p>
             </div>
 

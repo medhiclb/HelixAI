@@ -923,10 +923,19 @@ function ChoixDestination({
   const [pile, setPile] = useState<{ id: string | null; nom: string }[]>([]);
   const [dossiers, setDossiers] = useState<ElementBibliotheque[] | null>(null);
   useEffect(() => {
+    // La réponse d'un dossier déjà quitté ne remplace pas celle du dossier affiché (08/12/2026).
+    let actuel = true;
     setDossiers(null);
     void listerBibliotheque({ dossier: ici.id })
-      .then((l) => setDossiers(l.elements.filter((e) => e.type === "dossier" && e.id !== exclu)))
-      .catch(() => setDossiers([]));
+      .then((l) => {
+        if (actuel) setDossiers(l.elements.filter((e) => e.type === "dossier" && e.id !== exclu));
+      })
+      .catch(() => {
+        if (actuel) setDossiers([]);
+      });
+    return () => {
+      actuel = false;
+    };
   }, [ici.id, exclu]);
   useEffect(() => onChange(ici), [ici, onChange]);
   return (

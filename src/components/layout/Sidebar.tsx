@@ -23,7 +23,7 @@ import {
   Check,
 } from "lucide-react";
 import { effacerMemoireDuChat } from "@/lib/memoireConversation";
-import { CHATS_EN_COURS, chatEnCours } from "@/hooks/useChat";
+import { CHATS_EN_COURS, arreterReponse, chatEnCours } from "@/hooks/useChat";
 import { useSessions, notifySessionsChanged } from "@/hooks/useSessions";
 import type { Session } from "@/lib/store/sessions";
 import { LogoHome } from "@/components/ui/Logo";
@@ -242,6 +242,13 @@ function SessionList({ recherche = "", surface = "chat" }: { recherche?: string;
   const archivesVisibles = filtrer(archivees);
 
   const supprimer = (s: Session) => {
+    /*
+     * Une réponse qui s'écrit encore en arrière-plan s'arrête avec son Chat
+     * (08/12/2026) : elle continuait de faire travailler le modèle et
+     * d'occuper la file pour un Chat qui n'existait plus. Son enregistrement
+     * final ne le recrée pas (`updateSession` ne touche qu'un Chat présent).
+     */
+    arreterReponse(s.id);
     remove(s.id);
     if (s.id === activeId) navigate(base);
     /*

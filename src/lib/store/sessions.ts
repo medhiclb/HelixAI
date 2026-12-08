@@ -1,4 +1,4 @@
-import { storage, newId } from "./storage";
+import { brut, storage, newId } from "./storage";
 import type { User } from "./identity";
 import { allAccounts } from "./accounts";
 import { visibleTo as projetsVisibles } from "./projects";
@@ -195,8 +195,28 @@ const touche = <T extends Session>(s: T): T => ({ ...s, modifieLe: new Date().to
 
 const KEY = "sessions";
 
+/*
+ * Dernière liste lue, avec le texte rangé dont elle vient (08/12/2026).
+ * Chaque lecture refaisait `JSON.parse` de tous les Chats, et la barre
+ * latérale, la page du Chat et la synchronisation en lisent plusieurs fois
+ * par écriture. Le texte rangé est relu à chaque fois : une écriture venue
+ * d'ailleurs (relève de l'instance, autre fenêtre) le change, et la liste est
+ * alors relue. Rien ici ne modifie la liste rendue ni ses Chats en place.
+ */
+let derniere: { brut: string | null; liste: Session[] } | null = null;
+
 function all(): Session[] {
-  return storage.get<Session[]>(KEY, []);
+  const texte = brut(KEY);
+  if (derniere && derniere.brut === texte) return derniere.liste;
+  // Même lecture que `storage.get`, sur le texte déjà lu.
+  let liste: Session[] = [];
+  try {
+    if (texte) liste = JSON.parse(texte) as Session[];
+  } catch {
+    /* illisible : liste vide, comme `storage.get` */
+  }
+  derniere = { brut: texte, liste };
+  return liste;
 }
 
 function persist(sessions: Session[]): void {

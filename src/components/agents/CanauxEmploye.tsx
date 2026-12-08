@@ -64,12 +64,23 @@ export function CanauxEmploye({
   const [demandes, setDemandes] = useState<DemandeAcces[]>([]);
   const [ajout, setAjout] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [erreurDemandes, setErreurDemandes] = useState<string | null>(null);
   const canaux = employe.canaux ?? [];
 
   const recharger = useCallback(() => {
     if (!employe.estProprietaire || canaux.length === 0) return;
+    // Sans réponse, chaque canal s'affiche « État inconnu » : c'est exact.
     void etatCanaux(employe.id).then(setEtats).catch(() => setEtats({}));
-    void lireDemandes(employe.id).then(setDemandes).catch(() => setDemandes([]));
+    /*
+     * Les demandes, elles, gardent la dernière liste lue et l'échec se dit
+     * (08/12/2026) : une liste vidée faisait croire que personne n'attendait.
+     */
+    void lireDemandes(employe.id)
+      .then((d) => {
+        setDemandes(d);
+        setErreurDemandes(null);
+      })
+      .catch((err) => setErreurDemandes(tf("Les demandes d'accès n'ont pas pu être lues : {0}", message(err))));
   }, [employe.id, employe.estProprietaire, canaux.length]);
   useEffect(recharger, [recharger]);
 
@@ -126,6 +137,12 @@ export function CanauxEmploye({
             ))}
           </ul>
         </div>
+      )}
+
+      {erreurDemandes && (
+        <InfoBox tone="warning" leading={<TriangleAlert size={15} strokeWidth={1.75} />}>
+          {erreurDemandes}
+        </InfoBox>
       )}
 
       {erreur && (
