@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { FileText, Image as ImageIcon } from "lucide-react";
-import { db } from "../store";
-import { loadGoogle } from "./GoogleLogin.jsx";
+import { useGoogleClient, requestGoogleToken } from "./googleToken.js";
 
 const scope = "https://www.googleapis.com/auth/gmail.readonly";
 const limit = 10 * 1024 * 1024;
@@ -43,9 +42,9 @@ function previewType(bytes) {
 }
 
 export function GmailAttachments({ email }) {
-  const [clientId, setClientId] = useState("");
   const [token, setToken] = useState("");
-  const [query, setQuery] = useState("{Helix Actelyo Plaiades}");
+  // 08/12/2026 : plus de recherche par défaut figée sur des noms de projets.
+  const [query, setQuery] = useState("");
   const [attachmentsOnly, setAttachmentsOnly] = useState(false);
   const [results, setResults] = useState(null);
   const [next, setNext] = useState(null);
@@ -54,30 +53,16 @@ export function GmailAttachments({ email }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([db.auth.googleChallenge(), loadGoogle()]).then(([result]) => {
-      if (result.error || !result.clientId) throw new Error("Connexion Google indisponible.");
-      if (active) setClientId(result.clientId);
-    }).catch(error => { if (active) setError(error.message); });
-    return () => { active = false; };
-  }, []);
+  const clientId = useGoogleClient(setError);
   useEffect(() => () => { if (file) URL.revokeObjectURL(file.url); }, [file]);
 
   function connect() {
-    setError("");
-    const oauth = window.google.accounts.oauth2;
-    oauth.initTokenClient({
-      client_id: clientId, scope, hint: email, include_granted_scopes: false,
-      callback: result => {
-        if (result.error || !oauth.hasGrantedAllScopes(result, scope)) {
-          setError("Google n’a pas autorisé la lecture de Gmail.");
-          return;
-        }
-        setToken(result.access_token);
-      },
-      error_callback: () => setError("Connexion Gmail interrompue."),
-    }).requestAccessToken();
+    requestGoogleToken({
+      clientId, scope, hint: email, onError: setError,
+      denied: "Google n’a pas autorisé la lecture de Gmail.",
+      interrupted: "Connexion Gmail interrompue.",
+      onToken: result => setToken(result.access_token),
+    });
   }
 
   async function get(path, params) {

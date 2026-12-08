@@ -158,6 +158,21 @@ export function Compose({
     </div>
   );
 }
+const listColumns="id,user_id,provider,cabinet_id,subject,sender,sent_at,snippet,recipients,direction,shared,collaboration_key";
+function MailBody({ message, workspace }) {
+  const [body, setBody] = useState(null);
+  useEffect(() => {
+    let current = true;
+    db.from("crm_messages").select("id,body_text").eq("workspace_id", workspace).eq("id", message.id).maybeSingle()
+      .then(({ data }) => { if (current) setBody(data?.body_text || ""); });
+    return () => { current = false; };
+  }, [message.id, workspace]);
+  return (
+    <div className="mail-body" aria-busy={body === null}>
+      {body || message.snippet || (body === null ? "Chargement…" : "Aucun contenu texte disponible.")}
+    </div>
+  );
+}
 export default function Mailbox({
   workspace,
   session,
@@ -187,7 +202,9 @@ export default function Mailbox({
     const version = ++request.current;
     setLoading(true);
     try {
-      let q = db.from("crm_messages").select("*")
+      // 08/12/2026 : la liste ne lit plus le corps des messages (jusqu’à 100 000 caractères
+      // chacun, toutes les 30 s) : il est chargé à l’ouverture d’un message.
+      let q = db.from("crm_messages").select(listColumns)
         .eq("workspace_id", workspace).eq("deleted", false)
         .order("sent_at", { ascending: false }).order("id").limit(limit);
       if (scope === "mine") q = q.eq("user_id", userId);
@@ -198,10 +215,17 @@ export default function Mailbox({
       const { data, error } = await q;
       if (version !== request.current) return;
       if (error) throw error;
-      const [work,reads]=await Promise.all([db.from("crm_mail_work").select("*").eq("workspace_id",workspace),db.from("crm_mail_reads").select("message_key").eq("workspace_id",workspace).eq("user_id",userId)]);
-      if(work.error||reads.error)throw work.error||reads.error;
+      // Suivi et lectures des seuls messages affichés, par paquets (adresse de requête bornée).
+      const keys=[...new Set((data||[]).map(r=>r.collaboration_key).filter(Boolean))];
+      const parts=[];for(let i=0;i<keys.length;i+=100)parts.push(keys.slice(i,i+100));
+      const [work,reads]=await Promise.all([
+        Promise.all(parts.map(k=>db.from("crm_mail_work").select("*").eq("workspace_id",workspace).in("message_key",k))),
+        Promise.all(parts.map(k=>db.from("crm_mail_reads").select("message_key").eq("workspace_id",workspace).eq("user_id",userId).in("message_key",k))),
+      ]);
+      const failed=[...work,...reads].find(r=>r.error);
+      if(failed)throw failed.error;
       if(version!==request.current)return;
-      setWorkRows(work.data||[]);setReadRows(reads.data||[]);
+      setWorkRows(work.flatMap(r=>r.data||[]));setReadRows(reads.flatMap(r=>r.data||[]));
       setRows(data || []);
       setSelected(current => current ? data.find(r => r.id === current.id) || null : null);
       setError("");
@@ -329,7 +353,7 @@ export default function Mailbox({
               <small>{({new:"À traiter",in_progress:"En cours",done:"Traité"})[workOf(r)?.status||"new"]}{workOf(r)?.assigned_to?" · "+nameOf(workOf(r).assigned_to):""}</small>
               <p>{r.snippet}</p>
               <span className="badge">
-                {cabinets.find((c) => c.id === r.cabinet_id)?.name || "Entreprise"}{" "}
+                {cabinets.find((c) => c.id === r.cabinet_id)?.name || "Sans entreprise"}{" "}
                 · {r.shared ? "Partagé" : "Privé"} · {nameOf(r.user_id)} · {r.provider === "google" ? "Gmail" : r.provider === "microsoft" ? "Outlook" : "IMAP"}
               </span>
             </button>
@@ -361,11 +385,7 @@ export default function Mailbox({
                 {new Date(selected.sent_at).toLocaleString("fr-FR")}
               </p>
               <InboundAttachments key={selected.id+"attachments"} message={selected} api={api}/>
-              <div className="mail-body">
-                {selected.body_text ||
-                  selected.snippet ||
-                  "Aucun contenu texte disponible."}
-              </div>
+              <MailBody key={selected.id+"body"} message={selected} workspace={workspace}/>
               {selected.user_id === session?.user.id &&
                 selected.direction === "received" && (
                   <button

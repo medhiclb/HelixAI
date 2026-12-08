@@ -1,5 +1,5 @@
 import { useGoogleAgenda } from "./useGoogleAgenda.js";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus, CalendarDays } from "lucide-react";
 import {
   daysOf,
@@ -21,11 +21,15 @@ export default function Planning({ data, busy, members, onEdit, onCreate, google
   const nextWeek = new Date(days[6]);
   nextWeek.setDate(nextWeek.getDate() + 1);
   const agenda = useGoogleAgenda(googleUser, days[0].toISOString(), nextWeek.toISOString());
-  const crmItems = scheduleItems(data, busy, members);
-  const knownKeys = new Set(crmItems.map(item => item.source_key).filter(Boolean));
-  const agendaItems = agenda.items.filter(item => !knownKeys.has(item.source_key) &&
-    !crmItems.some(record => record.name === item.name &&
-      +new Date(record.starts_at) === +new Date(item.starts_at)));
+  // 08/12/2026 : calculs mémorisés et rapprochement par clés (Set) au lieu de parcourir toutes
+  // les fiches du CRM pour chaque événement Google.
+  const crmItems = useMemo(() => scheduleItems(data, busy, members), [data, busy, members]);
+  const agendaItems = useMemo(() => {
+    const knownKeys = new Set(crmItems.map(item => item.source_key).filter(Boolean));
+    const sameSlot = new Set(crmItems.map(record => record.name + "|" + +new Date(record.starts_at)));
+    return agenda.items.filter(item => !knownKeys.has(item.source_key) &&
+      !sameSlot.has(item.name + "|" + +new Date(item.starts_at)));
+  }, [crmItems, agenda.items]);
   const items = [...crmItems, ...agendaItems].filter(item =>
     (!member || item.member_ids.includes(member)) && (!kind || item.entity === kind));
   function openItem(item) {

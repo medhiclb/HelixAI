@@ -65,6 +65,8 @@ test('rappels : échéances réelles, dédoublonnage et exclusion des tâches te
  const db=await fixture();try{
   await save(db,N,{name:'À relancer',owner:A,due_at:new Date(Date.now()+3600000).toISOString()},null,'tasks');
   await save(db,T,{name:'Déjà fait',owner:A,done:true,due_at:new Date(Date.now()+3600000).toISOString()},null,'tasks');
+  await save(db,'30000000-0000-4000-a000-000000000009',{name:'Plus tard',owner:A,due_at:new Date(Date.now()+10*864e5).toISOString()},null,'tasks');
+  await save(db,'30000000-0000-4000-a000-00000000000a',{name:'Passée',owner:A,due_at:new Date(Date.now()-5*864e5).toISOString()},null,'tasks');
   await db.query('select crm_refresh_reminders($1)',[W]);await db.query('select crm_refresh_reminders($1)',[W]);
   assert.equal((await db.query('select * from crm_notifications')).rows.length,1);
  }finally{await db.close();}
@@ -79,5 +81,31 @@ test('agendas partagés : remplacement atomique et refus d’une génération ob
   assert.equal((await db.query('select * from crm_external_slots')).rows.length,1);
   await assert.rejects(db.query('select crm_replace_external_slots($1,$2,$3)',[C,'[]',null]),/plus récente/);
   assert.equal((await db.query('select * from crm_external_slots')).rows.length,1,'les anciens créneaux survivent à un import obsolète');
+ }finally{await db.close();}
+});
+test('historique : la génération et le lien agenda écrits par la synchronisation ne créent pas de ligne',async()=>{
+ const db=await fixture();try{
+  await save(db,N,{name:'Point client',generation:'a'},null,'meetings');
+  await db.exec(`reset role;update crm_records set data=data||'{"generation":"b","calendar_linked":true}' where id='${N}';update crm_records set data=data||'{"name":"Point déplacé","generation":"c"}' where id='${N}';set role authenticated;`);
+  const log=(await db.query('select action,details from crm_activity order by created_at')).rows;
+  assert.equal(log.length,2,'création puis vrai changement seulement');
+  assert.deepEqual(Object.keys(log[1].details),['name']);
+ }finally{await db.close();}
+});
+test('rétention : historique de 180 jours, opérations et états OAuth anciens, réservée au serveur',async()=>{
+ const db=await fixture();try{
+  await save(db,N,{name:'Récent'},null,'notes');
+  await assert.rejects(db.query('select crm_maintenance(180)'),/permission denied/);
+  await assert.rejects(db.query('select crm_backup_identities()'),/permission denied/);
+  await db.exec(`reset role;
+   insert into crm_activity(workspace_id,action,title,created_at) values('${W}','update','Ancien',now()-interval '200 days');
+   insert into crm_outbox(workspace_id,user_id,request_key,kind,status,created_at) values('${W}','${A}',gen_random_uuid(),'mail','accepted',now()-interval '40 days'),('${W}','${A}',gen_random_uuid(),'mail','uncertain',now()-interval '40 days');
+   insert into crm_oauth_states(state,workspace_id,user_id,provider,expires_at) values('vieux','${W}','${A}','google',now()-interval '1 hour');`);
+  const done=(await db.query('select crm_maintenance(180) r')).rows[0].r;
+  assert.deepEqual([done.activity,done.outbox,done.oauth_states],[1,1,1]);
+  assert.deepEqual((await db.query('select title from crm_activity')).rows.map(r=>r.title),['Récent']);
+  assert.equal((await db.query('select status from crm_outbox')).rows[0].status,'uncertain','une opération incertaine reste visible 90 jours');
+  await assert.rejects(db.query('select crm_maintenance(7)'),/trop courte/);
+  assert.equal((await db.query('select crm_backup_identities() r')).rows[0].r.length,2);
  }finally{await db.close();}
 });

@@ -14,8 +14,11 @@ export async function inboundAttachments(ctx,messageId,attachmentId=null) {
   if(c.provider==='google') {
    const base='https://gmail.googleapis.com/gmail/v1/users/me/messages/'+encodeURIComponent(m.external_id);
    const result=await jsonFetch(base+'?format=full',{headers});list=[];
-   const walk=p=>{if(p.filename&&p.body?.attachmentId)list.push({id:p.body.attachmentId,name:p.filename,size:p.body.size,mime:p.mimeType});for(const child of p.parts||[])walk(child);};walk(result.payload);
-   fetchContent=async a=>Buffer.from((await jsonFetch(base+'/attachments/'+encodeURIComponent(a.id),{headers})).data,'base64url');
+   // 08/12/2026 : Gmail renvoie un attachmentId différent à chaque lecture du message ; la pièce
+   // choisie dans la liste n’était donc jamais retrouvée. On l’identifie par son partId (stable
+   // dans un message), ou à défaut par nom et taille, et on télécharge avec l’attachmentId de la lecture en cours.
+   const walk=p=>{if(p.filename&&p.body?.attachmentId)list.push({id:p.partId||`${p.filename}:${p.body.size}`,attachment:p.body.attachmentId,name:p.filename,size:p.body.size,mime:p.mimeType});for(const child of p.parts||[])walk(child);};walk(result.payload);
+   fetchContent=async a=>Buffer.from((await jsonFetch(base+'/attachments/'+encodeURIComponent(a.attachment),{headers})).data,'base64url');
   }else{
    const base='https://graph.microsoft.com/v1.0/me/messages/'+encodeURIComponent(m.external_id)+'/attachments';
    list=[];let url=base+'?$select=id,name,size,contentType,isInline&$top=100';
@@ -23,7 +26,7 @@ export async function inboundAttachments(ctx,messageId,attachmentId=null) {
    fetchContent=async a=>Buffer.from((await jsonFetch(base+'/'+encodeURIComponent(a.id),{headers})).contentBytes,'base64');
   }
  }
- if(attachmentId===null)return {attachments:list};
+ if(attachmentId===null)return {attachments:list.map(({attachment,...a})=>a)};
  const a=list.find(x=>x.id===String(attachmentId));if(!a||a.size>10485760)throw new AppError('Pièce jointe introuvable ou supérieure à 10 Mo.');
  const id=stableId('attachment:'+m.id+':'+a.id),path=ctx.workspace+'/'+id;
  const old=check(await ctx.client.from('crm_files').select('*').eq('id',id).maybeSingle());

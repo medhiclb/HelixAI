@@ -4,7 +4,7 @@ import { HelixDrive } from "./components/HelixDrive.jsx";
 import { CrmSidebar } from "./components/CrmSidebar.jsx";
 import { CrmPageHeader } from "./components/CrmPageHeader.jsx";
 import { GoogleLogin } from "./components/GoogleLogin.jsx";
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   LayoutDashboard,
@@ -167,6 +167,76 @@ const date = (x, time = false) =>
         ...(time ? { hour: "2-digit", minute: "2-digit" } : {}),
       })
     : "·";
+// 08/12/2026 : composants de liste sortis de App. Définis à l’intérieur, ils étaient recréés
+// à chaque rendu et React démontait puis remontait toutes les lignes.
+function TaskRow({ task, tools }) {
+  return (
+    <div className="task-row">
+      <button
+        className="tick"
+        aria-label="Terminer la tâche"
+        onClick={() => tools.persist("tasks", { ...task, done: !task.done })}
+      >
+        {task.done && <Check size={13} />}
+      </button>
+      <button
+        className="text-button grow"
+        onClick={() => tools.edit("tasks", task)}
+      >
+        <strong>{task.name}</strong>
+        <small>
+          {isProductTask(task) ? (task.source || "Helix AI") : tools.cabinet(task.cabinet_id)} · {tools.member(task.owner)}
+        </small>
+      </button>
+      {githubTaskURL.test(task.source_url || "") && (
+        <a className="secondary" href={task.source_url} target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={14} /></a>
+      )}
+      <span className={isOverdue(task) ? "badge red" : "badge"}>
+        {task.due_at ? date(task.due_at) : "Sans échéance"}
+      </span>
+    </div>
+  );
+}
+function MeetingCard({ meeting, tools }) {
+  return (
+    <button
+      className="meeting-card"
+      onClick={() => tools.edit("meetings", meeting)}
+    >
+      <div className="date-block">
+        <b>{new Date(meeting.starts_at).getDate()}</b>
+        <span>
+          {new Date(meeting.starts_at).toLocaleDateString("fr-FR", {
+            month: "short",
+          })}
+        </span>
+      </div>
+      <div className="grow">
+        <strong>{meeting.name}</strong>
+        <small>{tools.cabinet(meeting.cabinet_id)}</small>
+        <small>
+          {date(meeting.starts_at, true)} · {tools.member(meeting.owner)}
+        </small>
+      </div>
+      <ChevronRight size={16} />
+    </button>
+  );
+}
+function Empty({ entity, tools, text = "Votre prochaine relation commence ici." }) {
+  return (
+    <div className="empty">
+      <Building2 size={28} />
+      <h3>Aucun élément pour le moment</h3>
+      <p>{text}</p>
+      {entity && (
+        <button className="primary" onClick={() => tools.add(entity)}>
+          <Plus size={15} />
+          Créer le premier élément
+        </button>
+      )}
+    </div>
+  );
+}
 function App() {
   const [page, setPage] = useState("dashboard"),
     [data, setData] = useState(blank()),
@@ -190,6 +260,18 @@ function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const activeWorkspace = useRef(workspace);
   activeWorkspace.current = workspace;
+  // 08/12/2026 : une synchronisation déclenche des dizaines d’événements temps réel. On les
+  // regroupe (une seule lecture 1,5 s après le premier) et on numérote les lectures pour
+  // qu’une réponse ancienne n’écrase jamais une réponse plus récente.
+  const reads = useRef({ records: 0, slots: 0 });
+  const grouped = useRef({});
+  function soon(key, load) {
+    if (grouped.current[key]) return;
+    grouped.current[key] = setTimeout(() => {
+      delete grouped.current[key];
+      load();
+    }, 1500);
+  }
   useEffect(() => {
     const loginParams = new URLSearchParams(location.search);
     const loginHash = nativePostgres
@@ -280,7 +362,7 @@ function App() {
         table: "crm_records",
         filter: `workspace_id=eq.${workspace}`,
       },
-      () => refresh()
+      () => soon("records", refresh)
     );
     channel?.on(
       "postgres_changes",
@@ -290,7 +372,7 @@ function App() {
         table: "crm_busy_slots",
         filter: `workspace_id=eq.${workspace}`,
       },
-      () => loadBusySlots()
+      () => soon("slots", loadBusySlots)
     );
     channel?.on("postgres_changes",{event:"*",schema:"public",table:"crm_members",filter:`workspace_id=eq.${workspace}`},()=>loadMembers());
     channel?.subscribe();
@@ -305,6 +387,8 @@ function App() {
     return () => {
       if (channel) db.removeChannel(channel);
       clearInterval(poll);
+      Object.values(grouped.current).forEach(clearTimeout);
+      grouped.current = {};
     };
   }, [workspace]);
   async function loadMembers() {
@@ -315,11 +399,12 @@ function App() {
     }
   }
   async function refresh() {
+    const version = ++reads.current.records;
     try {
       const records = await readAll(workspace);
-      if (activeWorkspace.current === workspace) setData(records);
+      if (activeWorkspace.current === workspace && version === reads.current.records) setData(records);
     } catch (e) {
-      setError(e.message);
+      if (version === reads.current.records) setError(e.message);
     }
   }
   async function api(path, body) {
@@ -346,7 +431,11 @@ function App() {
         "Le serveur ne répond pas correctement. Vérifiez le déploiement et votre connexion."
       );
     }
-    if (!res.ok) throw Error(result.error || "Échec de la requête");
+    if (!res.ok) {
+      const failure = Error(result.error || "Échec de la requête");
+      failure.status = res.status;
+      throw failure;
+    }
     return result;
   }
   async function loadConnections() {
@@ -366,19 +455,30 @@ function App() {
   }
   async function loadBusySlots() {
     if (!db || !workspace) return;
-    const { data, error } = await db
-      .from("crm_busy_slots")
-      .select("*")
-      .eq("workspace_id", workspace);
-    if (error) {
-      setError(error.message);
-      return;
+    const version = ++reads.current.slots;
+    // 08/12/2026 : même fenêtre que la synchronisation (30 jours passés, 180 à venir), lue par
+    // pages. Sans plage, Supabase coupait la lecture à 1 000 lignes sans le dire.
+    const from = new Date(Date.now() - 30 * 864e5).toISOString(),
+      until = new Date(Date.now() + 181 * 864e5).toISOString();
+    const read = async (table) => {
+      const rows = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await db.from(table).select("*").eq("workspace_id", workspace)
+          .gte("ends_at", from).lt("starts_at", until).order("starts_at").order("id").range(offset, offset + 499);
+        if (error) throw error;
+        rows.push(...data);
+        if (data.length < 500) return rows;
+      }
+    };
+    try {
+      const [busy, external] = await Promise.all([read("crm_busy_slots"), read("crm_external_slots")]);
+      if (activeWorkspace.current === workspace && version === reads.current.slots) setBusySlots([...busy, ...external]);
+    } catch (e) {
+      // On garde les créneaux déjà affichés plutôt qu’un planning vide.
+      if (version === reads.current.slots) setError(e.message);
     }
-    const external=await db.from("crm_external_slots").select("*").eq("workspace_id",workspace);
-    if(external.error)setError(external.error.message);
-    if (activeWorkspace.current === workspace) setBusySlots([...(data || []),...(external.data||[])]);
   }
-  useEffect(()=>{if(!db||!workspace||nativePostgres)return;let stopped=false,running=false;const sync=async()=>{if(stopped||running||document.visibilityState!=="visible")return;running=true;try{const r=await api("/api/team",{action:"calendar_sync_due"});if(r.results?.some(x=>!x.ok))setNotice("Un agenda externe n’a pas pu être synchronisé. Vérifiez Connexions.");if(!stopped)await loadBusySlots();}catch(e){if(!stopped)setNotice(e.message);}finally{running=false;}};const first=setTimeout(sync,3000),timer=setInterval(sync,300000);return()=>{stopped=true;clearTimeout(first);clearInterval(timer);};},[workspace]);
+  useEffect(()=>{if(!db||!workspace||nativePostgres)return;let stopped=false,running=false;const sync=async()=>{if(stopped||running||document.visibilityState!=="visible")return;running=true;try{const r=await api("/api/team",{action:"calendar_sync_due"});if(r.results?.some(x=>!x.ok))setNotice("Un agenda externe n’a pas pu être synchronisé. Vérifiez Connexions.");if(!stopped)await loadBusySlots();}catch(e){if(!stopped&&e.status!==409)setNotice(e.message);}finally{running=false;}};const first=setTimeout(sync,3000),timer=setInterval(sync,300000);return()=>{stopped=true;clearTimeout(first);clearInterval(timer);};},[workspace]);
   const connectionKey = connections.map((c) => c.id).join(",");
   useEffect(() => {
     if (!workspace || !connectionKey) return;
@@ -394,7 +494,8 @@ function App() {
           try {
             await api("/api/sync", { provider: c.provider });
           } catch (e) {
-            if (!stopped) setNotice("Synchronisation : " + e.message);
+            // 409 : un autre onglet ou le cron synchronise déjà ce compte, ce n’est pas une panne.
+            if (!stopped && e.status !== 409) setNotice("Synchronisation : " + e.message);
           }
         }
         if (!stopped) {
@@ -480,10 +581,12 @@ function App() {
       setError(e.message);
     }
   }
-  const cabinet = (id) =>
-    data.cabinets.find((c) => c.id === id)?.name || "Sans entreprise";
-  const member = (id) =>
-    members.find((m) => m.user_id === id)?.display_name || id || "Non attribué";
+  // 08/12/2026 : tables de noms calculées une fois par changement, au lieu d’un parcours
+  // des entreprises et des membres pour chaque ligne affichée.
+  const cabinetNames = useMemo(() => new Map(data.cabinets.map((c) => [c.id, c.name])), [data.cabinets]);
+  const memberNames = useMemo(() => new Map(members.map((m) => [m.user_id, m.display_name])), [members]);
+  const cabinet = (id) => cabinetNames.get(id) || "Sans entreprise";
+  const member = (id) => memberNames.get(id) || id || "Non attribué";
   const filtered = (entity) =>
     data[entity].filter(
       (x) =>
@@ -533,6 +636,7 @@ function App() {
       if (value[key]) value[key] = localInput(value[key]);
     setModal({ entity, record: value });
   };
+  const rowTools = { cabinet, member, persist, edit, add };
   function download(entity) {
     const blob = new Blob([exportCsv(entity === "product" || entity === "tasks" ? taskView : data[entity])], {
       type: "text/csv;charset=utf-8;",
@@ -543,74 +647,6 @@ function App() {
     a.download = `helix-${entity}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-  }
-  function TaskRow({ task }) {
-    return (
-      <div className="task-row">
-        <button
-          className="tick"
-          aria-label="Terminer la tâche"
-          onClick={() => persist("tasks", { ...task, done: !task.done })}
-        >
-          {task.done && <Check size={13} />}
-        </button>
-        <button
-          className="text-button grow"
-          onClick={() => edit("tasks", task)}
-        >
-          <strong>{task.name}</strong>
-          <small>
-            {isProductTask(task) ? (task.source || "Helix AI") : cabinet(task.cabinet_id)} · {member(task.owner)}
-          </small>
-        </button>
-        {githubTaskURL.test(task.source_url || "") && (
-          <a className="secondary" href={task.source_url} target="_blank" rel="noreferrer">GitHub <ArrowUpRight size={14} /></a>
-        )}
-        <span className={isOverdue(task) ? "badge red" : "badge"}>
-          {task.due_at ? date(task.due_at) : "Sans échéance"}
-        </span>
-      </div>
-    );
-  }
-  function MeetingCard({ meeting }) {
-    return (
-      <button
-        className="meeting-card"
-        onClick={() => edit("meetings", meeting)}
-      >
-        <div className="date-block">
-          <b>{new Date(meeting.starts_at).getDate()}</b>
-          <span>
-            {new Date(meeting.starts_at).toLocaleDateString("fr-FR", {
-              month: "short",
-            })}
-          </span>
-        </div>
-        <div className="grow">
-          <strong>{meeting.name}</strong>
-          <small>{cabinet(meeting.cabinet_id)}</small>
-          <small>
-            {date(meeting.starts_at, true)} · {member(meeting.owner)}
-          </small>
-        </div>
-        <ChevronRight size={16} />
-      </button>
-    );
-  }
-  function Empty({ entity, text = "Votre prochaine relation commence ici." }) {
-    return (
-      <div className="empty">
-        <Building2 size={28} />
-        <h3>Aucun élément pour le moment</h3>
-        <p>{text}</p>
-        {entity && (
-          <button className="primary" onClick={() => add(entity)}>
-            <Plus size={15} />
-            Créer le premier élément
-          </button>
-        )}
-      </div>
-    );
   }
   if (db && session && !workspace)
     return (
@@ -833,9 +869,9 @@ function App() {
                   {pending.length ? (
                     pending
                       .slice(0, 6)
-                      .map((t) => <TaskRow key={t.id} task={t} />)
+                      .map((t) => <TaskRow key={t.id} task={t} tools={rowTools} />)
                   ) : (
-                    <Empty
+                    <Empty tools={rowTools}
                       entity="tasks"
                       text="Planifiez une première relance et gardez le fil."
                     />
@@ -852,9 +888,9 @@ function App() {
                   {upcoming.length ? (
                     upcoming
                       .slice(0, 4)
-                      .map((m) => <MeetingCard key={m.id} meeting={m} />)
+                      .map((m) => <MeetingCard key={m.id} meeting={m} tools={rowTools} />)
                   ) : (
-                    <Empty
+                    <Empty tools={rowTools}
                       entity="meetings"
                       text="Démonstrations, découvertes et points de suivi."
                     />
@@ -1044,9 +1080,9 @@ function App() {
                           Number(a.done || false) - Number(b.done || false) ||
                           (a.due_at || "").localeCompare(b.due_at || "")
                       )
-                      .map((t) => <TaskRow key={t.id} task={t} />)
+                      .map((t) => <TaskRow key={t.id} task={t} tools={rowTools} />)
                   ) : (
-                    <Empty entity="tasks" text={page === "product" ? "Ajoutez une tâche liée au produit Helix AI." : "Planifiez une relance commerciale."} />
+                    <Empty tools={rowTools} entity="tasks" text={page === "product" ? "Ajoutez une tâche liée au produit Helix AI." : "Planifiez une relance commerciale."} />
                   )}
                 </section>
               ) : page === "meetings" ? (
@@ -1054,9 +1090,9 @@ function App() {
                   {filtered(page).length ? (
                     filtered(page)
                       .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
-                      .map((m) => <MeetingCard key={m.id} meeting={m} />)
+                      .map((m) => <MeetingCard key={m.id} meeting={m} tools={rowTools} />)
                   ) : (
-                    <Empty entity={page} />
+                    <Empty tools={rowTools} entity={page} />
                   )}
                 </section>
               ) : page === "notes" ? (
@@ -1081,7 +1117,7 @@ function App() {
                       </small>
                     </button>
                   ))}
-                  {!filtered(page).length && <Empty entity={page} />}
+                  {!filtered(page).length && <Empty tools={rowTools} entity={page} />}
                 </div>
               ) : (
                 <section className="panel table-panel">
@@ -1164,7 +1200,7 @@ function App() {
                       </table>
                     </div>
                   ) : (
-                    <Empty entity={page} />
+                    <Empty tools={rowTools} entity={page} />
                   )}
                 </section>
               )}

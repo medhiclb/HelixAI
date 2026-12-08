@@ -90,3 +90,16 @@ test("PostgreSQL : lien à usage unique, écriture par la session et révocation
     await db.close();
   }
 });
+
+test("PostgreSQL autonome : plages et listes liées, opérateurs inconnus refusés", () => {
+  const slots = postgresQuery({
+    action: "select", table: "crm_busy_slots", columns: "*",
+    filters: [["workspace_id", "w"], ["ends_at", "2026-12-01", "gte"], ["starts_at", "2027-06-01", "lt"]],
+  });
+  assert.match(slots.query, /"ends_at">=\$2 and r\."starts_at"<\$3/);
+  assert.deepEqual(slots.params.slice(0, 3), ["w", "2026-12-01", "2027-06-01"]);
+  const work = postgresQuery({ action: "select", table: "crm_mail_work", columns: "*", filters: [["message_key", ["a", "b"], "in"]] });
+  assert.match(work.query, /"message_key"::text = any\(\$1::text\[\]\)/);
+  assert.throws(() => postgresQuery({ action: "select", table: "crm_mail_work", columns: "*", filters: [["message_key", "a", "__proto__"]] }), /invalide/);
+  assert.throws(() => postgresQuery({ action: "select", table: "crm_mail_work", columns: "*", filters: [["message_key", [1], "in"]] }), /invalide/);
+});

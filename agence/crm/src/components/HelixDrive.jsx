@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, ChevronRight, FileText, Folder, HardDrive, Search } from "lucide-react";
-import { db } from "../store";
-import { loadGoogle } from "./GoogleLogin.jsx";
+import { useGoogleClient, requestGoogleToken } from "./googleToken.js";
 
 const root = { id: "1yJ7sJrrPaDbrLPTKQNG-N_n3HvDcR_1y", name: "Helix" };
 const actelyo = { id: "1htXBnWwDxNOqDjDmfw_ipa4rnzDj0aJa", name: "Actelyo" };
@@ -30,7 +29,6 @@ function targetId(file) {
 }
 
 export function HelixDrive({ actelyoOnly = false, initialFolder }) {
-  const [clientId, setClientId] = useState("");
   const [credential, setCredential] = useState(null);
   const [path, setPath] = useState([initialFolder || (actelyoOnly ? actelyo : root)]);
   const [page, setPage] = useState({ files: [] });
@@ -41,33 +39,15 @@ export function HelixDrive({ actelyoOnly = false, initialFolder }) {
   const [search, setSearch] = useState("");
   const folder = path.at(-1);
 
-  useEffect(() => {
-    let active = true;
-    if (typeof db?.auth.googleChallenge === "function") {
-      Promise.all([db.auth.googleChallenge(), loadGoogle()]).then(([result]) => {
-        if (result.error || !result.clientId) throw new Error("Connexion Google indisponible.");
-        if (active) setClientId(result.clientId);
-      }).catch(error => { if (active) setError(error.message); });
-    }
-    return () => { active = false; };
-  }, []);
+  const clientId = useGoogleClient(setError);
 
   function connect() {
-    setError("");
-    const oauth = window.google.accounts.oauth2;
-    oauth.initTokenClient({
-      client_id: clientId,
-      scope,
-      include_granted_scopes: false,
-      callback: response => {
-        if (response.error || !oauth.hasGrantedAllScopes(response, scope)) {
-          setError("L’accès en lecture aux métadonnées Drive n’a pas été autorisé.");
-          return;
-        }
-        setCredential({ token: response.access_token, expires: Date.now() + Number(response.expires_in) * 1000 });
-      },
-      error_callback: () => setError("La connexion Drive a été interrompue."),
-    }).requestAccessToken();
+    requestGoogleToken({
+      clientId, scope, onError: setError,
+      denied: "L’accès en lecture aux métadonnées Drive n’a pas été autorisé.",
+      interrupted: "La connexion Drive a été interrompue.",
+      onToken: response => setCredential({ token: response.access_token, expires: Date.now() + Number(response.expires_in) * 1000 }),
+    });
   }
 
   async function list(signal, nextPage) {

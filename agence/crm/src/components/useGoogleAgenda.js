@@ -1,40 +1,22 @@
 import { useEffect, useState } from "react";
-import { db } from "../store";
-import { loadGoogle } from "./GoogleLogin.jsx";
+import { useGoogleClient, requestGoogleToken } from "./googleToken.js";
 
 const scope = "https://www.googleapis.com/auth/calendar.events.readonly";
 
 export function useGoogleAgenda(user, weekStart, weekEnd) {
-  const [clientId, setClientId] = useState("");
   const [token, setToken] = useState("");
   const [items, setItems] = useState([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!user || !db?.auth.googleChallenge) return;
-    let active = true;
-    Promise.all([db.auth.googleChallenge(), loadGoogle()]).then(([result]) => {
-      if (result.error || !result.clientId) throw new Error("Connexion Google indisponible.");
-      if (active) setClientId(result.clientId);
-    }).catch(error => { if (active) setError(error.message); });
-    return () => { active = false; };
-  }, [user?.id]);
+  const clientId = useGoogleClient(setError, !!user, user?.id);
 
   function connect() {
-    setError("");
-    const oauth = window.google.accounts.oauth2;
-    oauth.initTokenClient({
-      client_id: clientId, scope, hint: user.email, include_granted_scopes: false,
-      callback: result => {
-        if (result.error || !oauth.hasGrantedAllScopes(result, scope)) {
-          setError("Google Agenda n’a pas autorisé la lecture des événements.");
-          return;
-        }
-        setToken(result.access_token);
-      },
-      error_callback: () => setError("Connexion Google Agenda interrompue."),
-    }).requestAccessToken();
+    requestGoogleToken({
+      clientId, scope, hint: user.email, onError: setError,
+      denied: "Google Agenda n’a pas autorisé la lecture des événements.",
+      interrupted: "Connexion Google Agenda interrompue.",
+      onToken: result => setToken(result.access_token),
+    });
   }
 
   useEffect(() => {
