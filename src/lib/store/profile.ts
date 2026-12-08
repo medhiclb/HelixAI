@@ -50,6 +50,12 @@ export interface UserProfile {
    */
   outilsChat?: boolean;
   /**
+   * Mode voix du Chat (08/12/2026) : couper la lecture d'une réponse quand la
+   * personne reprend la parole. Allumé par défaut ; à éteindre si l'écho des
+   * haut-parleurs coupe la lecture tout seul.
+   */
+  voixCoupeLecture?: boolean;
+  /**
    * RTK dans l'écran Code (gateway/src/rtk.ts, 28/09/2026) : « cloud » (défaut,
    * seulement avec un modèle cloud), « toujours » (modèles locaux compris),
    * « jamais ». Envoyé avec chaque demande, décidé par la passerelle.

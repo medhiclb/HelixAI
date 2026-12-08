@@ -15,6 +15,8 @@ import { InfoBox } from "@/components/ui/InfoBox";
 import { SuggestionList } from "@/components/chat/SuggestionList";
 import { MessageList } from "@/components/chat/MessageList";
 import { FileAttente } from "@/components/chat/FileAttente";
+import { BoutonModeVoix } from "@/components/chat/BoutonModeVoix";
+import { useModeVoix } from "@/hooks/useModeVoix";
 import { FirstRun } from "@/components/onboarding/FirstRun";
 import { ProjectSelector, AgentSelector } from "@/components/chat/ContextSelectors";
 import { arreterReponse, useChat } from "@/hooks/useChat";
@@ -272,6 +274,20 @@ export function HomePage() {
     />
   ) : null;
 
+  /*
+   * Mode voix (08/12/2026) : la question dite part comme un message tapé,
+   * sans pièce jointe ni création d'image, et la réponse est lue à voix haute.
+   */
+  const derniere = chat.messages.at(-1);
+  const voix = useModeVoix({
+    envoyer: (texte) => chat.send(texte, []),
+    reponse: derniere?.role === "assistant" ? derniere : undefined,
+    occupe: chat.busy,
+    arreterReponse: chat.stop,
+    cle: idEnCours,
+    coupeLecture: profile.voixCoupeLecture ?? true,
+  });
+
   /** Un message refusé par une file pleine : on le dit, et son texte reste dans le champ. */
   const [fileRefusee, setFileRefusee] = useState(false);
   useEffect(() => setFileRefusee(false), [idEnCours]);
@@ -385,6 +401,13 @@ export function HomePage() {
       busy={chat.busy}
       onStop={chat.stop}
       onMettreEnFile={mettreEnFile}
+      modeVoix={
+        <BoutonModeVoix
+          voix={voix}
+          coupeLecture={profile.voixCoupeLecture ?? true}
+          onCoupeLecture={(actif) => update({ voixCoupeLecture: actif })}
+        />
+      }
       enTete={
         <FileAttente
           file={chat.file}

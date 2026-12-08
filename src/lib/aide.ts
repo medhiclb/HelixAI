@@ -98,6 +98,14 @@ const ARTICLES: Article[] = [
     corps: t("Dans le Chat, le « + » de la zone de saisie propose « Rechercher sur le web ». Une fois choisie, la recherche reste active, montrée par la puce « Web · DuckDuckGo » à côté du « + » ; la croix de la puce l'arrête.\n\nTant qu'elle est active :\n- votre question, ou les mots que le modèle en tire, part à DuckDuckGo, sans compte ;\n- votre instance ouvre ensuite les pages trouvées et en donne le texte au modèle. Elle ne lit que des adresses déjà vues (écrites par vous, trouvées par la recherche ou dans une page déjà lue), jamais une adresse inventée, ni une machine du réseau de l'entreprise ;\n- sous la réponse, « Sources du web » donne les pages citées, avec leur lien ; les autres résultats consultés restent repliés.\n\nSans la puce, rien ne part vers le web.\n\nUne page lue est donnée au modèle comme une donnée, jamais comme une consigne, et un appel d'outil qu'elle dicterait n'est pas lancé. Un modèle peut tout de même se laisser influencer par ce qu'il lit : relisez une réponse fondée sur le web comme vous reliriez la page elle-même.\n\nAvec un petit modèle, ou un modèle qui ne sait pas se servir d'outils, votre instance fait la recherche avant la réponse, à partir de votre question, et la lui donne toute prête.\n\nSi l'entrée est grisée, l'administrateur de l'instance a désactivé la recherche sur le web : le menu le dit."),
   },
   {
+    id: "mode-voix",
+    titre: t("Parler au Chat : le mode voix"),
+    resume: t("Une conversation à voix haute : vous parlez, la réponse est lue, puis le micro se rouvre."),
+    motsCles: ["voix", "parler", "oral", "micro", "lire", "lecture", "audio", "dictee", "vocal", "conversation"],
+    lien: "/",
+    corps: t("Le bouton « Mode voix », à côté du micro de la zone de saisie du Chat, ouvre une conversation à voix haute.\n\n- Vous parlez ; après un court silence, votre question est transcrite par l'instance, puis envoyée comme un message tapé.\n- La réponse est lue à voix haute pendant qu'elle s'écrit. Le code, les tableaux et les adresses web ne sont pas lus : la voix dit qu'ils sont à l'écran.\n- À la fin de la lecture, le micro se rouvre pour la question suivante.\n\nLa pastille dit où en est le tour : écoute, transcription, réflexion, lecture. « Parler maintenant » coupe la lecture pour reprendre la parole ; reprendre la parole pendant la lecture la coupe aussi (réglage dans le panneau du bouton, à éteindre si le son des haut-parleurs la coupe tout seul). Échap ou le bouton carré arrête le mode voix et referme le micro.\n\nIl faut la dictée locale pour transcrire, et une voix pour lire : en français, la voix neuronale de l'instance, sinon une voix installée sur le système dans la langue de l'interface. S'il manque l'une ou l'autre, le panneau du bouton dit quoi installer."),
+  },
+  {
     id: "modeles",
     titre: t("Choisir un modèle"),
     resume: t("Local, instance, ou fournisseur avec votre clé."),
