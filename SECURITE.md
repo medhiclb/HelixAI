@@ -5740,6 +5740,11 @@ bornes) : l'essai échoue à chaque fois (4 échecs), et réussit avec elles.
   l'aide le dit.
 - ~~**Rebinding DNS**~~ : fermé le 08/12/2026 (§ 6.1) : le nom est résolu une fois, et la
   connexion part vers l'adresse jugée (`fetchFixe`, sortieReseau.ts).
+- ~~**Adresses internes déguisées**~~ : fermé le 08/12/2026 : `interne()` (sortieReseau.ts) lit
+  l'IPv6 en entier et juge l'IPv4 portée par la forme « compatible » (`::7f00:1`) et par NAT64
+  (`64:ff9b::/96`, `64:ff9b:1::/48`) ; multidiffusion (224/4, ff00::/8), 240/4, diffusion et site
+  local (fec0::/10) sont refusés, comme dans le filtre d'Electron ; une IPv6 illisible est refusée.
+  Essai : `essai-correctifs-1208.mjs`.
 - **Le frein de DuckDuckGo** : quelques recherches rapprochées reçoivent un défi anti-robot ; la
   recherche le dit (« ne répond pas pour l'instant… ») au lieu d'inventer.
 

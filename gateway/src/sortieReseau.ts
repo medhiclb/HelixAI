@@ -59,10 +59,47 @@ export function interne(ip: string): boolean {
     if (a === 192 && b === 168) return true;
     if (a === 169 && b === 254) return true;
     if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    // Multidiffusion (224/4), plage réservée (240/4) et diffusion : jamais un service web, et
+    // le filtre d'Electron les refusait déjà (relevé du 08/12/2026, passerelle alignée).
+    if (a >= 224) return true;
     return false;
   }
-  const v6 = ip.toLowerCase();
-  return v6 === "::1" || v6 === "::" || v6.startsWith("fc") || v6.startsWith("fd") || v6.startsWith("fe80");
+  // Un nom d'hôte n'est pas une adresse : il sera jugé une fois résolu (mcp.ts le passe tel quel).
+  if (!ip.includes(":")) return false;
+  const groupes = groupesIpv6(ip);
+  if (!groupes) return true; // IPv6 illisible : refusée plutôt que devinée
+  const [g0, g1, g2, g3, g4, g5, g6, g7] = groupes as [number, number, number, number, number, number, number, number];
+  const ipv4De = (h: number, l: number) => `${h >> 8}.${h & 255}.${l >> 8}.${l & 255}`;
+  // IPv4 « compatible » (::a.b.c.d, déprécié mais encore accepté par certains systèmes) et
+  // NAT64 (64:ff9b::/96, 64:ff9b:1::/48) : l'adresse IPv4 portée est jugée elle-même (08/12/2026).
+  if (!g0 && !g1 && !g2 && !g3 && !g4 && !g5 && (g6 || g7 > 1)) return interne(ipv4De(g6, g7));
+  if (g0 === 0x64 && g1 === 0xff9b && (!g2 || g2 === 1)) return interne(ipv4De(g6, g7));
+  if (groupes.every((g) => !g)) return true; // ::
+  if (!g0 && !g1 && !g2 && !g3 && !g4 && !g5 && !g6 && g7 === 1) return true; // ::1
+  if ((g0 & 0xfe00) === 0xfc00) return true; // fc00::/7, adresses privées
+  if ((g0 & 0xffc0) === 0xfe80 || (g0 & 0xffc0) === 0xfec0) return true; // lien local, site local
+  if ((g0 & 0xff00) === 0xff00) return true; // multidiffusion
+  return false;
+}
+
+/** Les huit groupes d'une adresse IPv6 (forme abrégée et IPv4 finale comprises), ou null. */
+function groupesIpv6(brute: string): number[] | null {
+  let ip = brute.toLowerCase().replace(/^\[|\]$/g, "").replace(/%.*$/, "");
+  const v4 = /(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
+  if (v4) {
+    const o = v4.slice(1).map(Number);
+    if (o.some((n) => n > 255)) return null;
+    ip = ip.slice(0, v4.index) + `${((o[0]! << 8) | o[1]!).toString(16)}:${((o[2]! << 8) | o[3]!).toString(16)}`;
+  }
+  const moities = ip.split("::");
+  if (moities.length > 2) return null;
+  const lire = (m: string) => (m ? m.split(":") : []);
+  const debut = lire(moities[0]!), fin = moities.length === 2 ? lire(moities[1]!) : [];
+  const manque = 8 - debut.length - fin.length;
+  if (moities.length === 2 ? manque < 1 : manque !== 0) return null;
+  const tous = [...debut, ...Array(moities.length === 2 ? manque : 0).fill("0"), ...fin];
+  if (tous.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
+  return tous.map((g) => parseInt(g, 16));
 }
 
 const boucleLocale = (hote: string): boolean =>
