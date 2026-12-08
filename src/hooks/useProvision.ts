@@ -74,6 +74,13 @@ export function useProvision() {
   const [unreachable, setUnreachable] = useState(false);
   /** Fermeture du flux ouvert, s'il y en a un (lib/flux.ts). */
   const sourceRef = useRef<(() => void) | null>(null);
+  /*
+   * Relecture programmée après une coupure du flux, et l'écran encore là
+   * (08/12/2026) : quitter l'écran pendant l'attente relançait quand même
+   * une lecture, qui rouvrait un flux que plus personne ne refermait.
+   */
+  const relanceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const vivantRef = useRef(true);
 
   /** `suivre`, pour `load` (défini après lui). */
   const suivreRef = useRef<() => void>(() => {});
@@ -111,6 +118,8 @@ export function useProvision() {
     apiFetch(`/helix/provision`, { signal: AbortSignal.timeout(120_000) })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((data: Status) => {
+        // Écran quitté pendant la lecture : rien à afficher, et surtout pas de flux à rouvrir.
+        if (!vivantRef.current) return;
         setStatus(data);
         setState(data.state);
         setUnreachable(false);
@@ -158,7 +167,12 @@ export function useProvision() {
         reprendre: false,
         onErreur: () => {
           sourceRef.current = null;
-          setTimeout(load, 2500);
+          if (!vivantRef.current) return;
+          if (relanceRef.current) clearTimeout(relanceRef.current);
+          relanceRef.current = setTimeout(() => {
+            relanceRef.current = null;
+            if (vivantRef.current) load();
+          }, 2500);
         },
       },
     );
@@ -203,7 +217,15 @@ export function useProvision() {
       .catch(() => setUnreachable(true));
   }, [suivre, refusDit]);
 
-  useEffect(() => () => sourceRef.current?.(), []);
+  useEffect(() => {
+    vivantRef.current = true;
+    return () => {
+      vivantRef.current = false;
+      if (relanceRef.current) clearTimeout(relanceRef.current);
+      relanceRef.current = null;
+      sourceRef.current?.();
+    };
+  }, []);
 
   return { status, state, unreachable, start, installerMoteur, relancerMoteur, refresh: load };
 }
