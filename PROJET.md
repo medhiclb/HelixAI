@@ -10,9 +10,9 @@ refaite à l'envers.
 
 | | |
 |---|---|
-| Version | 2026.1208.1 (`package.json`), publiée sur GitHub |
+| Version | 2026.1208.2 (`package.json`), publiée sur GitHub |
 | Dernière mise à jour | 8 décembre 2026 |
-| Vérifié | 2026.1208.1 : typecheck, build, 2 747 contrôles sans échec ; catalogues 4 531 interface et 1 735 passerelle complets dans six langues ; CRM 56 tests ; quatre paquets construits (Mac ARM et Intel signés ad hoc et par la clé de l’éditeur, fusibles fermés sur Mac, Windows et Linux), passerelle empaquetée lancée sur une instance jetable ; essais Windows de GitHub verts sur faab567 et b0a8f38. Pas essayé : l’application de bureau elle-même avec un vrai modèle, PDF et documents dans Code sur le poste, les connexions fixées (DNS rebinding) avec de vrais services, la synchronisation Gmail réelle, PostgreSQL pour l’écriture d’un seul Chat. |
+| Vérifié | 2026.1208.2 : typecheck, build, 2 750 contrôles sans échec ; catalogues 4 542 interface et 1 741 passerelle complets dans six langues ; PDF produit par la vraie fenêtre Electron (japonais, chinois, arabe de droite à gauche, injection neutralisée) ; quatre paquets construits ; essai Windows de GitHub vert sur 5663932. Pas essayé : le bouton PDF dans l’application empaquetée, l’outil `bureau__creer_pdf` avec un vrai modèle, l’application de bureau elle-même avec un vrai modèle, PDF et documents dans Code sur le poste, les connexions fixées (DNS rebinding) avec de vrais services, la synchronisation Gmail réelle, PostgreSQL pour l’écriture d’un seul Chat. |
 | Reste à essayer | sur les vraies machines : § 5, « Ce qui reste à essayer sur les postes de Medhi » |
 | Documents liés | [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITE.md](SECURITE.md), [SCREENS.md](SCREENS.md), [SIGNATURE.md](SIGNATURE.md), [README.md](README.md), [docs/GUIDE.md](docs/GUIDE.md) |
 
@@ -8562,4 +8562,5 @@ chaque réponse (mise en page par le navigateur de l'application, `gateway/src/p
 quand l'application est là (Markdown accepté), consignes du Chat et de Cowork corrigées.
 Essai : `scripts/essai-pdf.mjs`. Pas essayé : le bouton dans l'application empaquetée, l'outil
 avec un vrai modèle.
+Publié dans la version 2026.1208.2 le 08/12/2026, à la demande de Medhi (« oui »).
 
