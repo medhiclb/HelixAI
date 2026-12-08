@@ -8500,3 +8500,28 @@ ne sont pas reproduits sur leurs machines : ni leur système ni leurs journaux
 complets ne sont disponibles. Ne pas prétendre que tout timeout est éliminé.
 Build/typecheck et catalogues 4 527 / 1 729 complets dans les six langues ; 56
 contrôles Roblox/Blender réussis. Batterie complète finale : 2 737 contrôles réussis, aucun échec. Le premier passage avait un faux échec dans essai-reprise-code.mjs : le contexte VM ne simulait pas tf(), désormais ajouté ; le scénario de refus de lancement passe. Paquets Mac ARM/Intel, Windows et Linux comparés aux ressources construites, signatures Mac et manifeste Windows valides ; 21 tailles et empreintes du brouillon GitHub conformes. Version 2026.1118.1 installée sur le Mac, ancienne application conservée en Corbeille, données inchangées. Les trois essais natifs sont réussis : Windows, session Code Linux et réflexion Linux (44313437044, source b25f2e5). Le tag publié vise 095c417, qui ajoute seulement les notes et la simulation tf() du test VM, sans changer les ressources empaquetées. Version publiée comme latest avec les 21 fichiers contrôlés ; liens des trois README mis à jour. Les signalements #34 et #19 restent ouverts pour le retour des utilisateurs ; aucune PR ouverte à traiter le 18 novembre.
+
+### 08/12/2026 : documents joints dans Code, PDF japonais, chinois et coréens
+
+Medhi : « on peut pas ajouter des pdf […] sur le chat ou code », et un document glissé dans Code
+« n'est pas pris en compte ». Constaté en lisant le code : dans Code, le « + » de la barre ouvrait
+le choix de fichier et le glisser-déposer était écouté, mais `CodePage.tsx` ne passait aucun
+`onAjouterFichiers` au Composer : le fichier choisi n'allait nulle part, sans rien dire.
+
+- Code reçoit désormais les documents (PDF, Word, Excel, PowerPoint, OpenDocument, texte), lus sur
+  le poste par la même extraction que le Chat. Ils partent avec la demande dans la balise
+  `<document nom caracteres>` : la passerelle la reconnaît pour OpenCode et lit en parties ce qui ne
+  tient pas (documentsJoints.ts) ; Codex la reçoit telle quelle. L'écran garde la question et le nom
+  des fichiers, y compris à la relecture de l'historique (`separerDocuments`), et le titre de session
+  ne reprend jamais leur contenu (`titreDe`). Une image est refusée en le disant : l'agent de code
+  ne reçoit que du texte.
+- Chat : l'extraction d'un PDF fonctionne (essayée dans le navigateur, avec la politique de contenu
+  de l'application livrée). Mais un PDF aux polices CJK non Unicode rendait zéro caractère et était
+  refusé comme « scanné » : mesuré sur le contrat de licence japonais de macOS (19 pages, aucun
+  texte ; 39 373 caractères avec la correction). pdf.js reçoit maintenant les tables d'Adobe livrées
+  avec `pdfjs-dist` (BSD-3-Clause, mention au § 2 bis de THIRD_PARTY_NOTICES.md), chargées à la
+  demande, jamais téléchargées.
+- Pas encore essayé : glisser un vrai PDF dans Code dans l'application Electron, avec OpenCode puis
+  Codex, et la lecture en parties d'un très long document par l'agent de code. Si le souci du Chat
+  décrit par Medhi venait d'un autre PDF (scanné, protégé), il reste à le reproduire avec ce fichier.
+  Essai : `scripts/essai-documents-code.mjs` (dans `npm run securite`).

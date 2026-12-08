@@ -93,6 +93,7 @@ function texteDuRtf(rtf: string): string {
  */
 export async function lireFichiers(
   fichiers: File[],
+  options: { images?: boolean } = {},
 ): Promise<{ pieces: Attachment[]; erreurs: AttachmentError[] }> {
   const pieces: Attachment[] = [];
   const erreurs: AttachmentError[] = [];
@@ -137,6 +138,14 @@ export async function lireFichiers(
     // Par le type, ou par l'extension quand le système n'en donne pas (fréquent sous Windows).
     const image = (fichier.type.startsWith("image/") && !/svg/.test(fichier.type)) || (!fichier.type && ["png", "jpg", "jpeg", "webp", "gif", "bmp"].includes(ext));
     if (image) {
+      /*
+       * Code ne transmet que du texte à l'agent (08/12/2026) : une image y
+       * partirait sans être vue. On le dit plutôt que de l'ignorer.
+       */
+      if (options.images === false) {
+        erreurs.push({ nom: fichier.name, raison: t("ici, seuls les documents sont lus : joignez les images dans le Chat") });
+        continue;
+      }
       if (fichier.size > IMAGE_MAX) {
         erreurs.push({
           nom: fichier.name,
@@ -265,3 +274,40 @@ export function contexteTexte(documents: DocumentEnvoye[]): string {
 
 export const images = (pieces: Attachment[]) =>
   pieces.filter((p): p is Extract<Attachment, { type: "image" }> => p.type === "image");
+
+/**
+ * La demande telle qu'elle part vers l'agent de Code (08/12/2026) : les
+ * documents dans leur balise, puis ce que la personne a écrit. La passerelle
+ * reconnaît ces balises pour OpenCode et lit en parties un document trop long
+ * (gateway/src/documentsJoints.ts) ; Codex les reçoit telles quelles, lisibles.
+ */
+export function demandeAvecDocuments(question: string, documents: DocumentEnvoye[]): string {
+  return [contexteTexte(documents), question].filter(Boolean).join("\n\n");
+}
+
+/** Balise posée par `enveloppe` : la longueur écrite permet de la retrouver sans ambiguïté. */
+const BALISE_DOCUMENT = /<document nom="([^"\n]{0,300})" caracteres="(\d{1,9})"(?: coupe="(oui|non)")?>\n/g;
+
+/**
+ * L'inverse de `demandeAvecDocuments`, pour l'historique d'une session de
+ * Code relue depuis le moteur : l'écran montre la question et le nom des
+ * documents, pas leurs 200 000 caractères.
+ */
+export function separerDocuments(texte: string): { question: string; pieces: { nom: string; type: "texte"; tronque?: boolean }[] } {
+  const pieces: { nom: string; type: "texte"; tronque?: boolean }[] = [];
+  let reste = "";
+  let curseur = 0;
+  BALISE_DOCUMENT.lastIndex = 0;
+  for (let m = BALISE_DOCUMENT.exec(texte); m; m = BALISE_DOCUMENT.exec(texte)) {
+    const fin = m.index + m[0].length + Number(m[2]);
+    // Longueur qui ne tombe pas sur la fermeture : ce n'est pas une balise posée par l'écran.
+    if (!texte.startsWith("\n</document>", fin)) continue;
+    reste += texte.slice(curseur, m.index);
+    pieces.push({ nom: m[1], type: "texte", ...(m[3] === "oui" ? { tronque: true } : {}) });
+    curseur = fin + "\n</document>".length;
+    BALISE_DOCUMENT.lastIndex = curseur;
+  }
+  if (pieces.length === 0) return { question: texte, pieces };
+  reste += texte.slice(curseur);
+  return { question: reste.replace(/\n{3,}/g, "\n\n").trim(), pieces };
+}

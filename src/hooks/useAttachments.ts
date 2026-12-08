@@ -10,7 +10,7 @@ import { t, tf } from "@/lib/i18n";
  * une capture à un modèle de conversation ne produit pas d'erreur — il répond à
  * côté, ce qui est pire. On le dit avant l'envoi.
  */
-export function useAttachments(modelUid?: string) {
+export function useAttachments(modelUid?: string, options: { images?: boolean } = {}) {
   const [pieces, setPieces] = useState<Attachment[]>([]);
   const [erreurs, setErreurs] = useState<AttachmentError[]>([]);
   /*
@@ -21,11 +21,12 @@ export function useAttachments(modelUid?: string) {
   const [enLecture, setEnLecture] = useState<string[]>([]);
   const { models } = useModels();
 
+  const avecImages = options.images !== false;
   const ajouter = useCallback(async (fichiers: File[]) => {
     const noms = fichiers.map((f) => f.name);
     setEnLecture((actuels) => [...actuels, ...noms]);
     try {
-      const { pieces: lues, erreurs: refus } = await lireFichiers(fichiers);
+      const { pieces: lues, erreurs: refus } = await lireFichiers(fichiers, { images: avecImages });
       setPieces((actuelles) => [...actuelles, ...lues]);
       setErreurs(refus);
     } finally {
@@ -38,7 +39,7 @@ export function useAttachments(modelUid?: string) {
         return reste;
       });
     }
-  }, []);
+  }, [avecImages]);
 
   const retirer = useCallback((index: number) => {
     setPieces((actuelles) => actuelles.filter((_, i) => i !== index));

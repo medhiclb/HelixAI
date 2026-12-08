@@ -91,7 +91,26 @@ function enFile<T>(travail: () => Promise<T>): Promise<T> {
 
 /** Première ligne utile d'une demande, pour titre. */
 export function titreDe(demande: string): string {
-  const ligne = demande.replace(/\s+/g, " ").trim();
+  /*
+   * Documents joints (08/12/2026) : ils partent dans leur balise avant la
+   * question (src/lib/attachments.ts). Le titre garde la question, ou le nom
+   * des documents s'il n'y a qu'eux, jamais leur contenu.
+   */
+  const noms: string[] = [];
+  let question = "";
+  let curseur = 0;
+  // La longueur écrite dans la balise fait foi : un document peut contenir lui-même « </document> ».
+  const balise = /<document nom="([^"\n]{0,300})" caracteres="(\d{1,9})"(?: coupe="(?:oui|non)")?>\n/g;
+  for (let m = balise.exec(demande); m; m = balise.exec(demande)) {
+    const fin = m.index + m[0].length + Number(m[2]);
+    if (!demande.startsWith("\n</document>", fin)) continue;
+    question += `${demande.slice(curseur, m.index)} `;
+    noms.push(m[1]);
+    curseur = fin + "\n</document>".length;
+    balise.lastIndex = curseur;
+  }
+  question += demande.slice(curseur);
+  const ligne = question.replace(/\s+/g, " ").trim() || noms.join(", ");
   return ligne.length > TITRE_MAX ? `${ligne.slice(0, TITRE_MAX - 1)}…` : ligne;
 }
 

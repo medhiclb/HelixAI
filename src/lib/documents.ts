@@ -73,6 +73,29 @@ async function lireSelonFormat(fichier: File, ext: string, etat: { coupe: boolea
 /* PDF                                                                 */
 /* ------------------------------------------------------------------ */
 
+/*
+ * Chaque table devient un fichier de la construction, chargé seulement quand
+ * un PDF le demande. Le chemin passe par l'adresse que Vite lui donne :
+ * l'application livrée sert ses fichiers par `helix://`, où un chemin écrit
+ * à la main ne résoudrait pas.
+ */
+const TABLES_PDF = import.meta.glob("/node_modules/pdfjs-dist/cmaps/*.bcmap", {
+  query: "?url",
+  import: "default",
+}) as Record<string, () => Promise<string>>;
+
+/** Fournit à pdf.js les tables demandées ; rien d'autre (ni polices ni wasm). */
+class FabriqueTablesPdf {
+  constructor(_: unknown) {}
+  async fetch({ kind, filename }: { kind: string; filename: string }): Promise<Uint8Array> {
+    const charger = kind === "cMapUrl" ? TABLES_PDF[`/node_modules/pdfjs-dist/cmaps/${filename}`] : undefined;
+    if (!charger) throw new Error(`table absente : ${filename}`);
+    const reponse = await fetch(await charger());
+    if (!reponse.ok) throw new Error(`table illisible : ${filename}`);
+    return new Uint8Array(await reponse.arrayBuffer());
+  }
+}
+
 async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }): Promise<string> {
   const pdfjs = await import("pdfjs-dist");
   /*
@@ -88,6 +111,17 @@ async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }): Promise<st
     disableFontFace: true,
     useSystemFonts: false,
     stopAtErrors: false,
+    /*
+     * Tables de caractères d'Adobe (08/12/2026) : sans elles, un PDF dont les
+     * polices japonaises, chinoises ou coréennes ne sont pas en Unicode rendait
+     * zéro caractère, et l'écran le refusait comme « scanné » (mesuré sur le
+     * contrat de licence japonais de macOS : 19 pages, aucun texte). Elles
+     * viennent de pdfjs-dist, livrées avec l'application, jamais téléchargées.
+     */
+    cMapUrl: "cmaps/",
+    cMapPacked: true,
+    useWorkerFetch: false,
+    BinaryDataFactory: FabriqueTablesPdf,
   });
   let pdf;
   try {

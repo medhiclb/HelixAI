@@ -13,6 +13,7 @@ import { appliquerSuivi, suiviNeuf, terminerSuivi, type SuiviCode } from "@/lib/
 import { aleatoire } from "@/lib/store/storage";
 import { t } from "@/lib/i18n";
 import type { Message, ToolTrace } from "./useChat";
+import { demandeAvecDocuments, documentsDe, type Attachment } from "@/lib/attachments";
 
 const newId = () => aleatoire(11);
 
@@ -85,14 +86,25 @@ export function useCodex(dossier: string | undefined, actif: boolean) {
   }, [rafraichir]);
 
   const send = useCallback(
-    async (texte: string) => {
-      if (!texte.trim() || busy || !actif) return;
+    async (saisie: string, pieces: Attachment[] = []) => {
+      // Documents joints (08/12/2026) : leur texte part avec la demande, l'écran garde leur nom.
+      const documents = documentsDe(pieces);
+      const question = saisie.trim();
+      if ((!question && documents.length === 0) || busy || !actif) return;
+      const texte = demandeAvecDocuments(question, documents);
       setError(null);
       const replyId = newId();
       const debut = Date.now();
       setMessages((m) => [
         ...m,
-        { id: newId(), role: "user", content: texte },
+        {
+          id: newId(),
+          role: "user",
+          content: question || `(${documents.map((d) => d.nom).join(", ")})`,
+          ...(documents.length > 0
+            ? { pieces: documents.map((d) => ({ nom: d.nom, type: "texte" as const, ...(d.tronque ? { tronque: true } : {}) })) }
+            : {}),
+        },
         { id: replyId, role: "assistant", content: "", streaming: true, statut: t("Codex lit la demande…"), tools: [] },
       ]);
       setSuivi(suiviNeuf(debut));

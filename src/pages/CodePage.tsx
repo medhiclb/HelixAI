@@ -19,6 +19,8 @@ import { AvisCodex, MoteurCode } from "@/components/code/MoteurCode";
 import { EconomiesRtk, ReglageRtkCode } from "@/components/code/ReglageRtk";
 import { moteurRetenu, retenirMoteur, type MoteurCode as Moteur } from "@/lib/codex";
 import { useProfile } from "@/hooks/useProfile";
+import { useAttachments } from "@/hooks/useAttachments";
+import { InfoBox } from "@/components/ui/InfoBox";
 import { getProject } from "@/lib/store/projects";
 import { currentUser, prenom } from "@/lib/store/identity";
 import type { NiveauRaisonnement } from "@/lib/store/profile";
@@ -139,21 +141,37 @@ export function CodePage() {
   // Le dossier de la session affichée ; sur l'accueil, celui qu'on a choisi pour la prochaine.
   const dossierAffiche = (sessionId && sessions.find((s) => s.id === sessionId)?.dossier) || dossier || code.status?.projectDir;
 
+  /*
+   * Documents joints (08/12/2026) : le « + » de la barre ouvrait le choix de
+   * fichier sans que rien ne reçoive le fichier, et un fichier glissé était
+   * ignoré. PDF, Word, Excel, PowerPoint, OpenDocument et texte sont lus sur le
+   * poste et partent avec la demande ; une image est refusée en le disant,
+   * l'agent de code ne recevant que du texte.
+   */
+  const jointes = useAttachments(profile.preferredModelUid, { images: false });
+
   const submit = () => {
     const text = draft;
+    const pieces = jointes.pieces;
     setDraft("");
-    void vue.send(text);
+    jointes.vider();
+    void vue.send(text, pieces);
   };
 
   const unavailable = moteur === "opencode" && code.status && !code.status.available;
 
   const composer = (
+    <>
     <Composer
       commandesCompetences={moteur === "opencode"}
       placeholder={t("Que voulez-vous implémenter ?")}
       value={draft}
       onChange={setDraft}
       onSubmit={submit}
+      pieces={jointes.pieces}
+      piecesEnLecture={jointes.enLecture}
+      onAjouterFichiers={(f) => void jointes.ajouter(f)}
+      onRetirerPiece={jointes.retirer}
       busy={vue.busy}
       onStop={vue.stop}
       sansModele={moteur === "codex"}
@@ -214,6 +232,16 @@ export function CodePage() {
         </>
       }
     />
+    {jointes.erreurs.length > 0 && (
+      <InfoBox tone="muted" className="mt-2" leading={<TriangleAlert size={15} strokeWidth={1.75} />}>
+        {jointes.erreurs.map((e) => (
+          <p key={e.nom}>
+            <strong>{e.nom}</strong> : {e.raison}.
+          </p>
+        ))}
+      </InfoBox>
+    )}
+    </>
   );
 
   if (unavailable) {

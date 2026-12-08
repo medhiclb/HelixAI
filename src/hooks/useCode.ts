@@ -21,6 +21,7 @@ import { appliquerSuivi, suiviNeuf, terminerSuivi, type ActionCode, type SuiviCo
 
 import { ouvrirFlux } from "@/lib/flux";
 import { t } from "@/lib/i18n";
+import { demandeAvecDocuments, documentsDe, separerDocuments, type Attachment } from "@/lib/attachments";
 import { currentUser } from "@/lib/store/identity";
 import { aleatoire } from "@/lib/store/storage";
 
@@ -506,6 +507,13 @@ function listen(conv: ConversationCode, sessionID: string) {
   conv.flux = { sessionID, fermer };
 }
 
+/** Une demande relue dans l'historique : la question, et le nom des documents joints (08/12/2026). */
+function messageDeLaPersonne(texte: string): Message {
+  const { question, pieces } = separerDocuments(texte);
+  if (pieces.length === 0) return { id: newId(), role: "user", content: texte };
+  return { id: newId(), role: "user", content: question || `(${pieces.map((p) => p.nom).join(", ")})`, pieces };
+}
+
 /**
  * Session de travail de l'écran Code, adossée à OpenCode.
  * Les événements du moteur sont traduits dans le même format de message que le
@@ -583,11 +591,16 @@ export function useCode(dossier?: string, reglages: ReglagesCode = {}) {
   }, []);
 
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, pieces: Attachment[] = []) => {
       // La conversation affichée au moment de l'envoi : la réponse lui reste, même si l'écran en change.
       const conv = memoire.affichee;
       const prompt = text.trim();
-      if (!prompt || conv.busy) return;
+      /*
+       * Documents joints (08/12/2026) : leur texte part avec la demande, dans
+       * sa balise ; l'écran garde la question et le nom des fichiers.
+       */
+      const documents = documentsDe(pieces);
+      if ((!prompt && documents.length === 0) || conv.busy) return;
       setError(undefined);
       const generation = conv.generation;
       const reglagesEnvoi = { ...reglagesRef.current };
@@ -602,7 +615,14 @@ export function useCode(dossier?: string, reglages: ReglagesCode = {}) {
       const replyId = newId();
       commit(conv, [
         ...conv.messages,
-        { id: newId(), role: "user", content: prompt },
+        {
+          id: newId(),
+          role: "user",
+          content: prompt || `(${documents.map((d) => d.nom).join(", ")})`,
+          ...(documents.length > 0
+            ? { pieces: documents.map((d) => ({ nom: d.nom, type: "texte" as const, ...(d.tronque ? { tronque: true } : {}) })) }
+            : {}),
+        },
         {
           id: replyId,
           role: "assistant",
@@ -659,9 +679,10 @@ export function useCode(dossier?: string, reglages: ReglagesCode = {}) {
        * fichiers de la demande arrêtée). On le dit donc au modèle, sans
        * l'afficher : l'écran montre ce que la personne a écrit.
        */
+      const demande = demandeAvecDocuments(prompt, documents);
       const texte = conv.arretee
-        ? `[La demande précédente a été arrêtée par la personne : ne la réalise pas, sauf si elle la redemande.]\n\n${prompt}`
-        : prompt;
+        ? `[La demande précédente a été arrêtée par la personne : ne la réalise pas, sauf si elle la redemande.]\n\n${demande}`
+        : demande;
       conv.arretee = false;
 
       try {
@@ -821,7 +842,7 @@ export function useCode(dossier?: string, reglages: ReglagesCode = {}) {
       const dossierSession = h.session.dossier;
       const liste: Message[] = h.messages.map((m) =>
         m.role === "user"
-          ? { id: newId(), role: "user", content: m.texte }
+          ? messageDeLaPersonne(m.texte)
           : {
               id: newId(),
               role: "assistant",
