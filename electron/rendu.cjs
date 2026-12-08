@@ -262,18 +262,84 @@ async function rendre(fichier, racine) {
   }
 }
 
+/** HTML d'un document au plus (gateway/src/pdf.ts borne déjà le texte à 1 Mo). */
+const HTML_PDF_MAX = 4 * 1024 * 1024;
+
+/**
+ * Un document HTML, écrit par la passerelle, mis en page en PDF A4 par Chromium
+ * (08/12/2026, Medhi : « on peut pas générer de pdf depuis l'IA »). Le moteur du
+ * navigateur sait toutes les écritures (chinois, japonais, arabe de droite à
+ * gauche), les tableaux et le code, ce que la seule police de reportlab ne sait
+ * pas, et il ne demande pas l'atelier Python.
+ *
+ * Le HTML vient de la passerelle, qui échappe le texte du modèle
+ * (gateway/src/pdf.ts) ; la fenêtre est fermée quand même : JavaScript coupé,
+ * session en mémoire, toute requête autre que la page elle-même annulée (ni
+ * réseau, ni fichier du disque), aucune permission.
+ */
+async function enPdf(html) {
+  const partition = `pdf-${crypto.randomBytes(6).toString("hex")}`;
+  const ses = session.fromPartition(partition, { cache: false });
+  ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  ses.setPermissionCheckHandler(() => false);
+  ses.webRequest.onBeforeRequest((d, callback) => callback({ cancel: !d.url.startsWith("data:") }));
+  const fenetre = new BrowserWindow({
+    show: false,
+    width: 900,
+    height: 1200,
+    webPreferences: { partition, sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false, offscreen: true },
+  });
+  const minuterie = setTimeout(() => { if (!fenetre.isDestroyed()) fenetre.destroy(); }, 60_000);
+  try {
+    await fenetre.loadURL(`data:text/html;charset=utf-8;base64,${Buffer.from(html, "utf8").toString("base64")}`);
+    return await fenetre.webContents.printToPDF({
+      pageSize: "A4",
+      printBackground: true,
+      margins: { top: 0.6, bottom: 0.7, left: 0.6, right: 0.6 },
+      displayHeaderFooter: true,
+      headerTemplate: "<span></span>",
+      footerTemplate: '<div style="width:100%;text-align:center;font-size:8px;color:rgb(120,120,120)"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
+    });
+  } finally {
+    clearTimeout(minuterie);
+    if (!fenetre.isDestroyed()) fenetre.destroy();
+    void ses.clearStorageData().catch(() => {});
+  }
+}
+
 /**
  * Démarre le service sur la boucle locale et rend { url, cle } pour la
  * passerelle. Une demande à la fois : un modèle local occupe déjà la machine.
+ * `POST /rendre` : le banc d'essai d'une page ; `POST /pdf` : un document HTML
+ * mis en page en PDF (corps : le HTML, réponse : le PDF).
  */
 function demarrerRendu() {
   const cle = crypto.randomBytes(24).toString("base64url");
   let occupe = Promise.resolve();
   const serveur = http.createServer((req, res) => {
     const refuser = (code) => { res.writeHead(code); res.end(); };
-    if (req.method !== "POST" || req.url !== "/rendre") return refuser(404);
+    if (req.method !== "POST" || (req.url !== "/rendre" && req.url !== "/pdf")) return refuser(404);
     const recu = String(req.headers["x-helix-cle"] ?? "");
     if (recu.length !== cle.length || !crypto.timingSafeEqual(Buffer.from(recu), Buffer.from(cle))) return refuser(403);
+    if (req.url === "/pdf") {
+      const morceaux = [];
+      let taille = 0;
+      req.on("data", (c) => { taille += c.length; if (taille > HTML_PDF_MAX) req.destroy(); else morceaux.push(c); });
+      req.on("end", () => {
+        const html = Buffer.concat(morceaux).toString("utf8");
+        if (!html.trim()) return refuser(400);
+        occupe = occupe.then(async () => {
+          try {
+            const pdf = await enPdf(html);
+            res.writeHead(200, { "Content-Type": "application/pdf", "Content-Length": pdf.length });
+            res.end(pdf);
+          } catch {
+            refuser(500);
+          }
+        });
+      });
+      return;
+    }
     let corps = "";
     req.on("data", (c) => { corps += c; if (corps.length > 10_000) req.destroy(); });
     req.on("end", () => {

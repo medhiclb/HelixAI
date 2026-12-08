@@ -42,6 +42,8 @@ export interface Diagnostic {
   installable: boolean;
   obstacles: string[];
   tailleEstimeeMo: number;
+  /** Le PDF est produit par l'application, sans l'atelier (gateway/src/pdf.ts). Absent d'une instance plus ancienne. */
+  pdf?: boolean;
 }
 
 export interface Progres {

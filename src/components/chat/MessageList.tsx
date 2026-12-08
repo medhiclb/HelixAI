@@ -17,7 +17,9 @@ import {
   Scissors,
   History,
   Sparkles,
+  FileDown,
 } from "lucide-react";
+import { exporterPdf } from "@/lib/pdf";
 import { dureeCourte, dureeMesuree, useMaintenant } from "@/lib/durees";
 import type { Citation } from "@/lib/connaissances";
 import { LogoMark } from "@/components/ui/Logo";
@@ -499,6 +501,7 @@ function SourcesWeb({ message }: { message: Message }) {
  */
 const Bubble = memo(function Bubble({ message, onContinuer }: { message: Message; onContinuer?: () => void }) {
   const isUser = message.role === "user";
+  const contenuRef = useRef<HTMLDivElement>(null);
 
   if (isUser) {
     // Les pièces jointes en cartes au-dessus du texte ; sans texte tapé, les cartes seules (27/09/2026).
@@ -563,7 +566,9 @@ const Bubble = memo(function Bubble({ message, onContinuer }: { message: Message
         {(!message.error || message.content.trim()) && (
           <div className="text-[15px] leading-relaxed text-foreground">
             {/* Les modèles écrivent en Markdown : mis en forme, sans jamais interpréter de HTML. */}
-            <TexteRiche texte={sansMarqueursInternes(message.content)} />
+            <div ref={contenuRef}>
+              <TexteRiche texte={sansMarqueursInternes(message.content)} />
+            </div>
             {message.streaming && (
               <span className="ms-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-foreground/70" />
             )}
@@ -608,11 +613,62 @@ const Bubble = memo(function Bubble({ message, onContinuer }: { message: Message
             )}
           </div>
         )}
+        {!message.streaming && message.content.trim() && (
+          <BoutonPdf texte={sansMarqueursInternes(message.content)} contenu={contenuRef} />
+        )}
         {!message.streaming && <DureeReponse durees={message.durees} />}
       </div>
     </div>
   );
 });
+
+/**
+ * Enregistre la réponse en PDF (08/12/2026, Medhi : « on peut pas générer de
+ * pdf depuis l'IA »). Mise en page par l'instance (gateway/src/pdf.ts), ou par
+ * l'impression du navigateur quand l'instance ne la fait pas.
+ */
+function BoutonPdf({ texte, contenu }: { texte: string; contenu: React.RefObject<HTMLDivElement | null> }) {
+  const [etat, setEtat] = useState<"repos" | "travail" | "fait">("repos");
+  const [erreur, setErreur] = useState<string | null>(null);
+  const exporter = async () => {
+    setEtat("travail");
+    setErreur(null);
+    try {
+      await exporterPdf(texte, contenu.current?.innerHTML ?? "");
+      setEtat("fait");
+      setTimeout(() => setEtat("repos"), 2500);
+    } catch (err) {
+      setEtat("repos");
+      setErreur(err instanceof Error ? err.message : String(err));
+    }
+  };
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={() => void exporter()}
+        disabled={etat === "travail"}
+        className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
+        aria-label={t("Enregistrer la réponse en PDF")}
+        title={t("Enregistrer la réponse en PDF")}
+      >
+        {etat === "travail" ? (
+          <Loader2 size={13} className="animate-spin" />
+        ) : etat === "fait" ? (
+          <Check size={13} strokeWidth={2.25} className="text-success" />
+        ) : (
+          <FileDown size={13} strokeWidth={1.75} />
+        )}
+        {etat === "fait" ? t("PDF enregistré") : t("PDF")}
+      </button>
+      {erreur && (
+        <span role="alert" className="text-xs text-destructive">
+          {erreur}
+        </span>
+      )}
+    </div>
+  );
+}
 
 /**
  * La durée de la réponse entière, discrète, sous la réponse (27/09/2026).

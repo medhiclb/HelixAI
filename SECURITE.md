@@ -181,6 +181,7 @@ personne ne se lit qu'avec sa propre séance.
 | `GET /helix/data/<collection>` | Le filtrage dépend de l'identité. Exception : `accounts`, lisible sans séance mais **expurgé** de toute empreinte et de tout sel. C'est l'écran de connexion qui la demande, avant qu'une séance existe |
 | `PUT /helix/data/<collection>` | La fusion ne retient que ce que la personne a le droit de toucher. `accounts` est refusé en **403** |
 | `PUT /helix/data/sessions/<id>` | Un seul Chat (08/12/2026) : même fusion, même file, même révision que l'écriture de collection. Le Chat d'un autre est refusé en **403**, rien n'est écrit (§ 7) |
+| `POST /helix/pdf` | Une réponse mise en PDF (08/12/2026) : Markdown échappé par la passerelle (`pdf.ts`), mis en page par le navigateur de l'application (`electron/rendu.cjs`, `POST /pdf`, clé tirée au sort) dans une fenêtre sans JavaScript, sans réseau ni fichier (toute requête autre que la page annulée), sans permission. 1 Mo de texte au plus. Une passerelle seule répond 503 |
 | `GET /helix/audit` | Le journal dit qui s'est connecté et quand |
 | `GET /helix/auth/sessions`, `POST /helix/auth/revoke` | On ne liste et on ne ferme que ses propres séances |
 | `POST /helix/auth/create` | Le **premier** compte se crée sans séance, il faut amorcer l'instance. Ensuite, créer un compte exige une séance. **Un mot de passe de 10 caractères au moins est exigé dans tous les cas**, amorçage compris |
@@ -7339,3 +7340,24 @@ Chats, ni sur un fichier des Chats illisible.
 Essai : `scripts/essai-chat-par-chat.mjs` (section 55 de `npm run securite`), une passerelle
 jetable avec deux comptes, puis `sync.ts` contre une fausse instance. Non essayé : le mode
 PostgreSQL (aucune base dans les essais) et l'application de bureau avec un vrai gros import.
+
+## PDF écrits par l'IA (08/12/2026)
+
+Medhi : « on peut pas générer de pdf depuis l'IA ». Le seul chemin était `bureau__creer_pdf`, qui
+demande l'atelier Python (non installé sur son Mac : la consigne de Cowork disait même au modèle
+« tu ne peux pas produire de PDF »). Désormais :
+- un bouton « PDF » sous chaque réponse du Chat envoie le Markdown à `POST /helix/pdf` (séance
+  exigée) ; sans navigateur d'application (passerelle seule, instance plus ancienne), l'écran
+  imprime la réponse déjà affichée dans un cadre caché, et le navigateur propose « Enregistrer
+  en PDF » ;
+- `bureau__creer_pdf` est offert sans atelier quand l'application prête son navigateur ; il prend
+  du Markdown (`contenu`) et écrit toujours dans le dossier de travail (`cheminSur`) ;
+- le texte du modèle est échappé en entier (`markdownVersHtml`), les liens ne sont gardés que vers
+  http, https et mailto, le document porte une politique `default-src 'none'`, et la fenêtre
+  d'impression a JavaScript coupé, une session en mémoire, toute requête non `data:` annulée et
+  aucune permission.
+Essai : `scripts/essai-pdf.mjs` (dans `npm run securite`) ; la route figure dans les listes 401
+« sans jeton » et « sans séance ». Essayé à la main dans le vrai Electron : tableau, japonais,
+chinois et arabe (de droite à gauche) mis en page, balises injectées écrites en texte.
+Pas essayé : le bouton dans l'application empaquetée, l'outil avec un vrai modèle, l'impression de
+repli dans un navigateur distant.

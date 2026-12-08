@@ -165,6 +165,17 @@ export function buildSystemPrompt(
       t("(documents, mails, agenda, fichiers) ou pour agir, et jamais pour vérifier une connaissance générale."),
   );
 
+  /*
+   * Un PDF (08/12/2026, Medhi : « on peut pas générer de pdf depuis l'IA ») :
+   * le modèle répondait qu'il ne savait pas produire de fichier. Chaque réponse
+   * s'enregistre en PDF par le bouton qui est dessous (MessageList, pdf.ts) ; et
+   * l'outil « bureau__creer_pdf », quand il est offert, l'écrit dans le dossier.
+   */
+  parts.push(
+    t("Si la personne demande un PDF ou un document à télécharger, écris le document complet, mis en forme en Markdown, dans ta réponse : ") +
+      t("elle l'enregistre en PDF avec le bouton « PDF » sous ta réponse. Ne dis jamais que tu ne peux pas produire de PDF."),
+  );
+
   if (profile.modeTravail === "solo") {
     parts.push(t("La personne travaille seule. Adapte tes réponses à un usage individuel. Ne suppose pas l’existence de collègues, d’une équipe, d’une entreprise ou d’un service interne. Propose des actions qu’elle peut réaliser elle-même, sauf si elle mentionne explicitement d’autres personnes."));
   } else if (profile.modeTravail === "equipe") {

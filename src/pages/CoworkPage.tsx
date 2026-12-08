@@ -178,6 +178,19 @@ const SANS_BUREAU_ROLE = [
   t(".md ou .txt en attendant."),
 ].join("\n");
 
+/**
+ * Sans atelier, mais avec le PDF de l'application (gateway/src/pdf.ts, 08/12/2026) :
+ * l'ancienne consigne disait « tu ne peux pas produire de PDF », et le modèle le
+ * répétait alors que l'outil lui était offert.
+ */
+const PDF_SEUL_ROLE = [
+  ``,
+  t("Pour un PDF, utilise l'outil « bureau__creer_pdf » : donne le texte complet en Markdown dans « contenu »."),
+  t("Tu ne peux pas produire de vrai document Word, Excel ou PowerPoint : l'atelier bureautique n'est pas préparé"),
+  t("sur cette machine. N'écris jamais un fichier .docx, .xlsx, .pptx ou .pdf avec les outils de fichiers. Propose"),
+  t("un PDF à la place, ou indique qu'il peut préparer l'atelier depuis le panneau de droite de Cowork."),
+].join("\n");
+
 /** Ce qu'importent les outils bureautiques de l'instance (bureau.ts, `bureautiquePresente`). */
 const BIBLIOTHEQUES_BUREAU = ["python-docx", "python-pptx", "openpyxl", "reportlab", "pdfplumber"];
 
@@ -320,7 +333,7 @@ export function CoworkPage() {
           ecranUtilisable && capaciteEcran?.mode === "sandbox"
             ? "\n" + (capaciteEcran.systeme === "macos" ? MACHINE_MACOS_ROLE : MACHINE_ROLE)
             : "",
-          bureauPret ? "\n" + BUREAU_ROLE : atelierConnu ? "\n" + SANS_BUREAU_ROLE : "",
+          bureauPret ? "\n" + BUREAU_ROLE : atelierConnu?.pdf ? "\n" + PDF_SEUL_ROLE : atelierConnu ? "\n" + SANS_BUREAU_ROLE : "",
           /*
            * Le chemin est donné en toutes lettres, avec un exemple construit
            * dessus. Les consignes portaient un marqueur abstrait,

@@ -6,6 +6,7 @@ import { basename, dirname, extname, isAbsolute, join, resolve as normaliser, se
 import { interpreteur, bureautiquePresente } from "./atelier.ts";
 import { workspace } from "./mcp.ts";
 import { estProtege } from "./zonesProtegees.ts";
+import { pdfDisponible, produirePdf, TEXTE_PDF_MAX } from "./pdf.ts";
 
 /**
  * Outils bureautiques de Cowork.
@@ -480,11 +481,37 @@ const ACTIONS: Record<string, string> = {
 /** Formats que sait relire `bureau__lire_document`. */
 const LISIBLES = new Set([".docx", ".xlsx", ".pptx", ".pdf"]);
 
+/**
+ * Le PDF ne dépend plus de l'atelier quand l'application prête son navigateur
+ * (pdf.ts, 08/12/2026) : l'outil est alors proposé seul, et il accepte du
+ * Markdown (titres, listes, tableaux), mis en page par Chromium.
+ */
+const outilPdf = () => ({
+  type: "function" as const,
+  function: {
+    name: "bureau__creer_pdf",
+    description:
+      "Crée un document PDF A4 et l'enregistre dans le dossier de travail. Donne le texte complet dans « contenu », " +
+      "en Markdown (titres #, listes, tableaux, gras) ; toutes les langues sont acceptées. À utiliser dès que la " +
+      "personne demande un PDF : ne réponds jamais que tu ne peux pas en produire.",
+    parameters: {
+      type: "object",
+      properties: {
+        chemin: CHEMIN,
+        titre: { type: "string", description: "Titre placé en tête du document." },
+        contenu: { type: "string", description: "Le texte complet du document, en Markdown." },
+        paragraphes: { type: "array", items: { type: "string" }, description: "Ou bien : un élément par paragraphe." },
+      },
+      required: ["chemin", "contenu"],
+    },
+  },
+});
+
 export function toolsForModel(): {
   type: "function";
   function: { name: string; description: string; parameters: Record<string, unknown> };
 }[] {
-  if (!atelierPret()) return [];
+  if (!atelierPret()) return pdfDisponible() ? [outilPdf()] : [];
 
   const fn = (
     name: string,
@@ -587,16 +614,18 @@ export function toolsForModel(): {
       },
       ["chemin", "diapositives"],
     ),
-    fn(
-      "creer_pdf",
-      "Crée un document PDF : un titre et des paragraphes, mis en page sur du A4.",
-      {
-        chemin: CHEMIN,
-        titre: { type: "string" },
-        paragraphes: { type: "array", items: { type: "string" } },
-      },
-      ["chemin", "paragraphes"],
-    ),
+    pdfDisponible()
+      ? outilPdf()
+      : fn(
+          "creer_pdf",
+          "Crée un document PDF : un titre et des paragraphes, mis en page sur du A4.",
+          {
+            chemin: CHEMIN,
+            titre: { type: "string" },
+            paragraphes: { type: "array", items: { type: "string" } },
+          },
+          ["chemin", "paragraphes"],
+        ),
     fn(
       "lire_document",
       "Extrait le texte d'un fichier .docx, .xlsx, .pptx ou .pdf. C'est le seul moyen de lire " +
@@ -608,7 +637,7 @@ export function toolsForModel(): {
 }
 
 export function hasTools(): boolean {
-  return atelierPret();
+  return atelierPret() || pdfDisponible();
 }
 
 /** Réponse d'échec, formulée pour que le modèle sache quoi changer. */
@@ -647,6 +676,9 @@ export async function callTool(
   const nom = qualifiedName.replace(/^bureau__/, "");
   const action = ACTIONS[nom];
   if (!action) return refus(`Outil inconnu : ${qualifiedName}.`);
+
+  // Le PDF par le navigateur de l'application : ni Python, ni atelier (pdf.ts).
+  if (nom === "creer_pdf" && pdfDisponible()) return creerPdfParLeNavigateur(args);
 
   if (!atelierPret()) {
     return refus(
@@ -727,4 +759,23 @@ export async function callTool(
   }
 
   return { ok: true, content: `${reponse.message ?? "Fichier écrit."} Chemin : ${verdict.chemin}` };
+}
+
+/** `bureau__creer_pdf` sans atelier : le Markdown (ou les paragraphes) mis en page par l'application. */
+async function creerPdfParLeNavigateur(args: Record<string, unknown>): Promise<{ ok: boolean; content: string }> {
+  const paragraphes = Array.isArray(args.paragraphes) ? args.paragraphes.filter((p): p is string => typeof p === "string") : [];
+  const contenu = typeof args.contenu === "string" && args.contenu.trim() ? args.contenu : paragraphes.join("\n\n");
+  if (!contenu.trim()) return refus("Renseigne « contenu » : le texte complet du document, en Markdown.");
+  if (contenu.length > TEXTE_PDF_MAX) return refus("Le document dépasse 1 million de caractères : découpe-le en plusieurs PDF.");
+  const verdict = await cheminSur(args.chemin, ".pdf");
+  if (!verdict.ok) return refus(verdict.erreur);
+  const titre = typeof args.titre === "string" ? args.titre : "";
+  const pdf = await produirePdf(titre, contenu);
+  if (!pdf) return refus("Le PDF n'a pas pu être mis en page ; réessaie une fois, puis préviens l'utilisateur.");
+  try {
+    await writeFile(verdict.chemin, pdf);
+  } catch (err) {
+    return refus(`Le fichier n'a pas pu être écrit : ${(err instanceof Error ? err.message : String(err)).slice(0, 200)}`);
+  }
+  return { ok: true, content: `PDF écrit (${Math.max(1, Math.round(pdf.length / 1024))} Ko). Chemin : ${verdict.chemin}` };
 }

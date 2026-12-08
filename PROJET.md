@@ -8551,3 +8551,15 @@ Pas essayé : l'application de bureau avec un vrai modèle après ces changement
 fixées avec de vrais services (fournisseur par clé en flux, MCP distant avec OAuth, vraie page,
 vraie boutique), la synchronisation Gmail réelle, PostgreSQL pour l'écriture d'un seul Chat.
 Migrations CRM : le CRM de production (projet Vercel helix-crm) se déploie seul à chaque poussée sur main et tourne en mode PostgreSQL sur Neon, pas sur Supabase : le code de b0a8f38 est donc parti avant ses migrations. 202612080001 à 0003 appliquées le soir même sur Neon, en une transaction (8 index, colonne last_attempt_at, crm_maintenance et crm_backup_identities ; 59 fiches et 75 entrées d'historique intactes). Désormais : appliquer une migration du CRM sur Neon avant de pousser le code qui en dépend.
+
+### 08/12/2026 : PDF depuis l'IA
+
+Medhi : « on peut pas générer de pdf depuis l'IA règle ça ». Cause : seul `bureau__creer_pdf`
+produisait un PDF, et il demandait l'atelier Python (absent sur le Mac de Medhi : la consigne de
+Cowork faisait même répondre au modèle qu'il ne pouvait pas). Correctif : bouton « PDF » sous
+chaque réponse (mise en page par le navigateur de l'application, `gateway/src/pdf.ts`,
+`electron/rendu.cjs` `POST /pdf`, toutes écritures comprises), `bureau__creer_pdf` sans atelier
+quand l'application est là (Markdown accepté), consignes du Chat et de Cowork corrigées.
+Essai : `scripts/essai-pdf.mjs`. Pas essayé : le bouton dans l'application empaquetée, l'outil
+avec un vrai modèle.
+

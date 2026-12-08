@@ -160,6 +160,7 @@ import {
   preparerDictee,
 } from "./atelier.ts";
 import { oublierAtelier } from "./bureau.ts";
+import { pdfDisponible, produirePdf, TEXTE_PDF_MAX } from "./pdf.ts";
 import { lireAudio, transcrire, ErreurDictee } from "./dictee.ts";
 import {
   etat as courrierEtat,
@@ -1133,7 +1134,33 @@ function handleProvisionStream(req: http.IncomingMessage, res: http.ServerRespon
  * la machine, elle n'y touche pas.
  */
 async function handleAtelierDiagnostic(res: http.ServerResponse): Promise<void> {
-  send(res, 200, await atelierDiagnostic());
+  // `pdf` : le PDF ne demande pas l'atelier quand l'application prête son navigateur (pdf.ts, 08/12/2026).
+  send(res, 200, { ...(await atelierDiagnostic()), pdf: pdfDisponible() });
+}
+
+/**
+ * `POST /helix/pdf` : une réponse du Chat enregistrée en PDF (08/12/2026). Corps :
+ * `{ titre, contenu, langue }`, le contenu en Markdown ; réponse : le PDF. La mise
+ * en page est faite par l'application (pdf.ts) ; une passerelle seule répond 503 et
+ * l'écran passe par l'impression du navigateur.
+ */
+async function handlePdf(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  if (!pdfDisponible()) return send(res, 503, { error: { message: t("Le PDF se fait ici par l'impression du navigateur.") } });
+  let corps: unknown;
+  try {
+    corps = await readJson(req, 4 * 1024 * 1024);
+  } catch (err) {
+    return send(res, 413, { error: { message: err instanceof Error ? err.message : String(err) } });
+  }
+  const c = (corps ?? {}) as Record<string, unknown>;
+  const contenu = typeof c.contenu === "string" ? c.contenu : "";
+  const titre = typeof c.titre === "string" ? c.titre.slice(0, 200) : "";
+  const langue = typeof c.langue === "string" && /^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(c.langue) ? c.langue : "fr";
+  if (!contenu.trim() || contenu.length > TEXTE_PDF_MAX) return send(res, 400, { error: { message: t("Rien à mettre en PDF, ou un texte trop long.") } });
+  const pdf = await produirePdf(titre, contenu, langue);
+  if (!pdf) return send(res, 502, { error: { message: t("Le PDF n'a pas pu être mis en page. Réessayez.") } });
+  res.writeHead(200, { "Content-Type": "application/pdf", "Content-Length": pdf.length, "Cache-Control": "no-store", ...entetesOrigine(req) });
+  res.end(pdf);
 }
 
 /**
@@ -1937,6 +1964,8 @@ async function profilDe(accountId: string): Promise<Demandeur | null> {
  * détail est en regard de chacun.
  */
 const EXECUTION: { methode: string; chemin: string }[] = [
+  // Le navigateur de l'application met une page en PDF (pdf.ts) : une personne identifiée seulement.
+  { methode: "POST", chemin: "/helix/pdf" },
   { methode: "POST", chemin: "/helix/competences/importer-lien" },
   { methode: "GET", chemin: "/helix/models/contexte" },
   { methode: "POST", chemin: "/helix/models/contexte" },
@@ -6495,6 +6524,7 @@ const traiter = (
     if (req.method === "GET" && path === "/helix/approbation/evenements")
       return avecSeance(req, res, url, (qui) => handleApprobationFlux(req, res, qui));
 
+    if (req.method === "POST" && path === "/helix/pdf") return avecSeance(req, res, url, () => handlePdf(req, res));
     if (req.method === "GET" && path === "/helix/atelier")
       return handleAtelierDiagnostic(res);
     if (req.method === "POST" && path === "/helix/atelier/preparer")
