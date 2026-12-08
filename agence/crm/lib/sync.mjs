@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { access, check, withBudget, decrypt, remainingBudget } from "./server.mjs";
 import { stableId, emails, AppError } from "./crm.mjs";
-import { messagePage, messageBody, calendarPage } from "./providers.mjs";
+import { messagePage, messageBody, calendarPage, gmailHistoryId, gmailHistoryPage, gmailDeleted } from "./providers.mjs";
 import { imapPage } from "./imap.mjs";
 import { isAllowedEmail, SHARED_WORKSPACE } from "./access.mjs";
 export async function recordsForSync(client,workspace,entities,contains) {
@@ -41,6 +41,64 @@ export async function meetingsForPage(client,connection,events) {
   for(const part of chunks(externals,20))for(const r of check(await select().contains("data",{connection_id:connection.id}).in("data->>external_id",part)))
     if(!byExternal.has(r.data.external_id))byExternal.set(r.data.external_id,r);
   return {byId,byCrmId,byExternal};
+}
+// 08/12/2026 : propage dans la boîte commune les suppressions faites dans Gmail (corbeille ou
+// effacement), avant la relève, à partir de l’historyId gardé dans sync_state.gmail. Seule la
+// colonne deleted change : la ligne garde son entreprise, son suivi et ses pièces jointes, comme
+// un message Outlook placé dans « Éléments supprimés ». Sans historyId valable (premier passage,
+// ou plus d’une semaine sans synchronisation : 404 de Gmail), on relit l’état de chaque message
+// déjà enregistré, par tranches et dans le budget de la fonction, après avoir pris l’historyId
+// courant : ce qui change pendant la relecture sera vu par l’historique au passage suivant.
+// L’étape s’arrête quand il reste moins de 20 s, pour laisser la relève et l’agenda passer.
+export async function followGmailDeletions(client, connection, token, state) {
+  let g = { ...state.gmail };
+  const mark = async (changes) => {
+    for (const value of [true, false]) {
+      const ids = [...changes].filter(([, v]) => v === value).map(([id]) => id);
+      for (const part of chunks(ids, 50))
+        check(await client.from("crm_messages").update({ deleted: value })
+          .eq("workspace_id", connection.workspace_id).eq("user_id", connection.user_id)
+          .eq("provider", "google").in("external_id", part).neq("deleted", value));
+    }
+  };
+  if (g.history && !g.recheck) {
+    for (let pages = 0; pages < 5 && remainingBudget() > 20000; pages++) {
+      let page;
+      try {
+        page = await gmailHistoryPage(token, g.history, g.next);
+      } catch (error) {
+        if (error.providerStatus !== 404) throw error;
+        g = {};
+        break;
+      }
+      await mark(page.changes);
+      if (page.next) g.next = page.next;
+      else {
+        g = { history: page.history || g.history };
+        break;
+      }
+    }
+  }
+  if (!g.history || g.recheck) {
+    if (!g.recheck && remainingBudget() > 20000)
+      g = { recheck: { base: await gmailHistoryId(token), after: "" } };
+    for (let checked = 0; g.recheck && checked < 200 && remainingBudget() > 20000; ) {
+      const stored = check(await client.from("crm_messages").select("external_id,deleted")
+        .eq("workspace_id", connection.workspace_id).eq("user_id", connection.user_id)
+        .eq("provider", "google").gt("external_id", g.recheck.after)
+        .order("external_id").limit(50));
+      const changes = new Map();
+      for (const part of chunks(stored, 5)) {
+        const now = await Promise.all(part.map((m) => gmailDeleted(token, m.external_id)));
+        part.forEach((m, i) => now[i] !== m.deleted && changes.set(m.external_id, now[i]));
+      }
+      await mark(changes);
+      checked += stored.length;
+      if (stored.length < 50) g = { history: g.recheck.base };
+      else g.recheck = { ...g.recheck, after: stored.at(-1).external_id };
+    }
+  }
+  state.gmail = g;
 }
 export function syncConnection(client, connection, milliseconds = 45000) {
   return withBudget(() => syncImplementation(client, connection), milliseconds);
@@ -102,6 +160,8 @@ async function syncImplementation(client, connection) {
       cycle: begin,
     };
     if (!state.mail.cycle) state.mail.cycle = begin;
+    if (connection.provider === "google")
+      await followGmailDeletions(client, connection, token, state);
     const messages = await messagePage(connection, token, state.mail);
     for (const m of messages.items) {
       const sender = emails(m.sender)[0];
@@ -306,7 +366,9 @@ async function syncImplementation(client, connection) {
       }
       state.calendar = null;
     }
-    const pending = interrupted || !!state.mail?.next || !!state.calendar?.next;
+    const pending =
+      interrupted || !!state.mail?.next || !!state.calendar?.next ||
+      (connection.provider === "google" && (!state.gmail?.history || !!state.gmail?.next || !!state.gmail?.recheck));
     check(
       await client
         .from("crm_connections")

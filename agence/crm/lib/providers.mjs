@@ -1,5 +1,5 @@
 import { jsonFetch } from "./server.mjs";
-import { emails, googleBody, safeNext } from "./crm.mjs";
+import { emails, googleBody, safeNext, AppError } from "./crm.mjs";
 export const googleBase = "https://www.googleapis.com/calendar/v3/calendars/";
 export const graph = "https://graph.microsoft.com/v1.0";
 export const calendarBase = (c) =>
@@ -156,6 +156,48 @@ export async function messagePage(connection, token, state) {
       })),
     next: page["@odata.nextLink"] || null,
   };
+}
+// 08/12/2026 : suivi des suppressions Gmail. La relève exclut la corbeille et ne revoit jamais
+// un message effacé : un mail supprimé dans Gmail restait donc visible dans la boîte commune.
+// L’historique de Gmail (users.history.list depuis un historyId) donne les messages effacés
+// (messageDeleted) et ceux mis à la corbeille ou restaurés (étiquette TRASH ajoutée ou retirée).
+// Coût de quota : 2 unités par page d’historique, 1 pour le profil, 5 par message relu.
+const gmailApi = "https://gmail.googleapis.com/gmail/v1/users/me";
+export async function gmailHistoryId(token) {
+  const profile = await jsonFetch(gmailApi + "/profile", { headers: mailHeaders(token) });
+  if (!profile.historyId) throw new AppError("Réponse Gmail incomplète.", 502);
+  return String(profile.historyId);
+}
+// Une page d’historique : identifiant Gmail → supprimé (true) ou restauré (false), dans l’ordre
+// des événements. Un historyId trop ancien (environ une semaine) fait répondre 404 à Gmail :
+// l’erreur remonte avec providerStatus, et l’appelant se replie sur une relecture complète.
+export async function gmailHistoryPage(token, start, next) {
+  const params = new URLSearchParams({ startHistoryId: start, maxResults: "500" });
+  for (const type of ["messageDeleted", "labelAdded", "labelRemoved"])
+    params.append("historyTypes", type);
+  if (next) params.set("pageToken", next);
+  const page = await jsonFetch(gmailApi + "/history?" + params, { headers: mailHeaders(token) });
+  const changes = new Map();
+  const trash = (x) => (x.labelIds || []).includes("TRASH");
+  for (const h of page.history || []) {
+    for (const x of h.messagesDeleted || []) if (x.message?.id) changes.set(x.message.id, true);
+    for (const x of h.labelsAdded || []) if (x.message?.id && trash(x)) changes.set(x.message.id, true);
+    for (const x of h.labelsRemoved || []) if (x.message?.id && trash(x)) changes.set(x.message.id, false);
+  }
+  return { changes, next: page.nextPageToken || null, history: page.historyId ? String(page.historyId) : null };
+}
+// État actuel d’un message : effacé (404) ou à la corbeille, sinon présent.
+export async function gmailDeleted(token, id) {
+  try {
+    const m = await jsonFetch(
+      `${gmailApi}/messages/${encodeURIComponent(id)}?format=minimal&fields=id,labelIds`,
+      { headers: mailHeaders(token) }
+    );
+    return (m.labelIds || []).includes("TRASH");
+  } catch (error) {
+    if (error.providerStatus === 404) return true;
+    throw error;
+  }
 }
 export async function messageBody(connection, token, message) {
   const headers = mailHeaders(token);
