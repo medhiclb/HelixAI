@@ -756,6 +756,8 @@ export async function creerEvenement(e: EcritureEvenement, agenda: string | null
     throw new ErreurAgendaGoogle("api", `Rien n'a été créé : cette date est passée. Aujourd'hui, nous sommes le ${aujourdhui()}. Recalcule la date à partir d'aujourd'hui.`);
   }
   const cle = `${String(c.corps.summary ?? "").toLowerCase()}|${debut.dateTime ?? debut.date ?? ""}|${agenda ?? ""}`;
+  // Purgée au-delà des quinze minutes où elle sert (revue du 08/12/2026) : elle grossissait sans fin.
+  for (const [k, v] of creesRecemment) if (Date.now() - v.quand >= 15 * 60_000) creesRecemment.delete(k);
   const deja = creesRecemment.get(cle);
   if (deja && Date.now() - deja.quand < 15 * 60_000) {
     return `Déjà fait : cet événement a été créé il y a quelques minutes (identifiant : ${deja.id}). Rien n'a été créé de plus ; ne le recrée pas.`;

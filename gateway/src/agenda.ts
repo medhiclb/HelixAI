@@ -606,6 +606,8 @@ const FUSEAU_POSTE = (() => {
 })();
 
 const zonesValides = new Map<string, boolean>();
+/** Le nom d'un fuseau vient des agendas lus (ICS, CalDAV) : le mémo est borné (revue du 08/12/2026), au-delà il repart de zéro. */
+const ZONES_MEMO_MAX = 500;
 
 function zoneConnue(zone: string): boolean {
   const memo = zonesValides.get(zone);
@@ -617,6 +619,7 @@ function zoneConnue(zone: string): boolean {
   } catch {
     ok = false;
   }
+  if (zonesValides.size >= ZONES_MEMO_MAX) zonesValides.clear();
   zonesValides.set(zone, ok);
   return ok;
 }
