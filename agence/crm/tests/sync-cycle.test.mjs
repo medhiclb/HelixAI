@@ -29,6 +29,8 @@ function setup(events,mail={}){
   const u=String(url);
   if(u.includes('gmail.googleapis.com')){
    fetched.push(u);
+   // Suivi des suppressions (08/12/2026) : profil et historique sans changement.
+   if(u.includes('/profile')||u.includes('/history?'))return new Response(JSON.stringify({historyId:'100'}));
    const id=decodeURIComponent(u.match(/messages\/([^?]+)/)?.[1]||'');
    if(!id)return new Response(JSON.stringify({messages:Object.keys(mail).map(id=>({id}))}));
    return new Response(JSON.stringify(mail[id]));
