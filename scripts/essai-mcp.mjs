@@ -695,6 +695,22 @@ globalThis.fetch = async (entree, options = {}) => {
   entetes.set("x-hote", a.hostname);
   return fetchOrigine("http://127.0.0.1:${PORT_FAUX}" + a.pathname + a.search, { ...init, headers: entetes, redirect: "manual" });
 };
+/*
+ * La connexion fixée à l'adresse jugée (08/12/2026, « DNS rebinding ») passe
+ * aussi par le faux web. Le nom d'un hôte de l'essai est résolu une fois,
+ * même sous connecteursLibres : il reçoit une adresse publique de
+ * documentation, jamais jointe.
+ */
+const dnsp = (await import("node:dns/promises")).default;
+const lookupOrigine = dnsp.lookup;
+dnsp.lookup = async (nom, options = {}) => {
+  if (!HOTES.has(String(nom))) return lookupOrigine(nom, options);
+  const r = { address: "203.0.113.10", family: 4 };
+  return options.all ? [r] : r;
+};
+(await import("node:module")).syncBuiltinESMExports();
+const { remplacerConnexionPourEssais } = await import(${JSON.stringify(pathToFileURL(join(RACINE, "gateway", "src", "sortieReseau.ts")).href)});
+remplacerConnexionPourEssais((entree, init) => globalThis.fetch(entree, init));
 `,
 );
 const ESPACE = join(AUX, "espace");

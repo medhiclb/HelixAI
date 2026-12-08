@@ -389,6 +389,9 @@ https.request = (options, rappel) => {
   if (!HOTES.has(hote)) throw new Error("essai : aucune sortie vers " + hote);
   return http.request({ host: "127.0.0.1", port: ${PORT_FAUX}, path: options.path, method: options.method, agent: false, headers: { ...(options.headers ?? {}), "x-hote": hote } }, rappel);
 };
+// La connexion fixée à l'adresse jugée (08/12/2026, « DNS rebinding ») passe aussi par le faux web.
+const { remplacerConnexionPourEssais } = await import(${JSON.stringify(pathToFileURL(join(RACINE, "gateway", "src", "sortieReseau.ts")).href)});
+remplacerConnexionPourEssais((entree, init) => globalThis.fetch(entree, init));
 `,
 );
 writeFileSync(join(AUX, "profil.json"), JSON.stringify({ chiffrement: "fichier", backends: [{ id: "lmstudio", enabled: false }, { id: "exo", enabled: false }] }));

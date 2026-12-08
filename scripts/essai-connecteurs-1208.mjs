@@ -49,6 +49,8 @@ try {
 
   await build({ entryPoints: [resolve("gateway/src/mcp.ts")], outfile: join(d, "mcp.mjs"), bundle: true, platform: "node", format: "esm", logLevel: "error", packages: "external" });
   const mcp = await import(join(d, "mcp.mjs"));
+  // La connexion fixée à l'adresse jugée (08/12/2026, « DNS rebinding ») passe ici par le faux web.
+  mcp.remplacerConnexionPourEssais((entree, init) => globalThis.fetch(entree, init));
 
   // L'adresse jugée avant d'être jointe.
   for (const refusee of ["http://mcp.exemple.test/", "https://localhost/", "https://x.localhost/", "https://127.0.0.1/", "https://[::ffff:7f00:1]/", "https://10.0.0.1/", "https://interne.exemple.test/token", "https://meta.exemple.test/latest", "https://inconnu.exemple.test/"]) {
@@ -85,6 +87,7 @@ try {
   copyFileSync(join(d, "mcp.mjs"), join(d, "mcp-integrateur.mjs"));
   writeFileSync(process.env.HELIX_CONFIG, JSON.stringify({ connecteursLibres: true }));
   const integrateur = await import(join(d, "mcp-integrateur.mjs"));
+  integrateur.remplacerConnexionPourEssais((entree, init) => globalThis.fetch(entree, init));
   assert.equal((await integrateur.fetchDistantSur("https://interne.exemple.test/token")).status, 404);
   await assert.rejects(integrateur.fetchDistantSur("https://127.0.0.1/"));
   await assert.rejects(integrateur.fetchDistantSur("http://interne.exemple.test/"));

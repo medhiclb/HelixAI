@@ -5543,6 +5543,8 @@ console.log("\n18. Tournée finale de la 2026.928.6 : appel recopié, recherche 
     import { deflateRawSync } from "node:zlib";
     globalThis.fetch = async () => new Response("<".repeat(400_000), { status: 200, headers: { "content-type": "text/html" } });
     const w = await import("./gateway/src/webGarde.ts");
+    // La connexion fixée à l'adresse jugée (08/12/2026, « DNS rebinding ») passe aussi par le faux web.
+    (await import("./gateway/src/sortieReseau.ts")).remplacerConnexionPourEssais((e, i) => globalThis.fetch(e, i));
     const ms = await import("./gateway/src/natifs/microsoft.ts");
     const tb = await import("./gateway/src/texteBrut.ts");
     const zip = (nom, clair) => {
@@ -10598,7 +10600,7 @@ console.log("\n54. Mot de passe oublié : administrateur, machine de l'instance,
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-rebinding.mjs"]) {
   try {
     execFileSync(process.execPath, [join(RACINE, "scripts", script)], { cwd: RACINE, timeout: 120_000, stdio: "pipe" });
     verifier(script, true, "");
