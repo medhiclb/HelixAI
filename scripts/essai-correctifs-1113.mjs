@@ -10,6 +10,16 @@ const avant={...process.env};
 writeFileSync(join(dossier,'config.json'),JSON.stringify({chiffrement:'fichier'}));
 Object.assign(process.env,{HELIX_DATA_DIR:join(dossier,'data'),HELIX_CONFIG:join(dossier,'config.json'),HELIX_WORKSPACE:dossier});
 let serveur;const fetchOriginal=globalThis.fetch;
+/*
+ * Le serveur fictif porte un nom réservé aux essais, qui ne se résout pas.
+ * Depuis le 08/12/2026, les adresses d'un MCP distant sont jugées après
+ * résolution (gateway/src/mcp.ts, fetchDistantSur) : ce nom-là reçoit ici une
+ * adresse publique de documentation, les autres gardent la vraie résolution.
+ */
+const dnsModule=await import('node:dns');const {syncBuiltinESMExports}=await import('node:module');
+const lookupOriginal=dnsModule.promises.lookup;
+dnsModule.promises.lookup=(hote,o)=>hote==='mcp.exemple.test'?Promise.resolve(o?.all?[{address:'203.0.113.10',family:4}]:{address:'203.0.113.10',family:4}):lookupOriginal(hote,o);
+syncBuiltinESMExports();
 try {
  const regles=await import('../gateway/src/mcpPersoRegles.ts');
  assert.equal(regles.jugerEntetes({Authorization:'Bearer secret-1113-ne-pas-enregistrer','X-Api-Key':'cle-1113-ne-pas-enregistrer'}).ok,true);

@@ -276,7 +276,7 @@ function planifier(cle: string, json: string | null): Promise<IssueEcriture> {
  * au processus principal même si la page disparaît ensuite ; attendre la fin
  * de l'écriture en cours, c'était la perdre.
  */
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("pagehide", () => {
     for (const [cle, attente] of enFile) {
       enFile.delete(cle);

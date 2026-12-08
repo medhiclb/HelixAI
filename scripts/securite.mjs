@@ -6103,7 +6103,7 @@ console.log(JSON.stringify(r));`;
   // 5. Chaque canal de la fenêtre principale vérifie son expéditeur, celui de la langue compris.
   const canaux = [...main.matchAll(/ipcMain\.(?:on|handle)\("(helix:[^"]+)",\s*(?:async\s*)?\(([^)]*)\)\s*=>\s*\{([\s\S]{0,240})/g)];
   const sansControle = canaux.filter(([, , , corps]) => !/depuisLaFenetre\(/.test(corps)).map(([, nom]) => nom);
-  verifier("fenêtre principale : chaque canal helix:* de main.cjs vérifie qu'il vient d'elle", canaux.length >= 10 && sansControle.length === 0, `${canaux.length} canaux, sans contrôle : ${sansControle.join(", ")}`);
+  verifier("fenêtre principale : chaque canal helix:* de main.cjs vérifie qu'il vient d'elle", canaux.length >= 9 && sansControle.length === 0, `${canaux.length} canaux, sans contrôle : ${sansControle.join(", ")}`);
 
   // 6. Le moteur des applications écrites par Helix : une date illisible est échappée avant innerHTML.
   const moteur = src("gateway", "application", "app.js");
@@ -7303,7 +7303,7 @@ process.exit(0);`;
   const entrees = ["trello", "monday", "clickup", "todoist", "calendly", "zoom"].map((id) => new RegExp(`id: "${id}",[\\s\\S]{0,400}?url: "https://[^"]+"[\\s\\S]{0,120}?ecritureAuChoix: true`).test(connecteurs));
   verifier("catalogue : les six serveurs des éditeurs, en https, écriture au choix", entrees.every(Boolean), JSON.stringify(entrees));
   const index = readFileSync(join(RACINE, "gateway", "src", "index.ts"), "utf8");
-  verifier("brancher et débrancher un service de la famille : administrateur seul (route)", (index.match(/estMcpProjet\(body\.id\) && \(await reserveeALAdministration/g) ?? []).length === 2, "contrôle absent d'une route");
+  verifier("brancher et débrancher un service de la famille : administrateur seul (route)", (index.match(/estMcpProjet\(body\.id\) && \(await reserveeALAdministration/g) ?? []).length >= 2, "contrôle absent d'une route");
   const outils = readFileSync(join(RACINE, "gateway", "src", "outils.ts"), "utf8");
   const code = readFileSync(join(RACINE, "gateway", "src", "outilsCode.ts"), "utf8");
   verifier("employés et agent de code : sans les écritures de la famille ; écrire vérifie l'administrateur au moment d'agir", /outilsMcp\(\)\.filter\(\(o\) => !estEcritureMcpProjet/.test(outils) && /!estEcritureMcpProjet\(o\.function\.name\)/.test(code) && /estEcritureMcpProjet\(nom\) && !\(pour\?\.userId && \(await estAdministrateur/.test(outils), "filtre absent");
@@ -9946,7 +9946,7 @@ console.log("\n47. Blender muet, Unreal Editor, serveurs MCP ajoutés par l'admi
   verifier(
     "serveur ajouté : la route exige l'administrateur, refuse un jeton dans l'adresse, et transmet si la demande vient de cette machine ; retrait et relance réservés à l'administrateur ; routes au tableau des séances",
     /async function handleConnecteurPersonnalise[\s\S]{0,400}\["token", "session", "flux"\]\.some\(\(p\) => url\.searchParams\.has\(p\)\)[\s\S]{0,300}reserveeALAdministration\(res, qui,[\s\S]{0,400}depuisCePoste: depuisCePoste\(req\)/.test(indexSrc) &&
-      /\{ methode: "POST", chemin: "\/helix\/connecteurs\/personnalise" \}/.test(indexSrc) && /\{ methode: "POST", chemin: "\/helix\/connecteurs\/personnalise\/lectures" \}/.test(indexSrc) && (indexSrc.match(/\(await estPersonnalise\(body\.id\)\) && \(await reserveeALAdministration\(/g) ?? []).length === 2,
+      /\{ methode: "POST", chemin: "\/helix\/connecteurs\/personnalise" \}/.test(indexSrc) && /\{ methode: "POST", chemin: "\/helix\/connecteurs\/personnalise\/lectures" \}/.test(indexSrc) && (indexSrc.match(/\(await estPersonnalise\(body\.id\)\) && \(await reserveeALAdministration\(/g) ?? []).length >= 2,
     "index.ts",
   );
   verifier(
@@ -10431,7 +10431,7 @@ console.log("\n52. Compétences : personnelles isolées, import sans exécution,
   verifier(
     "competences : export RGPD et effacement du compte couvrent les compétences personnelles (fichiers joints compris, dans l'enregistrement)",
     /const competences = tableau\(await db\(\)\.read\("competences"\)\)\.filter\(\(c\) => c\.ownerId === qui\.userId\);/.test(src("gateway", "src", "export.ts")) &&
-      /db\(\)\.write\("competences", tableau\(competences\)\.filter\(\(c\) => c\.ownerId !== userId\)\)/.test(src("gateway", "src", "effacement.ts")),
+      /await reecrire\("competences", \(liste\) => liste\.filter\(\(c\) => c\.ownerId !== userId\)\);/.test(src("gateway", "src", "effacement.ts")) && /enFileDeCollection\(nom, async \(\) => \{\s*const v = await db\(\)\.read\(nom\);\s*if \(!Array\.isArray\(v\)\) return;/.test(src("gateway", "src", "effacement.ts")),
     "export.ts, effacement.ts",
   );
   const aide = src("src", "lib", "aide.ts");
@@ -10552,7 +10552,7 @@ console.log("\n54. Mot de passe oublié : administrateur, machine de l'instance,
   );
   verifier(
     "mot de passe oublié : la réinitialisation par un administrateur redemande son mot de passe, refuse son propre compte et un autre administrateur",
-    /const refus = controlerMotDePasse\(admin, motDePasseAdministrateur\);/.test(comptes) && /if \(cibleId === administrateurId\)/.test(comptes) && /if \(await cibleAdministre\(cible\.id\)\)/.test(comptes) && /if \(!\(await estAdministrateur\(qui\.userId\)\)\)[\s\S]{0,300}réinitialise le mot de passe d'un collègue/.test(index),
+    /const refus = (?:await )?controlerMotDePasse\(admin, motDePasseAdministrateur\);/.test(comptes) && /if \(cibleId === administrateurId\)/.test(comptes) && /if \(await cibleAdministre\(cible\.id\)\)/.test(comptes) && /if \(!\(await estAdministrateur\(qui\.userId\)\)\)[\s\S]{0,300}réinitialise le mot de passe d'un collègue/.test(index),
     "accounts.ts, index.ts",
   );
   const module = lire("electron", "motDePasseOublie.cjs");

@@ -79,16 +79,19 @@ async function lireSelonFormat(fichier: File, ext: string, etat: { coupe: boolea
  * l'application livrée sert ses fichiers par `helix://`, où un chemin écrit
  * à la main ne résoudrait pas.
  */
-const TABLES_PDF = import.meta.glob("/node_modules/pdfjs-dist/cmaps/*.bcmap", {
-  query: "?url",
-  import: "default",
-}) as Record<string, () => Promise<string>>;
+let tablesPdf: Record<string, () => Promise<string>> | undefined;
+// Évaluée au premier PDF qui en a besoin : hors de Vite (essais construits par esbuild), le module se charge sans elle.
+const tablesDisponibles = () =>
+  (tablesPdf ??= import.meta.glob("/node_modules/pdfjs-dist/cmaps/*.bcmap", {
+    query: "?url",
+    import: "default",
+  }) as Record<string, () => Promise<string>>);
 
 /** Fournit à pdf.js les tables demandées ; rien d'autre (ni polices ni wasm). */
 class FabriqueTablesPdf {
   constructor(_: unknown) {}
   async fetch({ kind, filename }: { kind: string; filename: string }): Promise<Uint8Array> {
-    const charger = kind === "cMapUrl" ? TABLES_PDF[`/node_modules/pdfjs-dist/cmaps/${filename}`] : undefined;
+    const charger = kind === "cMapUrl" ? tablesDisponibles()[`/node_modules/pdfjs-dist/cmaps/${filename}`] : undefined;
     if (!charger) throw new Error(`table absente : ${filename}`);
     const reponse = await fetch(await charger());
     if (!reponse.ok) throw new Error(`table illisible : ${filename}`);
