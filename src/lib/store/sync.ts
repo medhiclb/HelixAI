@@ -386,8 +386,33 @@ function lancer(collection: Collection): Promise<boolean> {
   return envoi;
 }
 
-/** Pousse le cache local vers l'instance. */
-export function push(collection: Collection): Promise<boolean> {
+/*
+ * Envoi d'un seul Chat (08/12/2026). Chaque enregistrement d'un Chat envoyait
+ * toute la collection, messages de tous les Chats compris : après un import de
+ * plusieurs dizaines de Mo, chaque message coûtait autant. Quand seuls des Chats
+ * nommés ont changé (sessions.ts), ils partent un par un
+ * (`PUT /helix/data/sessions/<id>`, index.ts `handleChatWrite`). Tout le reste
+ * garde l'envoi complet : une suppression, une écriture sans Chat nommé, une
+ * relecture fusionnée, un envoi en échec, une ancienne passerelle (404).
+ */
+/** Chats changés ici depuis le dernier envoi, quand rien d'autre n'a changé. */
+const chatsAEnvoyer = new Set<string>();
+/** Une écriture des Chats sans Chat nommé, ou un échec : le prochain envoi est complet. */
+let chatsToutAEnvoyer = false;
+/** La passerelle ne connaît pas la route d'un seul Chat (404) : envoi complet pour toute la séance. */
+let routeChatAbsente = false;
+/** Même règle que l'instance (index.ts, `ID_CHAT`) : un identifiant qu'elle refuserait part avec l'envoi complet. */
+const ID_CHAT = /^[A-Za-z0-9._:-]{1,200}$/;
+
+/**
+ * Pousse le cache local vers l'instance. `chat` : le seul Chat changé par
+ * cette écriture (sessions.ts) ; sans lui, toute la collection part.
+ */
+export function push(collection: Collection, chat?: string): Promise<boolean> {
+  if (collection === "sessions") {
+    if (chat !== undefined && ID_CHAT.test(chat)) chatsAEnvoyer.add(chat);
+    else chatsToutAEnvoyer = true;
+  }
   ecrituresLocales.set(collection, (ecrituresLocales.get(collection) ?? 0) + 1);
   const courant = enVol.get(collection);
   /*
@@ -441,6 +466,16 @@ async function pousser(collection: Collection, reprise = false): Promise<boolean
   }
   const value = readLocal(collection);
   if (value === null) return false;
+  if (collection === "sessions") {
+    const seuls = chatsParChat(value, reprise);
+    // Lus au départ : ce qui change pendant l'envoi est noté de nouveau, et part au suivant.
+    chatsAEnvoyer.clear();
+    chatsToutAEnvoyer = false;
+    if (seuls) {
+      const issue = await pousserChats(seuls, value as AvecId[]);
+      if (issue !== "complet") return issue;
+    }
+  }
   pushing.add(collection);
   try {
     const res = await apiFetch(`/helix/data/${collection}`, {
@@ -468,11 +503,93 @@ async function pousser(collection: Collection, reprise = false): Promise<boolean
       derniersConnus.set(collection, value);
     }
     noterEnAttente(collection, !res.ok);
+    if (!res.ok && collection === "sessions") chatsToutAEnvoyer = true;
     // Même règle que la relève : une erreur de serveur dit l'instance injoignable, et son retour fera repartir l'envoi.
     if (res.status >= 500) online = false;
     return res.ok;
   } catch {
     online = false;
+    noterEnAttente(collection, true);
+    if (collection === "sessions") chatsToutAEnvoyer = true;
+    return false;
+  } finally {
+    pushing.delete(collection);
+  }
+}
+
+/**
+ * Les Chats à envoyer un par un, ou null pour l'envoi complet. Seulement s'il
+ * n'y a que des Chats nommés à envoyer, tous encore présents ici (un absent est
+ * une suppression), sur un état de l'instance connu (révision et copie de
+ * départ), sans modification en attente d'un envoi précédent.
+ */
+function chatsParChat(local: unknown, reprise: boolean): string[] | null {
+  if (reprise || routeChatAbsente || chatsToutAEnvoyer || chatsAEnvoyer.size === 0) return null;
+  if (!revisions.has("sessions") || !Array.isArray(derniersConnus.get("sessions")) || !Array.isArray(local)) return null;
+  if (enAttente().has("sessions")) return null;
+  const ici = new Set(local.filter(aUnId).map((c) => String(c.id)));
+  const ids = [...chatsAEnvoyer];
+  return ids.every((id) => ici.has(id)) ? ids : null;
+}
+
+/**
+ * Envoie ces Chats un par un, chacun sur la révision rendue par le précédent.
+ * « complet » : la passerelle ne connaît pas cette route, l'envoi complet prend
+ * le relais tout de suite. Un 409 suit la règle de l'envoi complet : relire
+ * (ce qui fusionne), puis renvoyer toute la collection, une fois.
+ */
+async function pousserChats(ids: string[], local: AvecId[]): Promise<boolean | "complet"> {
+  const collection: Collection = "sessions";
+  pushing.add(collection);
+  try {
+    for (const id of ids) {
+      const chat = local.find((c) => aUnId(c) && String(c.id) === id);
+      if (!chat) return "complet";
+      const res = await apiFetch(`/helix/data/sessions/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value: chat, ...(revisions.has(collection) ? { base: revisions.get(collection) } : {}) }),
+      });
+      if (res.status === 404) {
+        routeChatAbsente = true;
+        return "complet";
+      }
+      if (res.status === 409) {
+        noterEnAttente(collection, true);
+        pushing.delete(collection);
+        const relue = await pull(collection);
+        aRepousser.delete(collection);
+        return relue === "tiree" ? pousser(collection, true) : false;
+      }
+      /*
+       * Refusé (le Chat d'un autre) : rien n'a été écrit, et renvoyer n'y
+       * changerait rien. L'envoi complet l'écarte de même sans échouer : on
+       * passe au suivant.
+       */
+      if (res.status === 403) continue;
+      if (!res.ok) {
+        chatsToutAEnvoyer = true;
+        noterEnAttente(collection, true);
+        if (res.status >= 500) online = false;
+        return false;
+      }
+      const payload = (await res.json()) as { revision: number };
+      revisions.set(collection, payload.revision);
+      // L'instance a ce Chat tel qu'il est ici : la copie de départ de la fusion à trois le prend, le reste ne bouge pas.
+      const depart = derniersConnus.get(collection);
+      const liste: unknown[] = Array.isArray(depart) ? depart : [];
+      derniersConnus.set(
+        collection,
+        liste.some((c) => aUnId(c) && String(c.id) === id)
+          ? liste.map((c) => (aUnId(c) && String(c.id) === id ? chat : c))
+          : [...liste, chat],
+      );
+    }
+    noterEnAttente(collection, false);
+    return true;
+  } catch {
+    online = false;
+    chatsToutAEnvoyer = true;
     noterEnAttente(collection, true);
     return false;
   } finally {
