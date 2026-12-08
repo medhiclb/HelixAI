@@ -10053,7 +10053,7 @@ console.log("\n49. Mémoire de la conversation : par personne, chiffrée, effac�
   );
   verifier(
     "memoire : une mémoire illisible lève, et le rangement n'écrit rien par-dessus (aucune mémoire vide de remplacement)",
-    /const actuelle = lire\(userId, chat\);\n\s+const m = actuelle \?\? vide\(userId, chat\);/.test(mem) && /rien n'est écrit par-dessus/.test(mem),
+    /const actuelle = lire\(userId, chat\);\n(?:\s+(?:\/\*|\*)[^\n]*\n)*\s+const m: Memoire = actuelle \? \{ \.\.\.actuelle, entrees: actuelle\.entrees\.slice\(\) \} : vide\(userId, chat\);/.test(mem) && /rien n'est écrit par-dessus/.test(mem),
     "memoireConversation.ts",
   );
   verifier(
