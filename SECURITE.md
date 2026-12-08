@@ -180,6 +180,7 @@ personne ne se lit qu'avec sa propre séance.
 |---|---|
 | `GET /helix/data/<collection>` | Le filtrage dépend de l'identité. Exception : `accounts`, lisible sans séance mais **expurgé** de toute empreinte et de tout sel. C'est l'écran de connexion qui la demande, avant qu'une séance existe |
 | `PUT /helix/data/<collection>` | La fusion ne retient que ce que la personne a le droit de toucher. `accounts` est refusé en **403** |
+| `PUT /helix/data/sessions/<id>` | Un seul Chat (08/12/2026) : même fusion, même file, même révision que l'écriture de collection. Le Chat d'un autre est refusé en **403**, rien n'est écrit (§ 7) |
 | `GET /helix/audit` | Le journal dit qui s'est connecté et quand |
 | `GET /helix/auth/sessions`, `POST /helix/auth/revoke` | On ne liste et on ne ferme que ses propres séances |
 | `POST /helix/auth/create` | Le **premier** compte se crée sans séance, il faut amorcer l'instance. Ensuite, créer un compte exige une séance. **Un mot de passe de 10 caractères au moins est exigé dans tous les cas**, amorçage compris |
@@ -1007,6 +1008,11 @@ l'interface.
 - **Écriture** : les postes envoient la collection entière ; l'instance ne
   retient que les enregistrements qu'ils ont le droit de toucher et conserve les
   autres. Pousser une liste vide n'efface rien chez les collègues.
+- **Un seul Chat** (`PUT /helix/data/sessions/<id>`, 08/12/2026) : quand un
+  seul Chat change, le poste n'envoie que lui. L'instance remet ce Chat dans la
+  liste que la personne voit et la passe par la même fusion ; aucun Chat ne peut
+  disparaître par cette route. Voir « Écriture d'un seul Chat » en fin de
+  document.
 - **Suppression n'est pas modification** : un membre travaille dans un projet
   partagé, seul le propriétaire peut le supprimer.
 - **Propriété non transférable** par le poste : modifier un enregistrement
@@ -7244,3 +7250,46 @@ Laissé ouvert : `POST /helix/models/load`. Charger un modèle peut décharger c
 collègue quand la mémoire manque, mais c'est l'usage normal du sélecteur de modèle du Chat, et
 rien dans PROJET.md ne le réserve. **Limite dite**, à trancher par Medhi s'il faut un partage
 plus fin de la mémoire entre membres.
+
+### Écriture d'un seul Chat (08/12/2026)
+
+Chaque enregistrement d'un Chat envoyait à l'instance **toute** la collection des Chats de la
+personne, messages compris (`sync.ts`, `push`). Après un import de plusieurs dizaines de Mo,
+chaque message coûtait un envoi complet. Nouvelle route `PUT /helix/data/sessions/<id>`
+(`handleChatWrite`, index.ts), corps `{ value: <le Chat>, base?: <révision> }`.
+
+Contrôles, les mêmes que ceux de l'écriture de collection, parce que c'est elle qui travaille :
+
+- **Séance** exigée (`demandeur`), comme `PUT /helix/data/<collection>` ; sans jeton d'instance,
+  401 avant même la route. Une clé d'API n'atteint aucune route `/helix/*`.
+- **Forme** : identifiant borné (`[A-Za-z0-9._:-]`, 200 caractères), `value` un objet dont
+  l'`id` est celui de l'adresse, corps borné comme les autres (32 Mo). Sinon 400, rien d'écrit.
+- **Droits** : la liste que la personne voit (`filtrer`), où ce Chat est remplacé ou ajouté,
+  passe par `fusionner` (authz.ts). Le Chat d'un autre qu'elle ne peut pas modifier, ou un Chat
+  nouveau au nom de quelqu'un d'autre, est refusé : **403, rien n'est écrit** (l'écriture de
+  collection l'écarte et compte un refus). Une invitée modifie le contenu d'un Chat partagé,
+  jamais son partage ni son propriétaire (`partageDuProprietaire`).
+- **Rien ne s'efface** : tous les Chats que la personne possède sont dans la liste fusionnée ;
+  ceux des autres sont gardés par `fusionner`. Les Chats d'un compte disparu sont retirés et
+  leur mémoire oubliée comme à l'écriture complète (`sansComptesDisparus`,
+  `oublierMemoiresDesChatsPartis`).
+- **Concurrence** : même file `enFileDeCollection("sessions")`, même contrôle de `base` contre
+  `revisionVue` (409 `revision-depassee`, rien d'écrit). Même journal (`donnees.ecrites`, avec
+  l'identifiant du Chat).
+- Fichier JSON comme PostgreSQL : la route ne passe que par `db().read` et `db().write`, sans
+  rien de propre à l'un ou l'autre. La file reste propre au processus, comme pour la
+  collection. L'instance lit et réécrit toujours toute la collection : c'est l'envoi du poste
+  qui maigrit, pas le travail du disque.
+
+Côté poste (`sync.ts`) : seuls les changements d'un Chat nommé (`sessions.ts` : création,
+message, renommage, agent, bases, dossier, archivage, rangement, partage) partent par cette
+route. Repartent en **envoi complet** : une suppression, un import, l'acceptation des
+invitations, une relecture fusionnée, un Chat absent ici, une modification en attente (hors
+ligne, envoi en échec, redémarrage), un 409 (relire, fusionner, renvoyer tout, comme avant) et
+une ancienne passerelle (404 : envoi complet tout de suite, puis pour toute la séance). Les
+garde-fous de la collection restent devant : rien ne part avant que l'instance ait rendu les
+Chats, ni sur un fichier des Chats illisible.
+
+Essai : `scripts/essai-chat-par-chat.mjs` (section 55 de `npm run securite`), une passerelle
+jetable avec deux comptes, puis `sync.ts` contre une fausse instance. Non essayé : le mode
+PostgreSQL (aucune base dans les essais) et l'application de bureau avec un vrai gros import.

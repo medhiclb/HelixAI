@@ -2344,20 +2344,7 @@ async function handleDataWrite(
     const f = fusionner(name, existant, body.value ?? null, qui);
     // Un collègue peut renvoyer une copie où figure encore un compte supprimé.
     await db().write(name, await sansComptesDisparus(name, f.valeur));
-    /*
-     * Un Chat supprimé emporte sa mémoire (memoireConversation.ts,
-     * 16/10/2026), celle de chaque personne qui y a parlé. Seulement les
-     * identifiants qui étaient dans la collection lue, et n'y sont plus après
-     * la fusion : jamais sur une lecture ratée (elle lève avant d'arriver ici).
-     */
-    if (name === "sessions") {
-      const apres = new Set((Array.isArray(f.valeur) ? f.valeur : []).map((c) => String((c as { id?: unknown })?.id)));
-      const partis = (Array.isArray(existant) ? existant : []).map((c) => String((c as { id?: unknown })?.id)).filter((id) => !apres.has(id));
-      if (partis.length > 0) {
-        const n = await memoireConversation.oublierChatsPartout(partis).catch(() => 0);
-        if (n > 0) console.log(`[memoire] ${n} mémoire(s) de Chat supprimé effacée(s)`);
-      }
-    }
+    if (name === "sessions") await oublierMemoiresDesChatsPartis(existant, f.valeur);
     return f;
   });
   if (!fusion) {
@@ -2379,6 +2366,102 @@ async function handleDataWrite(
     revision: await revisionVue(name),
     refuses: fusion.refuses,
   });
+}
+
+/*
+ * Un Chat supprimé emporte sa mémoire (memoireConversation.ts, 16/10/2026),
+ * celle de chaque personne qui y a parlé. Seulement les identifiants qui
+ * étaient dans la collection lue, et n'y sont plus après la fusion : jamais sur
+ * une lecture ratée (elle lève avant d'arriver ici). Commune aux deux
+ * écritures des Chats depuis le 08/12/2026.
+ */
+async function oublierMemoiresDesChatsPartis(existant: unknown, apresFusion: unknown): Promise<void> {
+  const apres = new Set((Array.isArray(apresFusion) ? apresFusion : []).map((c) => String((c as { id?: unknown })?.id)));
+  const partis = (Array.isArray(existant) ? existant : []).map((c) => String((c as { id?: unknown })?.id)).filter((id) => !apres.has(id));
+  if (partis.length > 0) {
+    const n = await memoireConversation.oublierChatsPartout(partis).catch(() => 0);
+    if (n > 0) console.log(`[memoire] ${n} mémoire(s) de Chat supprimé effacée(s)`);
+  }
+}
+
+/** Identifiant de Chat acceptable dans une adresse : celui que crée `newId` (storage.ts) ou un import, borné. */
+const ID_CHAT = /^[A-Za-z0-9._:-]{1,200}$/;
+
+/**
+ * `PUT /helix/data/sessions/<id>` : remplace ou crée **un seul** Chat
+ * (08/12/2026).
+ *
+ * Chaque enregistrement d'un Chat envoyait toute la collection, messages de
+ * tous les Chats compris : après un import de plusieurs dizaines de Mo, chaque
+ * message en coûtait autant. Le poste n'envoie plus que le Chat changé ; la
+ * suppression et les cas rares (fusion après relecture, import, invitations)
+ * gardent l'envoi complet (`handleDataWrite`).
+ *
+ * Les contrôles sont exactement ceux de l'écriture de collection, parce que
+ * c'est elle qui fait le travail : la liste que la personne voit (`filtrer`),
+ * où ce Chat est remplacé ou ajouté, passe par la même `fusionner`, dans la
+ * même file, contre la même révision (`base`), avec le même journal. Tous les
+ * Chats qu'elle possède sont dans cette liste : rien ne peut s'y effacer.
+ * Différence voulue : un Chat refusé (celui d'un autre, ou un nouveau Chat au
+ * nom de quelqu'un d'autre) rend 403 et **rien n'est écrit**, là où l'écriture
+ * de collection l'écarte et compte un refus.
+ */
+async function handleChatWrite(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  url: URL,
+  idBrut: string,
+): Promise<void> {
+  let id: string;
+  try {
+    id = decodeURIComponent(idBrut);
+  } catch {
+    id = "";
+  }
+  if (!ID_CHAT.test(id)) {
+    return send(res, 400, { error: { message: t("Identifiant de Chat invalide : rien n'a été écrit.") } });
+  }
+
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+
+  let body: { value?: unknown; base?: unknown };
+  try {
+    body = (await readJson(req)) as { value?: unknown; base?: unknown };
+  } catch {
+    return send(res, 400, { error: { message: t("Corps JSON invalide.") } });
+  }
+  const chat = body?.value;
+  if (chat === null || typeof chat !== "object" || Array.isArray(chat) || String((chat as { id?: unknown }).id) !== id) {
+    return send(res, 400, { error: { message: t("« value » doit être le Chat de cette adresse : rien n'a été écrit.") } });
+  }
+
+  const base = typeof body.base === "number" ? body.base : undefined;
+  const issue = await enFileDeCollection("sessions", async () => {
+    if (base !== undefined && base !== (await revisionVue("sessions"))) return "revision" as const;
+    const existant = await db().read("sessions");
+    const vus = filtrer("sessions", existant, qui) as Record<string, unknown>[];
+    const entrant = vus.some((c) => String(c.id) === id) ? vus.map((c) => (String(c.id) === id ? chat : c)) : [...vus, chat];
+    const f = fusionner("sessions", existant, entrant, qui);
+    if (f.refuses > 0) return "refuse" as const;
+    await db().write("sessions", await sansComptesDisparus("sessions", f.valeur));
+    // Aucun Chat de la personne ne manque à l'envoi : rien ne part, sauf ceux d'un compte disparu, comme à l'écriture complète.
+    await oublierMemoiresDesChatsPartis(existant, f.valeur);
+    return "ecrit" as const;
+  });
+  if (issue === "revision") {
+    return send(res, 409, {
+      error: { message: t("Cette copie n'est plus à jour : un autre poste a écrit entre-temps. Relisez, puis renvoyez."), code: "revision-depassee" },
+      revision: await revisionVue("sessions"),
+    });
+  }
+  if (issue === "refuse") {
+    journaliser("donnees.ecrites", qui.userId, { collection: "sessions", chat: id, refuses: 1 });
+    return send(res, 403, { error: { message: t("Ce Chat ne vous appartient pas, ou ne vous est pas partagé : rien n'a été écrit.") } });
+  }
+  images.oublierChatsDesImages();
+  journaliser("donnees.ecrites", qui.userId, { collection: "sessions", chat: id, refuses: 0 });
+  send(res, 200, { collection: "sessions", revision: await revisionVue("sessions"), refuses: 0 });
 }
 
 /* --------------------------- routes authentification -------------------------- */
@@ -6232,6 +6315,9 @@ const traiter = (
       return handleSessionsList(req, res, url);
     if (req.method === "POST" && path === "/helix/auth/revoke")
       return handleSessionRevoke(req, res, url);
+    // Un seul Chat (08/12/2026) : avant la route de collection, dont le nom ne contient jamais « / ».
+    if (req.method === "PUT" && path.startsWith("/helix/data/sessions/"))
+      return handleChatWrite(req, res, url, path.slice("/helix/data/sessions/".length));
     if (path.startsWith("/helix/data/")) {
       const name = path.slice("/helix/data/".length);
       if (req.method === "GET") return handleDataRead(req, res, url, name);

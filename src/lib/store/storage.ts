@@ -68,7 +68,12 @@ export const storage = {
     }
   },
 
-  set<T>(key: string, value: T): void {
+  /**
+   * `seul` : l'identifiant du seul enregistrement que cette écriture change
+   * (un Chat, sessions.ts, 08/12/2026). Il part seul vers l'instance quand
+   * c'est possible (sync.ts) ; sans lui, toute la collection part.
+   */
+  set<T>(key: string, value: T, seul?: string): void {
     if (AU_COFFRE.has(key)) {
       ecrireSecret(PREFIX + key, JSON.stringify(value));
       return;
@@ -76,7 +81,7 @@ export const storage = {
     if (auGrand(key)) {
       ecrireGrand(key, JSON.stringify(value));
       const collection = collectionOf(key);
-      if (collection) void push(collection);
+      if (collection) void push(collection, seul);
       return;
     }
     try {
@@ -88,7 +93,7 @@ export const storage = {
       console.warn(`[helix] stockage du navigateur plein : « ${key} » est gardé en mémoire et envoyé à l'instance.`);
     }
     const collection = collectionOf(key);
-    if (collection) void push(collection);
+    if (collection) void push(collection, seul);
   },
 
   remove(key: string): void {

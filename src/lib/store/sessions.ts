@@ -219,8 +219,14 @@ function all(): Session[] {
   return liste;
 }
 
-function persist(sessions: Session[]): void {
-  storage.set(KEY, sessions);
+/**
+ * `seul` : le seul Chat que cette écriture change (08/12/2026). Lui seul part
+ * alors vers l'instance (sync.ts), au lieu de tous les Chats et de leurs
+ * messages. Une suppression, un import ou un changement de plusieurs Chats
+ * n'en donnent pas : toute la collection part, comme avant.
+ */
+function persist(sessions: Session[], seul?: string): void {
+  storage.set(KEY, sessions, seul);
 }
 
 /**
@@ -286,7 +292,7 @@ export function createSession(opts: {
     createdAt: now,
     updatedAt: now,
   };
-  persist([session, ...all()]);
+  persist([session, ...all()], session.id);
   return session;
 }
 
@@ -295,6 +301,7 @@ export function updateSession(id: string, changes: Partial<Session>): void {
     all().map((s) =>
       s.id === id ? { ...s, ...changes, updatedAt: new Date().toISOString() } : s,
     ),
+    id,
   );
 }
 
@@ -306,7 +313,7 @@ export function updateSession(id: string, changes: Partial<Session>): void {
 export function renommerSession(id: string, titre: string): void {
   const propre = titre.replace(/\s+/g, " ").trim().slice(0, 120);
   if (!propre) return;
-  persist(all().map((s) => (s.id === id ? touche({ ...s, title: propre }) : s)));
+  persist(all().map((s) => (s.id === id ? touche({ ...s, title: propre }) : s)), id);
 }
 
 /**
@@ -314,13 +321,13 @@ export function renommerSession(id: string, titre: string): void {
  * choisir un agent n'écrit rien dans la conversation.
  */
 export function memoriserAgent(id: string, agentId: string, agentNom: string): void {
-  persist(all().map((s) => (s.id === id && s.agentId !== agentId ? touche({ ...s, agentId, agentNom }) : s)));
+  persist(all().map((s) => (s.id === id && s.agentId !== agentId ? touche({ ...s, agentId, agentNom }) : s)), id);
 }
 
 /** Retient les bases de connaissances choisies pour un Chat ; même règle que l'agent pour `updatedAt`. */
 export function memoriserConnaissances(id: string, connaissances: string[]): void {
   const cle = (l?: string[]) => [...(l ?? [])].sort().join(",");
-  persist(all().map((s) => (s.id === id && cle(s.connaissances) !== cle(connaissances) ? touche({ ...s, connaissances }) : s)));
+  persist(all().map((s) => (s.id === id && cle(s.connaissances) !== cle(connaissances) ? touche({ ...s, connaissances }) : s)), id);
 }
 
 /** Retient le dossier d'une session de Cowork ; même règle que l'agent pour `updatedAt`. */
@@ -328,7 +335,7 @@ export function memoriserDossier(id: string, dossier: string): void {
   const sessions = all();
   // Appelé à chaque demande : rien à écrire quand le dossier n'a pas changé, ni quand la session n'est pas là.
   if (!sessions.some((s) => s.id === id && s.dossier !== dossier)) return;
-  persist(sessions.map((s) => (s.id === id ? touche({ ...s, dossier }) : s)));
+  persist(sessions.map((s) => (s.id === id ? touche({ ...s, dossier }) : s)), id);
 }
 
 /**
@@ -393,6 +400,7 @@ export function archiverSession(id: string, user: User, archivee: boolean): void
       }
       return touche({ ...s, archivedBy: suite });
     }),
+    id,
   );
 }
 
@@ -438,6 +446,7 @@ export function rattacherProjet(
       const { projectId: _ancien, ...reste } = s;
       return touche(projectId ? { ...reste, projectId } : reste);
     }),
+    id,
   );
   return { ok: true };
 }

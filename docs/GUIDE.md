@@ -354,6 +354,7 @@ Toutes exigent le jeton d'instance, sauf `GET /` et `GET /health`. Celles marqu�
 | `GET /helix/auth/sessions`, `POST /helix/auth/revoke` | Séances ouvertes, révocation | oui |
 | `GET /helix/data` | Révisions par collection, sans contenu | non |
 | `GET`/`PUT /helix/data/<collection>` | Lecture et écriture d'une collection | oui, sauf lecture de `accounts` |
+| `PUT /helix/data/sessions/<id>` | Écriture d'un seul Chat, avec les mêmes droits que la collection | oui |
 | `GET /helix/audit` | Journal d'audit et vérification de sa chaîne | oui |
 | `GET /helix/mcp`, `POST /helix/mcp/toggle`, `POST /helix/mcp/workspace` | Serveurs d'outils et espace de travail | oui pour les deux `POST` |
 | `GET /helix/code`, `GET /helix/code/events` | État du moteur, flux d'évènements d'une session | non |
