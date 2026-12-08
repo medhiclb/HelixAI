@@ -10,12 +10,16 @@ export function calendarUrl(value) {
  if(u.protocol!=='https:'||u.username||u.password||(u.port&&u.port!=='443'))throw new AppError('Utilisez une adresse HTTPS sans identifiants dans l’URL.');
  return u;
 }
+// 08/12/2026 : depuis Node 20, la connexion demande toutes les adresses (all: true, autoSelectFamily)
+// et attend un tableau. Répondre (adresse, famille) faisait échouer chaque agenda ICS ou CalDAV
+// avec « Invalid IP address: undefined ». On garde l’adresse publique vérifiée, sans nouvelle résolution.
+export const pinnedLookup=address=>(_host,opts,cb)=>opts?.all?cb(null,[{address:address.address,family:address.family}]):cb(null,address.address,address.family);
 export async function safeCalendarFetch(input,options={},redirects=0) {
  const u=calendarUrl(typeof input==='string'?input:input.url);
  const addresses=await lookup(u.hostname,{all:true});
  if(!addresses.length||addresses.some(a=>!publicAddress(a.address)))throw new AppError('Serveur d’agenda non autorisé.');
  return new Promise((resolve,reject)=>{
-  const req=https.request(u,{method:options.method||'GET',headers:Object.fromEntries(new Headers(options.headers).entries()),lookup:(_host,_opts,cb)=>cb(null,addresses[0].address,addresses[0].family),servername:u.hostname,timeout:12000},res=>{
+  const req=https.request(u,{method:options.method||'GET',headers:Object.fromEntries(new Headers(options.headers).entries()),lookup:pinnedLookup(addresses[0]),servername:u.hostname,timeout:12000},res=>{
    const chunks=[];let size=0;
    res.on('data',b=>{size+=b.length;if(size>10*1024*1024)res.destroy(new AppError('Agenda trop volumineux (10 Mo maximum).'));else chunks.push(b);});
    res.on('error',reject);res.on('end',async()=>{if([301,302,307,308].includes(res.statusCode)&&res.headers.location){try{const target=new URL(res.headers.location,u);if(redirects>=3||!(options.allowRedirect?options.allowRedirect(target.href):target.origin===u.origin))throw new AppError('Redirection de l’agenda refusée.');return resolve(await safeCalendarFetch(target.href,options,redirects+1));}catch(e){return reject(e);}}const response=new Response([204,205,304].includes(res.statusCode)?null:Buffer.concat(chunks),{status:res.statusCode,headers:res.headers});Object.defineProperty(response,'url',{value:u.href});resolve(response);});
