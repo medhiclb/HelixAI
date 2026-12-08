@@ -119,6 +119,12 @@ try {
     [NODE, ["--eval=1"]],
     ["python3", ["-c", "print(1)"]],
     ["npx", ["-c", "rm -rf ~"]],
+    // Options courtes groupées ou collées à leur valeur (revue du 08/12/2026).
+    ["python3", ["-Ic", "print(1)"]],
+    ["python3", ["-cprint(1)"]],
+    ["perl", ["-we", "system('id')"]],
+    ["ruby", ["-we", "system('id')"]],
+    [NODE, ["-pe", "1"]],
     [SCRIPT_SH, []],
     ["serveur.bat", []],
     ["relatif/serveur", []],
@@ -132,6 +138,8 @@ try {
     [NODE, [join(RACINE, "scripts", "mcp-essai.mjs")]],
     ["node", ["serveur.js", "--port", "3000"]],
     ["npx", ["-y", "@exemple/serveur-mcp@1.2.3"]],
+    // Une option suivie de sa valeur collée n'est pas du code en ligne (08/12/2026).
+    [NODE, ["--max-old-space-size=512", "-r", "dotenv/config", "serveur.js"]],
   ];
   const jugees = acceptees.map(([c, a]) => r.jugerCommande(c, a));
   verifier(
