@@ -65,6 +65,8 @@ test('rappels : échéances réelles, dédoublonnage et exclusion des tâches te
  const db=await fixture();try{
   await save(db,N,{name:'À relancer',owner:A,due_at:new Date(Date.now()+3600000).toISOString()},null,'tasks');
   await save(db,T,{name:'Déjà fait',owner:A,done:true,due_at:new Date(Date.now()+3600000).toISOString()},null,'tasks');
+  await save(db,'30000000-0000-4000-a000-000000000009',{name:'Plus tard',owner:A,due_at:new Date(Date.now()+10*864e5).toISOString()},null,'tasks');
+  await save(db,'30000000-0000-4000-a000-00000000000a',{name:'Passée',owner:A,due_at:new Date(Date.now()-5*864e5).toISOString()},null,'tasks');
   await db.query('select crm_refresh_reminders($1)',[W]);await db.query('select crm_refresh_reminders($1)',[W]);
   assert.equal((await db.query('select * from crm_notifications')).rows.length,1);
  }finally{await db.close();}
