@@ -925,6 +925,26 @@ serveurs officiels GitHub, Slack et PostgreSQL publiés sur npm sont déprécié
 d'autres paquets n'existent pas : chaque entrée engage la passerelle à exécuter
 un programme chez le client, on n'en ajoute pas sur une supposition.
 
+**Découverte OAuth d'un serveur distant (revue du 08/12/2026).** Le contrôle
+de l'adresse (`adresseServeurPermise`, mcp.ts) ne portait que sur l'adresse
+saisie. Les adresses que le serveur désigne ensuite pour son autorisation
+(`resource_metadata`, `authorization_servers`, `registration_endpoint`,
+`token_endpoint`) partaient par un `fetch` nu : un serveur complice faisait
+joindre par l'instance une machine du réseau interne ou les métadonnées
+d'hébergeur, et le SDK recopiait le corps de la réponse dans son message
+d'erreur, rendu à l'écran. Désormais chaque requête d'un serveur distant,
+autorisation comprise (les trois appels `auth()` de connecteurs.ts, la base de
+`fetchAutorisation` et celle d'un serveur sans OAuth), passe par
+`fetchDistantSur` : https obligatoire, ni `localhost` ni adresse interne,
+écrite ou obtenue en résolvant le nom, aucune redirection suivie par `fetch`
+(le SDK suit lui-même celles qui restent dans la même origine, et chaque saut
+repasse par le contrôle). Sous `connecteursLibres` (l'intégrateur), un nom
+résolu en adresse interne reste admis, pour les serveurs MCP de l'entreprise ;
+jamais `localhost` ni une adresse IP interne écrite. Les messages d'erreur d'un
+serveur distant perdent le corps brut et tiennent en 300 caractères
+(`messageDistant`). Reste, comme au § 15, le « DNS rebinding » entre le
+contrôle et la connexion. Essai : `scripts/essai-connecteurs-1208.mjs`.
+
 ### 6.2 Barrière d'approbation des actions
 
 `gateway/src/approbation.ts`. Trois niveaux :

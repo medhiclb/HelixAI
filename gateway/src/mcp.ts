@@ -19,6 +19,7 @@ import { assurerNodePrive, DEPENDANCES_NPM_AVANT, nodePriveInstallable, npxPrive
 import { retenirOutils } from "./natifs/projetsRegles.ts";
 import { arreterPidArbre } from "./processus.ts";
 import { interne } from "./sortieReseau.ts";
+import { lookup } from "node:dns/promises";
 
 /**
  * Gestionnaire de serveurs MCP auto-hébergés (ARCHITECTURE.md, ADR-004).
@@ -463,6 +464,66 @@ function masquer(texte: string, env?: Record<string, string>, entetes?: Record<s
  * la même réponse. Rien d'autre ne passe par ici : tout le reste va à `fetch`
  * tel quel. En mémoire seulement, et oublié au bout de ces trente secondes.
  */
+/*
+ * Chaque requête vers un serveur MCP distant, et vers ce que sa découverte
+ * OAuth désigne (08/12/2026, revue de sécurité). `adresseServeurPermise` ne
+ * jugeait que l'adresse saisie ; les adresses que le serveur choisit ensuite
+ * (`resource_metadata`, `authorization_servers`, `registration_endpoint`,
+ * `token_endpoint`) partaient sans contrôle, par un `fetch` nu : un serveur
+ * complice faisait interroger par l'instance n'importe quelle machine du
+ * réseau interne (169.254.169.254, un service de l'entreprise), et le SDK
+ * recopiait le corps de la réponse dans son message d'erreur, rendu à
+ * l'écran. Désormais : https obligatoire, ni `localhost` ni adresse interne,
+ * écrite ou obtenue par résolution du nom (sortieReseau.ts), aucune
+ * redirection suivie par `fetch` (le SDK suit lui-même celles qui restent
+ * dans la même origine, et chaque saut repasse ici). Un serveur interne
+ * réglé par l'intégrateur (`connecteursLibres`, profil de déploiement) garde
+ * le droit à un nom résolu en adresse interne : c'est l'exception déjà
+ * décidée pour les serveurs MCP de l'entreprise ; jamais `localhost` ni une
+ * adresse IP interne écrite, comme pour l'adresse du serveur elle-même. La
+ * boucle locale reste celle des applications déclarées (`fetchLocal`), sans
+ * OAuth. Reste le « DNS rebinding » entre ce contrôle et la connexion, comme
+ * pour les modèles ajoutés par clé (sortieReseau.ts).
+ */
+async function refusAdresseDistante(brute: string): Promise<string | null> {
+  let cible: URL;
+  try {
+    cible = new URL(brute);
+  } catch {
+    return t("Adresse de serveur illisible.");
+  }
+  if (cible.protocol !== "https:") return t("Adresse de serveur distant refusée : https est exigé.");
+  const hote = cible.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const refusInterne = t("Adresse de serveur refusée : une adresse interne n'est permise qu'à une application locale déclarée par le catalogue.");
+  if (hote === "localhost" || hote.endsWith(".localhost") || interne(hote)) return refusInterne;
+  if (deployment().connecteursLibres === true) return null;
+  let adresses: { address: string }[];
+  try {
+    adresses = await lookup(hote, { all: true });
+  } catch {
+    return tf("Nom introuvable : {0}.", hote);
+  }
+  return adresses.some((a) => interne(a.address)) ? refusInterne : null;
+}
+
+/** Le `fetch` des serveurs distants et de leur autorisation OAuth : chaque adresse jugée avant d'être jointe. */
+export const fetchDistantSur: typeof fetch = async (entree, init) => {
+  const refus = await refusAdresseDistante(entree instanceof Request ? entree.url : String(entree));
+  if (refus) throw new Error(refus);
+  return fetch(entree, { ...init, redirect: init?.redirect === "error" ? "error" : "manual" });
+};
+
+/**
+ * Le message d'une erreur venue d'un serveur distant, pour l'écran : jamais le
+ * corps brut de sa réponse (le SDK l'ajoute après « Raw body: » quand elle
+ * n'est pas une erreur OAuth lisible), une ligne et 300 caractères au plus.
+ */
+export function messageDistant(err: unknown): string {
+  const brut = err instanceof Error ? err.message : String(err);
+  const sansCorps = brut.split(/\.?\s*Raw body:/)[0]!.replace(/\s+/g, " ").trim();
+  return sansCorps.length > 300 ? `${sansCorps.slice(0, 300)}…` : sansCorps;
+}
+
 type ReponseGardee = { statut: number; texte: string; entetes: [string, string][] };
 const renouvellements = new Map<string, { quand: number; reponse: Promise<ReponseGardee> }>();
 const PARTAGE_RENOUVELLEMENT_MS = 30_000;
@@ -472,7 +533,7 @@ const fetchAutorisation = async (entree: string | URL | Request, init?: RequestI
   const texte = typeof corps === "string" ? corps : corps instanceof URLSearchParams ? corps.toString() : null;
   const methode = String(init?.method ?? (entree instanceof Request ? entree.method : "GET")).toUpperCase();
   if (methode !== "POST" || texte === null || !texte.includes("grant_type") || new URLSearchParams(texte).get("grant_type") !== "refresh_token") {
-    return fetch(entree, init);
+    return fetchDistantSur(entree, init);
   }
   const maintenant = Date.now();
   for (const [cle, r] of renouvellements) if (maintenant - r.quand > PARTAGE_RENOUVELLEMENT_MS) renouvellements.delete(cle);
@@ -480,7 +541,7 @@ const fetchAutorisation = async (entree: string | URL | Request, init?: RequestI
   const cle = `${adresse}\n${new Headers(init?.headers).get("authorization") ?? ""}\n${texte}`;
   let enCours = renouvellements.get(cle);
   if (!enCours) {
-    const reponse = fetch(entree, init).then(async (r) => ({ statut: r.status, texte: await r.text(), entetes: [...r.headers] as [string, string][] }));
+    const reponse = fetchDistantSur(entree, init).then(async (r) => ({ statut: r.status, texte: await r.text(), entetes: [...r.headers] as [string, string][] }));
     enCours = { quand: maintenant, reponse };
     renouvellements.set(cle, enCours);
     // Une coupure réseau n'est pas une réponse : le suivant réessaie.
@@ -547,7 +608,8 @@ async function demarrerDistant(id: string, entry: Live): Promise<{ ok: boolean; 
   }
   const adresse = new URL(entry.config.url!);
 
-  const fetchBase = entry.config.local ? fetchLocal(entry.config.local) : entry.config.auth ? fetchAutorisation : fetch;
+  // Un serveur distant, avec ou sans autorisation OAuth : chaque adresse jugée (`fetchDistantSur`, 08/12/2026).
+  const fetchBase = entry.config.local ? fetchLocal(entry.config.local) : entry.config.auth ? fetchAutorisation : fetchDistantSur;
   const prives = entry.config.entetes;
   const fetchPrive: typeof fetch = async (entree, init) => {
     const cible = new URL(entree instanceof Request ? entree.url : String(entree));
@@ -772,7 +834,8 @@ async function demarrer(id: string, entry: Live): Promise<{ ok: boolean; error?:
       await fermer(clientLocal, entry.pid);
       entry.pid = undefined;
     }
-    entry.error = masquer(err instanceof Error ? err.message : String(err), entry.config.env, entry.config.entetes);
+    // Un serveur distant : son message sans le corps brut de sa réponse (`messageDistant`, 08/12/2026).
+    entry.error = masquer(entry.config.url ? messageDistant(err) : err instanceof Error ? err.message : String(err), entry.config.env, entry.config.entetes);
     entry.arret = undefined;
     /*
      * Les outils ne sont pas effacés : un premier démarrage n'en a pas encore

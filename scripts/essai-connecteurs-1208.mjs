@@ -1,0 +1,94 @@
+/**
+ * Correctifs de la revue du 08/12/2026 (connecteurs, mails, MCP), sans réseau
+ * ni compte : le nom des hôtes est résolu par un faux serveur de noms, et
+ * `fetch` est remplacé par un faux web qui note chaque adresse jointe.
+ *  - B1 : la découverte OAuth d'un MCP distant ne joint plus une adresse
+ *    interne désignée par le serveur (resource_metadata,
+ *    authorization_servers…), et le corps brut d'une réponse ne revient pas à
+ *    l'écran.
+ */
+import assert from "node:assert/strict";
+import dnsP from "node:dns/promises";
+import { syncBuiltinESMExports } from "node:module";
+import { build } from "esbuild";
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+// Dans node_modules : le module assemblé y trouve le SDK MCP, laissé en dehors de l'assemblage.
+const d = mkdtempSync(join(resolve("node_modules"), ".essai-connecteurs-1208-"));
+const ancienFetch = globalThis.fetch;
+try {
+  process.env.HELIX_DATA_DIR = join(d, "donnees");
+  process.env.HELIX_CONFIG = join(d, "profil.json");
+  writeFileSync(process.env.HELIX_CONFIG, "{}");
+
+  // Faux serveur de noms : un nom public, un nom qui désigne le réseau interne.
+  const NOMS = { "mcp.exemple.test": "93.184.216.34", "interne.exemple.test": "10.0.0.5", "meta.exemple.test": "169.254.169.254" };
+  dnsP.lookup = async (hote) => {
+    const a = NOMS[hote];
+    if (!a) throw Object.assign(new Error("ENOTFOUND"), { code: "ENOTFOUND" });
+    return [{ address: a, family: 4 }];
+  };
+  syncBuiltinESMExports();
+
+  // Faux web : chaque adresse jointe est notée.
+  const jointes = [];
+  globalThis.fetch = async (entree, init = {}) => {
+    const url = new URL(entree instanceof Request ? entree.url : String(entree));
+    jointes.push({ href: url.href, redirect: init.redirect });
+    if (url.hostname === "mcp.exemple.test" && url.pathname.startsWith("/.well-known/oauth-protected-resource")) {
+      return Response.json({ resource: "https://mcp.exemple.test/mcp", authorization_servers: ["https://interne.exemple.test/"] });
+    }
+    if (url.hostname === "mcp.exemple.test" && url.pathname === "/boom") {
+      return new Response("<html>secret-interne: 42</html>", { status: 500 });
+    }
+    return new Response("{}", { status: 404 });
+  };
+
+  await build({ entryPoints: [resolve("gateway/src/mcp.ts")], outfile: join(d, "mcp.mjs"), bundle: true, platform: "node", format: "esm", logLevel: "error", packages: "external" });
+  const mcp = await import(join(d, "mcp.mjs"));
+
+  // L'adresse jugée avant d'être jointe.
+  for (const refusee of ["http://mcp.exemple.test/", "https://localhost/", "https://x.localhost/", "https://127.0.0.1/", "https://[::ffff:7f00:1]/", "https://10.0.0.1/", "https://interne.exemple.test/token", "https://meta.exemple.test/latest", "https://inconnu.exemple.test/"]) {
+    await assert.rejects(mcp.fetchDistantSur(refusee), Error, refusee);
+  }
+  assert.equal(jointes.length, 0, "aucune adresse refusée n'a été jointe");
+  const r = await mcp.fetchDistantSur("https://mcp.exemple.test/.well-known/oauth-protected-resource");
+  assert.equal(r.status, 200);
+  assert.equal(jointes.at(-1).redirect, "manual", "aucune redirection suivie par fetch");
+
+  // La découverte OAuth du SDK, avec le fetch filtrant : le serveur d'autorisation interne n'est jamais joint.
+  const { auth } = await import("@modelcontextprotocol/sdk/client/auth.js");
+  const fournisseur = {
+    redirectUrl: "http://127.0.0.1:1/retour",
+    clientMetadata: { client_name: "essai", redirect_uris: ["http://127.0.0.1:1/retour"] },
+    clientInformation: async () => undefined,
+    saveClientInformation: async () => undefined,
+    tokens: async () => undefined,
+    saveTokens: async () => undefined,
+    redirectToAuthorization: async () => undefined,
+    saveCodeVerifier: async () => undefined,
+    codeVerifier: async () => "v",
+  };
+  jointes.length = 0;
+  await assert.rejects(auth(fournisseur, { serverUrl: "https://mcp.exemple.test/mcp", fetchFn: mcp.fetchDistantSur }));
+  assert.ok(jointes.length > 0, "la métadonnée du serveur est lue");
+  assert.ok(!jointes.some((j) => j.href.includes("interne.exemple.test")), `jamais le réseau interne : ${jointes.map((j) => j.href).join(", ")}`);
+
+  // Le corps brut d'une réponse ne revient pas à l'écran.
+  assert.equal(mcp.messageDistant(new Error("HTTP 500: Invalid OAuth error response: SyntaxError. Raw body: <html>secret-interne: 42</html>")), "HTTP 500: Invalid OAuth error response: SyntaxError");
+  assert.ok(mcp.messageDistant(new Error("x".repeat(2000))).length <= 301);
+
+  // Le régime de l'intégrateur (connecteursLibres) : un nom résolu en interne est admis, jamais localhost ni une IP interne écrite.
+  copyFileSync(join(d, "mcp.mjs"), join(d, "mcp-integrateur.mjs"));
+  writeFileSync(process.env.HELIX_CONFIG, JSON.stringify({ connecteursLibres: true }));
+  const integrateur = await import(join(d, "mcp-integrateur.mjs"));
+  assert.equal((await integrateur.fetchDistantSur("https://interne.exemple.test/token")).status, 404);
+  await assert.rejects(integrateur.fetchDistantSur("https://127.0.0.1/"));
+  await assert.rejects(integrateur.fetchDistantSur("http://interne.exemple.test/"));
+
+  console.log("Correctifs connecteurs du 08/12/2026 : découverte OAuth des MCP distants bornée au dehors, corps bruts tus.");
+} finally {
+  globalThis.fetch = ancienFetch;
+  rmSync(d, { recursive: true, force: true });
+}
