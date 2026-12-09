@@ -10,9 +10,9 @@ refaite à l'envers.
 
 | | |
 |---|---|
-| Version | 2026.1209.2 (`package.json`), publiée sur GitHub |
+| Version | 2026.1209.3 (`package.json`), publiée sur GitHub |
 | Dernière mise à jour | 9 décembre 2026 |
-| Vérifié | 2026.1209.2 : typecheck, build, 2 759 contrôles sans échec ; CRM 59 tests ; audit outillé du 09/12 (gitleaks, osv-scanner, npm audit, Semgrep, relecture du CRM, voir SECURITE.md) ; analyse de sécurité GitHub verte ; essai Windows de GitHub vert sur 96d8151 ; quatre paquets construits. Pas essayé : l'application empaquetée ouverte sur des données chiffrées existantes après le changement `authTagLength` (couvert par la batterie, pas sur le poste), plus tout ce que listait 2026.1209.1 (Word, PowerPoint et LibreOffice sur les fichiers produits, mode voix avec un vrai micro, rapport programmé avec un vrai modèle et un envoi Outlook réel, connexion Google durable du CRM, application de bureau avec un vrai modèle). |
+| Vérifié | 2026.1209.3 : issue GitHub 39 corrigée (modèle de la session pour les travaux annexes de Code, `essai-fournisseurs.mjs` échoue avant, passe après), 2 760 contrôles sans échec ; 2026.1209.2 : typecheck, build, 2 759 contrôles sans échec ; CRM 59 tests ; audit outillé du 09/12 (gitleaks, osv-scanner, npm audit, Semgrep, relecture du CRM, voir SECURITE.md) ; analyse de sécurité GitHub verte ; essai Windows de GitHub vert sur 96d8151 ; quatre paquets construits. Pas essayé : l'application empaquetée ouverte sur des données chiffrées existantes après le changement `authTagLength` (couvert par la batterie, pas sur le poste), plus tout ce que listait 2026.1209.1 (Word, PowerPoint et LibreOffice sur les fichiers produits, mode voix avec un vrai micro, rapport programmé avec un vrai modèle et un envoi Outlook réel, connexion Google durable du CRM, application de bureau avec un vrai modèle). |
 | Reste à essayer | sur les vraies machines : § 5, « Ce qui reste à essayer sur les postes de Medhi » |
 | Documents liés | [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITE.md](SECURITE.md), [SCREENS.md](SCREENS.md), [SIGNATURE.md](SIGNATURE.md), [README.md](README.md), [docs/GUIDE.md](docs/GUIDE.md) |
 
