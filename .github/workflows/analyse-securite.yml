@@ -5,7 +5,8 @@
 # - npm audit : bibliothèques livrées avec une faille connue (les outils de fabrication,
 #   electron-builder et Vite, sont suivis par Dependabot) ;
 # - Semgrep : motifs de failles connus, au niveau « erreur », dans le code livré ;
-# - CodeQL : analyse du flux des données, gratuite parce que le dépôt est public.
+# CodeQL tourne déjà par la « configuration par défaut » de GitHub (réglages du dépôt,
+# depuis le 29/09/2026) : un second envoi de résultats serait refusé.
 # Les binaires téléchargés sont épinglés et leur empreinte SHA-256 vérifiée.
 name: Analyse de sécurité
 on:
@@ -76,27 +77,3 @@ jobs:
             --config p/react --config p/secrets --config p/javascript \
             gateway/src electron src agence/crm/api agence/crm/lib agence/crm/src cli
 
-  codeql:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      security-events: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3
-        with:
-          languages: javascript-typescript
-          queries: security-extended
-          config: |
-            paths:
-              - gateway/src
-              - electron
-              - src
-              - cli
-              - agence/crm/api
-              - agence/crm/lib
-              - agence/crm/src
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3

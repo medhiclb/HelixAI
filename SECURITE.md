@@ -7425,6 +7425,10 @@ Demandé par Medhi : passer les outils ouverts du moment sur tout le dépôt, pu
   - Pas de clés Supabase sur Vercel : le second chemin de connexion (mode Supabase) est éteint.
   - splinter (contrôleur Supabase) non passé : la production est sur Neon, pas Supabase.
 - **Analyse continue** : `.github/workflows/analyse-securite.yml` (gitleaks sur l'historique,
-  `npm audit --omit=dev` application et CRM, Semgrep niveau erreur sur le code livré, CodeQL
-  `security-extended`, gratuit pour un dépôt public), binaires épinglés et empreinte vérifiée ;
-  Dependabot couvre aussi `agence/crm`. Pas encore exécuté sur GitHub à l'écriture de ces lignes.
+  `npm audit --omit=dev` application et CRM, Semgrep niveau erreur sur le code livré), binaires
+  épinglés et empreinte vérifiée ; Dependabot couvre aussi `agence/crm`. Vert sur GitHub le
+  09/12. CodeQL y tourne déjà par la configuration par défaut du dépôt (depuis le 29/09) : un
+  second envoi est refusé, d'où son retrait du workflow. Ses 22 alertes ouvertes ont été lues une
+  à une le 09/12 et classées avec leur raison : code livré qui produit du texte brut affiché en
+  texte (`htmlText`, `texteParle`, notes de version), liens filtrés (`mailto:`, adresse GitHub
+  ancrée), le reste dans des scripts d'essai ou de fabrication.
