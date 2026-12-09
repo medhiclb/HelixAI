@@ -732,8 +732,15 @@ console.log("\nJ. Helix Code sur un modèle de clé personnelle (cas de Medhi : 
   };
   const parOpencode = await appelCode({ "X-Helix-Relais": relais, "X-Session-Id": session ?? "" });
   verifier("l'appel d'OpenCode pour la session d'Alice reçoit gpt-4.1-nano de sa clé", Boolean(relais) && parOpencode.statut === 200 && parOpencode.texte.includes("Bonjour de openai (gpt-4.1-nano)"), `${parOpencode.statut} ${parOpencode.texte.slice(0, 160)}`);
+  // Issue 39 : les travaux annexes d'OpenCode (titre, résumé) nomment le modèle par défaut de l'instance, souvent local.
+  const annexe = await poster("/v1/chat/completions", { ...avecJeton, "X-Helix-Relais": relais, "X-Session-Id": session ?? "" }, {
+    model: "qwen3-8b", stream: true, messages: [{ role: "user", content: "Donne un titre" }],
+  });
+  const texteAnnexe = await annexe.text();
+  verifier("un appel annexe d'OpenCode nommant un modèle local part vers le modèle de la session (issue 39)", annexe.status === 200 && texteAnnexe.includes("Bonjour de openai (gpt-4.1-nano)"), `${annexe.status} ${texteAnnexe.slice(0, 160)}`);
   const pourB = await appelCode({ "X-Helix-Relais": relais, "X-Session-Id": sessionB ?? "" });
-  verifier("le même appel pour une session de Bruno est refusé (503, réservé)", Boolean(sessionB) && pourB.statut === 503 && /réservé/.test(pourB.texte), `${pourB.statut} ${pourB.texte.slice(0, 120)}`);
+  // Depuis l'issue 39, la session de Bruno répond avec son propre modèle : jamais avec la clé d'Alice.
+  verifier("le même appel pour une session de Bruno ne touche pas la clé d'Alice (son modèle à lui répond)", Boolean(sessionB) && pourB.statut === 200 && !pourB.texte.includes("gpt-4.1-nano") && /gpt-4o/.test(pourB.texte), `${pourB.statut} ${pourB.texte.slice(0, 120)}`);
   const sansCle = await appelCode({ "X-Session-Id": session ?? "" });
   verifier("sans la clé remise à OpenCode, le numéro de session d'Alice ne suffit pas (503)", sansCle.statut === 503, sansCle.statut);
   const autreSession = await appelCode({ "X-Helix-Relais": relais, "X-Session-Id": "ses_inconnueDuRegistre1" });

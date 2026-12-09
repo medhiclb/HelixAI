@@ -568,8 +568,22 @@ async function handleChat(
       const valeur = req.headers[nom];
       const id = Array.isArray(valeur) ? valeur[0] : valeur;
       if (!id || !SESSION_CODE.test(id)) continue;
-      titulaireCode = (await sessionCode(id).catch(() => undefined))?.userId;
-      if (titulaireCode) break;
+      const session = await sessionCode(id).catch(() => undefined);
+      titulaireCode = session?.userId;
+      if (!titulaireCode) continue;
+      /*
+       * Le modèle choisi pour la session sert à tous ses appels. Signalé sur
+       * GitHub (issue 39, 29/11/2026, Fedora) : un modèle cloud choisi dans
+       * Code, et Qwen3 8B se chargeait quand même sur la machine. Les travaux
+       * annexes d'OpenCode (titre, résumé) partent vers `small_model`, écrit
+       * une fois au démarrage avec le modèle par défaut de l'instance
+       * (opencode.ts) : un modèle local, souvent. La session, elle, sait ce
+       * que la personne a choisi (`toucherSession`).
+       */
+      if (session?.modele && typeof body.model === "string" && body.model !== session.modele) {
+        body.model = session.modele;
+      }
+      break;
     }
   }
 
