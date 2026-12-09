@@ -378,8 +378,10 @@ export function dechiffrer(valeur: unknown, place?: string): unknown {
     );
   }
 
+  // `authTagLength` : une étiquette tronquée (4 octets au lieu de 16) serait sinon
+  // acceptée, et bien plus facile à forger. Relevé par Semgrep le 09/12/2026.
   try {
-    const dechiffreur = createDecipheriv("aes-256-gcm", cle, Buffer.from(valeur.iv, "base64"));
+    const dechiffreur = createDecipheriv("aes-256-gcm", cle, Buffer.from(valeur.iv, "base64"), { authTagLength: 16 });
     if (valeur.helixChiffre === 2) dechiffreur.setAAD(donneesAssociees(place as string));
     dechiffreur.setAuthTag(Buffer.from(valeur.tag, "base64"));
     const clair = Buffer.concat([
@@ -433,7 +435,7 @@ export function dechiffrerOctets(stocke: Buffer, place: string): Buffer {
   const cle = cleDonnees();
   if (!cle) throw new Error("Fichier chiffré mais clé introuvable. Restaurez le trousseau du compte qui héberge l'instance.");
   try {
-    const dechiffreur = createDecipheriv("aes-256-gcm", cle, stocke.subarray(5, 17));
+    const dechiffreur = createDecipheriv("aes-256-gcm", cle, stocke.subarray(5, 17), { authTagLength: 16 });
     dechiffreur.setAAD(donneesAssociees(place));
     dechiffreur.setAuthTag(stocke.subarray(17, 33));
     return Buffer.concat([dechiffreur.update(stocke.subarray(33)), dechiffreur.final()]);
@@ -584,7 +586,7 @@ export async function* lireEnFlux(chemin: string, place: string): AsyncGenerator
       if (corps.length < 28 + longueur) throw illisible();
       let clair: Buffer;
       try {
-        const dechiffreur = createDecipheriv("aes-256-gcm", cle, corps.subarray(0, 12));
+        const dechiffreur = createDecipheriv("aes-256-gcm", cle, corps.subarray(0, 12), { authTagLength: 16 });
         dechiffreur.setAAD(donneesAssociees(nature === TRANCHE_FIN ? `${place}#fin#${rang}` : `${place}#${rang}`));
         dechiffreur.setAuthTag(corps.subarray(12, 28));
         clair = Buffer.concat([dechiffreur.update(corps.subarray(28)), dechiffreur.final()]);

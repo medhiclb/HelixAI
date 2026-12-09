@@ -7389,3 +7389,42 @@ relation et chaque `r:id`, la bonne forme de chaque partie XML, l'échappement d
 dans un dossier de travail jetable. Vu à l'œil dans l'aperçu de macOS (qlmanage).
 Pas essayé : l'ouverture dans Microsoft Word, PowerPoint, LibreOffice et Keynote, le bouton dans
 l'application empaquetée, les outils avec un vrai modèle.
+
+## Audit outillé du 09/12/2026 (gitleaks, osv-scanner, npm audit, Semgrep, relecture du CRM)
+
+Demandé par Medhi : passer les outils ouverts du moment sur tout le dépôt, puis corriger.
+- **gitleaks** (8.30.1), 716 commits et le dossier `agence/crm` : 15 alertes, toutes vérifiées à
+  la main et fausses (jetons d'essai inventés dans `scripts/essai-*`, empreintes SHA-256 d'icônes
+  dans `scripts/marques/sources.json`, lien public de la charte Dropbox, un `import`). Rangées dans
+  `.gitleaksignore` par empreinte, pour qu'une vraie fuite ressorte seule.
+- **osv-scanner** (2.7.1) et **npm audit** : aucune faille dans ce qui est livré
+  (`--omit=dev`). Restent 28 alertes sur des outils de fabrication de l'application (tar 7, glob 7,
+  minimatch via electron-builder), sans version corrigée compatible. esbuild du CRM (dev serveur
+  sous Windows) monté à 0.28.2 dans le lockfile, Vite 7 inchangé : construction et 59 tests passent.
+- **Semgrep** (1.188.0, règles publiques p/default, typescript, nodejs, react, secrets,
+  javascript) : 104 alertes, une seule réelle. Cinq déchiffrements AES-GCM (`secret.ts` ×3,
+  `electron/nomTrousseau.cjs`, `agence/crm/lib/server.mjs`) ne fixaient pas `authTagLength` : une
+  étiquette tronquée à 4 octets était acceptée, donc bien plus facile à forger pour qui peut écrire
+  le fichier ou le cookie. Corrigé (`{ authTagLength: 16 }`), étiquette de 4 octets refusée à
+  l'essai. Le reste : `RegExp` dynamiques (morceaux échappés ou constants, vérifiés un à un),
+  marques de direction volontaires (filtres anti-retournement), sonde `/health` en boucle locale
+  sans vérification TLS (certificat auto-signé, voulu), alertes dans les scripts d'essai.
+- **Relecture du CRM** (crm.helix-agence.fr, par un agent, lecture seule) :
+  - Moyenne, *inactive en production* : la demande de lien par e-mail et la connexion Google
+    partagent la limite de deux minutes de `crm_claim_login`, et une demande efface le lien en
+    cours. Un script anonyme pourrait donc bloquer la connexion du propriétaire. Inactive parce que
+    `CRM_SMTP_URL` n'est pas posé sur Vercel (vérifié le 09/12 par les noms des variables) :
+    `request` répond 503 avant la limite. À corriger (fonction de session propre à Google, sans
+    limite partagée) **avant** de poser `CRM_SMTP_URL`.
+  - Faible, corrigé : les liens Drive écrits par un visiteur dans le formulaire du site devenaient
+    des aperçus ouverts avec le compte Google de l'équipe. `driveLinks` ignore les fiches portant
+    `site_delivery_id` (`tests/drive-documents.test.mjs`).
+  - Durcissement : HSTS avec `includeSubDomains`. Pas fait : une CSP complète (`default-src`,
+    `script-src`, `connect-src`) ; elle doit être essayée dans le navigateur avec la connexion
+    Google et les aperçus Drive avant d'être posée.
+  - Pas de clés Supabase sur Vercel : le second chemin de connexion (mode Supabase) est éteint.
+  - splinter (contrôleur Supabase) non passé : la production est sur Neon, pas Supabase.
+- **Analyse continue** : `.github/workflows/analyse-securite.yml` (gitleaks sur l'historique,
+  `npm audit --omit=dev` application et CRM, Semgrep niveau erreur sur le code livré, CodeQL
+  `security-extended`, gratuit pour un dépôt public), binaires épinglés et empreinte vérifiée ;
+  Dependabot couvre aussi `agence/crm`. Pas encore exécuté sur GitHub à l'écriture de ces lignes.

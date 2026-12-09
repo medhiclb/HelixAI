@@ -77,7 +77,8 @@ export function decrypt(value) {
     decipher = createDecipheriv(
       "aes-256-gcm",
       encryptionKey(),
-      bytes.subarray(0, 12)
+      bytes.subarray(0, 12),
+      { authTagLength: 16 }
     );
   decipher.setAuthTag(bytes.subarray(12, 28));
   return JSON.parse(

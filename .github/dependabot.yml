@@ -10,3 +10,9 @@ updates:
       interval: weekly
     # 0 : pas de demande pour une simple nouvelle version ; les alertes et correctifs de sécurité continuent.
     open-pull-requests-limit: 0
+  # CRM en ligne (crm.helix-agence.fr) : mêmes règles, correctifs de sécurité seulement (09/12/2026).
+  - package-ecosystem: npm
+    directory: /agence/crm
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0

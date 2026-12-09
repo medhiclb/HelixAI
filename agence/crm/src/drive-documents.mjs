@@ -5,6 +5,9 @@ export function driveDocumentId(value){
 export function driveLinks(records) {
  const links = new Map();
  for (const record of records) {
+  // Texte écrit par un visiteur du site (formulaire de contact) : ses liens Drive ne deviennent
+  // pas des aperçus ouverts avec le compte Google de l’équipe (hameçonnage, audit du 09/12/2026).
+  if (record.site_delivery_id) continue;
   for (const line of (record.description || "").split("\n")) {
    for (const match of line.matchAll(/https:\/\/[^\s<>"')]+/g)) {
     const href = match[0].replace(/[.,;]+$/, "");

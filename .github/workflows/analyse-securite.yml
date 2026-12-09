@@ -1,0 +1,102 @@
+# Analyse de sécurité à chaque envoi sur main, à chaque demande de fusion et chaque lundi.
+# Outils gratuits et ouverts, posés le 09/12/2026 après un audit à la main :
+# - gitleaks : clés ou mots de passe dans tout l'historique git (faux positifs vérifiés
+#   un par un dans .gitleaksignore) ;
+# - npm audit : bibliothèques livrées avec une faille connue (les outils de fabrication,
+#   electron-builder et Vite, sont suivis par Dependabot) ;
+# - Semgrep : motifs de failles connus, au niveau « erreur », dans le code livré ;
+# - CodeQL : analyse du flux des données, gratuite parce que le dépôt est public.
+# Les binaires téléchargés sont épinglés et leur empreinte SHA-256 vérifiée.
+name: Analyse de sécurité
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 6 * * 1'
+permissions:
+  contents: read
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: gitleaks sur tout l'historique
+        env:
+          VERSION: 8.30.1
+          EMPREINTE: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -fsSLo gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "${EMPREINTE}  gitleaks.tgz" | sha256sum -c -
+          tar -xzf gitleaks.tgz gitleaks
+          ./gitleaks git --no-banner --redact .
+
+  dependances:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      - name: npm audit, application
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: npm audit, CRM
+        working-directory: agence/crm
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: osv-scanner (pour information, outils de fabrication compris)
+        env:
+          VERSION: 2.7.1
+          EMPREINTE: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+        run: |
+          curl -fsSLo osv-scanner "https://github.com/google/osv-scanner/releases/download/v${VERSION}/osv-scanner_linux_amd64"
+          echo "${EMPREINTE}  osv-scanner" | sha256sum -c -
+          chmod +x osv-scanner
+          ./osv-scanner scan source -r . || true
+
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Semgrep, règles publiques, niveau erreur
+        run: |
+          python3 -m pip install --quiet --user semgrep==1.188.0
+          ~/.local/bin/semgrep scan --metrics off --error --severity ERROR \
+            --config p/default --config p/typescript --config p/nodejs \
+            --config p/react --config p/secrets --config p/javascript \
+            gateway/src electron src agence/crm/api agence/crm/lib agence/crm/src cli
+
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+          config: |
+            paths:
+              - gateway/src
+              - electron
+              - src
+              - cli
+              - agence/crm/api
+              - agence/crm/lib
+              - agence/crm/src
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3

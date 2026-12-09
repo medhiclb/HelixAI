@@ -197,7 +197,7 @@ function transfererCle(app, safeStorage, etape, { dossier }) {
     let contenus;
     try {
       const brut = fs.readFileSync(e.transfert);
-      const dechiffreur = crypto.createDecipheriv("aes-256-gcm", Buffer.from(cleTransfert, "hex"), brut.subarray(0, 12));
+      const dechiffreur = crypto.createDecipheriv("aes-256-gcm", Buffer.from(cleTransfert, "hex"), brut.subarray(0, 12), { authTagLength: 16 });
       dechiffreur.setAuthTag(brut.subarray(12, 28));
       contenus = JSON.parse(Buffer.concat([dechiffreur.update(brut.subarray(28)), dechiffreur.final()]).toString("utf8"));
     } catch {

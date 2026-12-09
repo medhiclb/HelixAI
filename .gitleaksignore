@@ -1,0 +1,18 @@
+# Faux positifs relevés par gitleaks le 09/12/2026, vérifiés un par un :
+# jetons d'essai inventés (scripts/essai-*), empreintes SHA-256 d'icônes
+# (scripts/marques/sources.json), lien public de la charte Dropbox et un import.
+8ee15b8a031c9bc3c48235a604e13d35bdb42029:scripts/essai-mcp.mjs:generic-api-key:84
+203d08509c7897d28c14d4f60d2ed8110fe0b60c:scripts/essai-mcp.mjs:generic-api-key:84
+688e16281f8935cc52ffd260511c828303de9d5f:scripts/marques/sources.json:discord-api-token:899
+f41ba5c8956e3375052a372768ac1500345e9630:THIRD_PARTY_NOTICES.md:generic-api-key:206
+f41ba5c8956e3375052a372768ac1500345e9630:scripts/marques/sources.json:generic-api-key:465
+dd8e23655995712fca400e8ad939de172b4767bd:scripts/marques/sources.json:discord-api-token:899
+e45e143db0437987df338a2af7fde0663d7fa6d5:scripts/essai-commerce.mjs:stripe-access-token:48
+e45e143db0437987df338a2af7fde0663d7fa6d5:scripts/essai-commerce.mjs:stripe-access-token:49
+e45e143db0437987df338a2af7fde0663d7fa6d5:scripts/essai-commerce.mjs:stripe-access-token:50
+b89449f6a5e29795fd25df4126b48e754b9eeacb:scripts/essai-messageries.mjs:generic-api-key:49
+e6878f52baf7b368d8a3c86f1d792dcffd4ee746:scripts/essai-messageries.mjs:generic-api-key:49
+0c5b516900e807c7f88edfb54761d169fd60c3b6:scripts/essai-connecteurs.mjs:slack-bot-token:82
+712653d330eb7baf8daf4400ce4c057fca98a69a:gateway/src/oauthNatif.ts:dropbox-api-token:10
+2feb43b2c596aa5a87c6afcfca8e6afba4867c09:scripts/marques/sources.json:sentry-access-token:175
+2feb43b2c596aa5a87c6afcfca8e6afba4867c09:scripts/marques/sources.json:sentry-access-token:176
