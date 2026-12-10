@@ -25,6 +25,7 @@ import { dureeCourte, dureeMesuree, useMaintenant } from "@/lib/durees";
 import type { Citation } from "@/lib/connaissances";
 import { LogoMark } from "@/components/ui/Logo";
 import { Avatar } from "@/components/ui/Avatar";
+import { Popover } from "@/components/ui/Popover";
 import { PiecesJointesMessage } from "./PiecesJointesMessage";
 import { cn } from "@/lib/cn";
 import type { DureesReponse, EtapePlan, Message, ToolTrace } from "@/hooks/useChat";
@@ -538,7 +539,7 @@ const Bubble = memo(function Bubble({
   }
 
   return (
-    <div className="flex gap-3">
+    <div className="group/reponse flex gap-3">
       <LogoMark size={26} className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1">
         {/* Ce qui se passe avant la réponse, au lieu d'une bulle vide. */}
@@ -622,14 +623,20 @@ const Bubble = memo(function Bubble({
             )}
           </div>
         )}
-        {!message.streaming && message.content.trim() && (
-          <BoutonsExport
-            texte={sansMarqueursInternes(message.content)}
-            contenu={contenuRef}
-            ouvrirACote={onOuvrirACote ? () => onOuvrirACote({ ...message, content: sansMarqueursInternes(message.content) }) : undefined}
+        {!message.streaming && (
+          <PiedReponse
+            durees={message.durees}
+            export={
+              message.content.trim()
+                ? {
+                    texte: sansMarqueursInternes(message.content),
+                    contenu: contenuRef,
+                    ouvrirACote: onOuvrirACote ? () => onOuvrirACote({ ...message, content: sansMarqueursInternes(message.content) }) : undefined,
+                  }
+                : undefined
+            }
           />
         )}
-        {!message.streaming && <DureeReponse durees={message.durees} />}
       </div>
     </div>
   );
@@ -640,47 +647,102 @@ const Bubble = memo(function Bubble({
  * pdf depuis l'IA »). Mise en page par l'instance (gateway/src/pdf.ts), ou par
  * l'impression du navigateur quand l'instance ne la fait pas. Et en Word, le
  * même jour : le document est écrit par l'instance (gateway/src/ooxml.ts).
+ *
+ * Rangés dans un menu (10/12/2026, Medhi : « avoir pdf word en dessous comme
+ * ça j'aime pas, ça dénature le chat fluide, mets-les ailleurs dans une
+ * case ») : une seule icône discrète au bout de la ligne de durée, visible au
+ * survol de la réponse ou au clavier, qui ouvre « Ouvrir à côté », PDF et Word.
  */
-function BoutonsExport({
-  texte,
-  contenu,
-  ouvrirACote,
-}: {
+interface ExportReponse {
   texte: string;
   contenu: React.RefObject<HTMLDivElement | null>;
   /** « Ouvrir à côté » (10/12/2026) : la réponse passe dans le panneau Document (PanneauDocument.tsx). */
   ouvrirACote?: () => void;
-}) {
+}
+
+function PiedReponse({ durees, export: exp }: { durees?: DureesReponse; export?: ExportReponse }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [travail, setTravail] = useState<"pdf" | "word" | null>(null);
+  const [fait, setFait] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  if (durees?.reponse === undefined && !exp) return null;
+  const lancer = async (quoi: "pdf" | "word") => {
+    if (!exp) return;
+    setOuvert(false);
+    setTravail(quoi);
+    setErreur(null);
+    try {
+      if (quoi === "pdf") await exporterPdf(exp.texte, exp.contenu.current?.innerHTML ?? "");
+      else await exporterDocx(exp.texte);
+      setFait(quoi === "pdf" ? t("PDF enregistré") : t("Word enregistré"));
+      setTimeout(() => setFait(null), 2500);
+    } catch (err) {
+      setErreur(err instanceof Error ? err.message : String(err));
+    } finally {
+      setTravail(null);
+    }
+  };
+  const ligne = "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-sm text-foreground hover:bg-muted";
+  const visible = ouvert || travail !== null || fait !== null || erreur !== null;
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2">
-      {ouvrirACote && (
-        <button
-          type="button"
-          onClick={ouvrirACote}
-          className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          title={t("Ouvrir la réponse dans un panneau à côté du Chat, pour la modifier")}
+    <div className="mt-2 flex min-h-6 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/80">
+      <DureeReponse durees={durees} />
+      {exp && (
+        <Popover
+          open={ouvert}
+          onOpenChange={setOuvert}
+          side="top"
+          align="start"
+          width={220}
+          trigger={(p) => (
+            <button
+              type="button"
+              onClick={p.onClick}
+              aria-expanded={p["aria-expanded"]}
+              aria-haspopup={p["aria-haspopup"]}
+              aria-label={t("Enregistrer ou ouvrir la réponse")}
+              title={t("Enregistrer ou ouvrir la réponse")}
+              className={cn(
+                "inline-flex size-6 items-center justify-center rounded-md transition-[opacity,color,background-color] hover:bg-muted hover:text-foreground focus-visible:opacity-100",
+                visible ? "opacity-100" : "opacity-0 group-hover/reponse:opacity-100 [@media(hover:none)]:opacity-100",
+              )}
+            >
+              {travail ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : fait ? (
+                <Check size={13} strokeWidth={2.25} className="text-success" />
+              ) : (
+                <Download size={13} strokeWidth={1.75} />
+              )}
+            </button>
+          )}
         >
-          <PanelRightOpen size={13} strokeWidth={1.75} className="rtl:-scale-x-100" />
-          {t("Ouvrir à côté")}
-        </button>
+          {exp.ouvrirACote && (
+            <button
+              type="button"
+              className={ligne}
+              onClick={() => {
+                setOuvert(false);
+                exp.ouvrirACote?.();
+              }}
+            >
+              <PanelRightOpen size={15} strokeWidth={1.75} className="shrink-0 rtl:-scale-x-100" />
+              {t("Ouvrir à côté")}
+            </button>
+          )}
+          <button type="button" className={ligne} onClick={() => void lancer("pdf")}>
+            <FileDown size={15} strokeWidth={1.75} className="shrink-0" />
+            {t("Enregistrer en PDF")}
+          </button>
+          <button type="button" className={ligne} onClick={() => void lancer("word")}>
+            <FileText size={15} strokeWidth={1.75} className="shrink-0" />
+            {t("Enregistrer en Word")}
+          </button>
+        </Popover>
       )}
-      <BoutonExport
-        libelle={t("PDF")}
-        fait={t("PDF enregistré")}
-        aide={t("Enregistrer la réponse en PDF")}
-        exporter={() => exporterPdf(texte, contenu.current?.innerHTML ?? "")}
-        onErreur={setErreur}
-      />
-      <BoutonExport
-        libelle={t("Word")}
-        fait={t("Word enregistré")}
-        aide={t("Enregistrer la réponse en Word")}
-        exporter={() => exporterDocx(texte)}
-        onErreur={setErreur}
-      />
+      {fait && <span className="text-success">{fait}</span>}
       {erreur && (
-        <span role="alert" className="text-xs text-destructive">
+        <span role="alert" className="text-destructive">
           {erreur}
         </span>
       )}
@@ -744,7 +806,7 @@ function DureeReponse({ durees }: { durees?: DureesReponse }) {
   if (durees?.reponse === undefined) return null;
   const premierMot = durees.premierMot !== undefined && durees.reponse - durees.premierMot >= 1000 ? durees.premierMot : undefined;
   return (
-    <p className="mt-2 flex items-center gap-1.5 text-[11px] tabular-nums text-muted-foreground/80">
+    <p className="flex items-center gap-1.5 tabular-nums">
       <Timer size={11} strokeWidth={1.75} className="shrink-0" />
       <span>
         {tf("Réponse en {0}", dureeMesuree(durees.reponse))}

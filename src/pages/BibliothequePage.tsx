@@ -53,6 +53,7 @@ import {
 } from "@/lib/bibliotheque";
 import { BasesConnaissances } from "@/components/bibliotheque/BasesConnaissances";
 import { t, tf, lister } from "@/lib/i18n";
+import { entreesDuDepot, fichiersDesEntrees } from "@/lib/depotDossiers";
 
 /**
  * Bibliothèque de l'équipe : dossiers et documents gardés par l'instance,
@@ -144,8 +145,15 @@ export function BibliothequePage() {
   const deposer = (e: DragEvent) => {
     e.preventDefault();
     setDepot(false);
-    const fichiers = [...e.dataTransfer.files];
-    if (fichiers.length > 0) setAImporter(fichiers);
+    // Un dossier lâché est parcouru, sous-dossiers compris (depotDossiers.ts).
+    const { entrees, fichiers } = entreesDuDepot(e.dataTransfer);
+    if (entrees.length === 0) {
+      if (fichiers.length > 0) setAImporter(fichiers);
+      return;
+    }
+    void fichiersDesEntrees(entrees, fichiers).then(({ fichiers: lus }) => {
+      if (lus.length > 0) setAImporter(lus);
+    });
   };
 
   return (
