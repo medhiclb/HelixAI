@@ -177,6 +177,11 @@ dauerhaft aktiven Agenten auf der Stufe „Frei“ über PowerShell.
   Sie sie entfernen. Die Fragen gehen an DuckDuckGo, Ihre Instanz öffnet die gefundenen Seiten,
   und die Antwort führt ihre Quellen als Links auf. Seiten werden als Daten gelesen, nie als
   Anweisungen; ein Administrator kann die Suche für die gesamte Instanz abschalten.
+- **Tiefenrecherche im Chat**: ein zweiter Eintrag im Menü « + ». Das Modell schreibt einen Plan
+  aus einigen Teilfragen, Ihre Instanz sucht jede davon und liest die besten Seiten, dann schreibt
+  das Modell einen gegliederten Bericht (Zusammenfassung, Abschnitte, Fazit), der seine Quellen
+  per Nummer nennt. Sie arbeitet in Grenzen (20 Suchen, 30 Seiten, fünf Minuten), die Stopp-Taste
+  unterbricht sie, und das Modell hat während der Arbeit kein Werkzeug.
 - **Wissensdatenbanken (RAG)**: Sammeln Sie Dokumente, die Instanz indexiert sie auf dem
   Rechner, und die Antworten zitieren die Passagen, die sie verwenden. Jede Person findet nur
   die Dokumente, die sie sehen darf.

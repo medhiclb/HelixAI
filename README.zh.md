@@ -129,6 +129,7 @@ curl -fsSL https://raw.githubusercontent.com/medhiclb/HelixAI/main/scripts/insta
 - **Chat**：使用**按每台机器挑选**的本地模型：Helix AI 会安装能装入该机器内存、评分最高的开源模型（Apache 2.0 或 MIT），从小型笔记本到工作站都适用，并推荐该机器能运行的其他模型。模型目录涵盖 Qwen、Mistral（Magistral、Ministral）、OpenAI gpt-oss、Z.ai GLM、IBM Granite、Ai2 OLMo、Meta 和 DeepSeek。云端模型可用您自己的 API 密钥。支持附件、语音输入（Whisper，本机运行）、图像生成（Z-Image Turbo、FLUX.2 klein）以及短视频生成（Wan 2.1 和 2.2），同样在本机运行。在回答生成过程中发送的消息会排队等候，而不会打断当前回答。
 - **模型比较**：您可以使用的每个模型都按能力评分与其发布方的价格排布，本地模型和云端模型可以在同一张图上权衡。
 - **Chat 中的网络搜索**：从「+」菜单开启后，它会以标签形式保留，直到您移除。问题发送到 DuckDuckGo，您的实例打开找到的网页，回答以链接列出其来源。网页只作为数据读取，绝不作为指令；管理员可以为整个实例关闭此功能。
+- **Chat 中的深度研究**：「+」菜单中的第二个选项。模型先写出由几个子问题组成的计划，您的实例逐一搜索并阅读最相关的网页，然后模型写出一份结构清晰的报告（摘要、各部分、结论），以编号引用来源。它在限定范围内运行（20 次搜索、30 个网页、五分钟），「停止」按钮可随时中断，且在此过程中模型没有任何工具。
 - **知识库（RAG）**：汇集文档，实例在本机为其建立索引，回答会引用所用的段落。每个人只能找到自己有权查看的文档。
 - **Cowork**：在您的文件上工作的智能体，经您同意后还可在虚拟桌面（LibreOffice、浏览器）上操作，生成 Word、Excel、PowerPoint 和 PDF 文档。
 - **Helix Code**：作用于项目文件夹的代码智能体（基于 OpenCode），配有实时面板，显示其任务、命令和修改的文件；也可在 **VS Code**（扩展随每个[版本](https://github.com/medhiclb/HelixAI/releases/latest)附带，通过“Install from VSIX…”安装）和终端中通过 **`helix` 命令行**使用。在 macOS 和 Linux 上使用云端模型时，其命令的输出会先经过 [RTK](https://github.com/rtk-ai/rtk) 精简，以减少 token 消耗；审批卡片仍显示原始命令。

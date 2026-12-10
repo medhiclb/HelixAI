@@ -298,6 +298,8 @@ interface Options {
   agent?: string;
   /** La bascule « Rechercher sur le web » du menu « + » (28/09/2026). */
   web?: boolean;
+  /** « Recherche approfondie » du menu « + » (10/12/2026) : un rapport sourcé, mené par l'instance. */
+  approfondie?: boolean;
   /** Écran qui mène la conversation : « cowork » la range dans les sessions de Cowork (store/sessions.ts, `surface`). */
   surface?: Session["surface"];
   /** Session de Cowork : le dossier de travail du moment, retenu à chaque demande (store/sessions.ts, `dossier`). */
@@ -497,6 +499,7 @@ async function repondre(
         connaissances: options.connaissances,
         agent: options.agent,
         web: options.web,
+        approfondie: options.approfondie,
         /*
          * La mémoire de ce Chat (16/10/2026) : ce qui sort de la place du
          * modèle y est rangé par l'instance, au nom de la personne de la séance.

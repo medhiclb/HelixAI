@@ -11,7 +11,7 @@ refaite à l'envers.
 | | |
 |---|---|
 | Version | 2026.1209.3 (`package.json`), publiée sur GitHub |
-| Dernière mise à jour | 9 décembre 2026 |
+| Dernière mise à jour | 10 décembre 2026 |
 | Vérifié | 2026.1209.3 : issue GitHub 39 corrigée (modèle de la session pour les travaux annexes de Code, `essai-fournisseurs.mjs` échoue avant, passe après), 2 760 contrôles sans échec ; 2026.1209.2 : typecheck, build, 2 759 contrôles sans échec ; CRM 59 tests ; audit outillé du 09/12 (gitleaks, osv-scanner, npm audit, Semgrep, relecture du CRM, voir SECURITE.md) ; analyse de sécurité GitHub verte ; essai Windows de GitHub vert sur 96d8151 ; quatre paquets construits. Pas essayé : l'application empaquetée ouverte sur des données chiffrées existantes après le changement `authTagLength` (couvert par la batterie, pas sur le poste), plus tout ce que listait 2026.1209.1 (Word, PowerPoint et LibreOffice sur les fichiers produits, mode voix avec un vrai micro, rapport programmé avec un vrai modèle et un envoi Outlook réel, connexion Google durable du CRM, application de bureau avec un vrai modèle). |
 | Reste à essayer | sur les vraies machines : § 5, « Ce qui reste à essayer sur les postes de Medhi » |
 | Documents liés | [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITE.md](SECURITE.md), [SCREENS.md](SCREENS.md), [SIGNATURE.md](SIGNATURE.md), [README.md](README.md), [docs/GUIDE.md](docs/GUIDE.md) |
@@ -8666,3 +8666,46 @@ Essai : `scripts/essai-rapports-pdf.mjs` (faux navigateur d'application, faux Ch
 envoi). Pas essayé : dans l'application empaquetée (vrai rendu, écran, téléchargement),
 avec un vrai modèle, l'envoi Outlook réel et sa carte d'accord, `npm run securite` (à lancer).
 
+
+### 10/12/2026 : recherche approfondie dans le Chat
+
+Demande : une « Recherche approfondie » dans le menu « + » du Chat, à côté de « Rechercher sur
+le web », qui reste en puce comme elle (« Approfondie · DuckDuckGo ») et ne se cumule ni avec
+elle ni avec la création d'une image. Champ `approfondie: true` de la demande, retiré de ce qui
+part au moteur de modèles comme `web`.
+
+**Décision : l'instance mène, le modèle écrit** (`gateway/src/rechercheApprofondie.ts`). Pas
+d'outils confiés au modèle : un petit modèle local les appelle mal. L'instance enchaîne quatre
+temps : 1) le modèle écrit un plan de 3 à 6 sous-questions (lu ligne à ligne : numéros, puces,
+gras et phrase d'introduction retirés, six au plus ; rien d'utilisable : la question seule) ;
+2) pour chaque sous-question, une recherche (et une seconde, plus courte, si la première ne
+donne rien), puis jusqu'à 3 pages lues parmi les 5 premiers résultats pas encore lus ; 3) des
+notes par sous-question (3 500 caractères par page, pour tenir dans 8 000 jetons) ; 4) la
+consigne du rapport (plan, notes et sources entre bornes tirées au sort), puis le rapport en
+flux comme une réponse ordinaire : titre, résumé, une section par sous-question, conclusion,
+citations « [n] ». Les étapes s'affichent comme des outils (`recherche__plan`, `web__chercher`,
+`web__lire`, `recherche__notes`, `recherche__rapport`), les « Sources du web » suivent à chaque
+pas, et le rapport passe par les boutons PDF et Word comme toute réponse.
+
+**Mêmes gardes que la recherche sur le web** : c'est `RechercheWeb` qui cherche et lit
+(`chercherBorne`, `lireBorne`, tirées de `appeler`, qui s'en sert désormais aussi). Seules les
+bornes changent : 20 recherches et 30 pages par demande (essais compris), contre 6 et 8. Aucun
+outil proposé au modèle pendant le plan, les notes ni le rapport ; les appels recopiés dans les
+notes en sont retirés (`sansAppelsEcrits`), les fausses bornes neutralisées (`sansBornes`).
+Profil `"rechercheWeb": false` : entrée grisée avec la raison, 403 de la passerelle ; séance
+exigée (401), comme `web: true`. SECURITE.md § 72.
+
+**Temps** : cinq minutes pour chercher et lire, le rapport ensuite. Le budget coupe aussi un
+appel au modèle en cours ; une page en cours de lecture finit (20 s au plus). Le bouton
+Arrêter coupe entre deux pas : plus rien ne part ensuite. Recherches espacées de 3 s (choix
+prudent, **pas une mesure**) ; quand DuckDuckGo freine (`freinee`, nouveau dans `webGarde.ts`),
+l'écran le dit, l'instance patiente 30 s et réessaie une fois ; freinée encore, elle cesse de
+chercher et le rapport le dit. Délais réglables pour les essais (`HELIX_ESSAI_APPROFONDIE_*`).
+
+Essai : `scripts/essai-recherche-approfondie.mjs` (37 contrôles : faux DuckDuckGo, fausses
+pages, faux modèle qui obéit aux pages piégées), repris par `npm run securite`, section 17 bis.
+`scripts/essai-recherche-web.mjs` repasse (32/32).
+Pas essayé : le vrai DuckDuckGo sur 6 à 20 recherches d'affilée (l'écart de 3 s et la pause de
+30 s ne sont pas mesurés) ; un vrai modèle, grand ou petit (qualité du plan et du rapport,
+tenue dans un contexte de 8 000 jetons) ; l'écran dans l'application (menu, puce, étapes,
+sources, PDF et Word du rapport) ; `npm run securite` en entier (pas lancé) ; `npm run build`.

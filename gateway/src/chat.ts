@@ -83,6 +83,7 @@ import {
 } from "./modelesCloud.ts";
 import * as petits from "./petitsModeles.ts";
 import * as rechercheWeb from "./rechercheWeb.ts";
+import * as rechercheApprofondie from "./rechercheApprofondie.ts";
 
 /**
  * Boucle conversationnelle avec outils (ARCHITECTURE.md, ADR-003/004).
@@ -576,7 +577,8 @@ function basePayload(
   // `web` de même (28/09/2026) : la recherche sur le web est faite par l'instance (rechercheWeb.ts), le moteur n'en sait rien.
   // `memoire` aussi (16/10/2026) : le Chat dont la mémoire est consultée (memoireConversation.ts), affaire de l'instance.
   // `competences` aussi (23/10/2026) : ajoutées par l'instance (competences.ts).
-  const { role: _role, effort, messages: _m, tools: _t, connaissances: _k, agent: _a, web: _w, memoire: _mem, competences: _comp, ...rest } = body as Record<string, unknown> & {
+  // `approfondie` aussi (10/12/2026) : la recherche approfondie est menée par l'instance (rechercheApprofondie.ts).
+  const { role: _role, effort, messages: _m, tools: _t, connaissances: _k, agent: _a, web: _w, approfondie: _ap, memoire: _mem, competences: _comp, ...rest } = body as Record<string, unknown> & {
     effort?: string;
   };
   const payload: Record<string, unknown> = { ...rest, model: model.id, messages, stream: true };
@@ -1290,7 +1292,9 @@ async function traiterDemandeChat(
    * en le disant, plutôt que de répondre sans le web comme si de rien n'était.
    */
   const demandeWeb = interfaceHelix && !callerTools && body.web === true;
-  if (demandeWeb) {
+  // La recherche approfondie (rechercheApprofondie.ts, 10/12/2026) : même bascule du profil, mêmes gardes ; elle prime sur l'autre.
+  const demandeApprofondie = interfaceHelix && !callerTools && (body as { approfondie?: unknown }).approfondie === true;
+  if (demandeWeb || demandeApprofondie) {
     const etatWeb = rechercheWeb.etat();
     if (!etatWeb.autorisee) {
       repondreJson(403, { error: { message: etatWeb.raison } });
@@ -1303,8 +1307,8 @@ async function traiterDemandeChat(
    * (plus bas, `avantReponse`). Le premier reçoit alors les résultats seuls ;
    * le second garde aussi les deux outils, pour chercher encore ou lire.
    */
-  const webAvantReponse = demandeWeb && (petit || model.outils === false);
-  const webParOutils = demandeWeb && model.outils !== false;
+  const webAvantReponse = demandeWeb && !demandeApprofondie && (petit || model.outils === false);
+  const webParOutils = demandeWeb && !demandeApprofondie && model.outils !== false;
 
   /*
    * Ce flux transporte le contenu des conversations : il porte les mêmes
@@ -1521,7 +1525,7 @@ async function traiterDemandeChat(
    * refermée avec le flux, quelle que soit la façon dont il se termine.
    */
   let recherche: rechercheWeb.RechercheWeb | null = null;
-  if (demandeWeb) {
+  if (demandeWeb || demandeApprofondie) {
     const textesPersonne = (body.messages as { role?: string; content?: unknown }[])
       .filter((m) => m.role === "user")
       .map((m) =>
@@ -1531,7 +1535,7 @@ async function traiterDemandeChat(
             ? (m.content as { type?: string; text?: string }[]).filter((p) => p.type === "text").map((p) => p.text ?? "").join("\n")
             : "",
       );
-    const ouverte = new rechercheWeb.RechercheWeb(textesPersonne, (sourcesCitees?.length ?? 0) + 1);
+    const ouverte = new rechercheWeb.RechercheWeb(textesPersonne, (sourcesCitees?.length ?? 0) + 1, demandeApprofondie ? rechercheApprofondie.BORNES : undefined);
     recherche = ouverte;
     res.on("close", () => ouverte.fermer());
     if (webParOutils) {
@@ -1549,6 +1553,48 @@ async function traiterDemandeChat(
       signaler({ type: "statut", message: "" });
       messages = avecConsigne(messages, avant.consigne);
       console.log(`[chat] recherche sur le web avant la réponse (${model.id}) : ${avant.ok ? `${ouverte.liste().length} source(s)` : "rien"}`);
+    }
+    if (demandeApprofondie) {
+      /*
+       * Recherche approfondie (rechercheApprofondie.ts, 10/12/2026) : l'instance
+       * mène le plan, les recherches, les lectures et les notes, avec le modèle
+       * de la conversation appelé sans outils ; le rapport s'écrit ensuite en
+       * flux, comme une réponse, toujours sans outils.
+       */
+      tools = undefined;
+      const approfondie = await rechercheApprofondie.mener({
+        question: petits.texteDuDernierMessage(body.messages),
+        recherche: ouverte,
+        signaler,
+        arret: arret.signal,
+        modele: async (systeme, consigne, jetons, signal) => {
+          const fil = [
+            { role: "system", content: systeme },
+            { role: "user", content: consigne },
+          ];
+          try {
+            const brut = await callUpstream(
+              backend,
+              { ...basePayload({ ...body, effort: "aucun" }, model, fil), tools: undefined, tool_choice: undefined, stream: false, max_tokens: jetons },
+              signal,
+            );
+            if (!brut.ok) {
+              await brut.body?.cancel().catch(() => {});
+              return null;
+            }
+            const rep = (await brut.json().catch(() => ({}))) as { choices?: { message?: { content?: string } }[] };
+            usage.releverReponse(qui, model, { messages: fil }, rep);
+            return (rep.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim() || null;
+          } catch {
+            return null;
+          }
+        },
+      });
+      if (!approfondie || arret.signal.aborted) {
+        res.end();
+        return;
+      }
+      messages = avecConsigne(messages, approfondie.consigne);
     }
     signaler({ type: "sources_web", sources: ouverte.liste(), moteur: rechercheWeb.MOTEUR });
   }
@@ -2765,7 +2811,7 @@ async function traiterDemandeChat(
      * requête de plus, faisait patienter un petit modèle avant la moindre
      * recherche.
      */
-    const webSeul = Boolean(recherche) && body.tools !== true;
+    const webSeul = Boolean(recherche) && (body.tools !== true || demandeApprofondie);
     if (regime.decoupe && !webSeul && !avecImage && !avecDocuments && !pilotageEcran && demande.trim() && !estReplique(demande) && !(!avecOutils && estQuestionSimple(demande))) {
       emitHelix(res, { type: "plan_debut", regime: regime.raison });
       plan = lirePlan(

@@ -59,6 +59,10 @@ const LIBELLES_OUTILS: Record<string, string> = {
   // Recherche sur le web du Chat (gateway/src/rechercheWeb.ts) et web gardé des employés : mêmes noms.
   web__chercher: t("Recherche sur le web"),
   web__lire: t("Lecture d'une page web"),
+  // Les étapes de la recherche approfondie que mène l'instance (gateway/src/rechercheApprofondie.ts, 10/12/2026).
+  recherche__plan: t("Plan de recherche"),
+  recherche__notes: t("Notes sur une sous-question"),
+  recherche__rapport: t("Préparation du rapport"),
   /*
    * Palmier Pro (29/09/2026, gateway/src/palmierRegles.ts) : ceux dont la carte
    * doit se comprendre hors du français, parce qu'ils sortent de la machine ou
