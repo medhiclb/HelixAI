@@ -361,7 +361,8 @@ assert.match(index, /path === "\/helix\/docx"\) return avecSeance\(req, res, url
 assert.match(index, /readJson\(req, 4 \* 1024 \* 1024\)[\s\S]{0,600}contenu\.length > TEXTE_DOCX_MAX/, "corps et texte bornés");
 const securite = readFileSync("scripts/securite.mjs", "utf8");
 assert.ok((securite.match(/\["POST", "\/helix\/docx"\]/g) ?? []).length >= 2, "route dans les listes 401 de securite.mjs");
-assert.match(readFileSync("src/components/chat/MessageList.tsx", "utf8"), /libelle=\{t\("Word"\)\}[\s\S]*exporter=\{\(\) => exporterDocx\(texte\)\}/);
+// Depuis le 10/12/2026, PDF et Word sont rangés dans le menu discret sous chaque réponse (PiedReponse).
+assert.match(readFileSync("src/components/chat/MessageList.tsx", "utf8"), /else await exporterDocx\(exp\.texte\);[\s\S]*onClick=\{\(\) => void lancer\("word"\)\}[\s\S]*t\("Enregistrer en Word"\)/);
 assert.match(readFileSync("src/lib/pdf.ts", "utf8"), /apiFetch\("\/helix\/docx"/);
 assert.match(readFileSync("src/pages/CoworkPage.tsx", "utf8"), /atelierConnu\?\.ooxml\s*\? "\\n" \+ sansAtelierRole\(/);
 assert.match(readFileSync("src/lib/store/profile.ts", "utf8"), /Ne dis jamais que tu ne peux pas produire de PDF, de document Word ou de présentation/);
