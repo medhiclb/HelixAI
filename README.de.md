@@ -173,6 +173,11 @@ dauerhaft aktiven Agenten auf der Stufe „Frei“ über PowerShell.
 - **Modelle vergleichen**: jedes Modell, das Sie nutzen können, eingeordnet nach Fähigkeitswert
   gegenüber dem Preis, den sein Herausgeber verlangt, sodass sich ein lokales Modell und ein
   Cloud-Modell in einem Diagramm abwägen lassen.
+- **Neben dem Chat bearbeiten**: „Daneben öffnen“ unter einer Antwort legt sie (oder ihren
+  wichtigsten Codeblock) in einen Bereich neben dem Chat. Bearbeiten Sie sie von Hand oder bitten Sie
+  das Modell im Chat um Änderungen, am ganzen Dokument oder nur an einer markierten Passage; jede
+  Änderung ist eine Version, die Sie zurückholen, kopieren oder als PDF oder Word speichern können,
+  und das Dokument bleibt beim Chat.
 - **Websuche im Chat**: Schalten Sie sie im Menü « + » ein, und sie bleibt als Chip stehen, bis
   Sie sie entfernen. Die Fragen gehen an DuckDuckGo, Ihre Instanz öffnet die gefundenen Seiten,
   und die Antwort führt ihre Quellen als Links auf. Seiten werden als Daten gelesen, nie als

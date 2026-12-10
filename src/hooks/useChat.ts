@@ -376,6 +376,23 @@ function terminer(session: Session, enCours: ReponseEnCours, issue: IssueReponse
   signalerEnCours();
 }
 
+/**
+ * Ce qu'un envoi peut porter en plus de la question (10/12/2026, document
+ * ouvert à côté du Chat, hooks/useDocumentCote.ts).
+ *  - `pourLeModele` : le texte que le modèle reçoit pour **cette** question, à
+ *    la place de ce qui est tapé (le document et la consigne de révision). Le
+ *    Chat affiche et garde la question tapée ; les questions suivantes ne
+ *    renvoient pas ce texte.
+ *  - `surFin` : appelé une fois la réponse finie, avec son texte (`null` si
+ *    elle a échoué ou a été arrêtée). Ce qu'il rend remplace le texte de la
+ *    réponse dans le Chat ; `undefined` le laisse tel quel.
+ * Jamais mis en file : un message en file part sans complément.
+ */
+export interface ComplementEnvoi {
+  pourLeModele?: string;
+  surFin?: (contenu: string | null, coupee: boolean) => string | undefined;
+}
+
 /** Envoie un message sorti de la file, sur l'historique où il arrive. */
 function lancerEnvoi(session: Session, base: Message[], envoi: EnvoiEnFile) {
   // La partie synchrone ouvre la réponse (`reponsesEnCours`) avant que l'écran ne soit prévenu.
@@ -390,6 +407,7 @@ async function repondre(
   text: string,
   pieces: Attachment[],
   options: Options,
+  complement?: ComplementEnvoi,
 ): Promise<void> {
   const prompt = text.trim();
 
@@ -426,7 +444,15 @@ async function repondre(
      */
     .filter((m, i, liste) => !(m.role === "user" && liste[i + 1]?.role === "user"))
     // Chaque question garde ses documents, tant que le Chat est ouvert : l'instance mesure la place et décide (documentsJoints.ts).
-    .map((m) => ({ role: m.role, content: m.role === "user" ? contenuPourLeModele(m) : m.content }));
+    .map((m) => ({
+      role: m.role,
+      content:
+        m === userMsg && complement?.pourLeModele
+          ? contenuPourLeModele({ ...m, content: complement.pourLeModele })
+          : m.role === "user"
+            ? contenuPourLeModele(m)
+            : m.content,
+    }));
 
   // Le dernier tour porte les images de cette question.
   if (turns.length > 0 && vues.length > 0) {
@@ -463,6 +489,20 @@ async function repondre(
 
   /** Comment la réponse s'est finie : seule une fin normale fait partir la file. */
   let issue: IssueReponse = "terminee";
+  /** `surFin` n'est appelé qu'une fois : à la fin normale, sinon dans `finally`. */
+  let complementFini = false;
+  const finirComplement = (fini: Message | undefined) => {
+    if (!complement?.surFin || complementFini) return;
+    complementFini = true;
+    try {
+      const ok = fini && !fini.error && fini.content.trim() ? fini : undefined;
+      const remplace = complement.surFin(ok ? ok.content : null, Boolean(fini?.coupee));
+      if (ok && remplace !== undefined) patch(replyId, { content: remplace });
+    } catch (err) {
+      // Le complément ne doit jamais coûter la réponse : elle reste telle quelle.
+      console.warn("[helix] fin de réponse du document :", err);
+    }
+  };
 
   let content = "";
   let reasoning = "";
@@ -646,6 +686,7 @@ async function repondre(
             durees: actuel.error ? { ...durees } : { ...durees, reponse: Date.now() - debut },
           },
     );
+    finirComplement(enCours.history.find((m) => m.id === replyId));
     persist();
     // Une erreur dite par la passerelle, ou « le modèle n'a rien répondu » : la file ne part pas dessus.
     if (enCours.history.find((m) => m.id === replyId)?.error) issue = "erreur";
@@ -684,6 +725,7 @@ async function repondre(
      */
     persist();
   } finally {
+    finirComplement(undefined);
     /*
      * Le plan ne doit pas continuer de tourner à l'écran une fois le flux
      * fini. Arrêté par la personne ou coupé par une erreur, l'étape en
@@ -852,11 +894,11 @@ export function useChat(options: Options) {
   }, [options.origin, options.model, options.surface, options.dossier]);
 
   const send = useCallback(
-    async (text: string, pieces: Attachment[] = []) => {
+    async (text: string, pieces: Attachment[] = [], complement?: ComplementEnvoi) => {
       const prompt = text.trim();
       if ((!prompt && pieces.length === 0) || busy) return;
       const session = sessionPour(prompt);
-      const reponse = repondre(session, historyRef.current, text, pieces, { ...options });
+      const reponse = repondre(session, historyRef.current, text, pieces, { ...options }, complement);
       // La réponse est ouverte (partie synchrone de `repondre`) : l'écran la suit.
       attacher(session.id);
       await reponse;

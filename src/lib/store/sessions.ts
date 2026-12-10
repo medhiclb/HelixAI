@@ -185,6 +185,13 @@ export interface Session {
    * change pas d'office, l'écran propose de le reprendre (CoworkPage).
    */
   dossier?: string;
+  /**
+   * Document ouvert à côté du Chat et ses versions (10/12/2026,
+   * lib/documentCote.ts). Toujours lu par `lireDocument`, jamais tel quel :
+   * il vient du stockage et d'autres postes, et une version abîmée ne doit
+   * rien casser à l'écran. Absent : le Chat n'a pas de document.
+   */
+  document?: unknown;
 }
 
 /** Session de Cowork (voir `surface`). */
@@ -328,6 +335,16 @@ export function memoriserAgent(id: string, agentId: string, agentNom: string): v
 export function memoriserConnaissances(id: string, connaissances: string[]): void {
   const cle = (l?: string[]) => [...(l ?? [])].sort().join(",");
   persist(all().map((s) => (s.id === id && cle(s.connaissances) !== cle(connaissances) ? touche({ ...s, connaissances }) : s)), id);
+}
+
+/**
+ * Retient le document ouvert à côté d'un Chat (10/12/2026). Même règle que
+ * l'agent pour `updatedAt` : modifier le document à la main ne fait pas
+ * remonter le Chat dans la liste. Une révision par le modèle arrive avec sa
+ * réponse, qui, elle, le fait remonter (useChat.ts).
+ */
+export function memoriserDocument(id: string, document: unknown): void {
+  persist(all().map((s) => (s.id === id ? touche({ ...s, document }) : s)), id);
 }
 
 /** Retient le dossier d'une session de Cowork ; même règle que l'agent pour `updatedAt`. */
