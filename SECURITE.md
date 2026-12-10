@@ -7454,3 +7454,37 @@ Demandé par Medhi : passer les outils ouverts du moment sur tout le dépôt, pu
   une pièce jointe), sans autre effet qu'une version révisée que la personne voit et peut quitter.
 - Pas essayé : la batterie complète (`npm run securite`), l'application de bureau empaquetée,
   un vrai modèle (seul un faux modèle a répondu, dans le navigateur).
+
+## 72. Recherche approfondie du Chat (10 décembre 2026)
+
+Une seconde entrée du menu « + » (`gateway/src/rechercheApprofondie.ts`,
+`src/components/chat/RechercheApprofondieChip.tsx`, PROJET.md entrée du 10/12/2026). Elle fait
+sortir plus de requêtes que la recherche sur le web (§ 51), au nom de la même personne, et met
+plus de texte du web devant le modèle.
+
+### 72.1 Ce qui est tenu
+
+| Menace | Ce qui la ferme | Contrôle |
+|---|---|---|
+| Une page fait ouvrir une adresse qui emporte ce qui a été lu | L'instance ne lit que des adresses de résultats ; toute lecture passe par `RechercheWeb.lireBorne` (adresse déjà vue, garde réseau, 2 Mo lus) | essai B (adresse jamais vue refusée), A (lien vu dans une page jamais ouvert) |
+| Une page fait lancer un outil | Aucun outil proposé au modèle (plan, notes, rapport : `tools = undefined`) ; un vrai appel pendant le rapport est refusé comme outil non proposé ; appels écrits retirés des notes | essai D |
+| Une page referme le bloc où elle est posée | Bornes tirées au sort autour des pages, des notes et des sources ; `sansBornes` sur les pages et les notes | essai D |
+| Une demande qui s'emballe | 20 recherches, 30 pages (essais compris), 6 sous-questions, 3 pages par sous-question, 5 minutes de recherche ; le budget coupe aussi l'appel au modèle | essais B, E |
+| La personne arrête, la recherche continue | Arrêt (fermeture du flux) vérifié entre chaque pas ; plus aucune recherche, page ni appel au modèle ensuite | essai C |
+| Profil qui interdit le web | Même `etat()` que § 51 : 403, entrée grisée | essai F |
+| Jeton d'instance seul, sans séance | 401 pour `approfondie: true`, comme `web: true` (§ 53) | essai F |
+| DuckDuckGo qui freine, masqué | `freinee` dit à l'écran, pause, un nouvel essai, puis arrêt dit dans le rapport | essai E |
+
+### 72.2 Ce qui reste, dit comme tel
+
+Les sous-questions écrites par le modèle partent à DuckDuckGo : elles peuvent reprendre des
+éléments de la conversation, comme la question elle-même avec la recherche sur le web. Le
+modèle peut se laisser orienter par ce qu'il lit (notes et rapport biaisés) : l'aide le dit.
+Une page en cours de lecture finit après l'arrêt (20 s au plus) ; rien ne part après elle.
+
+### 72.3 Pas essayé
+
+Le vrai DuckDuckGo sur une série de recherches (l'écart de 3 s et la pause de 30 s sont des
+choix, pas des mesures) ; un vrai modèle, grand ou petit ; l'écran dans l'application
+empaquetée ; `npm run securite` complet (seuls les essais des sections 17 et 17 bis ont été
+lancés, à part).

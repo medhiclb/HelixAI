@@ -7498,6 +7498,46 @@ console.log("\n17. Recherche sur le web du Chat : rien sans la bascule, sources 
 }
 
 /*
+ * Recherche approfondie du Chat (gateway/src/rechercheApprofondie.ts,
+ * 10/12/2026, SECURITE.md § 72) : ce qui se lit dans le code, puis, de bout en
+ * bout, scripts/essai-recherche-approfondie.mjs (même faux web, faux modèle qui
+ * écrit plan, notes et rapport et obéit aux pages piégées), repris sous
+ * « recherche approfondie : ».
+ */
+console.log("\n17 bis. Recherche approfondie du Chat : plan, sources citées, bornes, arrêt, pages piégées, frein, profil");
+{
+  const sourceChat = readFileSync(join(RACINE, "gateway", "src", "chat.ts"), "utf8");
+  const sourceApprofondie = readFileSync(join(RACINE, "gateway", "src", "rechercheApprofondie.ts"), "utf8");
+  verifier("chat.ts : la recherche approfondie n'existe que pour l'écran de Helix et une demande qui porte « approfondie: true »", /const demandeApprofondie = interfaceHelix && !callerTools && \(body as \{ approfondie\?: unknown \}\)\.approfondie === true;/.test(sourceChat), "demandeApprofondie");
+  verifier("chat.ts : même refus que la recherche sur le web quand le profil l'interdit (403)", /if \(demandeWeb \|\| demandeApprofondie\) \{\n\s+const etatWeb = rechercheWeb\.etat\(\);/.test(sourceChat), "403");
+  verifier("chat.ts : aucun outil proposé au modèle pendant une recherche approfondie, et le champ « approfondie » ne part pas au moteur", /if \(demandeApprofondie\) \{[\s\S]{0,600}tools = undefined;/.test(sourceChat) && /approfondie: _ap,[^}]*\.\.\.rest/.test(sourceChat), "tools");
+  verifier("rechercheApprofondie.ts : elle cherche et lit par RechercheWeb (mêmes gardes), jamais par webGarde directement", !/from "\.\/webGarde\.ts"/.test(sourceApprofondie) && /recherche\.chercherBorne\(/.test(sourceApprofondie) && /recherche\.lireBorne\(/.test(sourceApprofondie), "gardes");
+  const sourceIndex = readFileSync(join(RACINE, "gateway", "src", "index.ts"), "utf8");
+  verifier("index.ts : une séance est exigée, comme pour la recherche sur le web", /if \(\(body\.web === true \|\| body\.approfondie === true\) && !qui\)/.test(sourceIndex), "séance");
+
+  const essai = await new Promise((fin) => {
+    const e = spawn(process.execPath, [join(RACINE, "scripts", "essai-recherche-approfondie.mjs")], { stdio: ["ignore", "pipe", "pipe"] });
+    let sortie = "";
+    e.stdout.on("data", (b) => (sortie += b));
+    e.stderr.on("data", (b) => (sortie += b));
+    const minuterie = setTimeout(() => e.kill(), 5 * 60_000);
+    e.on("close", (status) => {
+      clearTimeout(minuterie);
+      fin({ status, sortie });
+    });
+  });
+  const lignes = essai.sortie.split("\n");
+  for (const ligne of lignes) {
+    const ok = /^\s+✓ (.*)$/.exec(ligne);
+    const ko = /^\s+✗ (.*?)(?:  —  obtenu : .*)?$/.exec(ligne);
+    if (ok) verifier(`recherche approfondie : ${ok[1]}`, true, "");
+    else if (ko) verifier(`recherche approfondie : ${ko[1]}`, false, ligne.split("  —  obtenu : ")[1] ?? "");
+    else if (/^[A-G]\. /.test(ligne)) console.log(`  ${ligne}`);
+  }
+  verifier("recherche approfondie : l'essai contre le faux web s'est déroulé jusqu'au bout", essai.status === 0, `${essai.status} ${lignes.slice(-6).join(" ")}`);
+}
+
+/*
  * Tournée finale des écrans avant publication (28/09/2026), sur les neuf branches fusionnées
  * depuis la 2026.928.5 : ce qui s'y est vu à l'écran et se vérifie sans navigateur.
  */

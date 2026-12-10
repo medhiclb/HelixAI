@@ -19,6 +19,7 @@ import { Film,
 import { imagesDuCollage } from "@/lib/pressePapierImages";
 import { type Attachment } from "@/lib/attachments";
 import type { EtatRechercheWeb } from "@/lib/rechercheWeb";
+import { EntreeRechercheApprofondie } from "./RechercheApprofondieChip";
 import { IconButton } from "@/components/ui/IconButton";
 import { Popover } from "@/components/ui/Popover";
 import { Button } from "@/components/ui/Button";
@@ -72,6 +73,8 @@ interface ComposerProps {
    * `undefined` pendant la lecture, `null` si elle ne répond pas.
    */
   rechercheWeb?: { actif: boolean; onChange: (actif: boolean) => void; etat: EtatRechercheWeb | null | undefined };
+  /** « Recherche approfondie » dans le menu « + » (10/12/2026), sur le modèle de `rechercheWeb`. */
+  rechercheApprofondie?: { actif: boolean; onChange: (actif: boolean) => void; etat: EtatRechercheWeb | null | undefined };
   /** Pastille affichée à côté du « + » (outil choisi dans le menu, par exemple « Image »). */
   accessoire?: ReactNode;
   /** Le moteur choisit lui-même son modèle (Codex, écran Code) : ni modèle ni niveau à proposer. */
@@ -108,6 +111,7 @@ export function Composer({
   onCreerImage,
   onCreerVideo,
   rechercheWeb,
+  rechercheApprofondie,
   accessoire,
   sansModele = false,
   sansPiecesJointes = false,
@@ -479,6 +483,7 @@ export function Composer({
                   </button>
                 )}
                 {rechercheWeb && <EntreeRechercheWeb {...rechercheWeb} fermer={() => setMenuPlus(false)} />}
+                {rechercheApprofondie && <EntreeRechercheApprofondie {...rechercheApprofondie} fermer={() => setMenuPlus(false)} />}
               </Popover>
             ) : (
               <IconButton

@@ -344,6 +344,8 @@ export async function streamChat(
     agent?: string;
     /** La bascule « Rechercher sur le web » du menu « + » : sans elle, rien ne part vers un moteur de recherche. */
     web?: boolean;
+    /** « Recherche approfondie » du menu « + » (10/12/2026) : plan, recherches, lectures et rapport menés par l'instance (gateway/src/rechercheApprofondie.ts). */
+    approfondie?: boolean;
     /**
      * La mémoire de ce Chat (gateway/src/memoireConversation.ts, 16/10/2026) :
      * ce qui sort de la place du modèle y est rangé, et retrouvé. `autresChats` :
@@ -369,6 +371,7 @@ export async function streamChat(
       ...(opts.connaissances && opts.connaissances.length > 0 ? { connaissances: opts.connaissances } : {}),
       ...(opts.agent ? { agent: opts.agent } : {}),
       ...(opts.web ? { web: true } : {}),
+      ...(opts.approfondie ? { approfondie: true } : {}),
       ...(opts.memoire ? { memoire: opts.memoire } : {}),
       ...(opts.competences ? { competences: true } : {}),
       stream: true,

@@ -254,7 +254,7 @@ export type ResultatRecherche = { titre: string; adresse: string; extrait: strin
  */
 export async function chercher(
   requeteBrute: string,
-): Promise<{ ok: true; requete: string; resultats: ResultatRecherche[] } | { ok: false; message: string }> {
+): Promise<{ ok: true; requete: string; resultats: ResultatRecherche[] } | { ok: false; message: string; freinee?: boolean }> {
   const requete = String(requeteBrute ?? "").trim().slice(0, 300);
   if (!requete) return { ok: false, message: t("Donne ce que tu cherches dans « requete ».") };
   /*
@@ -299,6 +299,8 @@ export async function chercher(
   if (resultats.length === 0 && titres.length === 0 && extraits.length === 0) {
     return {
       ok: false,
+      // Dit à part (10/12/2026) : la recherche approfondie patiente puis réessaie, au lieu d'abandonner (rechercheApprofondie.ts).
+      freinee: true,
       message: t("La recherche ne répond pas pour l'instant (DuckDuckGo freine les recherches trop rapprochées) : réessaie dans quelques minutes, ou ouvre une adresse déjà vue."),
     };
   }

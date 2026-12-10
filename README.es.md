@@ -176,6 +176,11 @@ siempre activo en el nivel «Libre» pasan por PowerShell.
   hasta que la quites. Las preguntas van a DuckDuckGo, tu instancia abre las páginas encontradas
   y la respuesta enumera sus fuentes en forma de enlaces. Las páginas se leen como datos, nunca
   como instrucciones; un administrador puede desactivarla para toda la instancia.
+- **Investigación a fondo en el Chat**: una segunda opción del menú « + ». El modelo escribe un
+  plan de algunas subpreguntas, tu instancia busca cada una y lee las mejores páginas, y luego el
+  modelo redacta un informe estructurado (resumen, secciones, conclusión) que cita sus fuentes por
+  número. Trabaja dentro de unos límites (20 búsquedas, 30 páginas, cinco minutos), el botón
+  Detener la interrumpe y el modelo no tiene ninguna herramienta durante el trabajo.
 - **Bases de conocimiento (RAG)**: reúne documentos, la instancia los indexa en la máquina y las
   respuestas citan los pasajes que utilizan. Cada persona solo encuentra los documentos que
   tiene permiso para ver.

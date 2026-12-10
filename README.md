@@ -168,6 +168,11 @@ at the "Free" level go through PowerShell.
   remove it. Questions go to DuckDuckGo, your instance opens the pages found, and the answer
   lists its sources as links. Pages are read as data, never as instructions; an administrator
   can switch it off for the whole instance.
+- **Deep research in the Chat**: a second entry of the « + » menu. The model writes a plan of a
+  few sub-questions, your instance searches each one and reads the best pages, then the model
+  writes a structured report (summary, sections, conclusion) citing its sources by number. It
+  works within bounds (20 searches, 30 pages, five minutes), the Stop button interrupts it, and
+  the model has no tool during the work.
 - **Knowledge bases (RAG)**: gather documents, the instance indexes them on the machine, and
   answers cite the passages they use. Everyone only finds the documents they are allowed to see.
 - **Cowork**: an agent that works on your files and, with your approval, on a virtual desktop

@@ -179,6 +179,11 @@ toujours actif au palier « Libre » passent par PowerShell.
   que vous ne la retirez pas. Les questions partent à DuckDuckGo, votre instance ouvre les pages
   trouvées, et la réponse donne ses sources en liens. Une page est lue comme une donnée, jamais
   comme une consigne ; l'administrateur peut la couper pour toute l'instance.
+- **Recherche approfondie dans le Chat** : une seconde entrée du menu « + ». Le modèle écrit un
+  plan de quelques sous-questions, votre instance cherche chacune et lit les meilleures pages,
+  puis le modèle écrit un rapport structuré (résumé, sections, conclusion) qui cite ses sources
+  par leur numéro. Elle travaille dans des bornes (20 recherches, 30 pages, cinq minutes), le
+  bouton Arrêter l'interrompt, et le modèle n'a aucun outil pendant ce travail.
 - **Bases de connaissances (RAG)** : rassemblez des documents, l'instance les indexe sur la
   machine, et les réponses citent les passages utilisés. Chacun n'y retrouve que les documents
   qu'il a le droit de voir.

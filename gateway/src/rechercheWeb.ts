@@ -61,6 +61,8 @@ const LECTURES_MAX = 8;
 const PAGE_AVANT_REPONSE = 3000;
 
 export type SourceWeb = { n: number; titre: string; adresse: string; lue: boolean };
+/** Recherches et pages permises pour une demande : celles du Chat par défaut, davantage pour la recherche approfondie (rechercheApprofondie.ts). */
+export type Bornes = { recherches: number; lectures: number };
 
 export function etat(): { autorisee: boolean; moteur: string; raison?: string } {
   if (deployment().rechercheWeb === false) {
@@ -78,7 +80,7 @@ export const estOutilWeb = (nom: string) => nom === "web__chercher" || nom === "
 type Outil = { type: "function"; function: { name: string; description: string; parameters: Record<string, unknown> } };
 
 /** Retire ce qui ressemble à une borne : une page ne referme pas le bloc où on l'a posée. */
-const sansBornes = (texte: string) => texte.replace(/<{3,}|>{3,}/g, "‹‹");
+export const sansBornes = (texte: string) => texte.replace(/<{3,}|>{3,}/g, "‹‹");
 
 /** La question de la personne, telle qu'on la donne au moteur quand l'instance cherche à la place du modèle. */
 export function requeteDe(question: string): string {
@@ -95,13 +97,19 @@ export class RechercheWeb {
   private recherches = 0;
   private lectures = 0;
   private fermee = false;
+  private readonly bornes: Bornes;
 
   /**
    * @param textesDeLaPersonne ses messages : les adresses qu'elle a écrites sont les premières permises.
    * @param premierNumero numéro de la première source : après les passages des bases de connaissances, pour qu'un « [2] » ne désigne qu'une chose.
    */
-  constructor(textesDeLaPersonne: string[], premierNumero = 1) {
+  constructor(
+    textesDeLaPersonne: string[],
+    premierNumero = 1,
+    bornes: Bornes = { recherches: RECHERCHES_MAX, lectures: LECTURES_MAX },
+  ) {
     this.suivant = premierNumero;
+    this.bornes = bornes;
     webGarde.ouvrirSurveillance(this.cle, textesDeLaPersonne);
   }
 
@@ -226,38 +234,76 @@ export class RechercheWeb {
     this.demandes.push(JSON.stringify(args));
     try {
       if (nom === "web__chercher") {
-        if (this.recherches >= RECHERCHES_MAX) {
-          return { ok: false, content: `Limite atteinte : ${RECHERCHES_MAX} recherches pour cette demande. Réponds avec ce que tu as trouvé.` };
-        }
-        this.recherches++;
-        const r = await webGarde.chercher(String(args.requete ?? args.query ?? ""));
-        if (!r.ok) return { ok: false, content: r.message };
-        return { ok: true, content: this.resultats(r.requete, r.resultats) };
+        const r = await this.chercherBorne(String(args.requete ?? args.query ?? ""));
+        return r.ok ? { ok: true, content: r.texte } : { ok: false, content: r.message };
       }
       if (nom === "web__lire") {
-        const adresse = webGarde.normaliser(String(args.adresse ?? args.url ?? ""));
-        if (!adresse) return { ok: false, content: t("Donne une adresse complète, en http ou https, dans « adresse ».") };
-        if (!webGarde.permise(this.cle, adresse)) {
-          return {
-            ok: false,
-            content:
-              "Refusé : la recherche sur le web du Chat n'ouvre qu'une adresse déjà vue (écrite par la personne, dans un résultat " +
-              "de web__chercher ou dans une page déjà lue), recopiée telle quelle. Cherche-la avec web__chercher ; n'en compose " +
-              "pas une toi-même.",
-          };
-        }
-        if (this.lectures >= LECTURES_MAX) {
-          return { ok: false, content: `Limite atteinte : ${LECTURES_MAX} pages pour cette demande. Réponds avec ce que tu as lu.` };
-        }
-        this.lectures++;
-        const r = await webGarde.lire(adresse);
-        if (!r.ok) return { ok: false, content: r.message };
-        return { ok: true, content: this.page(r.page) };
+        const r = await this.lireBorne(String(args.adresse ?? args.url ?? ""));
+        return r.ok ? { ok: true, content: r.texte } : { ok: false, content: r.message };
       }
       return { ok: false, content: `Outil inconnu : ${nom}.` };
     } catch (err) {
       return { ok: false, content: tf("Le web n'a pas répondu : {0}", err instanceof Error ? err.message : String(err)) };
     }
+  }
+
+  /**
+   * Une recherche, dans les bornes de la demande. Commune aux outils du
+   * modèle (`appeler`) et à la recherche approfondie que mène l'instance
+   * (rechercheApprofondie.ts, 10/12/2026) : celle-ci reçoit en plus les
+   * adresses trouvées, dans l'ordre, pour choisir les pages à lire, et sait
+   * quand DuckDuckGo freine (`freinee`), pour patienter au lieu d'abandonner.
+   */
+  async chercherBorne(
+    requete: string,
+  ): Promise<{ ok: true; texte: string; adresses: string[] } | { ok: false; message: string; freinee?: boolean; limite?: boolean }> {
+    if (this.recherches >= this.bornes.recherches) {
+      return { ok: false, limite: true, message: `Limite atteinte : ${this.bornes.recherches} recherches pour cette demande. Réponds avec ce que tu as trouvé.` };
+    }
+    this.recherches++;
+    const r = await webGarde.chercher(requete);
+    if (!r.ok) return { ok: false, message: r.message, ...(r.freinee ? { freinee: true } : {}) };
+    return { ok: true, texte: this.resultats(r.requete, r.resultats), adresses: r.resultats.map((x) => x.adresse) };
+  }
+
+  /**
+   * Une page, seulement si son adresse a été vue pendant la demande, et dans
+   * les bornes de la demande. Commune aux outils du modèle et à la recherche
+   * approfondie, qui n'en garde que le début (`extrait`, sans les liens) :
+   * elle en lit plusieurs pour un même modèle, parfois petit.
+   */
+  async lireBorne(
+    adresseBrute: string,
+    extrait?: number,
+  ): Promise<{ ok: true; texte: string } | { ok: false; message: string; limite?: boolean }> {
+    const adresse = webGarde.normaliser(adresseBrute);
+    if (!adresse) return { ok: false, message: t("Donne une adresse complète, en http ou https, dans « adresse ».") };
+    if (!webGarde.permise(this.cle, adresse)) {
+      return {
+        ok: false,
+        message:
+          "Refusé : la recherche sur le web du Chat n'ouvre qu'une adresse déjà vue (écrite par la personne, dans un résultat " +
+          "de web__chercher ou dans une page déjà lue), recopiée telle quelle. Cherche-la avec web__chercher ; n'en compose " +
+          "pas une toi-même.",
+      };
+    }
+    if (this.lectures >= this.bornes.lectures) {
+      return { ok: false, limite: true, message: `Limite atteinte : ${this.bornes.lectures} pages pour cette demande. Réponds avec ce que tu as lu.` };
+    }
+    this.lectures++;
+    const r = await webGarde.lire(adresse);
+    if (!r.ok) return { ok: false, message: r.message };
+    return { ok: true, texte: this.page(r.page, extrait) };
+  }
+
+  /** Recherches et pages déjà faites pour cette demande (tentatives comprises). */
+  compte(): { recherches: number; lectures: number } {
+    return { recherches: this.recherches, lectures: this.lectures };
+  }
+
+  /** Une borne tirée au sort pour cette demande, la même que celle des pages : un texte du web n'en connaît pas le tirage. */
+  enBloc(nom: string, contenu: string): string {
+    return this.bloc(nom, contenu);
   }
 
   private resultats(requete: string, resultats: webGarde.ResultatRecherche[]): string {

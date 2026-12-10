@@ -530,9 +530,10 @@ async function handleChat(
    * programme qui détient le jeton), et l'instance cherchait et ouvrait pour
    * lui les adresses écrites dans « son » message, sans que personne ne soit
    * nommé au journal. Un employé OpenClaw ou OpenCode n'a pas de séance : il
-   * n'y a pas droit non plus.
+   * n'y a pas droit non plus. La recherche approfondie (`approfondie: true`,
+   * rechercheApprofondie.ts, 10/12/2026) sort de la même façon, en plus grand.
    */
-  if (body.web === true && !qui) {
+  if ((body.web === true || body.approfondie === true) && !qui) {
     return send(res, 401, {
       error: {
         message: t("La recherche sur le web du Chat demande une séance ouverte. Reconnectez-vous."),

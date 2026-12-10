@@ -9,6 +9,7 @@ import { ConnaissancesChip } from "@/components/chat/ConnaissancesChip";
 import { useProjects } from "@/hooks/useProjects";
 import { ImageChip } from "@/components/chat/ImageChip";
 import { RechercheWebChip } from "@/components/chat/RechercheWebChip";
+import { RechercheApprofondieChip } from "@/components/chat/RechercheApprofondieChip";
 import { etatRechercheWeb, type EtatRechercheWeb } from "@/lib/rechercheWeb";
 import type { Format } from "@/lib/images";
 import { InfoBox } from "@/components/ui/InfoBox";
@@ -71,7 +72,13 @@ export function HomePage() {
       window.clearTimeout(minuterie);
     };
   }, []);
-  const webActif = rechercheWeb && Boolean(etatWeb?.autorisee) && !modeImage;
+  /*
+   * « Recherche approfondie » (menu « + », 10/12/2026, gateway/src/rechercheApprofondie.ts) :
+   * même autorisation que la recherche sur le web, et les deux ne se cumulent pas.
+   */
+  const [approfondie, setApprofondie] = useState(false);
+  const approfondieActive = approfondie && Boolean(etatWeb?.autorisee) && !modeImage;
+  const webActif = rechercheWeb && Boolean(etatWeb?.autorisee) && !modeImage && !approfondieActive;
   const { profile, update } = useProfile();
   const { models, loading: modelsLoading, refresh: refreshModels } = useModels();
 
@@ -128,9 +135,10 @@ export function HomePage() {
     effort,
     systemPrompt,
     origin,
-    tools: toolsOn && toolsAllowed,
+    tools: toolsOn && toolsAllowed && !approfondieActive,
     connaissances,
     web: webActif,
+    approfondie: approfondieActive,
     // Les compétences valent aussi dans le Chat : l'instance les ajoute, selon la place du modèle (gateway/src/competences.ts).
     competences: true,
     ...(agent.id !== DEFAULT_AGENT.id ? { agent: agent.id } : {}),
@@ -472,12 +480,14 @@ export function HomePage() {
         setModeImage(true);
         // Créer une image ne cherche rien : les deux modes ne se cumulent pas, comme chez ChatGPT.
         setRechercheWeb(false);
+        setApprofondie(false);
       }}
       onCreerVideo={() => {
         setModeVideo(true);
         if (formatImage === "carre") setFormatImage("paysage");
         setModeImage(true);
         setRechercheWeb(false);
+        setApprofondie(false);
       }}
       rechercheWeb={{
         actif: webActif,
@@ -485,13 +495,28 @@ export function HomePage() {
         onChange: (actif) => {
           setRechercheWeb(actif);
           if (actif) {
+            setApprofondie(false);
+            setModeImage(false);
+            setModeVideo(false);
+          }
+        },
+      }}
+      rechercheApprofondie={{
+        actif: approfondieActive,
+        etat: etatWeb,
+        onChange: (actif) => {
+          setApprofondie(actif);
+          if (actif) {
+            setRechercheWeb(false);
             setModeImage(false);
             setModeVideo(false);
           }
         },
       }}
       accessoire={
-        webActif && etatWeb ? (
+        approfondieActive && etatWeb ? (
+          <RechercheApprofondieChip moteur={etatWeb.moteur} onFermer={() => setApprofondie(false)} />
+        ) : webActif && etatWeb ? (
           <RechercheWebChip moteur={etatWeb.moteur} onFermer={() => setRechercheWeb(false)} />
         ) : modeImage ? (
           <ImageChip
