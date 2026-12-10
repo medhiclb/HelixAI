@@ -18,6 +18,7 @@ import {
   History,
   Sparkles,
   FileDown,
+  PanelRightOpen,
 } from "lucide-react";
 import { exporterDocx, exporterPdf } from "@/lib/pdf";
 import { dureeCourte, dureeMesuree, useMaintenant } from "@/lib/durees";
@@ -499,7 +500,15 @@ function SourcesWeb({ message }: { message: Message }) {
  * de réponse reçu remplace le seul message en cours (`patch`, useChat.ts) :
  * les autres gardent le même objet, et n'ont plus à être remis en forme.
  */
-const Bubble = memo(function Bubble({ message, onContinuer }: { message: Message; onContinuer?: () => void }) {
+const Bubble = memo(function Bubble({
+  message,
+  onContinuer,
+  onOuvrirACote,
+}: {
+  message: Message;
+  onContinuer?: () => void;
+  onOuvrirACote?: (message: Message) => void;
+}) {
   const isUser = message.role === "user";
   const contenuRef = useRef<HTMLDivElement>(null);
 
@@ -614,7 +623,11 @@ const Bubble = memo(function Bubble({ message, onContinuer }: { message: Message
           </div>
         )}
         {!message.streaming && message.content.trim() && (
-          <BoutonsExport texte={sansMarqueursInternes(message.content)} contenu={contenuRef} />
+          <BoutonsExport
+            texte={sansMarqueursInternes(message.content)}
+            contenu={contenuRef}
+            ouvrirACote={onOuvrirACote ? () => onOuvrirACote({ ...message, content: sansMarqueursInternes(message.content) }) : undefined}
+          />
         )}
         {!message.streaming && <DureeReponse durees={message.durees} />}
       </div>
@@ -628,10 +641,30 @@ const Bubble = memo(function Bubble({ message, onContinuer }: { message: Message
  * l'impression du navigateur quand l'instance ne la fait pas. Et en Word, le
  * même jour : le document est écrit par l'instance (gateway/src/ooxml.ts).
  */
-function BoutonsExport({ texte, contenu }: { texte: string; contenu: React.RefObject<HTMLDivElement | null> }) {
+function BoutonsExport({
+  texte,
+  contenu,
+  ouvrirACote,
+}: {
+  texte: string;
+  contenu: React.RefObject<HTMLDivElement | null>;
+  /** « Ouvrir à côté » (10/12/2026) : la réponse passe dans le panneau Document (PanneauDocument.tsx). */
+  ouvrirACote?: () => void;
+}) {
   const [erreur, setErreur] = useState<string | null>(null);
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2">
+      {ouvrirACote && (
+        <button
+          type="button"
+          onClick={ouvrirACote}
+          className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          title={t("Ouvrir la réponse dans un panneau à côté du Chat, pour la modifier")}
+        >
+          <PanelRightOpen size={13} strokeWidth={1.75} className="rtl:-scale-x-100" />
+          {t("Ouvrir à côté")}
+        </button>
+      )}
       <BoutonExport
         libelle={t("PDF")}
         fait={t("PDF enregistré")}
@@ -655,7 +688,7 @@ function BoutonsExport({ texte, contenu }: { texte: string; contenu: React.RefOb
   );
 }
 
-function BoutonExport({
+export function BoutonExport({
   libelle,
   fait,
   aide,
@@ -725,7 +758,16 @@ function DureeReponse({ durees }: { durees?: DureesReponse }) {
  * `onContinuer` : demande la suite d'une réponse coupée par sa longueur ;
  * proposé seulement sous la dernière réponse.
  */
-export function MessageList({ messages, onContinuer }: { messages: Message[]; onContinuer?: () => void }) {
+export function MessageList({
+  messages,
+  onContinuer,
+  onOuvrirACote,
+}: {
+  messages: Message[];
+  onContinuer?: () => void;
+  /** Le Chat seulement : « Ouvrir à côté » sous chaque réponse (doit rester la même fonction d'un rendu à l'autre). */
+  onOuvrirACote?: (message: Message) => void;
+}) {
   const endRef = useRef<HTMLDivElement>(null);
   /*
    * Suivre le texte qui arrive seulement si la personne est en bas (vu par
@@ -759,7 +801,7 @@ export function MessageList({ messages, onContinuer }: { messages: Message[]; on
   return (
     <div className="space-y-6">
       {messages.map((m, i) => (
-        <Bubble key={m.id} message={m} onContinuer={i === messages.length - 1 ? onContinuer : undefined} />
+        <Bubble key={m.id} message={m} onContinuer={i === messages.length - 1 ? onContinuer : undefined} onOuvrirACote={onOuvrirACote} />
       ))}
       <div ref={endRef} />
     </div>

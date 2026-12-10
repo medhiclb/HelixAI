@@ -8666,3 +8666,51 @@ Essai : `scripts/essai-rapports-pdf.mjs` (faux navigateur d'application, faux Ch
 envoi). Pas essayé : dans l'application empaquetée (vrai rendu, écran, téléchargement),
 avec un vrai modèle, l'envoi Outlook réel et sa carte d'accord, `npm run securite` (à lancer).
 
+### 10/12/2026 : document à côté du Chat
+
+Demande : un panneau d'édition à côté du Chat, comme Canvas (ChatGPT) ou Artifacts (Claude).
+- **« Ouvrir à côté »** sous chaque réponse du Chat (pas dans Cowork ni Code) : la réponse, ou
+  son bloc de code quand elle n'en a qu'un et qu'il fait au moins 40 % du texte, devient une
+  version du document du Chat (`versionDepuisReponse`, `lib/documentCote.ts`, pur). Un seul
+  document par Chat : ouvrir une autre réponse ajoute une version, rien ne s'efface.
+- **Versions** : à la main (après 1,5 s de pause, à la sortie du champ, ou avant une demande),
+  par le modèle, ou depuis une réponse. Annuler et rétablir se déplacent dans la liste ; une
+  nouvelle version va toujours au bout (revenir en arrière n'efface rien). Bornes : 1 Mo par
+  version, 50 versions, 4 Mo en tout (au-delà, les plus anciennes partent). « Copier », « PDF »,
+  « Word » prennent la version affichée (le code dans un bloc, `texteAExporter`).
+- **Révision par le modèle** : panneau ouvert, ce qui est tapé dans le Chat part avec le
+  document (`ComplementEnvoi.pourLeModele`, useChat.ts : le modèle reçoit le document et la
+  consigne pour cette question seulement, le Chat garde la question tapée). La consigne demande
+  une phrase puis le document **entier** entre `=====DEBUT DU DOCUMENT=====` et
+  `=====FIN DU DOCUMENT=====`. `lireRevision` tolère l'accent, des « = » en nombre variable,
+  une réflexion `<think>` et une clôture de code qui enveloppe tout ; repère absent, fin
+  manquante (réponse coupée), rien entre les repères ou plus de 1 Mo : le document ne change
+  pas, la réponse reste affichée telle quelle, le panneau dit pourquoi. Réussie, la réponse
+  dans le fil devient l'explication du modèle et « *Document mis à jour : version N.* » (pas le
+  document en double dans l'historique renvoyé au modèle). Au-delà de 40 000 caractères, pas de
+  réécriture entière : il faut sélectionner un passage.
+- **Passage** : sélectionné dans le champ (mode « Modifier »), il part seul entre ses propres
+  repères, avec 1 500 caractères de contexte de chaque côté ; remis à sa place s'il y est
+  encore, sinon cherché une fois s'il n'y figure qu'une fois, sinon rien ne change.
+- **Stockage** : `Session.document` (store/sessions.ts, `memoriserDocument`, même règle que
+  l'agent pour `updatedAt`), donc l'écriture d'un seul Chat et la synchronisation existantes ;
+  aucune route ni chaîne ajoutée à la passerelle. Lu par `lireDocument` : document illisible,
+  rien n'est écrit par-dessus (l'écran le dit) ; version abîmée écartée.
+- Pendant une réponse, une demande de révision ne se met pas en file (elle porterait un
+  document daté) : l'écran demande d'attendre. Le mode voix envoie des questions ordinaires.
+- Article d'aide « Modifier une réponse à côté du Chat », ligne des README, SCREENS.md,
+  SECURITE.md.
+Vérifié : `npm run typecheck` ; `node scripts/essai-document-cote.mjs` (7 essais : réponse
+ouverte, lecture de la révision, consigne et passage, versions et bornes, lecture d'un document
+abîmé, aller-retour par `PUT /helix/data/sessions/<id>` face à une instance jetable, panneau
+rendu avec `<script>` en texte ; inscrit dans `npm run securite`, § 55) ; i18n à 100 % dans les
+six catalogues (interface ; passerelle inchangée). Vu dans le navigateur (Vite, instance
+jetable, faux modèle qui répond aux repères) : voir SCREENS.md.
+Pas essayé : un vrai modèle, surtout un petit modèle local (recopie-t-il le document entier
+sans l'abréger ? la consigne le demande, rien ne le garantit) ; l'application de bureau
+empaquetée ; les boutons « PDF » et « Word » du panneau (mêmes fonctions que sous les réponses,
+pas cliqués) ; un document de taille proche des bornes à l'écran (champ de 1 Mo, poids de la
+synchronisation) ; deux postes qui modifient le même document en même temps (la dernière
+écriture du Chat l'emporte, comme pour ses messages) ; `npm run securite` (laissé à Medhi :
+un autre agent travaillait sur le Mac).
+

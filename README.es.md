@@ -168,6 +168,10 @@ siempre activo en el nivel «Libre» pasan por PowerShell.
 - **Comparar los modelos**: todos los modelos que puedes usar, situados según su puntuación de
   capacidades frente al precio que cobra su editor, para poder sopesar en un mismo gráfico un
   modelo local y uno en la nube.
+- **Modificar junto al Chat**: «Abrir al lado», debajo de una respuesta, la coloca (o su bloque de
+  código principal) en un panel junto al Chat. Modifícala a mano o pide cambios al modelo desde el
+  Chat, para todo el documento o solo un pasaje seleccionado; cada cambio es una versión que puedes
+  recuperar, copiar o guardar en PDF o Word, y el documento se queda con el Chat.
 - **Búsqueda en la web en el Chat**: actívala desde el menú « + » y se queda como una etiqueta
   hasta que la quites. Las preguntas van a DuckDuckGo, tu instancia abre las páginas encontradas
   y la respuesta enumera sus fuentes en forma de enlaces. Las páginas se leen como datos, nunca

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { TriangleAlert } from "lucide-react";
 import { LogoMark } from "@/components/ui/Logo";
@@ -17,6 +17,8 @@ import { MessageList } from "@/components/chat/MessageList";
 import { FileAttente } from "@/components/chat/FileAttente";
 import { BoutonModeVoix } from "@/components/chat/BoutonModeVoix";
 import { useModeVoix } from "@/hooks/useModeVoix";
+import { useDocumentCote } from "@/hooks/useDocumentCote";
+import { BandeauDocument, PanneauDocument } from "@/components/chat/PanneauDocument";
 import { FirstRun } from "@/components/onboarding/FirstRun";
 import { ProjectSelector, AgentSelector } from "@/components/chat/ContextSelectors";
 import { arreterReponse, useChat } from "@/hooks/useChat";
@@ -288,6 +290,26 @@ export function HomePage() {
     coupeLecture: profile.voixCoupeLecture ?? true,
   });
 
+  /*
+   * Document à côté du Chat (10/12/2026) : tant qu'il est ouvert, les
+   * messages tapés demandent une révision du document (useDocumentCote.ts).
+   * Fenêtre étroite : le panneau couvre le Chat, « Revenir au Chat » le
+   * cache sans le fermer, « Afficher » du bandeau le remontre.
+   */
+  const documentCote = useDocumentCote(idEnCours);
+  const [documentVisible, setDocumentVisible] = useState(true);
+  const [erreurDocument, setErreurDocument] = useState<string | null>(null);
+  useEffect(() => setErreurDocument(null), [idEnCours, documentCote.ouvert]);
+  const { ouvrirDepuis } = documentCote;
+  const ouvrirACote = useCallback(
+    (message: Parameters<typeof ouvrirDepuis>[0]) => {
+      setDocumentVisible(true);
+      ouvrirDepuis(message);
+    },
+    [ouvrirDepuis],
+  );
+  const modeDocument = documentCote.ouvert && !modeImage;
+
   /** Un message refusé par une file pleine : on le dit, et son texte reste dans le champ. */
   const [fileRefusee, setFileRefusee] = useState(false);
   useEffect(() => setFileRefusee(false), [idEnCours]);
@@ -313,6 +335,26 @@ export function HomePage() {
   };
 
   const submit = () => {
+    if (modeDocument) {
+      // Une demande de révision ne se met pas en file : elle porte le document tel qu'il est au moment de l'envoi.
+      if (chat.busy) {
+        setErreurDocument(t("Attendez la fin de la réponse en cours pour demander une modification du document."));
+        return;
+      }
+      if (!draft.trim()) return;
+      const complement = documentCote.preparerEnvoi(draft);
+      if ("erreur" in complement) {
+        setErreurDocument(complement.erreur);
+        return;
+      }
+      setErreurDocument(null);
+      const text = draft;
+      const pieces = jointes.pieces;
+      setDraft("");
+      jointes.vider();
+      void chat.send(text, pieces, complement);
+      return;
+    }
     if (chat.busy) {
       mettreEnFile();
       return;
@@ -393,7 +435,9 @@ export function HomePage() {
           ? modeVideo
             ? t("Décrivez la vidéo à créer : ce qu'on voit, ce qui bouge...")
             : t("Décrivez l'image à créer...")
-          : t("Posez votre question... @ pour mentionner un document ou une transcription")
+          : modeDocument
+            ? t("Demandez une modification du document...")
+            : t("Posez votre question... @ pour mentionner un document ou une transcription")
       }
       value={draft}
       onChange={setDraft}
@@ -496,18 +540,30 @@ export function HomePage() {
   /* --- Conversation en cours ------------------------------------------- */
   if (chat.messages.length > 0) {
     return (
-      <div className="flex h-full flex-col">
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[760px] px-6 py-8">
-            <MessageList messages={chat.messages} onContinuer={chat.busy ? undefined : () => void chat.send(t("Continue ta réponse."))} />
+      <div className="relative flex h-full">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="mx-auto w-full max-w-[760px] px-6 py-8">
+              <MessageList
+                messages={chat.messages}
+                onContinuer={chat.busy ? undefined : () => void chat.send(t("Continue ta réponse."))}
+                onOuvrirACote={idEnCours ? ouvrirACote : undefined}
+              />
+            </div>
+          </div>
+          <div className="shrink-0 px-6 pb-5">
+            <div className="mx-auto w-full max-w-[760px]">
+              {documentCote.ouvert && (
+                <BandeauDocument doc={documentCote} onAfficher={() => setDocumentVisible(true)} erreur={erreurDocument} />
+              )}
+              {composer}
+              {avertissements}
+            </div>
           </div>
         </div>
-        <div className="shrink-0 px-6 pb-5">
-          <div className="mx-auto w-full max-w-[760px]">
-            {composer}
-            {avertissements}
-          </div>
-        </div>
+        {documentCote.ouvert && (
+          <PanneauDocument doc={documentCote} visibleEtroit={documentVisible} onRevenirAuChat={() => setDocumentVisible(false)} />
+        )}
       </div>
     );
   }

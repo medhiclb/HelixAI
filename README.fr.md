@@ -170,6 +170,11 @@ toujours actif au palier « Libre » passent par PowerShell.
 - **Comparer les modèles** : chaque modèle que vous pouvez utiliser, placé selon sa note de
   capacités face au prix que demande son éditeur, pour peser sur un même graphique un modèle
   local et un modèle cloud.
+- **Modifier à côté du Chat** : « Ouvrir à côté », sous une réponse, la place (ou son bloc de
+  code principal) dans un panneau à côté du Chat. Modifiez-la à la main, ou demandez des
+  changements au modèle depuis le Chat, pour tout le document ou un passage sélectionné ; chaque
+  changement est une version qu'on peut retrouver, copier, ou enregistrer en PDF ou en Word, et le
+  document reste avec le Chat.
 - **Recherche sur le web dans le Chat** : activée depuis le menu « + », elle reste en puce tant
   que vous ne la retirez pas. Les questions partent à DuckDuckGo, votre instance ouvre les pages
   trouvées, et la réponse donne ses sources en liens. Une page est lue comme une donnée, jamais

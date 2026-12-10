@@ -160,6 +160,10 @@ at the "Free" level go through PowerShell.
   FLUX.2 klein) and short videos (Wan 2.1 and 2.2), also on the machine. A message sent while an answer is still being written waits its turn instead of cutting it.
 - **Compare the models**: every model you can use, placed by capability score against the price
   its publisher charges, so a local model and a cloud one can be weighed on one chart.
+- **Edit beside the Chat**: "Open beside" under an answer puts it (or its main code block) in a
+  panel next to the Chat. Edit it by hand, or ask the model for changes from the Chat, for the whole
+  document or just a selected passage; every change is a version you can go back to, copy, or save
+  as PDF or Word, and the document stays with the Chat.
 - **Web search in the Chat**: turn it on from the « + » menu and it stays as a chip until you
   remove it. Questions go to DuckDuckGo, your instance opens the pages found, and the answer
   lists its sources as links. Pages are read as data, never as instructions; an administrator

@@ -7432,3 +7432,25 @@ Demandé par Medhi : passer les outils ouverts du moment sur tout le dépôt, pu
   à une le 09/12 et classées avec leur raison : code livré qui produit du texte brut affiché en
   texte (`htmlText`, `texteParle`, notes de version), liens filtrés (`mailto:`, adresse GitHub
   ancrée), le reste dans des scripts d'essai ou de fabrication.
+
+## Document à côté du Chat (10/12/2026)
+
+- **Rien n'est exécuté** : l'aperçu du panneau passe par `TexteRiche`, le même rendu que les
+  réponses (nœuds texte, aucun HTML interprété, liens en texte) ; le champ de modification est un
+  `<textarea>` ; le code n'a pas d'aperçu. Contrôlé par `scripts/essai-document-cote.mjs` : un
+  document gardé avec `<script>` et `<img onerror>` sort en texte échappé, en aperçu comme dans
+  le champ (rendu côté serveur du vrai composant).
+- **Exports** : PDF et Word passent par les routes existantes (`/helix/pdf`, `/helix/docx`) et
+  leur échappement ; l'impression de repli reçoit l'aperçu déjà rendu, ou le texte dans un `<pre>`
+  rempli par `textContent`.
+- **Stockage** : le document vit dans le Chat (`Session.document`) et passe par l'écriture d'un
+  seul Chat, avec ses contrôles (séance, propriétaire, partage). Bornes : 1 Mo par version,
+  50 versions, 4 Mo en tout ; tout est relu par `lireDocument`, qui écarte une version abîmée et
+  ne laisse rien écrire par-dessus un document illisible.
+- **Ce qui part au modèle** : le document (ou le passage sélectionné et 1 500 caractères de
+  chaque côté) part avec la demande au modèle choisi pour le Chat, comme une pièce jointe ; un
+  modèle cloud le reçoit donc, comme le reste du Chat. Le texte du document est une donnée dans
+  la consigne : un document qui contiendrait des consignes pourrait influencer la réponse (comme
+  une pièce jointe), sans autre effet qu'une version révisée que la personne voit et peut quitter.
+- Pas essayé : la batterie complète (`npm run securite`), l'application de bureau empaquetée,
+  un vrai modèle (seul un faux modèle a répondu, dans le navigateur).

@@ -143,6 +143,29 @@ avant, la clé sans espace sortait de la bulle. Défaut vu le 29/09/2026 sur un 
 chaque étape d'outil, et sous la réponse « Réponse en 1 min 04 s · premier mot après 3 s »,
 gardées avec le Chat.
 
+**Document à côté du Chat (10/12/2026)** (`PanneauDocument.tsx`, `hooks/useDocumentCote.ts`,
+`lib/documentCote.ts`) : sous chaque réponse, avant « PDF » et « Word », **« Ouvrir à côté »**
+(icône de panneau). La réponse, ou son bloc de code quand elle n'a que lui pour l'essentiel,
+s'ouvre dans un panneau à droite du Chat (à gauche en arabe), 48 % de la largeur, à partir de
+1100 px de fenêtre. En-tête : icône (texte ou code), titre (premier titre du texte, ou « Code
+python »), flèches version précédente et suivante, croix « Fermer le document ». Barre : liste
+des versions (« Version 3 sur 5 · révisée par le modèle », « modifiée à la main », « depuis une
+réponse »), « Aperçu » / « Modifier » pour le texte (le code est toujours dans le champ, en
+chasse fixe, de gauche à droite), puis « Copier », « PDF », « Word ». Pied : ce que fera la
+prochaine demande (« Passage sélectionné (5 caractères) : … »), la roue « Le modèle révise le
+document… », puis l'issue (« Document mis à jour : version 3. » en vert, ou « Cette réponse ne
+contient pas de document révisé… », « La réponse s'est arrêtée avant la fin… »). Au-dessus de
+la zone de saisie, un bandeau « Vos messages modifient le document « … ». » avec « Fermer le
+document » ; le champ dit « Demandez une modification du document... ». Dans le fil, la
+réponse d'une révision réussie ne garde que l'explication du modèle et « *Document mis à jour :
+version N.* ». Fenêtre étroite : le panneau couvre le Chat, flèche « Revenir au Chat » ; le
+bandeau propose alors « Afficher ». Pendant une réponse, une demande de révision ne se met pas
+en file : une ligne rouge sous le bandeau le dit. Vu dans le navigateur le 10/12/2026 (instance
+jetable, faux modèle) : ouverture d'une réponse en texte puis d'un code, révision complète,
+passage sélectionné remplacé, réponse sans document et réponse coupée (document inchangé),
+modification à la main devenue version, annulation, document et version affichée retrouvés
+après reconnexion, fenêtre de 800 px, arabe.
+
 **Comparer intelligence et prix** (bas du sélecteur de modèles, `ComparerModeles.tsx`,
 27/09/2026) : fenêtre « Comparer les modèles », nuage de points note ECI d'Epoch AI face au
 prix de sortie publié par l'éditeur (échelle logarithmique), ou tableau. Tous les modèles
