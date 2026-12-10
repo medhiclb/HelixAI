@@ -29,6 +29,7 @@ import { cn } from "@/lib/cn";
 import { instance } from "@/lib/instance";
 import * as dictee from "@/lib/dictee";
 import { t, tf, lister } from "@/lib/i18n";
+import { entreesDuDepot, fichiersDesEntrees } from "@/lib/depotDossiers";
 
 interface ComposerProps {
   placeholder: string;
@@ -222,8 +223,15 @@ export function Composer({
       e.preventDefault();
       profondeur = 0;
       setSurvol(false);
-      const fichiers = e.dataTransfer?.files;
-      if (fichiers && fichiers.length > 0) ajouterRef.current?.([...fichiers]);
+      // Un dossier lâché (Finder, Explorateur) est parcouru : ses fichiers sont joints un à un (depotDossiers.ts).
+      const { entrees, fichiers } = entreesDuDepot(e.dataTransfer);
+      if (entrees.length === 0) {
+        if (fichiers.length > 0) ajouterRef.current?.(fichiers);
+        return;
+      }
+      void fichiersDesEntrees(entrees, fichiers).then(({ fichiers: lus }) => {
+        if (lus.length > 0) ajouterRef.current?.(lus);
+      });
     };
     window.addEventListener("dragenter", entree);
     window.addEventListener("dragover", survole);
