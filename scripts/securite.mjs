@@ -8089,7 +8089,7 @@ console.log("\n28. Tournée à l'écran : mise en route, Chat, réglages, écran
   const sources = lister(`find "${join(RACINE, "src")}" -name '*.tsx' -o -name '*.ts'`, { encoding: "utf8" }).trim().split("\n").filter((f) => !f.includes("/i18n/"));
   const gabarit = /`[^`]*\$\{[^`]*\}[^`]*`/g;
   const francais = /\b(le|la|les|des|une|disponible|aucun|avec|pour|dans|fichier|outil|groupe|modèle|rejoint)\b/i;
-  const pourLeModele = [/Document joint à ce message/, /La demande précédente a été arrêtée par la personne/];
+  const pourLeModele = [/Document joint à ce message/, /La demande précédente a été arrêtée par la personne/, /La personne a sélectionné un passage de ce document/, /La personne travaille sur ce document avec toi/, /Demande de la personne : \$\{demande\}/, /Réponds ainsi : une phrase courte qui dit ce que tu as changé/];
   const trouves = [];
   for (const f of sources) {
     lire(f.slice(RACINE.length + 1)).split("\n").forEach((l, i) => {
@@ -10104,7 +10104,7 @@ console.log("\n49. Mémoire de la conversation : par personne, chiffrée, effac�
   );
   verifier(
     "memoire : seulement pour une personne identifiée, pas pour un employé toujours actif (il a la mémoire d'OpenClaw), et `memoire` ne part jamais chez le moteur",
-    /qui && !req\.headers\["x-helix-employe"\] && memoireDemandee && memoire\.chatValide\(memoireDemandee\.chat\)/.test(chatSrc) && /web: _w, memoire: _mem,(?: \w+: _\w+,)* \.\.\.rest/.test(chatSrc),
+    /qui && !req\.headers\["x-helix-employe"\] && memoireDemandee && memoire\.chatValide\(memoireDemandee\.chat\)/.test(chatSrc) && /web: _w,(?: \w+: _\w+,)* memoire: _mem,(?: \w+: _\w+,)* \.\.\.rest/.test(chatSrc) && /approfondie: _ap,[^}]*\.\.\.rest/.test(chatSrc),
     "chat.ts",
   );
   verifier(

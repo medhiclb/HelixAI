@@ -197,7 +197,8 @@ globalThis.addEventListener = () => {};
 globalThis.removeEventListener = () => {};
 globalThis.dispatchEvent = () => true;
 globalThis.location = { protocol: "http:", search: "", href: "http://127.0.0.1/", hostname: "127.0.0.1" };
-if (!globalThis.navigator) globalThis.navigator = { language: "fr" };
+// Node 21 et plus a son propre navigator, dans la langue du système : l'essai lit l'écran en français, partout.
+Object.defineProperty(globalThis, "navigator", { value: { language: "fr" }, configurable: true, writable: true });
 // Le menu des versions (Select) se place avec useLayoutEffect, sans effet au rendu côté serveur : l'avertissement de React n'apprend rien ici.
 const erreur = console.error;
 console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does nothing on the server")) erreur(...a); };
