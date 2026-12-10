@@ -350,8 +350,9 @@ export function Composer({
               </button>
             </p>
           )}
+          {/* Un dossier glissé peut joindre 200 fichiers : la liste défile au lieu de pousser la conversation hors de l'écran (vu le 10/12/2026). */}
           {(pieces.length > 0 || piecesEnLecture.length > 0) && (
-            <ul className="flex flex-wrap gap-1.5 px-3 pt-3">
+            <ul className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto px-3 pt-3">
               {piecesEnLecture.map((nom, i) => (
                 <li
                   key={`lecture-${nom}-${i}`}
