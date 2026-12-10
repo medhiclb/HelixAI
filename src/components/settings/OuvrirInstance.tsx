@@ -3,6 +3,7 @@ import {
   Check,
   Loader2,
   Network,
+  QrCode as IconeQr,
   ShieldAlert,
   ShieldCheck,
   TriangleAlert,
@@ -15,6 +16,7 @@ import { InfoBox } from "@/components/ui/InfoBox";
 import { Switch } from "@/components/ui/Switch";
 import { branding } from "@/config/branding";
 import { ACopier } from "@/components/ui/ACopier";
+import { QrCode } from "@/components/ui/QrCode";
 import { etatReseau, reglerReseau, type EtatReseau, type Proposition } from "@/lib/reseau";
 import { t, tf } from "@/lib/i18n";
 
@@ -251,6 +253,7 @@ function Chemins({ etat }: { etat: EtatReseau }) {
               <ACopier key={p.url} valeur={p.url} libelle={t("l'adresse")} />
             ))}
           </div>
+          <CodeTelephone url={locales[0].url} />
         </div>
       )}
 
@@ -268,6 +271,7 @@ function Chemins({ etat }: { etat: EtatReseau }) {
                 <ACopier key={p.url} valeur={p.url} libelle={t("l'adresse")} />
               ))}
             </div>
+            <CodeTelephone url={privees[0].url} />
           </>
         ) : (
           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -284,3 +288,32 @@ function Chemins({ etat }: { etat: EtatReseau }) {
 }
 
 export default OuvrirInstance;
+
+/**
+ * Le code QR de l'adresse, pour l'ouvrir depuis un téléphone (10/12/2026).
+ *
+ * Taper « https://192.168.1.23:8787 » sur un clavier de téléphone décourage :
+ * l'appareil photo lit le code et ouvre la page. Replié par défaut, parce que
+ * la plupart des collègues sont sur un ordinateur et copient l'adresse. Calculé
+ * sur le poste (`src/lib/qr.ts`), comme celui de la double authentification :
+ * l'adresse ne part chez aucun service.
+ */
+function CodeTelephone({ url }: { url: string }) {
+  const [ouvert, setOuvert] = useState(false);
+  return (
+    <div className="mt-2">
+      <Button variant="ghost" size="sm" onClick={() => setOuvert((v) => !v)} aria-expanded={ouvert}>
+        <IconeQr size={15} strokeWidth={1.75} />{" "}
+        {ouvert ? t("Masquer le code QR") : t("Ouvrir depuis un téléphone")}
+      </Button>
+      {ouvert && (
+        <div className="mt-2 flex flex-wrap items-center gap-4">
+          <QrCode valeur={url} taille={168} titre={tf("Code QR de l'adresse {0}", url)} />
+          <p className="max-w-xs text-xs text-muted-foreground">
+            {tf("Sur le même réseau, visez ce code avec l'appareil photo du téléphone, puis connectez-vous avec votre compte. Si le téléphone prévient que le certificat de {0} n'est pas reconnu, c'est attendu : la connexion reste chiffrée. Pour le retrouver ensuite, ajoutez la page à l'écran d'accueil depuis le menu du navigateur.", branding.name)}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
