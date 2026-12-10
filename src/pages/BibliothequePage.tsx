@@ -53,7 +53,7 @@ import {
 } from "@/lib/bibliotheque";
 import { BasesConnaissances } from "@/components/bibliotheque/BasesConnaissances";
 import { t, tf, lister } from "@/lib/i18n";
-import { entreesDuDepot, fichiersDesEntrees } from "@/lib/depotDossiers";
+import { entreesDuDepot, fichiersDesEntrees, FICHIERS_MAX_PAR_DEPOT } from "@/lib/depotDossiers";
 
 /**
  * Bibliothèque de l'équipe : dossiers et documents gardés par l'instance,
@@ -96,6 +96,7 @@ export function BibliothequePage() {
   const [listage, setListage] = useState<Listage | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [depotLaisses, setDepotLaisses] = useState(0);
   const [nouveauDossier, setNouveauDossier] = useState(false);
   const [aImporter, setAImporter] = useState<File[] | null>(null);
   const [edition, setEdition] = useState<{ element: ElementBibliotheque; mode: "renommer" | "visibilite" | "deplacer" } | null>(null);
@@ -130,7 +131,10 @@ export function BibliothequePage() {
   }, [charger]);
 
   // Un message d'import ne suit pas la personne d'un dossier à l'autre.
-  useEffect(() => setInfo(null), [vue, dossier, terme]);
+  useEffect(() => {
+    setInfo(null);
+    setDepotLaisses(0);
+  }, [vue, dossier, terme]);
 
   const ouvrirDossier = (id: string | null) => {
     setVue("tous");
@@ -151,8 +155,10 @@ export function BibliothequePage() {
       if (fichiers.length > 0) setAImporter(fichiers);
       return;
     }
-    void fichiersDesEntrees(entrees, fichiers).then(({ fichiers: lus }) => {
+    void fichiersDesEntrees(entrees, fichiers).then(({ fichiers: lus, laisses }) => {
       if (lus.length > 0) setAImporter(lus);
+      // Au-delà de FICHIERS_MAX_PAR_DEPOT, le reste n'est pas importé : on le dit (à part du bilan d'import, qui remplace `info`).
+      setDepotLaisses(laisses);
     });
   };
 
@@ -275,6 +281,11 @@ export function BibliothequePage() {
       {info && (
         <InfoBox tone="muted" className="mt-4">
           {info}
+        </InfoBox>
+      )}
+      {depotLaisses > 0 && (
+        <InfoBox tone="warning" className="mt-4">
+          {tf("Le dossier compte plus de {0} fichiers : les {1} suivants n'ont pas été joints. Glissez-les par petits groupes.", FICHIERS_MAX_PAR_DEPOT, depotLaisses)}
         </InfoBox>
       )}
 

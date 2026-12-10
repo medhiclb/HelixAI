@@ -29,7 +29,7 @@ import { cn } from "@/lib/cn";
 import { instance } from "@/lib/instance";
 import * as dictee from "@/lib/dictee";
 import { t, tf, lister } from "@/lib/i18n";
-import { entreesDuDepot, fichiersDesEntrees } from "@/lib/depotDossiers";
+import { entreesDuDepot, fichiersDesEntrees, FICHIERS_MAX_PAR_DEPOT } from "@/lib/depotDossiers";
 
 interface ComposerProps {
   placeholder: string;
@@ -195,6 +195,8 @@ export function Composer({
    * intercepte donc au niveau de la fenêtre, et on montre où déposer.
    */
   const [survol, setSurvol] = useState(false);
+  /** Fichiers d'un dossier lâché laissés de côté au-delà de FICHIERS_MAX_PAR_DEPOT : dit à l'écran, jamais en silence. */
+  const [depotLaisses, setDepotLaisses] = useState(0);
   const ajouterRef = useRef(onAjouterFichiers);
   ajouterRef.current = onAjouterFichiers;
   const actif = Boolean(onAjouterFichiers);
@@ -229,8 +231,9 @@ export function Composer({
         if (fichiers.length > 0) ajouterRef.current?.(fichiers);
         return;
       }
-      void fichiersDesEntrees(entrees, fichiers).then(({ fichiers: lus }) => {
+      void fichiersDesEntrees(entrees, fichiers).then(({ fichiers: lus, laisses }) => {
         if (lus.length > 0) ajouterRef.current?.(lus);
+        setDepotLaisses(laisses);
       });
     };
     window.addEventListener("dragenter", entree);
@@ -337,6 +340,16 @@ export function Composer({
             survol && "border-accent",
           )}
         >
+          {depotLaisses > 0 && (
+            <p role="status" className="flex items-start gap-2 px-3 pt-3 text-xs text-muted-foreground">
+              <span className="min-w-0 flex-1">
+                {tf("Le dossier compte plus de {0} fichiers : les {1} suivants n'ont pas été joints. Glissez-les par petits groupes.", FICHIERS_MAX_PAR_DEPOT, depotLaisses)}
+              </span>
+              <button type="button" onClick={() => setDepotLaisses(0)} className="shrink-0 underline underline-offset-2 hover:text-foreground">
+                {t("Compris")}
+              </button>
+            </p>
+          )}
           {(pieces.length > 0 || piecesEnLecture.length > 0) && (
             <ul className="flex flex-wrap gap-1.5 px-3 pt-3">
               {piecesEnLecture.map((nom, i) => (
