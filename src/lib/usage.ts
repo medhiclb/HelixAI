@@ -144,3 +144,85 @@ export function montant(valeur: number, devise: Devise = "EUR"): string {
 export function montants(couts: { devise: Devise; montant: number }[]): string {
   return couts.map((c) => montant(c.montant, c.devise)).join(" + ");
 }
+
+/* ------------------------------------------------------------------ */
+/* Tableau d'usage (14/12/2026)                                        */
+/* ------------------------------------------------------------------ */
+
+/** Périodes du tableau : 7 jours, 30 jours, 12 mois (gateway/src/usage.ts, `PERIODES_TABLEAU`). */
+export type PeriodeTableau = "7j" | "30j" | "12m";
+
+export const PERIODES_TABLEAU: { valeur: PeriodeTableau; nom: string }[] = [
+  { valeur: "7j", nom: t("7 jours") },
+  { valeur: "30j", nom: t("30 jours") },
+  { valeur: "12m", nom: t("12 mois") },
+];
+
+/** `avant-releve` : jetons comptés avant le 14/12/2026, sans surface ni nombre de demandes. */
+export type SurfaceUsage = "chat" | "cowork" | "code" | "agents" | "api" | "autre" | "avant-releve";
+export type OrigineModele = "local" | "cloud" | "cle-personnelle";
+
+export interface Chiffres {
+  /** Demandes rendues par l'instance, une par réponse. */
+  demandes: number;
+  erreurs: number;
+  arretees: number;
+  dureeMs: number;
+  /** Appels au moteur : une demande découpée ou à outils en fait plusieurs. */
+  appels: number;
+  entree: number;
+  sortie: number;
+  /** Appels dont les jetons sont estimés, faute de chiffres rendus par le moteur. */
+  estimes: number;
+}
+
+export interface TableauUsage {
+  periode: PeriodeTableau;
+  portee: "moi" | "instance";
+  du: string;
+  au: string;
+  totaux: Chiffres & { comptesActifs: number };
+  personnes: (Chiffres & { compte: string; nom: string; genre: "compte" | "employe" | "sans-seance" | "retire" })[];
+  modeles: (Chiffres & { uid: string; nom: string; service?: string; origine: OrigineModele | null })[];
+  surfaces: (Chiffres & { surface: SurfaceUsage })[];
+  jours: { jour: string; demandes: number; entree: number; sortie: number }[];
+  illisible: boolean;
+  conservationJours: number;
+  lignesMax: number;
+  retireAvant?: string;
+  demandesDepuis?: string;
+}
+
+/** `refuse` : la vue de toute l'instance est réservée à l'administrateur (403). */
+export async function lireTableau(
+  portee: "moi" | "instance",
+  periode: PeriodeTableau,
+): Promise<TableauUsage | "refuse" | null> {
+  try {
+    const res = await apiFetch(`/helix/usage/${portee}?periode=${periode}`);
+    if (res.status === 403) return "refuse";
+    return res.ok ? ((await res.json()) as TableauUsage) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Télécharge le détail en CSV, tel que l'instance l'écrit (compteurs seulement). */
+export async function telechargerCsvUsage(portee: "moi" | "instance", periode: PeriodeTableau): Promise<boolean> {
+  try {
+    const res = await apiFetch(`/helix/usage/${portee}?periode=${periode}&format=csv`);
+    if (!res.ok) return false;
+    const fichier = await res.blob();
+    const adresse = URL.createObjectURL(fichier);
+    const lien = document.createElement("a");
+    lien.href = adresse;
+    lien.download = `usage-${portee}-${periode}.csv`;
+    document.body.appendChild(lien);
+    lien.click();
+    lien.remove();
+    setTimeout(() => URL.revokeObjectURL(adresse), 60_000);
+    return true;
+  } catch {
+    return false;
+  }
+}

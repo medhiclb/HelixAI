@@ -406,6 +406,8 @@ const ROUTES = [
   ["GET", "/helix/codex"], ["POST", "/helix/codex/connexion"], ["POST", "/helix/codex/tache"], ["POST", "/helix/codex/arreter"],
   // Ajoutées le 28/09/2026 : Sheets, Slides, YouTube et réseaux sociaux (oauthNatif.ts, section 15 bis).
   ["GET", "/helix/natifs"], ["POST", "/helix/natifs/application"], ["POST", "/helix/natifs/connecter"], ["POST", "/helix/natifs/code"], ["POST", "/helix/natifs/oublier"],
+  // Tableau d'usage (14/12/2026, SECURITE.md § 77).
+  ["GET", "/helix/usage/moi"], ["GET", "/helix/usage/instance"],
 ];
 for (const [methode, chemin] of ROUTES) {
   const r = await appel(chemin, { method: methode, headers: { "Content-Type": "application/json" }, body: methode === "POST" ? "{}" : undefined });
@@ -426,6 +428,8 @@ const SEANCE_REQUISE = [
   ["GET", "/helix/telecharger/macos"], ["GET", "/helix/employes"], ["GET", "/helix/bibliotheque"],
   ["GET", "/helix/reunions"], ["GET", "/helix/fournisseurs"], ["POST", "/helix/flux/ticket"],
   ["GET", "/helix/usage"], ["POST", "/helix/openclaw/installer"],
+  // Tableau d'usage (14/12/2026, SECURITE.md § 77).
+  ["GET", "/helix/usage/moi"], ["GET", "/helix/usage/instance"], ["GET", "/helix/usage/instance?format=csv"],
   // Ajoutés le 24/09/2026 : images, import depuis les logiciels du poste, machine de l'agent.
   ["GET", "/helix/images"], ["POST", "/helix/images/installer"], ["POST", "/helix/images/creer"],
   ["POST", "/helix/images/choisir"], ["POST", "/helix/images/desinstaller"],
@@ -2274,6 +2278,40 @@ const CLES_EN_CLAIR = [];
   verifier("une clé ne fait pas agir l'instance (tools: true → 403)", outils.status === 403, outils.status);
   const usage = await (await appel("/helix/usage", { headers: avecSeance })).json().catch(() => ({}));
   verifier("la consommation par clé est comptée au nom de sa titulaire (Mon usage)", JSON.stringify(usage).includes("essai-chat"), JSON.stringify(usage).slice(0, 120));
+  {
+    /*
+     * Tableau d'usage (14/12/2026, SECURITE.md § 77) : la vue de toute
+     * l'instance est à l'administrateur seul, chacun lit la sienne, et rien
+     * de ce qui a été demandé n'y figure. Écritures coalescées : on attend
+     * que la demande par clé y soit.
+     */
+    let instance = {};
+    for (let i = 0; i < 30; i++) {
+      instance = await (await appel("/helix/usage/instance?periode=7j", { headers: avecSeance })).json().catch(() => ({}));
+      if (instance.surfaces?.some((x) => x.surface === "api")) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    verifier(
+      "tableau d'usage : l'administrateur voit toute l'instance, la demande par clé rangée sous « api », au nom de sa titulaire",
+      instance.portee === "instance" && instance.surfaces?.some((x) => x.surface === "api" && x.demandes >= 1) && instance.personnes?.some((x) => x.compte === compte.account?.id),
+      JSON.stringify(instance).slice(0, 200),
+    );
+    const parB = await appel("/helix/usage/instance?periode=7j", { headers: avecSeanceB });
+    const parBCsv = await appel("/helix/usage/instance?periode=7j&format=csv", { headers: avecSeanceB });
+    verifier("tableau d'usage : un compte qui n'administre pas → 403 (JSON comme CSV)", parB.status === 403 && parBCsv.status === 403, `${parB.status} ${parBCsv.status}`);
+    const moiB = await (await appel("/helix/usage/moi?periode=7j", { headers: avecSeanceB })).json().catch(() => ({}));
+    verifier(
+      "tableau d'usage : un non-administrateur ne lit que lui (aucune autre personne, aucun autre identifiant)",
+      moiB.portee === "moi" && Array.isArray(moiB.personnes) && moiB.personnes.every((x) => x.compte === compteB?.id) && !JSON.stringify(moiB).includes(compte.account?.id ?? "§"),
+      JSON.stringify(moiB).slice(0, 200),
+    );
+    const csv = await (await appel("/helix/usage/instance?periode=7j&format=csv", { headers: avecSeance })).text();
+    verifier(
+      "tableau d'usage : aucun contenu de message, ni dans le rapport ni dans le CSV (seulement des compteurs)",
+      !JSON.stringify(instance).includes("wifi") && !csv.includes("wifi") && !csv.includes("Réponse d'essai") && csv.includes("jour,personne,compte,modele,origine,surface"),
+      csv.slice(0, 160),
+    );
+  }
 
   for (const [methode, chemin] of [["GET", "/helix/data/sessions"], ["GET", "/helix/export"], ["POST", "/helix/cles-api"], ["GET", "/helix/cles-api"], ["GET", "/helix/models"], ["POST", "/helix/code/session"], ["GET", "/helix/connaissances"]]) {
     const r = await parCle(CLE_A, chemin, { method: methode, body: methode === "POST" ? JSON.stringify({ nom: "Seconde clé" }) : undefined });
@@ -10788,7 +10826,7 @@ console.log("\n73. Mode « Rendu » du panneau Document : page HTML dans un cadr
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs"]) {
   try {
     execFileSync(process.execPath, [join(RACINE, "scripts", script)], { cwd: RACINE, timeout: 120_000, stdio: "pipe" });
     verifier(script, true, "");

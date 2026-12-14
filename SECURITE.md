@@ -7789,3 +7789,97 @@ santé « healthy ». **Pas essayé** : une conversation avec un vrai moteur (Ol
 derrière `HELIX_MOTEUR_URL` ; l'image amd64 et un serveur Linux réel ; un reverse proxy ;
 l'outil `motdepasse.cjs` dans le conteneur ; la construction depuis l'adresse git du dépôt ;
 `npm run securite` complet (non lancé : mémoire du poste occupée par d'autres travaux).
+
+## 77. Tableau d'usage de l'instance (14 décembre 2026)
+
+Demande de Medhi : un tableau de bord d'usage pour l'administrateur de l'instance, et pour
+chacun le sien. `gateway/src/usage.ts` (suivi d'une demande, `tableau`, `enCsv`),
+`gateway/src/chat.ts` (`handleChatRequest`), `gateway/src/index.ts` (surface de la demande,
+`handleTableauUsage`), `gateway/src/effacement.ts`, `src/components/settings/TableauUsage.tsx`,
+Réglages, « Tableau d'usage ».
+
+### 77.1 Ce qui est mesuré, exactement
+
+Le registre existant (`usage`, collection interne chiffrée comme les autres, jamais
+distribuée aux postes) garde, par jour, par compte et par modèle, des **compteurs** :
+
+- appels au moteur et jetons d'entrée et de sortie, rendus par le moteur
+  (`usage.prompt_tokens` / `completion_tokens`, demandés par `stream_options.include_usage`)
+  ou, à défaut, estimés d'après le nombre de caractères et comptés à part (déjà en place) ;
+- depuis cette version, par **surface** (`chat`, `cowork`, `code`, `agents`, `api`, `autre`) :
+  ces mêmes appels et jetons, le nombre d'appels estimés, et, une fois par réponse rendue par
+  la passerelle, une **demande** avec son **issue** (`ok`, `erreur`, `arrêtée`) et sa
+  **durée** (du début du traitement à la fin de la réponse, en millisecondes cumulées) ;
+- l'**origine** du modèle : `local` (LM Studio, llama.cpp, exo), `cle-personnelle` (backend
+  branché par une personne pour elle seule, `proprietaire`), `cloud` (le reste).
+
+Aucune chaîne venue d'une conversation n'y entre : ni message, ni question, ni réponse, ni
+nom de fichier, ni titre de Chat ou de tâche. Les seules chaînes du registre sont des jours,
+des identifiants de compte, des identifiants de modèle et de backend, et des étiquettes
+fixes ; `scripts/essai-usage.mjs` parcourt le registre écrit et refuse toute autre clé ou
+valeur.
+
+La surface est **décidée par la passerelle** d'après ce qui authentifie la demande : clé
+d'API → `api` ; tâche programmée (clé de tâche) ou employé OpenClaw (clé d'employé) →
+`agents` ; relais de Code (`X-Helix-Relais` valide) → `code` ; séance qui parle par
+l'extension Helix (`tools` booléen) → `chat`, ou `cowork` / `agents` si l'écran le dit
+(champ `surface`, retiré du corps avant tout envoi au moteur) ; tout le reste → `autre`.
+L'écran ne peut donc pas se ranger en `api` ou `code`, et un compte ne peut que mal ranger
+**ses propres** compteurs. Le suivi passe par `AsyncLocalStorage` (module de Node) : chaque
+appel au moteur fait pendant la demande (découpage, notes, recherche approfondie, mémoire,
+`completer`) lui est rattaché ; un appel fait hors de toute demande est rangé sous `autre`.
+
+Changement d'attribution : les appels de Code par le relais sont désormais rangés au nom de
+la propriétaire de la session (vérifiée par la clé du relais et `sessionsCode`), et non plus
+sous « sans séance ». Cela ne change ni ses droits ni le journal (`qui` reste vide).
+
+### 77.2 Qui voit quoi
+
+- `GET /helix/usage/instance?periode=7j|30j|12m[&format=csv]` : **administrateur seulement**.
+  401 sans séance (le jeton d'instance seul ne suffit pas : route dans `EXECUTION`), 403 pour
+  un compte qui n'administre pas (tracé `reglage.refuse`). Une clé d'API n'atteint aucune
+  route `/helix/*`.
+- `GET /helix/usage/moi?…` : chacun, **ses propres** chiffres ; le compte vient de la séance,
+  aucun paramètre ne nomme une autre personne.
+- L'administrateur voit les noms des comptes (et « Employé : nom » pour un employé OpenClaw,
+  « Sans séance (jeton d'instance) » pour ce qui n'a pas de compte). C'est l'objet du
+  tableau, et l'écran dit, en une phrase, ce qui est compté et ce qui ne l'est jamais.
+- CSV : une ligne par jour, personne, modèle et surface ; une cellule qui commence par `=`,
+  `+`, `-`, `@`, tabulation ou retour est préfixée d'une apostrophe (un nom de compte
+  `=HYPERLINK(…)` ne devient pas une formule dans un tableur).
+
+### 77.3 Conservation, taille, RGPD
+
+- 13 mois (396 jours), comme avant.
+- Borne de taille : `LIGNES_MAX` = 20 000 lignes (jour × compte × modèle), réglable par
+  `HELIX_USAGE_LIGNES_MAX` (100 au moins). Au-delà, les jours les plus anciens partent (le jour
+  en cours jamais), et le tableau le dit (`retireAvant`). Mesuré le 14/12/2026 : environ
+  450 octets par ligne avec trois surfaces, donc environ 9 Mo au plus.
+- Registre illisible : rien n'est rendu comme vide, rien n'est écrit par-dessus (règle des
+  pertes du 20/09 et du 24/09) ; l'écran le dit.
+- Lignes écrites avant cette version : leurs jetons restent, rangés sous « avant le relevé des
+  surfaces », sans demande ni issue inventées.
+- Export RGPD (`consommation`) : les surfaces, issues, durées et l'origine en font partie.
+- Effacement d'un compte : ses lignes partent, et désormais aussi celles de ses employés
+  OpenClaw (`employe:<id>`), qui restaient sous un identifiant que plus rien ne nommait.
+
+### 77.4 Contrôles
+
+`scripts/essai-usage.mjs` (10 essais, instance jetable sans chiffrement pour lire le registre
+écrit, faux moteur compatible OpenAI qui rend `usage`, un modèle muet, un en panne, un lent
+arrêté par le client ; registre posé d'avance avec une ligne de plus de 13 mois et 150 lignes
+anciennes sous une borne de 120), branché en section 55 de la batterie. Dans
+`scripts/securite.mjs` : les deux routes en sections 1 et 2 (401 sans jeton, 401 sans séance),
+et, après la clé d'API, l'administrateur voit `api`, un non-administrateur reçoit 403 (JSON et
+CSV) et ne lit que lui, aucun texte de la question dans le rapport ni dans le CSV.
+
+### 77.5 Ce qui reste, dit comme tel
+
+- Pas essayé : Code par le relais d'OpenCode et les employés OpenClaw (rangement sous `code`
+  et `agents`), l'écran dans l'application empaquetée, `npm run securite` complet (seuls
+  `essai-usage.mjs`, `node --check` de la batterie, le typecheck et l'i18n ont été lancés).
+- La durée d'une demande est celle que la passerelle voit, pas celle que la personne attend
+  (le réseau entre le poste et l'instance n'y est pas).
+- Une demande refusée avant d'atteindre `handleChatRequest` (corps illisible, employé sans
+  modèle, clé d'API avec `tools: true`) n'est pas comptée.
+- « Comptes actifs » compte les comptes de personnes (ni employés, ni « sans séance »).

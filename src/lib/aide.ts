@@ -191,6 +191,14 @@ const ARTICLES: Article[] = [
     corps: t("Réglages, Mon usage montre ce que vous avez consommé : requêtes, jetons envoyés et reçus, par jour et par modèle. Chacun ne voit que sa propre consommation.\n\nLe coût, modèle par modèle :\n- Gratuit : le modèle tourne sur votre machine, aucun frais d'API.\n- Prix publié : vous n'avez pas saisi de tarif, alors le prix affiché par le fournisseur sur sa page de prix s'applique. L'écran nomme le fournisseur, donne la date du relevé et le lien vers sa page. Ce prix a pu changer depuis.\n- Tarif saisi : le prix que vous avez renseigné plus bas, pour un modèle. Il l'emporte toujours sur le prix publié.\n- Tarif non renseigné : aucun prix connu. Son coût n'est pas compté, jamais compté à zéro : renseignez-le pour le voir.\n\n« Estimé » veut dire que le montant n'est pas celui de votre facture. Avec un prix publié, c'est toujours le cas : le tarif standard est appliqué, sans le cache, les lots ni les paliers gratuits de votre contrat. Avec un tarif saisi, seulement quand le moteur n'a pas rapporté ses jetons et qu'ils ont été comptés d'après la longueur des échanges.\n\nLes devises ne sont pas converties : un total en dollars et en euros s'affiche en deux montants."),
   },
   {
+    id: "tableau-usage",
+    titre: t("Tableau d'usage : qui utilise quoi"),
+    resume: t("Demandes et jetons par personne, par modèle et par écran ; export CSV."),
+    motsCles: ["usage", "tableau", "administrateur", "equipe", "statistiques", "csv", "jetons", "demandes", "surface"],
+    lien: "/parametres/tableau-usage",
+    corps: t("Réglages, Tableau d'usage. L'administrateur de l'instance y voit l'usage de toute l'équipe ; chaque personne y voit le sien, et seulement le sien. L'instance décide qui voit quoi : la vue de toute l'instance est refusée à un compte qui ne l'administre pas.\n\nCe qui est compté, à chaque demande : la date, le compte, l'écran (Chat, Cowork, Code, agents et tâches, API), le modèle et son origine (local, cloud ou clé personnelle), les jetons envoyés et reçus, la durée et l'issue (réussie, en erreur ou arrêtée). Ce qui ne l'est jamais : le contenu des messages, les questions, les réponses, les noms de fichiers.\n\n- Période : 7 jours, 30 jours ou 12 mois.\n- Totaux : demandes, jetons, comptes actifs.\n- Par personne, par modèle, par écran, et une barre par jour.\n- « Exporter en CSV » : le détail par jour, personne, modèle et écran, pour un tableur.\n\nLes jetons sont ceux que le moteur rapporte. Quand il ne les rapporte pas, ils sont estimés d'après la longueur des échanges, et l'écran le dit. Les chiffres sont additionnés par jour, jamais gardés demande par demande, et conservés 13 mois. Ils figurent dans l'export de vos données et partent avec votre compte si vous le supprimez."),
+  },
+  {
     id: "accords",
     titre: t("Accords : ce qu'un agent peut faire seul"),
     resume: t("Le garde-fou entre le modèle et vos fichiers, vos mails, votre écran."),

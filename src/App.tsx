@@ -43,6 +43,7 @@ import {
   McpSettings,
   ApiSettings,
   UsageSettings,
+  TableauUsageSettings,
   AbonnementSettings,
   ModelesSettings,
   ModelesLocauxSettings,
@@ -127,6 +128,7 @@ const router = creerRouteur([
           { path: "integrations", element: <Navigate to="../mcp" replace /> },
           { path: "api", element: <ApiSettings /> },
           { path: "usage", element: <UsageSettings /> },
+          { path: "tableau-usage", element: <TableauUsageSettings /> },
           ...when(features.abonnement, {
             path: "abonnement",
             element: <AbonnementSettings />,

@@ -105,6 +105,8 @@ export async function runTask(
          * nom de la personne de la séance (gateway/src/competences.ts).
          */
         competences: true,
+        // Rangée parmi les agents au tableau d'usage (gateway/src/usage.ts, 14/12/2026).
+        surface: "agents",
         ...(agent.id !== DEFAULT_AGENT.id ? { agent: agent.id } : {}),
         signal: options.signal,
       },

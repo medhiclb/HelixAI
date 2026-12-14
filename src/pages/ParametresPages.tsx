@@ -62,6 +62,7 @@ import { etat as etatDrive, type EtatDrive } from "@/lib/drive";
 import { etat as etatSlack, type EtatSlack } from "@/lib/slack";
 import type { ServiceMaison } from "@/components/settings/Connecteurs";
 import { Usage } from "@/components/settings/Usage";
+import { TableauUsage } from "@/components/settings/TableauUsage";
 import { ModelesCloud } from "@/components/settings/ModelesCloud";
 import { ClesApi } from "@/components/settings/ClesApi";
 import { EntrainerModele } from "@/components/settings/EntrainerModele";
@@ -1423,6 +1424,21 @@ export function UsageSettings() {
       subtitle={t("Ce que vos conversations et vos agents ont consommé, modèle par modèle.")}
     >
       <Usage />
+    </SettingsPage>
+  );
+}
+
+/*
+ * Tableau d'usage (14/12/2026) : l'administrateur y voit toute l'instance ;
+ * chacun y voit le sien. La passerelle décide, pas l'écran.
+ */
+export function TableauUsageSettings() {
+  return (
+    <SettingsPage
+      title={t("Tableau d'usage")}
+      subtitle={t("Demandes, jetons et modèles, par personne, par modèle et par écran. L'administrateur voit toute l'instance ; chacun voit le sien.")}
+    >
+      <TableauUsage />
     </SettingsPage>
   );
 }

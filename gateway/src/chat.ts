@@ -164,6 +164,16 @@ const messageDeSilence = (modele: string): string =>
   tf("{0} n'envoyait plus rien depuis plusieurs minutes : la réponse a été arrêtée. Renvoyez votre message.", modele);
 
 function sse(res: http.ServerResponse, payload: unknown): void {
+  /*
+   * Une erreur dite au client, sous l'une ou l'autre forme (`{ error }` pour
+   * un client de l'API, `{ helix: { type: "error" } }` pour l'écran) : la
+   * demande sera comptée « en erreur » au tableau d'usage (usage.ts,
+   * 14/12/2026). Seulement le fait, jamais le message.
+   */
+  if (payload && typeof payload === "object") {
+    const p = payload as { error?: unknown; helix?: { type?: unknown } };
+    if (p.error || p.helix?.type === "error") usage.noterErreur();
+  }
   res.write(`data: ${JSON.stringify(payload)}\n\n`);
 }
 
@@ -1027,6 +1037,37 @@ function surLaMemeMachine(req: http.IncomingMessage): boolean {
 }
 
 export async function handleChatRequest(...args: Parameters<typeof traiterDemandeChat>): Promise<void> {
+  const [, res, , qui, , options] = args;
+  /*
+   * Tableau d'usage (14/12/2026) : chaque demande est comptée une fois, avec
+   * sa surface, son modèle, sa durée et son issue. Les appels au moteur
+   * qu'elle fait (usage.Releve) lui sont rattachés par `sousSuivi`. Rien de
+   * ce qu'elle contient n'est retenu.
+   */
+  const suivi = usage.nouveauSuivi(options?.surface ?? "autre", options?.compteUsage);
+  const debut = Date.now();
+  // L'autre bout a fermé avant la fin de notre réponse : la personne a arrêté (ou s'en est allée).
+  let fermeeAvantLaFin = false;
+  res.on("close", () => {
+    if (!res.writableFinished) fermeeAvantLaFin = true;
+  });
+  let levee = false;
+  try {
+    await usage.sousSuivi(suivi, () => traiterDemandeChatSuivie(...args));
+  } catch (err) {
+    levee = !(err instanceof Error && err.message === "arret-demande");
+    throw err;
+  } finally {
+    const issue: usage.Issue = fermeeAvantLaFin
+      ? "arretee"
+      : levee || suivi.erreur || res.statusCode >= 400
+        ? "erreur"
+        : "ok";
+    usage.terminerDemande(suivi, qui, issue, Date.now() - debut);
+  }
+}
+
+async function traiterDemandeChatSuivie(...args: Parameters<typeof traiterDemandeChat>): Promise<void> {
   const [body, res] = args;
   try {
     await traiterDemandeChat(...args);
@@ -1079,6 +1120,14 @@ async function traiterDemandeChat(
     nonFlux?: boolean;
     /** Titre de la tâche programmée qui s'exécute (tachesProgrammees.ts) : ses cartes le disent. */
     tache?: string;
+    /** Surface de la demande, décidée par index.ts d'après ce qui l'authentifie (usage.ts, 14/12/2026). */
+    surface?: usage.Surface;
+    /**
+     * Compte à qui ranger la consommation quand `qui` manque : la propriétaire
+     * d'une session de Code, vérifiée par la clé du relais. Ne change rien
+     * d'autre : ni les droits, ni le journal.
+     */
+    compteUsage?: string;
   } = {},
 ): Promise<void> {
   const nonFlux = options.parCleApi === true && options.nonFlux === true;
@@ -1132,6 +1181,7 @@ async function traiterDemandeChat(
   };
   /** Réponse unique en JSON (clé d'API sans `stream: true`), avec les mêmes en-têtes de sécurité que le flux. */
   const repondreJson = (statut: number, corps: unknown) => {
+    if (statut >= 400) usage.noterErreur();
     const texte = JSON.stringify(corps);
     res.writeHead(statut, {
       ...entetesFlux(req),
@@ -1175,6 +1225,8 @@ async function traiterDemandeChat(
     return;
   }
   const { model, backend } = resolution;
+  // Le modèle de la demande, pour le tableau d'usage : son identifiant et d'où il vient, rien d'autre.
+  usage.noterModele(model);
 
   /*
    * Deux façons de demander des outils :
