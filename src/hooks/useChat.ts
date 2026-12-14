@@ -560,6 +560,7 @@ async function repondre(
          */
         memoire: { chat: session.id, autresChats: loadProfile(currentUser().id).memoireAutresChats === true },
         competences: options.competences === true,
+        surface: options.surface,
         signal: controller.signal,
       },
       {

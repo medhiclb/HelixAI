@@ -564,7 +564,8 @@ async function handleChat(
    */
   const relais = req.headers["x-helix-relais"];
   let titulaireCode: string | undefined;
-  if (!qui && !parEmploye && cleRelaisValide(Array.isArray(relais) ? relais[0] : relais)) {
+  const parRelais = !qui && !parEmploye && cleRelaisValide(Array.isArray(relais) ? relais[0] : relais);
+  if (parRelais) {
     for (const nom of ["x-session-id", "x-session-affinity", "x-parent-session-id"]) {
       const valeur = req.headers[nom];
       const id = Array.isArray(valeur) ? valeur[0] : valeur;
@@ -624,6 +625,28 @@ async function handleChat(
   // Un employé a accès aux modèles branchés par la clé personnelle de son propriétaire.
   const titulaire = qui?.userId ?? fiche?.ownerId ?? titulaireCode;
 
+  /*
+   * Surface de la demande, pour le tableau d'usage (usage.ts, 14/12/2026).
+   * Décidée ici, d'après ce qui authentifie la demande : une clé d'API, une
+   * tâche programmée, un employé, le relais de Code. L'écran ne peut dire
+   * que « cowork » ou « agents » (cartes de tâches), et seulement pour une
+   * séance qui parle par l'extension Helix ; le champ est retiré avant tout
+   * envoi au moteur (un fournisseur refuse un champ qu'il ne connaît pas).
+   */
+  const surfaceDemandee = body.surface;
+  delete body.surface;
+  const surface: usage.Surface = idCle
+    ? "api"
+    : parTache || parEmploye
+      ? "agents"
+      : parRelais
+        ? "code"
+        : qui && typeof body.tools === "boolean"
+          ? surfaceDemandee === "cowork" || surfaceDemandee === "agents"
+            ? surfaceDemandee
+            : "chat"
+          : "autre";
+
   // Le journal doit pouvoir dire au nom de qui l'agent a touché ces fichiers.
   await handleChatRequest(
     body,
@@ -635,6 +658,9 @@ async function handleChat(
       ...(idCle ? { parCleApi: true, nonFlux: body.stream !== true } : {}),
       // Le titre n'est lu que d'un appel de tâche authentifié par sa clé : ailleurs, l'en-tête ne vaut rien.
       ...(parTache ? { tache: titreDeTache(req) } : {}),
+      surface,
+      // Code : la consommation va à la propriétaire de la session (sans rien changer à ses droits ni au journal).
+      ...(!qui && !parEmploye && titulaireCode ? { compteUsage: titulaireCode } : {}),
     },
   );
   if (idCle && qui) {
@@ -2244,6 +2270,9 @@ const EXECUTION: { methode: string; chemin: string }[] = [
    */
   { methode: "GET", chemin: "/helix/usage" },
   { methode: "POST", chemin: "/helix/usage/tarif" },
+  // Tableau d'usage (14/12/2026) : le sien, ou celui de l'instance pour l'administrateur.
+  { methode: "GET", chemin: "/helix/usage/moi" },
+  { methode: "GET", chemin: "/helix/usage/instance" },
   /*
    * Modifier son nom ou son adresse change une identité : l'adresse est à la
    * fois un identifiant de connexion et une clé de partage. Le jeton
@@ -4834,6 +4863,71 @@ async function handleUsage(
   send(res, 200, await usage.rapport(qui.userId, periode));
 }
 
+/**
+ * Tableau d'usage (14/12/2026) : `GET /helix/usage/moi` pour chacun, ses
+ * propres chiffres seulement ; `GET /helix/usage/instance` pour
+ * l'administrateur, tous les comptes. 401 sans séance, 403 pour un compte qui
+ * n'administre pas : le contrôle est ici, pas dans l'écran. Le compte vient
+ * toujours de la séance ; aucun paramètre ne nomme une autre personne.
+ * `format=csv` rend le détail (jour, personne, modèle, surface), des
+ * compteurs seulement.
+ */
+async function handleTableauUsage(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  url: URL,
+  portee: "moi" | "instance",
+): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  if (portee === "instance" && !(await estAdministrateur(qui.userId))) {
+    journaliser("reglage.refuse", qui.userId, { route: "/helix/usage/instance" });
+    return send(res, 403, { error: { message: t("L'usage de toute l'instance est réservé à l'administrateur. Votre propre usage reste visible.") } });
+  }
+  const periode = url.searchParams.get("periode") ?? "30j";
+  if (!usage.estPeriodeTableau(periode)) {
+    return send(res, 400, { error: { message: tf("« periode » doit valoir {0}.", usage.PERIODES_TABLEAU.join(", ")) } });
+  }
+  const csv = url.searchParams.get("format") === "csv";
+  const tableau = await usage.tableau(periode, { ...(portee === "moi" ? { comptes: [qui.userId] } : {}), detail: csv });
+
+  // Les noms : ceux des comptes, et ceux des employés (rangés « employe:<id> »).
+  const comptes = await publicAccounts().catch(() => [] as Awaited<ReturnType<typeof publicAccounts>>);
+  const employesConnus = portee === "instance" ? await employes.listerEmployes().catch(() => []) : [];
+  const nomDe = (compte: string): string => {
+    if (compte === usage.COMPTE_SANS_SEANCE) return t("Sans séance (jeton d'instance)");
+    const c = comptes.find((x) => x.id === compte);
+    if (c) return c.fullName;
+    if (compte.startsWith("employe:")) {
+      const e = employesConnus.find((x) => auteurEmploye(x.id) === compte);
+      return e ? tf("Employé : {0}", e.nom) : t("Employé retiré");
+    }
+    return t("Compte retiré");
+  };
+  const genreDe = (compte: string): "compte" | "employe" | "sans-seance" | "retire" =>
+    compte === usage.COMPTE_SANS_SEANCE ? "sans-seance" : comptes.some((x) => x.id === compte) ? "compte" : compte.startsWith("employe:") ? "employe" : "retire";
+
+  if (csv) {
+    const texte = usage.enCsv(tableau.detail ?? [], nomDe);
+    res.writeHead(200, {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="usage-${portee}-${tableau.du}-${tableau.au}.csv"`,
+      "Content-Length": Buffer.byteLength(texte),
+      // `no-store` vient avec ENTETES_SECURITE.
+      ...entetesOrigine(res.req),
+      ...ENTETES_SECURITE,
+    });
+    res.end(texte);
+    return;
+  }
+  const { detail: _detail, ...rendu } = tableau;
+  send(res, 200, {
+    ...rendu,
+    portee,
+    personnes: rendu.personnes.map((p) => ({ ...p, nom: nomDe(p.compte), genre: genreDe(p.compte) })),
+  });
+}
+
 /** Renseigne ou retire le tarif d'un modèle distant. Tracé au journal d'audit. */
 async function handleUsageTarif(
   req: http.IncomingMessage,
@@ -6818,6 +6912,8 @@ const traiter = (
     }
 
     if (req.method === "GET" && path === "/helix/usage") return handleUsage(req, res, url);
+    if (req.method === "GET" && path === "/helix/usage/moi") return handleTableauUsage(req, res, url, "moi");
+    if (req.method === "GET" && path === "/helix/usage/instance") return handleTableauUsage(req, res, url, "instance");
     if (req.method === "POST" && path === "/helix/usage/tarif")
       return handleUsageTarif(req, res, url);
     send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });

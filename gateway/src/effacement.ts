@@ -221,6 +221,11 @@ export async function effacerCompte(
     return apres;
   });
   await oublierChatsPartout(chatsPartis).catch(() => 0);
+  // Ses employés, relevés avant de partir : leur consommation part avec la sienne (usage.ts, 14/12/2026).
+  const sesEmployes = tableau(await db().read("employes"))
+    .filter((e) => e.ownerId === userId && typeof e.id === "string")
+    // Même forme que `identiteEmploye` (employes.ts), sans importer ce module ici.
+    .map((e) => `employe:${String(e.id)}`);
   for (const nom of ["tasks", "agents", "employes"] as const) await reecrire(nom, (liste) => liste.filter((x) => x.ownerId !== userId));
   /*
    * Ses compétences et ses tâches programmées (consignes et vingt derniers
@@ -278,7 +283,7 @@ export async function effacerCompte(
       if (r?.ok) sessionsCodeEffacees++;
     }
   }
-  const lignesDeConsommation = await oublierCompte(userId);
+  const lignesDeConsommation = await oublierCompte(userId, sesEmployes);
   // Ses images créées : fichiers et registre (images.ts).
   const imagesEffacees = oublierImagesDe(userId);
   oublierChatsDesImages();

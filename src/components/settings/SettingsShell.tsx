@@ -21,6 +21,7 @@ import {
   GraduationCap,
   Bug,
   Sparkles,
+  BarChart3,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { features } from "@/config/branding";
@@ -51,6 +52,13 @@ export const settingsGroups: NavGroup[] = [
       { label: t("Sécurité"), path: "/parametres/securite", icon: Shield },
       { label: t("Confidentialité"), path: "/parametres/confidentialite", icon: Lock },
       { label: t("Mon usage"), path: "/parametres/usage", icon: Activity },
+      /*
+       * Tableau d'usage (14/12/2026) : toute l'instance pour l'administrateur,
+       * le sien pour chacun. Pas de groupe « Administration » dans ces réglages :
+       * les écrans réservés y vivent à côté de leur sujet, et la passerelle
+       * refuse ce qui ne revient pas à la personne.
+       */
+      { label: t("Tableau d'usage"), path: "/parametres/tableau-usage", icon: BarChart3 },
       /*
        * Rangée juste après « Mon usage » : on regarde ce qu'on consomme, puis ce
        * que cela coûterait. Absente quand le module est éteint, ce qui est le cas

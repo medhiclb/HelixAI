@@ -354,6 +354,11 @@ export async function streamChat(
     memoire?: { chat: string; autresChats: boolean };
     /** Ajouter les compétences de la personne (gateway/src/competences.ts, 23/10/2026) : Chat, Cowork, tâches. */
     competences?: boolean;
+    /**
+     * Écran d'où part la demande, pour le tableau d'usage (gateway/src/usage.ts,
+     * 14/12/2026) : un compteur de plus, rien d'autre. Absent : le Chat.
+     */
+    surface?: "chat" | "cowork" | "agents";
     signal?: AbortSignal;
   },
   handlers: StreamHandlers,
@@ -374,6 +379,7 @@ export async function streamChat(
       ...(opts.approfondie ? { approfondie: true } : {}),
       ...(opts.memoire ? { memoire: opts.memoire } : {}),
       ...(opts.competences ? { competences: true } : {}),
+      ...(opts.surface && opts.surface !== "chat" ? { surface: opts.surface } : {}),
       stream: true,
     }),
   });
