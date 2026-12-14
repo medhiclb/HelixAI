@@ -11469,8 +11469,67 @@ console.log("\n83. Outils métier : des fichiers du dépôt relus, des briques o
         R.problemeModele({ ...essai, droits: "admin" }) !== null && R.problemeModele({ ...essai, connecteurs: ["ssh"] }) !== null,
       "modelesMetierRegles.ts",
     );
+    verifier(
+      "outils métier : une profession inconnue est refusée, une profession connue acceptée (15/12/2026)",
+      R.problemeModele({ ...essai, profession: "astronaute" }) !== null && R.problemeModele({ ...essai, profession: ["medecin"] }) !== null && R.problemeModele({ ...essai, profession: "medecin" }) === null,
+      "modelesMetierRegles.ts",
+    );
   } catch (e) {
     verifier("outils métier : les règles se chargent", false, String(e?.message ?? e));
+  }
+  /*
+   * Outils par profession (15/12/2026). Les médecins et les avocats portent
+   * leur avertissement dans l'agent, chaque compétence et chaque consigne, en
+   * français et en anglais ; les outils médicaux ne promettent aucune
+   * conformité et ne suggèrent aucun connecteur ; le permis de construire
+   * renvoie toujours au service instructeur.
+   */
+  {
+    const tous = fichiers.map((f) => JSON.parse(readFileSync(join(RACINE, "catalogue", "modeles", f), "utf8")));
+    const de = (prof) => tous.filter((m) => m.profession === prof);
+    const partout = (m) => [m.agent?.instructions, ...m.competences.map((c) => c.instructions), ...m.consignes.map((c) => c.texte)];
+    const porte = (prof, fr, en) => de(prof).length >= 3 && de(prof).every((m) => partout(m).every((x) => x && x.fr.includes(fr) && x.en.includes(en)));
+    verifier(
+      "outils par profession : les huit outils génériques restent sans profession, les autres sont rangés sous les six professions",
+      tous.filter((m) => m.profession === undefined).length === 8 &&
+        ["architecte", "medecin", "avocat", "expert-comptable", "immobilier", "artisan"].every((p) => de(p).length >= 3),
+      tous.map((m) => `${m.id}:${m.profession ?? "-"}`).join(" "),
+    );
+    verifier(
+      "outils médecins : « ne pose pas de diagnostic, ne remplace pas son jugement, tout est relu » dans l'agent, la compétence et chaque consigne (fr, en)",
+      porte(
+        "medecin",
+        "Aide à la rédaction pour le médecin : ne pose pas de diagnostic, ne remplace pas son jugement, tout est relu par lui.",
+        "Drafting aid for the physician: does not make a diagnosis, does not replace their judgement, everything is reviewed by them.",
+      ) && de("medecin").every((m) => m.agent.instructions.fr.includes("l'instance doit rester sur une machine maîtrisée par le cabinet")),
+      de("medecin").map((m) => m.id).join(", "),
+    );
+    verifier(
+      "outils médecins : aucune promesse de conformité (ni « conforme », HDS, RGPD, certifié, homologué) et aucun connecteur suggéré",
+      de("medecin").every((m) => m.connecteurs.length === 0 && !/conform|complian|certifi|\bHDS\b|RGPD|GDPR|homolog/i.test(JSON.stringify(m))),
+      "catalogue/modeles/medecin-*.json",
+    );
+    verifier(
+      "outils avocats : « relire par l'avocat, vérifier la jurisprudence, ne jamais citer une décision sans la vérifier » dans l'agent, la compétence et chaque consigne (fr, en)",
+      porte(
+        "avocat",
+        "Brouillon à relire par l'avocat : vérifier la jurisprudence et les textes, le modèle peut inventer des références, ne jamais citer une décision sans la vérifier.",
+        "Draft to be reviewed by the lawyer: check case law and statutes, the model may invent references, never cite a decision without checking it.",
+      ),
+      de("avocat").map((m) => m.id).join(", "),
+    );
+    const permis = tous.find((m) => m.id === "architecte-permis");
+    verifier(
+      "outil permis de construire : la compétence et chaque consigne renvoient au service instructeur et aux textes en vigueur",
+      !!permis && [...permis.competences.map((c) => c.instructions), ...permis.consignes.map((c) => c.texte)].every((x) => /service instructeur[\s\S]*textes en vigueur/.test(x.fr) && /planning authority[\s\S]*texts in force/.test(x.en)),
+      "catalogue/modeles/architecte-permis.json",
+    );
+    const page = lire("src", "pages", "OutilsMetierPage.tsx");
+    verifier(
+      "outils par profession : la passerelle rend la profession, la page range par section et rappelle l'avertissement de la profession dans la fiche",
+      /profession: m\.profession \?\? null,/.test(mm) && /SECTIONS_OUTILS\.map\(/.test(page) && /noteSection\(sectionDe\(outil\)\) && <InfoBox tone="warning">/.test(page),
+      "modelesMetier.ts, OutilsMetierPage.tsx",
+    );
   }
   verifier(
     "outils métier : les routes exigent une séance (jeton d'instance seul : 401) et le corps est borné à 4 Ko",

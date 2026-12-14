@@ -9230,3 +9230,50 @@ consigne modifiée, 403 pour un non-administrateur sur l'instance, demandes inva
 sans texte) ; la section 83 de la batterie lancée seule (9 contrôles).
 Pas essayé : l'écran dans l'application, la mise à jour par une version 2 d'un outil,
 PostgreSQL, `npm run securite` complet, `npm run build`.
+
+### 15/12/2026 : outils métier par profession
+
+Demande de Medhi : des outils pour des **professions**, là où le fait que tout tourne en local
+est un vrai atout (secret professionnel, données sensibles). Même format et mêmes règles que
+les outils du 14/12 (aucun moteur nouveau) ; un champ facultatif `profession` (liste fermée
+dans `modelesMetierRegles.ts`, une autre valeur refuse l'outil), cinq icônes de plus. Les huit
+outils existants restent sans profession : section « Pour toute entreprise ».
+
+**Vingt outils** (`catalogue/modeles/<profession>-*.json`, français et anglais, un agent, une
+compétence, trois consignes chacun) :
+- architectes : notice descriptive et CCTP par lots, compte rendu de chantier et réserves,
+  réponse à un appel d'offres (note méthodologique), pièces d'un permis de construire (renvoie
+  toujours au service instructeur et aux textes en vigueur) ;
+- médecins et cabinets : courrier à un confrère, synthèse de dossier, consultation dictée,
+  fiche d'information patient ; la phrase « Aide à la rédaction pour le médecin : ne pose pas de
+  diagnostic, ne remplace pas son jugement, tout est relu par lui. » dans l'agent, la
+  compétence et chaque consigne ; aucun connecteur ; aucune promesse de conformité (ni HDS ni
+  RGPD) : seulement « les données ne quittent pas l'instance tant que le cabinet utilise un
+  modèle local et aucun connecteur extérieur ; l'instance doit rester sur une machine
+  maîtrisée par le cabinet » ;
+- avocats : chronologie des faits, trame de conclusions ou de courrier, synthèse de pièces ;
+  « Brouillon à relire par l'avocat : vérifier la jurisprudence et les textes, le modèle peut
+  inventer des références, ne jamais citer une décision sans la vérifier. » partout ;
+- experts-comptables : lettre de mission, relances de pièces, synthèse d'un bilan fourni ;
+- agences immobilières : annonce, compte rendu de visite, réponses aux locataires ;
+- artisans et BTP : devis détaillé par poste, compte rendu d'intervention, planning de chantier.
+
+**Écran** : la page range les outils par section (toute entreprise, puis chaque profession),
+avec des boutons de filtre ; l'avertissement de la profession (médecins, avocats, architectes)
+en tête de section et dans la fiche ; une phrase sur le secret en tête de page. Aide
+intégrée « outils-metier » complétée. SECURITE.md § 83 (deux lignes et un point de 83.2).
+
+Écrit de mémoire et prudent : aucun article de loi, seuil, taux ni liste officielle cités
+comme certains (on renvoie aux textes en vigueur, à l'ordre, au service instructeur). Un
+avertissement n'oblige pas un petit modèle à le respecter : la relecture du professionnel
+tient, et chaque texte la rappelle.
+
+Vérifié : `npm run typecheck` ; i18n 100 % dans les huit langues (interface et passerelle) ;
+`node scripts/essai-modeles-metier.mjs` (12 essais : les 28 outils passent les règles, 22
+sortes d'outils invalides dont une profession inconnue, avertissements des médecins et des
+avocats partout, aucune promesse réglementaire côté médecins, installation et retrait d'un
+outil médecin avec son avertissement retrouvé dans l'agent et les consignes posés) ; la
+section 83 de la batterie lancée seule (16 contrôles).
+Pas essayé : la page par sections dans l'application, ce que répond un modèle local avec ces
+agents, la relecture des contenus par des gens du métier, `npm run securite` complet,
+`npm run build`.

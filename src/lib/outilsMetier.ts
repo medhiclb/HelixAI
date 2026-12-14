@@ -26,6 +26,8 @@ export interface OutilMetier {
   id: string;
   version: string;
   icone: string;
+  /** La profession (15/12/2026), ou `null` : pour toute entreprise. */
+  profession: string | null;
   /** La langue des textes ci-dessous : celle de l'écran, ou l'anglais, ou le français. */
   langue: string;
   langues: string[];
@@ -121,3 +123,48 @@ export function nomConnecteur(cle: string): string {
 
 /** Ce qu'un outil pose, compté : pour la carte. */
 export const nombreElements = (o: OutilMetier) => (o.agent ? 1 : 0) + o.competences.length + o.consignes.length;
+
+/**
+ * Les sections de la page (15/12/2026), dans l'ordre : d'abord ce qui sert à
+ * toute entreprise, puis chaque profession. Les clés sont celles de
+ * PROFESSIONS_MODELES (gateway/src/modelesMetierRegles.ts) ; une clé inconnue
+ * de cet écran (outil plus récent que lui) tombe dans « toute entreprise ».
+ */
+export const SECTIONS_OUTILS = ["tous", "architecte", "medecin", "avocat", "expert-comptable", "immobilier", "artisan"] as const;
+export type SectionOutils = (typeof SECTIONS_OUTILS)[number];
+
+export const sectionDe = (o: OutilMetier): SectionOutils =>
+  o.profession && (SECTIONS_OUTILS as readonly string[]).includes(o.profession) ? (o.profession as SectionOutils) : "tous";
+
+export function nomSection(s: SectionOutils): string {
+  switch (s) {
+    case "architecte":
+      return t("Architectes");
+    case "medecin":
+      return t("Médecins et cabinets médicaux");
+    case "avocat":
+      return t("Avocats");
+    case "expert-comptable":
+      return t("Experts-comptables et gestion");
+    case "immobilier":
+      return t("Agences immobilières");
+    case "artisan":
+      return t("Artisans et BTP");
+    default:
+      return t("Pour toute entreprise");
+  }
+}
+
+/** Ce que l'écran rappelle en tête d'une section ; vide si rien de particulier. */
+export function noteSection(s: SectionOutils): string {
+  switch (s) {
+    case "medecin":
+      return t("Ces outils aident le médecin à rédiger : ils ne posent pas de diagnostic, ne remplacent pas son jugement, et tout est relu par lui. Les données de santé ne quittent pas l'instance tant que vous utilisez un modèle local et aucun connecteur extérieur : gardez l'instance sur une machine que le cabinet maîtrise.");
+    case "avocat":
+      return t("Brouillons à relire par l'avocat. Le modèle peut inventer des références : vérifiez la jurisprudence et les textes, et ne citez jamais une décision sans l'avoir vérifiée.");
+    case "architecte":
+      return t("Pour un permis de construire, la liste des pièces qui fait foi est celle du service instructeur et des textes en vigueur.");
+    default:
+      return "";
+  }
+}

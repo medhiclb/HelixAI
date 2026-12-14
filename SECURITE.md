@@ -8336,13 +8336,15 @@ briques que l'instance tient déjà. Règles : `gateway/src/modelesMetierRegles.
 | Menace | Ce qui la ferme | Contrôle |
 |---|---|---|
 | Un outil qui exécute ou télécharge quelque chose | Les fichiers sont embarqués dans la passerelle à la construction (import JSON d'esbuild) : rien n'est lu sur le disque ni sur le réseau à l'exécution. Le module n'importe aucun moyen de lancer un programme, d'écrire un fichier ou de joindre une adresse. Ce qu'il pose est du texte (agent, compétence, consigne) | § 83 de la batterie (statique) |
-| Un texte piégé dans un outil | Schéma fermé : une clé inconnue est refusée, pas ignorée. Refusés dans tout texte : adresses (`http`, `www.`, `mailto:`, `data:`, `javascript:`…), accent grave et chevrons (ni bloc de code, ni balise), commandes de terminal (`curl`, `sudo`, `powershell`…), caractères de contrôle et de réordonnancement bidirectionnel, tiret cadratin. Bornes plus courtes que celles des briques : titre 60, description 300, agent 4 000, compétence 6 000, consigne 2 000, 64 Ko par fichier, 40 outils. Un outil refusé n'est pas proposé, et le journal de la passerelle le dit | § 83 ; `essai-modeles-metier.mjs` (20 sortes d'outils invalides) |
+| Un texte piégé dans un outil | Schéma fermé : une clé inconnue est refusée, pas ignorée. Refusés dans tout texte : adresses (`http`, `www.`, `mailto:`, `data:`, `javascript:`…), accent grave et chevrons (ni bloc de code, ni balise), commandes de terminal (`curl`, `sudo`, `powershell`…), caractères de contrôle et de réordonnancement bidirectionnel, tiret cadratin. Bornes plus courtes que celles des briques : titre 60, description 300, agent 4 000, compétence 6 000, consigne 2 000, 64 Ko par fichier, 40 outils. Un outil refusé n'est pas proposé, et le journal de la passerelle le dit | § 83 ; `essai-modeles-metier.mjs` (22 sortes d'outils invalides, dont une profession inconnue) |
 | Un outil qui élargit des droits | Il ne pose que des briques ordinaires : consignes par `consignes.creer` (mêmes bornes, même limite de 200, même journal), compétences aux bornes de `competenceAcceptable`, agent sans photo ni modèle imposé. Les connecteurs ne sont que des clés d'une liste fermée, traduites par l'écran : rien n'est branché, la fiche mène à la page des connecteurs | § 83 ; `essai-modeles-metier.mjs` |
 | Imposer un outil à toute l'équipe sans en avoir le droit | Portée `instance` (agent, compétences, consignes partagés à l'organisation) réservée aux administrateurs (`roles.ts`), à l'installation comme au retrait ; un non-administrateur reçoit 403 et rien n'est posé | § 83 ; `essai-modeles-metier.mjs` |
 | Réinstaller qui duplique, désinstaller qui détruit le travail de quelqu'un | L'instance garde, par installation, l'identifiant et une empreinte SHA-256 de chaque élément tel que posé (contenu et partage). Réinstaller garde ce qui est là, ne repose que ce qui a été supprimé, ne met à jour que ce qui n'a pas été touché. Désinstaller ne retire que ce qui est identique à ce qui a été posé ; le reste est laissé et nommé dans la réponse | § 83 ; `essai-modeles-metier.mjs` |
 | Une écriture qui en efface une autre | Agents et compétences sont écrits dans la file de leur collection, la même que la synchronisation (`enFileDeCollection`) ; un poste qui envoie une copie plus ancienne reçoit 409 et fusionne. Un échec en route retire ce que l'appel venait de poser | relecture du code ; `essai-modeles-metier.mjs` |
 | Se servir des routes sans être quelqu'un | Séance exigée (jeton d'instance seul : 401), corps borné à 4 Ko | sections 1 et 2 ; `essai-modeles-metier.mjs` |
 | Fuite par le journal | `modele_metier.installe` et `modele_metier.desinstalle` : outil, version, portée, nombres ; jamais de texte. Le suivi (`modelesMetier`) est une collection interne, jamais synchronisée, effacée avec le compte et rendue dans son export | § 83 ; `essai-modeles-metier.mjs` |
+| Un outil de profession (15/12/2026) qui se fait passer pour un avis professionnel | Champ facultatif `profession`, liste fermée (`architecte`, `medecin`, `avocat`, `expert-comptable`, `immobilier`, `artisan`) ; une autre valeur refuse l'outil. Les outils des médecins portent la phrase « Aide à la rédaction pour le médecin : ne pose pas de diagnostic, ne remplace pas son jugement, tout est relu par lui. » dans l'agent, la compétence et chaque consigne, en français et en anglais ; ceux des avocats, « Brouillon à relire par l'avocat : vérifier la jurisprudence et les textes, le modèle peut inventer des références, ne jamais citer une décision sans la vérifier. » aux mêmes endroits. L'outil du permis de construire renvoie, dans sa compétence et chaque consigne, au service instructeur et aux textes en vigueur. La page rappelle l'avertissement de la profession en tête de section et dans la fiche | § 83 ; `essai-modeles-metier.mjs` (dont l'avertissement retrouvé dans l'agent et les consignes posés) |
+| Une promesse réglementaire sur des données de santé | Aucun outil médical ne contient « conform », « complian », « certifi », HDS, RGPD, GDPR ni « homolog », et aucun ne suggère de connecteur. Ce qu'ils disent seulement : les données ne quittent pas l'instance tant que le cabinet utilise un modèle local et aucun connecteur extérieur, et l'instance doit rester sur une machine maîtrisée par le cabinet | § 83 ; `essai-modeles-metier.mjs` |
 
 ### 83.2 Ce qui reste, dit comme tel
 
@@ -8357,10 +8359,20 @@ briques que l'instance tient déjà. Règles : `gateway/src/modelesMetierRegles.
   qu'elle a en local) ; la personne la retire alors à la main.
 - Les textes ne sont qu'en français et en anglais : dans les sept autres langues, la fiche dit
   que le contenu est en anglais, et l'écran autour est traduit.
+- Outils par profession (15/12/2026) : un avertissement écrit ne garantit pas que le modèle le
+  respecte. Un petit modèle local peut poser un diagnostic, inventer une référence ou un article
+  malgré la consigne ; c'est la relecture du professionnel qui tient, et chaque texte le lui
+  rappelle. Les contenus (méthodes d'architecte, de comptable, d'agent immobilier, d'artisan)
+  sont écrits de mémoire et prudents : ils renvoient aux textes en vigueur, à l'ordre ou au
+  service compétent au lieu de citer un article, un seuil ou une liste officielle. Le secret
+  professionnel dépend de l'installation : modèle local, aucun connecteur extérieur, machine
+  tenue par le cabinet ; l'outil le dit, il ne peut pas le vérifier.
 
 ### 83.3 Pas essayé
 
 L'écran dans l'application (Services, fiche, installation, sélecteur d'agent du Chat) ; la mise
 à jour d'un élément par une nouvelle version d'un outil (écrite, aucune version 2 n'existe pour
 l'essayer) ; PostgreSQL ; `npm run securite` complet (la section 83 a été lancée seule,
-`scripts/essai-modeles-metier.mjs` l'a été).
+`scripts/essai-modeles-metier.mjs` l'a été). Outils par profession (15/12/2026) : la page
+rangée par section et ses filtres dans l'application ; ce qu'un modèle local répond vraiment
+avec ces agents (aucun modèle lancé) ; la relecture des contenus par des gens du métier.

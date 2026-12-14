@@ -2,7 +2,12 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   Boxes,
+  Building2,
+  Calculator,
   Check,
+  DraftingCompass,
+  HardHat,
+  Stethoscope,
   Download,
   LifeBuoy,
   Mail,
@@ -32,6 +37,11 @@ import {
   installerOutil,
   nombreElements,
   nomConnecteur,
+  nomSection,
+  noteSection,
+  sectionDe,
+  SECTIONS_OUTILS,
+  type SectionOutils,
   type ListeOutils,
   type OutilMetier,
   type Portee,
@@ -56,6 +66,11 @@ const ICONES: Record<string, LucideIcon> = {
   veille: Radar,
   support: LifeBuoy,
   juridique: Scale,
+  architecture: DraftingCompass,
+  sante: Stethoscope,
+  comptabilite: Calculator,
+  immobilier: Building2,
+  chantier: HardHat,
 };
 
 export function OutilsMetierPage() {
@@ -63,6 +78,8 @@ export function OutilsMetierPage() {
   const [erreur, setErreur] = useState<string | null>(null);
   const [recherche, setRecherche] = useState("");
   const [ouvert, setOuvert] = useState<string | null>(null);
+  // Par profession (15/12/2026) : « toutes » montre chaque section l'une après l'autre.
+  const [filtre, setFiltre] = useState<SectionOutils | "toutes">("toutes");
 
   const recharger = useCallback(async () => {
     try {
@@ -75,9 +92,13 @@ export function OutilsMetierPage() {
   }, []);
   useEffect(() => void recharger(), [recharger]);
 
-  const outils = (liste?.modeles ?? []).filter((o) =>
-    `${o.titre} ${o.description}`.toLocaleLowerCase().includes(recherche.trim().toLocaleLowerCase()),
+  const outils = (liste?.modeles ?? []).filter(
+    (o) =>
+      (filtre === "toutes" || sectionDe(o) === filtre) &&
+      `${o.titre} ${o.description} ${nomSection(sectionDe(o))}`.toLocaleLowerCase().includes(recherche.trim().toLocaleLowerCase()),
   );
+  const presentes = SECTIONS_OUTILS.filter((s) => (liste?.modeles ?? []).some((o) => sectionDe(o) === s));
+  const sections = SECTIONS_OUTILS.map((s) => ({ s, outils: outils.filter((o) => sectionDe(o) === s) })).filter((x) => x.outils.length > 0);
   const outil = liste?.modeles.find((o) => o.id === ouvert) ?? null;
 
   return (
@@ -96,42 +117,74 @@ export function OutilsMetierPage() {
           <p className="max-w-2xl text-muted-foreground">
             {t("Chaque outil installe d'un coup un assistant, des manières de faire et des consignes. Tout reste modifiable ensuite, et aucun service n'est branché sans vous.")}
           </p>
+          <p className="max-w-2xl text-sm text-muted-foreground">
+            {t("Pour les professions tenues au secret ou qui manient des données sensibles : les textes restent sur votre instance tant que vous utilisez un modèle local et aucun connecteur extérieur.")}
+          </p>
         </header>
 
-        <div className="max-w-md">
-          <SearchInput value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder={t("Rechercher un outil")} aria-label={t("Rechercher un outil")} />
+        <div className="space-y-3">
+          <div className="max-w-md">
+            <SearchInput value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder={t("Rechercher un outil")} aria-label={t("Rechercher un outil")} />
+          </div>
+          {presentes.length > 1 && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t("Filtrer par profession")}>
+              {(["toutes", ...presentes] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={filtre === s}
+                  onClick={() => setFiltre(s)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    filtre === s ? "border-accent bg-accent/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {s === "toutes" ? t("Toutes les professions") : nomSection(s)}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {erreur && <InfoBox tone="warning">{erreur}</InfoBox>}
         {!liste && !erreur && <p className="text-sm text-muted-foreground">{t("Chargement des outils métier…")}</p>}
         {liste && outils.length === 0 && <p className="text-sm text-muted-foreground">{t("Aucun outil ne correspond à la recherche.")}</p>}
 
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {outils.map((o) => {
-            const Icone = ICONES[o.icone] ?? Boxes;
-            return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => setOuvert(o.id)}
-                className="group flex min-h-56 flex-col rounded-3xl border border-border bg-card p-6 text-start transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <div className="mb-5 flex items-center justify-between gap-3">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 text-accent">
-                    <Icone size={24} strokeWidth={1.5} aria-hidden="true" />
-                  </span>
-                  <span className="flex flex-wrap justify-end gap-1.5 text-xs font-medium">
-                    {o.installe.moi && <Pastille>{t("Installé pour vous")}</Pastille>}
-                    {o.installe.instance && <Pastille>{t("Installé pour l'équipe")}</Pastille>}
-                  </span>
-                </div>
-                <h2 className="text-lg font-semibold">{o.titre}</h2>
-                <p className="mb-5 mt-2 text-sm leading-relaxed text-muted-foreground">{o.description}</p>
-                <span className="mt-auto text-xs text-muted-foreground">{tf("{0} élément(s) à installer", nombreElements(o))}</span>
-              </button>
-            );
-          })}
-        </div>
+        {sections.map((x) => (
+          <section key={x.s} className="space-y-4" aria-labelledby={`section-${x.s}`}>
+            <div className="space-y-1">
+              <h2 id={`section-${x.s}`} className="text-xl font-semibold">
+                {nomSection(x.s)}
+              </h2>
+              {noteSection(x.s) && <p className="max-w-3xl text-sm text-muted-foreground">{noteSection(x.s)}</p>}
+            </div>
+            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {x.outils.map((o) => {
+                const Icone = ICONES[o.icone] ?? Boxes;
+                return (
+                  <button
+                    key={o.id}
+                    type="button"
+                    onClick={() => setOuvert(o.id)}
+                    className="group flex min-h-56 flex-col rounded-3xl border border-border bg-card p-6 text-start transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <div className="mb-5 flex items-center justify-between gap-3">
+                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 text-accent">
+                        <Icone size={24} strokeWidth={1.5} aria-hidden="true" />
+                      </span>
+                      <span className="flex flex-wrap justify-end gap-1.5 text-xs font-medium">
+                        {o.installe.moi && <Pastille>{t("Installé pour vous")}</Pastille>}
+                        {o.installe.instance && <Pastille>{t("Installé pour l'équipe")}</Pastille>}
+                      </span>
+                    </div>
+                    <h3 className="text-lg font-semibold">{o.titre}</h3>
+                    <p className="mb-5 mt-2 text-sm leading-relaxed text-muted-foreground">{o.description}</p>
+                    <span className="mt-auto text-xs text-muted-foreground">{tf("{0} élément(s) à installer", nombreElements(o))}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ))}
       </div>
       {outil && liste && <FicheOutil outil={outil} admin={liste.admin} onClose={() => setOuvert(null)} onChange={recharger} />}
     </div>
@@ -207,6 +260,8 @@ function FicheOutil({ outil, admin, onClose, onChange }: { outil: OutilMetier; a
             <p className="mt-1 text-sm text-muted-foreground">{outil.description}</p>
           </div>
         </div>
+
+        {noteSection(sectionDe(outil)) && <InfoBox tone="warning">{noteSection(sectionDe(outil))}</InfoBox>}
 
         {outil.langue !== langue() && (
           <InfoBox tone="muted">{tf("Le contenu de cet outil est en {0} : il n'existe pas encore dans votre langue. Vous pourrez le modifier après l'installation.", nomDeLangue(outil.langue))}</InfoBox>

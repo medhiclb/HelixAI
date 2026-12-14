@@ -14,6 +14,27 @@ import juridiqueSimple from "../../catalogue/modeles/juridique-simple.json" with
 import suiviCommercial from "../../catalogue/modeles/suivi-commercial.json" with { type: "json" };
 import supportClient from "../../catalogue/modeles/support-client.json" with { type: "json" };
 import veille from "../../catalogue/modeles/veille.json" with { type: "json" };
+// Outils par profession (15/12/2026).
+import architecteCctp from "../../catalogue/modeles/architecte-cctp.json" with { type: "json" };
+import architecteChantier from "../../catalogue/modeles/architecte-chantier.json" with { type: "json" };
+import architecteAppelOffres from "../../catalogue/modeles/architecte-appel-offres.json" with { type: "json" };
+import architectePermis from "../../catalogue/modeles/architecte-permis.json" with { type: "json" };
+import medecinCourrierConfrere from "../../catalogue/modeles/medecin-courrier-confrere.json" with { type: "json" };
+import medecinSyntheseDossier from "../../catalogue/modeles/medecin-synthese-dossier.json" with { type: "json" };
+import medecinConsultationDictee from "../../catalogue/modeles/medecin-consultation-dictee.json" with { type: "json" };
+import medecinFichePatient from "../../catalogue/modeles/medecin-fiche-patient.json" with { type: "json" };
+import avocatChronologie from "../../catalogue/modeles/avocat-chronologie.json" with { type: "json" };
+import avocatTrameConclusions from "../../catalogue/modeles/avocat-trame-conclusions.json" with { type: "json" };
+import avocatSynthesePieces from "../../catalogue/modeles/avocat-synthese-pieces.json" with { type: "json" };
+import comptableLettreMission from "../../catalogue/modeles/comptable-lettre-mission.json" with { type: "json" };
+import comptableRelancesPieces from "../../catalogue/modeles/comptable-relances-pieces.json" with { type: "json" };
+import comptableSyntheseBilan from "../../catalogue/modeles/comptable-synthese-bilan.json" with { type: "json" };
+import immobilierAnnonce from "../../catalogue/modeles/immobilier-annonce.json" with { type: "json" };
+import immobilierCompteRenduVisite from "../../catalogue/modeles/immobilier-compte-rendu-visite.json" with { type: "json" };
+import immobilierDemandesLocataires from "../../catalogue/modeles/immobilier-demandes-locataires.json" with { type: "json" };
+import artisanDevisDetaille from "../../catalogue/modeles/artisan-devis-detaille.json" with { type: "json" };
+import artisanCompteRenduIntervention from "../../catalogue/modeles/artisan-compte-rendu-intervention.json" with { type: "json" };
+import artisanPlanningChantier from "../../catalogue/modeles/artisan-planning-chantier.json" with { type: "json" };
 
 /**
  * Outils métier, côté instance (14/12/2026). Règles et raisons :
@@ -76,6 +97,27 @@ const FICHIERS: [string, unknown][] = [
   ["veille", veille],
   ["support-client", supportClient],
   ["juridique-simple", juridiqueSimple],
+  // Par profession (15/12/2026) : rangés par section à l'écran, dans cet ordre.
+  ["architecte-cctp", architecteCctp],
+  ["architecte-chantier", architecteChantier],
+  ["architecte-appel-offres", architecteAppelOffres],
+  ["architecte-permis", architectePermis],
+  ["medecin-courrier-confrere", medecinCourrierConfrere],
+  ["medecin-synthese-dossier", medecinSyntheseDossier],
+  ["medecin-consultation-dictee", medecinConsultationDictee],
+  ["medecin-fiche-patient", medecinFichePatient],
+  ["avocat-chronologie", avocatChronologie],
+  ["avocat-trame-conclusions", avocatTrameConclusions],
+  ["avocat-synthese-pieces", avocatSynthesePieces],
+  ["comptable-lettre-mission", comptableLettreMission],
+  ["comptable-relances-pieces", comptableRelancesPieces],
+  ["comptable-synthese-bilan", comptableSyntheseBilan],
+  ["immobilier-annonce", immobilierAnnonce],
+  ["immobilier-compte-rendu-visite", immobilierCompteRenduVisite],
+  ["immobilier-demandes-locataires", immobilierDemandesLocataires],
+  ["artisan-devis-detaille", artisanDevisDetaille],
+  ["artisan-compte-rendu-intervention", artisanCompteRenduIntervention],
+  ["artisan-planning-chantier", artisanPlanningChantier],
 ];
 
 let modeles: ModeleMetier[] | null = null;
@@ -301,6 +343,7 @@ export async function lister(qui: Qui, langueVoulue?: unknown) {
         id: m.id,
         version: m.version,
         icone: m.icone,
+        profession: m.profession ?? null,
         langue: l,
         langues: m.langues,
         titre: m.titre[l],
