@@ -6426,7 +6426,15 @@ console.log("\n14. Chaîne d'approvisionnement : versions figées, empreintes é
       if (s.includes("\0")) continue;
       if (blocCle.test(s)) traces.push(`${f} : clé privée`);
       if (maison.length > 6 && /^\/(Users|home)\//.test(maison) && s.includes(`${maison}/`)) traces.push(`${f} : chemin du poste`);
-      if (auteur && s.includes(auteur)) traces.push(`${f} : adresse de l'auteur des commits`);
+      /*
+       * Exception étroite (14/12/2026, décision de Medhi « règle tout ») : le CRM de l'agence
+       * (`agence/crm/`) porte l'adresse de son propriétaire comme compte administrateur, dans des
+       * migrations déjà appliquées à la base de production et dans les essais qui le vérifient.
+       * Cette adresse est aussi celle de l'auteur de chaque commit public : la retirer des fichiers
+       * ne la cacherait pas, et changer une migration appliquée casserait l'accès au CRM. Les clés
+       * et le dossier du poste restent cherchés là aussi.
+       */
+      if (auteur && s.includes(auteur) && !f.startsWith("agence/crm/")) traces.push(`${f} : adresse de l'auteur des commits`);
     }
     verifier("dépôt : aucun fichier suivi ne contient de clé privée, le dossier personnel de ce poste ni l'adresse de l'auteur des commits", traces.length === 0, traces.slice(0, 5).join(", "));
   } else {
