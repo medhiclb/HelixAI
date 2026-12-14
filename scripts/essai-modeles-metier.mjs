@@ -4,14 +4,17 @@
  *    `catalogue/modeles/` passe, et un outil invalide est refusé (clé
  *    inconnue, adresse, bloc de code, commande, tiret cadratin, langue
  *    manquante, texte trop long, connecteur inconnu, nom de fichier
- *    différent, rien à installer) ;
+ *    différent, rien à installer, profession inconnue) ; les outils par
+ *    profession (15/12/2026) sont rangés sous une profession connue, et ceux
+ *    des médecins et des avocats portent leur avertissement partout ;
  *  - face à une instance jetable (gateway/src/modelesMetier.ts) : 401 sans
  *    séance ; la liste dans la langue demandée, avec repli sur l'anglais ;
  *    installer pour soi pose un agent, des compétences et des consignes
  *    ordinaires ; réinstaller ne duplique rien et ne repose que ce qui a été
  *    supprimé ; désinstaller retire ce qui est intact et laisse ce que la
  *    personne a modifié ; pour toute l'instance, un non-administrateur est
- *    refusé (403) à l'installation comme au retrait ; journal sans texte.
+ *    refusé (403) à l'installation comme au retrait ; un outil de profession
+ *    (médecin) s'installe et se retire comme les autres ; journal sans texte.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -73,6 +76,8 @@ try {
   refuse("clé en double", (m) => m.consignes.push(structuredClone(m.consignes[0])));
   refuse("trop de compétences", (m) => (m.competences = [0, 1, 2, 3].map((i) => ({ ...structuredClone(m.competences[0]), cle: `c${i}` }))));
   refuse("nom de fichier différent", () => {}, "autre-outil");
+  refuse("profession inconnue", (m) => (m.profession = "astronaute"));
+  refuse("profession qui n'est pas un texte", (m) => (m.profession = ["medecin"]));
   refuse("rien à installer", (m) => {
     delete m.agent;
     m.competences = [];
@@ -83,7 +88,38 @@ try {
   assert.equal(R.langueDuModele(["fr", "en"], "de"), "en", "repli sur l'anglais");
   assert.equal(R.langueDuModele(["fr", "en"], "fr"), "fr");
   assert.equal(R.langueDuModele(["fr", "en"], undefined), "en");
-  ok(`règles : les ${fichiers.length} outils du dépôt passent, 20 sortes d'outils invalides refusées, repli de langue`);
+  ok(`règles : les ${fichiers.length} outils du dépôt passent, 22 sortes d'outils invalides refusées, repli de langue`);
+
+  /* ---- Par profession (15/12/2026) ---------------------------------------- */
+  const parProfession = {};
+  for (const m of Object.values(modeles)) (parProfession[m.profession ?? "toute entreprise"] ??= []).push(m.id);
+  assert.deepEqual(Object.keys(parProfession).sort(), ["architecte", "avocat", "expert-comptable", "immobilier", "medecin", "toute entreprise", "artisan"].sort());
+  assert.equal(parProfession["toute entreprise"].length, 8, "les huit outils génériques restent sans profession");
+  const AVERTISSEMENTS = {
+    medecin: {
+      fr: "Aide à la rédaction pour le médecin : ne pose pas de diagnostic, ne remplace pas son jugement, tout est relu par lui.",
+      en: "Drafting aid for the physician: does not make a diagnosis, does not replace their judgement, everything is reviewed by them.",
+    },
+    avocat: {
+      fr: "Brouillon à relire par l'avocat : vérifier la jurisprudence et les textes, le modèle peut inventer des références, ne jamais citer une décision sans la vérifier.",
+      en: "Draft to be reviewed by the lawyer: check case law and statutes, the model may invent references, never cite a decision without checking it.",
+    },
+  };
+  for (const [prof, phrase] of Object.entries(AVERTISSEMENTS)) {
+    assert.ok(parProfession[prof].length >= 3, prof);
+    for (const id of parProfession[prof]) {
+      const m = modeles[id];
+      const textes = [m.agent.instructions, ...m.competences.map((c) => c.instructions), ...m.consignes.map((c) => c.texte)];
+      for (const t of textes) for (const l of ["fr", "en"]) assert.ok(t[l].includes(phrase[l]), `${id} (${l}) : avertissement absent`);
+    }
+  }
+  for (const id of parProfession.medecin) {
+    const m = modeles[id];
+    assert.deepEqual(m.connecteurs, [], `${id} : aucun connecteur suggéré`);
+    assert.ok(!/conform|complian|certifi|\bHDS\b|RGPD|GDPR|homolog/i.test(JSON.stringify(m)), `${id} : aucune promesse réglementaire`);
+    assert.ok(m.agent.instructions.fr.includes("l'instance doit rester sur une machine maîtrisée par le cabinet"), id);
+  }
+  ok(`par profession : ${Object.entries(parProfession).map(([k, v]) => `${k} ${v.length}`).join(", ")} ; avertissements des médecins et des avocats dans l'agent, la compétence et chaque consigne ; aucune promesse réglementaire côté médecins`);
 
   /* ---- L'écran se monte : carte dans Services, page des outils ------------ */
   writeFileSync(join(d, "globaux-rendu.cjs"), `
@@ -174,6 +210,8 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
   assert.equal(fiche.installe.moi, null);
   r = await json(await appel("/helix/modeles-metier?langue=de", B));
   assert.equal(r.corps.modeles.find((m) => m.id === "devis-factures").titre, base.titre.en, "allemand absent : repli sur l'anglais");
+  assert.equal(fiche.profession, null, "outil générique : sans profession");
+  assert.equal(r.corps.modeles.find((m) => m.id === "medecin-courrier-confrere")?.profession, "medecin");
   assert.equal((await json(await appel("/helix/modeles-metier", A))).corps.admin, true);
   ok("liste : tous les outils du dépôt, dans la langue demandée avec repli sur l'anglais ; administratrice signalée");
 
@@ -267,6 +305,25 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
   assert.equal((await consignesDe(B)).filter((c) => c.visibilite === "organisation").length, 0);
   assert.equal((await lireDonnees(B, "competences")).filter((c) => c.modeleMetier).length, 0);
   ok("pour toute l'instance : 403 pour un non-administrateur (installer et retirer), partagé à l'équipe au nom de l'administratrice, retiré proprement");
+
+  /* ---- Un outil de profession (15/12/2026) -------------------------------- */
+  const med = modeles["medecin-courrier-confrere"];
+  const totalMed = (med.agent ? 1 : 0) + med.competences.length + med.consignes.length;
+  r = await json(await appel("/helix/modeles-metier/installer", B, { id: med.id, portee: "moi", langue: "fr" }));
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  assert.equal(r.corps.crees, totalMed);
+  const agentMed = (await lireDonnees(B, "agents")).filter((x) => x.modeleMetier?.id === med.id);
+  assert.equal(agentMed.length, 1);
+  assert.equal(agentMed[0].visibility, "personnel");
+  assert.ok(agentMed[0].instructions.includes(AVERTISSEMENTS.medecin.fr), "l'avertissement arrive dans l'agent posé");
+  const consMed = (await consignesDe(B)).filter((c) => med.consignes.some((x) => x.titre.fr === c.titre));
+  assert.equal(consMed.length, med.consignes.length);
+  assert.ok(consMed.every((c) => c.visibilite === "prive" && c.texte.includes(AVERTISSEMENTS.medecin.fr)), "et dans chaque consigne posée");
+  r = await json(await appel("/helix/modeles-metier/desinstaller", B, { id: med.id, portee: "moi" }));
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  assert.equal(r.corps.retires, totalMed);
+  assert.equal((await lireDonnees(B, "agents")).filter((x) => x.modeleMetier?.id === med.id).length, 0);
+  ok("outil de profession (médecin) : installé pour soi avec ses avertissements dans l'agent et les consignes, puis retiré entièrement");
 
   /* ---- Demandes invalides ------------------------------------------------- */
   r = await json(await appel("/helix/modeles-metier/installer", B, { id: "outil-inexistant", portee: "moi" }));

@@ -48,7 +48,31 @@ export const CONNECTEURS_MODELES = [
 ] as const;
 
 /** Pictogrammes permis : l'écran a une icône pour chacun. */
-export const ICONES_MODELES = ["facture", "courrier", "rh", "commercial", "reunion", "veille", "support", "juridique"] as const;
+export const ICONES_MODELES = [
+  "facture",
+  "courrier",
+  "rh",
+  "commercial",
+  "reunion",
+  "veille",
+  "support",
+  "juridique",
+  // Outils par profession (15/12/2026).
+  "architecture",
+  "sante",
+  "comptabilite",
+  "immobilier",
+  "chantier",
+] as const;
+
+/**
+ * Professions (15/12/2026, demande de Medhi : « des outils pour des
+ * professions, où le fait que tout tourne en local est un vrai atout »). Champ
+ * facultatif : un outil sans profession est « pour toute entreprise ». Une
+ * liste fermée, parce que l'écran range les outils par section et a un
+ * intitulé traduit pour chacune.
+ */
+export const PROFESSIONS_MODELES = ["architecte", "medecin", "avocat", "expert-comptable", "immobilier", "artisan"] as const;
 
 /**
  * Bornes. Un outil métier tient en quelques kilo-octets par langue : ce qu'il
@@ -97,6 +121,8 @@ export interface ModeleMetier {
   id: string;
   version: string;
   icone: (typeof ICONES_MODELES)[number];
+  /** Absent : pour toute entreprise. */
+  profession?: (typeof PROFESSIONS_MODELES)[number];
   langues: string[];
   titre: TexteLocalise;
   description: TexteLocalise;
@@ -150,12 +176,13 @@ export function problemeModele(brut: unknown, idAttendu?: string): string | null
   } catch {
     return "illisible";
   }
-  const c = clesExactes(brut, ["id", "version", "icone", "langues", "titre", "description", "connecteurs", "competences", "consignes"], ["agent"]);
+  const c = clesExactes(brut, ["id", "version", "icone", "langues", "titre", "description", "connecteurs", "competences", "consignes"], ["agent", "profession"]);
   if (c) return c;
   if (!identifiantModeleValide(brut.id)) return "identifiant invalide";
   if (idAttendu !== undefined && brut.id !== idAttendu) return "l'identifiant ne correspond pas au nom du fichier";
   if (typeof brut.version !== "string" || !/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(brut.version)) return "version invalide";
   if (!(ICONES_MODELES as readonly string[]).includes(brut.icone as string)) return "icône inconnue";
+  if (brut.profession !== undefined && !(PROFESSIONS_MODELES as readonly string[]).includes(brut.profession as string)) return "profession inconnue";
   const langues = brut.langues;
   if (!Array.isArray(langues) || langues.some((l) => !(LANGUES_MODELES as readonly string[]).includes(l)) || new Set(langues).size !== langues.length) {
     return "langues invalides";
