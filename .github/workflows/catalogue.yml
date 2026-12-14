@@ -1,0 +1,51 @@
+# Catalogue de compétences de la communauté (14/12/2026) : relit chaque pull request qui touche
+# catalogue/ (format, licence MIT ou Apache-2.0, tailles, aucun script ni binaire, aucun lien vers
+# un exécutable, index à jour). Ne publie rien, n'écrit rien, n'a aucun secret : permissions en
+# lecture seule, déclencheur `pull_request` (jamais `pull_request_target`), dépôt extrait sans jeton.
+# Les règles sont lues sur la branche de base : une pull request qui modifierait le script de
+# vérification ou les règles (gateway/src/catalogueRegles.ts) ne se relit pas avec sa propre version.
+# La relecture humaine reste obligatoire avant toute fusion : ce contrôle ne juge pas le contenu.
+name: Catalogue de compétences
+on:
+  pull_request:
+    paths:
+      - 'catalogue/**'
+      - 'scripts/catalogue-index.mjs'
+      - 'gateway/src/catalogueRegles.ts'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Règles de la branche de base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: base
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/catalogue-index.mjs
+            gateway/src/catalogueRegles.ts
+          sparse-checkout-cone-mode: false
+      - name: Contenu proposé
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: proposition
+          persist-credentials: false
+          sparse-checkout: |
+            catalogue
+            scripts/catalogue-index.mjs
+            gateway/src/catalogueRegles.ts
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+      - name: Vérifier le catalogue
+        run: |
+          # Le catalogue n'existe pas encore sur la base (première pull request qui l'ajoute) :
+          # on prend alors les règles proposées, que la relecture humaine lit de toute façon.
+          if [ -f base/scripts/catalogue-index.mjs ]; then REGLES=base; else REGLES=proposition; fi
+          node "$REGLES/scripts/catalogue-index.mjs" --verifier --racine proposition

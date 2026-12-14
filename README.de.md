@@ -321,6 +321,8 @@ Beiträge sind willkommen, vom Tippfehler bis zum neuen Konnektor.
 
 - Lesen Sie [CONTRIBUTING.md](CONTRIBUTING.md) und unterzeichnen Sie das [CLA](CLA.md) vor
   Ihrem ersten Pull Request.
+- Kompetenzen: Teilen Sie Ihre Arbeitsweisen (Protokolle, Vertragsprüfung, Unterrichtsplan...)
+  per Pull Request im Community-Katalog, siehe [catalogue/CONTRIBUTING.md](catalogue/CONTRIBUTING.md).
 - Fragen und Ideen: [Discussions](https://github.com/medhiclb/HelixAI/discussions).
 - Fehler und Funktionswünsche: [Issues](https://github.com/medhiclb/HelixAI/issues) oder aus
   der Anwendung heraus: Einstellungen › Problem melden; dort wird ein Issue oder eine E-Mail

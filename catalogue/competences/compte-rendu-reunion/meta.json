@@ -1,0 +1,17 @@
+{
+  "nom": {
+    "fr": "Compte rendu de réunion",
+    "en": "Meeting minutes"
+  },
+  "description": {
+    "fr": "Quand on me demande le compte rendu d'une réunion à partir de notes, d'une transcription ou d'un enregistrement retranscrit",
+    "en": "When I am asked for the minutes of a meeting from notes, a transcript or a transcribed recording"
+  },
+  "auteur": "medhiclb",
+  "licence": "MIT",
+  "langues": [
+    "fr",
+    "en"
+  ],
+  "version": "1.0.0"
+}

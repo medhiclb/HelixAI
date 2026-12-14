@@ -19,9 +19,10 @@ export async function lireLienPublic(adresse: string, maximum: number, signal: A
     const req = https.get(url, { signal, headers: { "User-Agent": "skill-import", Accept: "application/vnd.github+json" },
       lookup: (_hote, options, retour) => options.all ? retour(null, adresses) : retour(null, ip.address, ip.family),
     }, res => {
-      if (res.statusCode !== 200) { res.destroy(); non(Error(tf("Le téléchargement a été refusé (HTTP {0}). Utilisez un dépôt public ou importez un fichier local.", res.statusCode ?? 0))); return; }
+      // Le code HTTP suit l'erreur (`statut`) : le catalogue de la communauté distingue « pas encore publié » (404) d'une panne (14/12/2026).
+      if (res.statusCode !== 200) { res.destroy(); non(Object.assign(Error(tf("Le téléchargement a été refusé (HTTP {0}). Utilisez un dépôt public ou importez un fichier local.", res.statusCode ?? 0)), { statut: res.statusCode ?? 0 })); return; }
       let taille = 0; const morceaux: Buffer[] = [];
-      res.on("data", (b: Buffer) => { taille += b.length; if (taille > maximum) res.destroy(Error(t("Ce fichier est trop grand pour une compétence."))); else morceaux.push(b); });
+      res.on("data", (b: Buffer) => { taille += b.length; if (taille > maximum) res.destroy(Object.assign(Error(t("Ce fichier est trop grand pour une compétence.")), { trop: true })); else morceaux.push(b); });
       res.on("end", () => ok(Buffer.concat(morceaux)));
       res.on("error", non);
     });

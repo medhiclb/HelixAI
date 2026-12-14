@@ -1,0 +1,180 @@
+{
+  "format": 1,
+  "competences": [
+    {
+      "id": "compte-rendu-reunion",
+      "nom": {
+        "fr": "Compte rendu de réunion",
+        "en": "Meeting minutes"
+      },
+      "description": {
+        "fr": "Quand on me demande le compte rendu d'une réunion à partir de notes, d'une transcription ou d'un enregistrement retranscrit",
+        "en": "When I am asked for the minutes of a meeting from notes, a transcript or a transcribed recording"
+      },
+      "auteur": "medhiclb",
+      "licence": "MIT",
+      "langues": [
+        "fr",
+        "en"
+      ],
+      "version": "1.0.0",
+      "fichiers": [
+        {
+          "chemin": "SKILL.en.md",
+          "taille": 1055,
+          "sha256": "2e06b60cfc55b8919487ccb464d0210a1a2c5972b152d4a07120fe8d58dc81a7"
+        },
+        {
+          "chemin": "SKILL.md",
+          "taille": 1271,
+          "sha256": "ae46416dddb6f86dae1b66f4cc20a9548110ea96981d1637c7e68ecf69435f0c"
+        },
+        {
+          "chemin": "meta.json",
+          "taille": 462,
+          "sha256": "d0b9cba1e522a1f606b681cd54279c9159fc2379ae743a22b16a92569d6162ac"
+        }
+      ]
+    },
+    {
+      "id": "courriel-clair",
+      "nom": {
+        "fr": "Rédaction d'un courriel clair",
+        "en": "Writing a clear email"
+      },
+      "description": {
+        "fr": "Quand on me demande d'écrire, de reformuler ou de raccourcir un courriel professionnel",
+        "en": "When I am asked to write, rephrase or shorten a work email"
+      },
+      "auteur": "medhiclb",
+      "licence": "MIT",
+      "langues": [
+        "fr",
+        "en"
+      ],
+      "version": "1.0.0",
+      "fichiers": [
+        {
+          "chemin": "SKILL.en.md",
+          "taille": 1116,
+          "sha256": "945d2370cb6d16a8b482fedde8d247fa16d6d44514d34f86173d0b646e845d69"
+        },
+        {
+          "chemin": "SKILL.md",
+          "taille": 1304,
+          "sha256": "ab5cbbd3a81f9405641f485e60e30db2565db52a52e78a721989ec8ac43a6c01"
+        },
+        {
+          "chemin": "meta.json",
+          "taille": 398,
+          "sha256": "8b99987c50b8baeba988b299864289c89b5a83d5640290f03ca581639e7d3cd5"
+        }
+      ]
+    },
+    {
+      "id": "plan-de-cours",
+      "nom": {
+        "fr": "Plan de cours",
+        "en": "Lesson plan"
+      },
+      "description": {
+        "fr": "Quand on me demande de préparer un plan de cours, une séance de formation ou un atelier pédagogique",
+        "en": "When I am asked to prepare a lesson plan, a training session or a teaching workshop"
+      },
+      "auteur": "medhiclb",
+      "licence": "MIT",
+      "langues": [
+        "fr",
+        "en"
+      ],
+      "version": "1.0.0",
+      "fichiers": [
+        {
+          "chemin": "SKILL.en.md",
+          "taille": 1282,
+          "sha256": "870b507e72f5191e76d8ce302f996bf82505ca2410821f41d0e5e95b79951f0f"
+        },
+        {
+          "chemin": "SKILL.md",
+          "taille": 1400,
+          "sha256": "34c8cd1853c6de56f2310129addf64b8aa5d0cd301ce17e27a40bf3581375e1e"
+        },
+        {
+          "chemin": "meta.json",
+          "taille": 411,
+          "sha256": "47fb12a3e5543732cff21f9b16c5c5a0e3c814dd47df1e53207b156c24fde5a4"
+        }
+      ]
+    },
+    {
+      "id": "relecture-contrat-simple",
+      "nom": {
+        "fr": "Relecture d'un contrat simple",
+        "en": "Reviewing a simple contract"
+      },
+      "description": {
+        "fr": "Quand on me demande de relire un contrat courant (prestation, location, travail ponctuel, conditions générales) pour en repérer les points à vérifier",
+        "en": "When I am asked to review an everyday contract (services, rental, short assignment, terms and conditions) to spot the points to check"
+      },
+      "auteur": "medhiclb",
+      "licence": "MIT",
+      "langues": [
+        "fr",
+        "en"
+      ],
+      "version": "1.0.0",
+      "fichiers": [
+        {
+          "chemin": "SKILL.en.md",
+          "taille": 1468,
+          "sha256": "763bf2d5d026413d79884b1315179e4b601b969bec8d8cd5c85152fc30f8d7f1"
+        },
+        {
+          "chemin": "SKILL.md",
+          "taille": 1717,
+          "sha256": "a9c667d72a77bc35a6f9713747359156d22dac3cd26b1dcbff98e4ea5ad226e7"
+        },
+        {
+          "chemin": "meta.json",
+          "taille": 545,
+          "sha256": "763f88dee3174e094bf1253f1fcd6eec6d3efbd712d4bb21f917e053140894e8"
+        }
+      ]
+    },
+    {
+      "id": "revue-de-code",
+      "nom": {
+        "fr": "Revue de code",
+        "en": "Code review"
+      },
+      "description": {
+        "fr": "Quand on me demande de relire du code, une modification ou une demande de fusion pour y trouver des erreurs et proposer des améliorations",
+        "en": "When I am asked to review code, a change or a pull request to find mistakes and suggest improvements"
+      },
+      "auteur": "medhiclb",
+      "licence": "MIT",
+      "langues": [
+        "fr",
+        "en"
+      ],
+      "version": "1.0.0",
+      "fichiers": [
+        {
+          "chemin": "SKILL.en.md",
+          "taille": 1248,
+          "sha256": "3d4118fc70b3396e1880d5108b4ab3ebbb28e80a7f04052b048311ee4571c304"
+        },
+        {
+          "chemin": "SKILL.md",
+          "taille": 1494,
+          "sha256": "9c3b5b38a0d928b6d052d1533178c09cfa2701c2329c9b7123bf59db3dcef8eb"
+        },
+        {
+          "chemin": "meta.json",
+          "taille": 464,
+          "sha256": "50fd8723c9c7d485e6c3233d2e3fb7285dbf67038aaa36a0ecf6354ded402f9a"
+        }
+      ]
+    }
+  ]
+}

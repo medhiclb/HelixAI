@@ -1,4 +1,5 @@
 import { ImporterCompetenceLien } from "@/components/competences/ImporterCompetenceLien";
+import { CatalogueCommunaute } from "@/components/competences/CatalogueCommunaute";
 import { useRef, useState } from "react";
 import { Download, FileUp, Pencil, Plus, Sparkles, Users, User as UserIcon } from "lucide-react";
 import { SettingsPage, SettingsRow, Card } from "@/components/settings/SettingsShell";
@@ -72,6 +73,7 @@ export function CompetencesSettings() {
             </span>
             {(c.fichiers?.length ?? 0) > 0 && <span>{tf("{0} fichier(s) joint(s)", c.fichiers!.length)}</span>}
             {c.origine === "importee" && <span>{t("Importée")}</span>}
+            {c.origine === "catalogue" && <span>{tf("Catalogue de la communauté, par {0}, {1}", c.catalogue?.auteur ?? "", c.catalogue?.licence ?? "")}</span>}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -144,6 +146,13 @@ export function CompetencesSettings() {
         <InfoBox tone="muted" leading={<Sparkles size={15} strokeWidth={1.75} />}>
           {t("Quand elles tiennent, toutes les compétences allumées sont données en entier à l'assistant. Quand la place manque, il reçoit le nom et la phrase « quand s'en servir » de chacune, et le texte complet des trois au plus qui correspondent le mieux à votre demande. Sous la réponse, une ligne discrète nomme la compétence donnée en entier pour cette demande. Vos employés toujours actifs ne reçoivent que les compétences partagées à l'organisation.")}
         </InfoBox>
+      </SettingsRow>
+
+      <SettingsRow
+        title={t("Catalogue de la communauté")}
+        desc={t("Des compétences partagées par d'autres personnes qui utilisent le logiciel, à lire puis à installer pour vous.")}
+      >
+        <CatalogueCommunaute competences={competences} moi={moi} creer={creer} />
       </SettingsRow>
 
       <SettingsRow title={t("Exemples")} desc={t("À ajouter si vous le souhaitez, puis à adapter. Ajoutés éteints, pour que vous les relisiez d'abord.")} last>

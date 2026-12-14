@@ -279,6 +279,7 @@ helix code               # 現在のフォルダーでコードエージェン�
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) をお読みいただき、最初のプルリクエストの前に [CLA](CLA.md) に署名して
   ください。
+- スキル：議事録、契約書のレビュー、授業計画などの進め方を、pull request でコミュニティカタログに共有できます。[catalogue/CONTRIBUTING.md](catalogue/CONTRIBUTING.md) をご覧ください。
 - 質問やアイデア：[Discussions](https://github.com/medhiclb/HelixAI/discussions)。
 - バグや機能の要望：[Issues](https://github.com/medhiclb/HelixAI/issues)、またはアプリの「設定」›「問題を報告」から。
   Issue またはメールが用意されるので、ご自身で確認して送信してください。

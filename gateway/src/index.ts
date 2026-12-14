@@ -2,6 +2,7 @@ import { ouvrirSessionCode } from "./creationSessionCode.ts";
 import { consigneModeTravail } from "./profilTravail.ts";
 import { chargerContextesModeles, contexteSouhaite, enregistrerContexte, tailleValide, delaiVeilleMinutes, enregistrerVeille, veilleValide } from "./contextesModeles.ts";
 import { importerCompetenceLien } from "./importCompetences.ts";
+import { ErreurCatalogue, lireCompetenceCatalogue, listeCatalogue } from "./catalogueCompetences.ts";
 import * as voixNeurale from "./kokoro.ts";
 import * as entretiens from "./entretiens.ts";
 import * as vps from "./vps.ts";
@@ -2074,6 +2075,9 @@ const EXECUTION: { methode: string; chemin: string }[] = [
   // Le même texte écrit en Word par la passerelle (ooxml.ts) : une personne identifiée aussi.
   { methode: "POST", chemin: "/helix/docx" },
   { methode: "POST", chemin: "/helix/competences/importer-lien" },
+  // Le catalogue de la communauté (14/12/2026, catalogueCompetences.ts) : l'instance va sur GitHub pour quelqu'un, qui doit être identifié.
+  { methode: "GET", chemin: "/helix/competences/catalogue" },
+  { methode: "POST", chemin: "/helix/competences/catalogue/lire" },
   { methode: "GET", chemin: "/helix/models/contexte" },
   { methode: "POST", chemin: "/helix/models/contexte" },
   { methode: "GET", chemin: "/helix/voix" },
@@ -6589,6 +6593,26 @@ const traiter = (
       if (typeof corps.adresse !== "string" || corps.adresse.length > 2048 || (corps.selection !== undefined && (typeof corps.selection !== "string" || corps.selection.length > 1000))) return send(res, 400, { error: { message: t("Adresse invalide.") } });
       try { return send(res, 200, await importerCompetenceLien(corps.adresse, corps.selection as string | undefined)); }
       catch (e) { return send(res, 400, { error: { message: e instanceof Error ? e.message : t("Ce dépôt n'a pas pu être lu.") } }); }
+    }
+    /*
+     * Catalogue de la communauté (14/12/2026) : lire seulement. L'instance ne
+     * garde rien et n'installe rien ; l'écran installe, après lecture, une
+     * compétence personnelle ordinaire. 502 quand GitHub ne répond pas ou que
+     * le catalogue est illisible, 404 pour une compétence absente, 422 pour
+     * une compétence refusée (empreinte, taille, contenu).
+     */
+    if ((req.method === "GET" && path === "/helix/competences/catalogue") || (req.method === "POST" && path === "/helix/competences/catalogue/lire")) {
+      const qui = await demandeur(req, url);
+      if (!qui) return send(res, 401, sansSeance());
+      try {
+        if (req.method === "GET") return send(res, 200, await listeCatalogue());
+        const corps = (await readJson(req, 1024)) as { id?: unknown };
+        return send(res, 200, await lireCompetenceCatalogue(corps.id));
+      } catch (e) {
+        if (!(e instanceof ErreurCatalogue)) throw e;
+        const statut = e.code === "inconnue" ? 404 : e.code === "refusee" ? 422 : 502;
+        return send(res, statut, { error: { message: e.message, code: e.code } });
+      }
     }
     if (req.method === "GET" && path === "/helix/moteur-lmstudio") return handleMoteurLmStudioEtat(req, res, url);
     if (req.method === "POST" && path === "/helix/moteur-lmstudio") return handleMoteurLmStudioChoix(req, res, url);

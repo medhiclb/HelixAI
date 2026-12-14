@@ -10864,7 +10864,7 @@ console.log("\n73. Mode « Rendu » du panneau Document : page HTML dans un cadr
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs"]) {
   try {
     execFileSync(process.execPath, [join(RACINE, "scripts", script)], { cwd: RACINE, timeout: 120_000, stdio: "pipe" });
     verifier(script, true, "");
@@ -11120,6 +11120,71 @@ console.log("\n79. Arène de modèles du Chat (14/12/2026)");
     /!\(estLocal\(a\) && estLocal\(b\)\)/.test(lire("src", "lib", "arene.ts")),
     "lib/arene.ts",
   );
+}
+
+console.log("\n80. Catalogue de compétences de la communauté (14/12/2026)");
+{
+  // SECURITE.md § 80. Contrôles statiques ; les essais contre une instance et un faux serveur d'index sont dans essai-catalogue.mjs (section 55).
+  const lire = (...p) => readFileSync(join(RACINE, ...p), "utf8");
+  const cat = lire("gateway", "src", "catalogueCompetences.ts");
+  const regles = lire("gateway", "src", "catalogueRegles.ts");
+  verifier(
+    "catalogue : aucune exécution ni écriture (ni child_process, ni fs, ni eval) dans les modules du catalogue",
+    !/child_process|node:fs|from "fs"|\beval\(|new Function|spawn|execFile|writeFile/.test(cat) && !/^import /m.test(regles),
+    "catalogueCompetences.ts, catalogueRegles.ts",
+  );
+  verifier(
+    "catalogue : téléchargé seulement sur raw.githubusercontent.com, dépôt et tag v<version> du paquet livré",
+    /`https:\/\/raw\.githubusercontent\.com\/\$\{chemin\}`/.test(cat) && /const revision = `v\$\{VERSION\}`;/.test(cat) &&
+      /const chemin = `\$\{DEPOT\}\/\$\{revision\}\/catalogue\/competences\/`;/.test(cat) && /paquet\.depotMisesAJour/.test(cat) &&
+      /`http:\/\/127\.0\.0\.1:\$\{port\}\/\$\{chemin\}`/.test(cat) && /await lireLienPublic\(adresse, maximum, signal\)/.test(cat),
+    "catalogueCompetences.ts",
+  );
+  verifier(
+    "catalogue : chaque fichier lu au plus à sa taille, comparé à sa taille et à son empreinte SHA-256 avant d'être rendu",
+    /await lire\(`\$\{source\.base\}\$\{encodeURIComponent\(id\)\}\/\$\{encodeURIComponent\(f\.chemin\)\}`, f\.taille, signal, "fichier"\)/.test(cat) &&
+      /if \(octets\.length !== f\.taille\) refus/.test(cat) && /if \(sha256\(octets\) !== f\.sha256\) refus/.test(cat) &&
+      cat.indexOf("sha256(octets) !== f.sha256") < cat.indexOf("return { id, version: entree.version"),
+    "catalogueCompetences.ts",
+  );
+  verifier(
+    "catalogue : bornes de taille (index 1 Mo, SKILL 16 Ko, joint 20 000, 96 Ko par compétence)",
+    /index: 1024 \* 1024,/.test(regles) && /skill: 16 \* 1024,/.test(regles) && /joint: 20_000,/.test(regles) && /total: 96 \* 1024,/.test(regles) &&
+      /LIMITES_CATALOGUE\.index, signal, "index"\)/.test(cat),
+    "catalogueRegles.ts",
+  );
+  verifier(
+    "catalogue : seuls meta.json, SKILL*.md et des .md/.txt ; en-tête SKILL réduit à name et description",
+    /return \/\^\[a-z0-9\]\[a-z0-9_-\]\{0,58\}\\\.\(md\|txt\)\$\/\.test\(chemin\) \? "joint" : null;/.test(regles) &&
+      /if \(kv\[1\] !== "name" && kv\[1\] !== "description"\) return/.test(regles),
+    "catalogueRegles.ts",
+  );
+  const indexSrc = lire("gateway", "src", "index.ts");
+  verifier(
+    "catalogue : les deux routes exigent une séance",
+    /\{ methode: "GET", chemin: "\/helix\/competences\/catalogue" \}/.test(indexSrc) && /\{ methode: "POST", chemin: "\/helix\/competences\/catalogue\/lire" \}/.test(indexSrc) &&
+      /path === "\/helix\/competences\/catalogue\/lire"\)\) \{\s*const qui = await demandeur\(req, url\);\s*if \(!qui\) return send\(res, 401, sansSeance\(\)\);/.test(indexSrc),
+    "index.ts",
+  );
+  const ecran = lire("src", "lib", "catalogueCompetences.ts");
+  verifier(
+    "catalogue : installée comme une compétence personnelle ordinaire, aux bornes habituelles",
+    /visibilite: "personnel",/.test(ecran) && !/visibilite: "organisation"/.test(ecran) && /origine: "catalogue",/.test(ecran) && /problemeCompetence\(/.test(ecran),
+    "src/lib/catalogueCompetences.ts",
+  );
+  const flux = lire(".github", "workflows", "catalogue.yml");
+  verifier(
+    "catalogue : le workflow ne publie rien (lecture seule, sans jeton, jamais pull_request_target, règles de la branche de base)",
+    /permissions:\s*\n\s*contents: read/.test(flux) && !/^\s*pull_request_target\s*:|secrets\.|: write/m.test(flux) &&
+      (flux.match(/persist-credentials: false/g) ?? []).length === 2 && /base\.sha/.test(flux),
+    ".github/workflows/catalogue.yml",
+  );
+  try {
+    execFileSync(process.execPath, [join(RACINE, "scripts", "catalogue-index.mjs"), "--verifier"], { cwd: RACINE, timeout: 60_000, stdio: "pipe" });
+    verifier("catalogue : l'index du dépôt est à jour et chaque compétence passe les règles", true, "");
+  } catch (e) {
+    verifier("catalogue : l'index du dépôt est à jour et chaque compétence passe les règles", false, String(e.stderr ?? e.message).slice(-1000));
+  }
 }
 
 console.log(`\n${reussis} vérification(s) réussie(s), ${echecs.length} échec(s).`);

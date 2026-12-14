@@ -56,8 +56,14 @@ export interface Competence {
   updatedAt: string;
   /** Au plus cinq fichiers texte (23/10/2026). */
   fichiers?: FichierCompetence[];
-  /** D'où elle vient : un fichier importé, un exemple ajouté, ou écrite ici (absent). */
-  origine?: "importee" | "exemple";
+  /** D'où elle vient : un fichier importé, un exemple ajouté, le catalogue de la communauté, ou écrite ici (absent). */
+  origine?: "importee" | "exemple" | "catalogue";
+  /**
+   * Installée depuis le catalogue de la communauté (14/12/2026) : laquelle, de
+   * quelle version, de qui, sous quelle licence, à quelle révision du dépôt.
+   * Une étiquette, rien de plus : elle ne donne aucun droit.
+   */
+  catalogue?: { id: string; version: string; auteur: string; licence: string; revision: string; langue: string };
 }
 
 /**
@@ -130,7 +136,7 @@ export function nomDeFichierValide(nom: string): boolean {
 }
 
 export type DonneesCompetence = Pick<Competence, "nom" | "quand" | "instructions" | "visibilite"> &
-  Partial<Pick<Competence, "fichiers" | "origine" | "active">>;
+  Partial<Pick<Competence, "fichiers" | "origine" | "active" | "catalogue">>;
 
 export function creerCompetence(proprietaire: User, donnees: DonneesCompetence): Competence {
   const maintenant = new Date().toISOString();
@@ -147,6 +153,7 @@ export function creerCompetence(proprietaire: User, donnees: DonneesCompetence):
     updatedAt: maintenant,
     ...(donnees.fichiers && donnees.fichiers.length > 0 ? { fichiers: donnees.fichiers } : {}),
     ...(donnees.origine ? { origine: donnees.origine } : {}),
+    ...(donnees.catalogue ? { catalogue: donnees.catalogue } : {}),
   };
   ecrire([nouvelle, ...toutes()]);
   return nouvelle;
