@@ -301,6 +301,17 @@ export function auTravail(sessionID: string): boolean {
   return Boolean(suivi?.tourOuvert && Date.now() - suivi.vu < TOUR_MUET_MAX_MS);
 }
 
+/**
+ * Une session de Code, quelle qu'elle soit, travaille-t-elle ? Avant de
+ * redémarrer OpenCode pour des sous-agents changés (opencode.ts,
+ * `appliquerSousAgents`, 14/12/2026) : un redémarrage couperait son tour.
+ */
+export function uneSessionAuTravail(): boolean {
+  for (const id of travauxHelix.keys()) if (auTravail(id)) return true;
+  for (const id of sessions.keys()) if (auTravail(id)) return true;
+  return false;
+}
+
 /** Helix lui-même travaille pour cette session (sans compter OpenCode). */
 export const helixAuTravail = (sessionID: string): boolean => (travauxHelix.get(sessionID) ?? 0) > 0;
 

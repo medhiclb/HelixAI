@@ -23,6 +23,7 @@ import { autoProvisionEnabled, deployment } from "./deployment.ts";
 import { t, tf } from "./langue.ts";
 import { CONSIGNES_CODE } from "./allegementCode.ts";
 import { AGENT_PETIT, agentPetitOpenCode, agentPourModele, estPetitModele, noterPetitsModeles } from "./petitsModeles.ts";
+import { agentPrincipalEcrit, noterAgentsEcrits, preparerAgents, signatureEcrite, tachesPermises } from "./sousAgentsCode.ts";
 import { optionsDeChargement } from "./backends.ts";
 import { contientUneZone, estProtege } from "./zonesProtegees.ts";
 import type { ModelInfo } from "./types.ts";
@@ -396,6 +397,8 @@ async function writeConfig(dir: string): Promise<void> {
 
   const pinned = deployment().models?.code;
   const defaultModel = modeleCodeParDefaut(usable, pinned);
+  // Les sous-agents personnalisés de chacun (sousAgentsCode.ts, 14/12/2026), avec les modèles écrits ci-dessus.
+  const personnels = await preparerAgents(modelesEcrits);
 
   const fichierConfig = cheminConfig();
   /*
@@ -531,7 +534,21 @@ async function writeConfig(dir: string): Promise<void> {
          * principal et le sous-agent généraliste ; l'explorateur a déjà les
          * siennes, courtes.
          */
-        agent: { build: { prompt: CONSIGNES_CODE }, general: { prompt: CONSIGNES_CODE }, [AGENT_PETIT]: agentPetitOpenCode() },
+        /*
+         * Sous-agents personnalisés (sousAgentsCode.ts, 14/12/2026) : ceux de
+         * chaque personne, sous un nom propre à son auteur, et pour chacune un
+         * agent principal qui n'a le droit de lancer que les siens. `build`,
+         * l'agent de qui n'en a pas, ne lance que `general` et `explore` : la
+         * description de `task` ne liste que ce que l'agent peut lancer (lu
+         * dans OpenCode 1.18.32), donc personne ne lit les sous-agents d'un
+         * autre. Écrits après les agents livrés : aucun nom ne les écrase.
+         */
+        agent: {
+          ...personnels.agent,
+          build: { prompt: CONSIGNES_CODE, permission: { task: tachesPermises() } },
+          general: { prompt: CONSIGNES_CODE },
+          [AGENT_PETIT]: agentPetitOpenCode(),
+        },
         /*
          * Les connecteurs de l'instance (Drive, Slack, courrier, agenda,
          * serveurs MCP du catalogue), servis par la passerelle elle-même et non
@@ -573,6 +590,7 @@ async function writeConfig(dir: string): Promise<void> {
   } catch {
     /* système de fichiers sans permissions (partage réseau) : on continue */
   }
+  noterAgentsEcrits(personnels);
   ecrireGreffonEnvironnement();
 }
 
@@ -1111,9 +1129,41 @@ export function varianteDe(effort?: string): string | undefined {
 export function refModele(
   id: string,
   variante?: string,
+  /** La propriétaire de la session : son agent principal, si elle a des sous-agents (sousAgentsCode.ts). */
+  userId?: string,
 ): { model: { providerID: string; modelID: string }; variant?: string; agent?: string } {
-  // Un petit modèle : l'agent aux consignes courtes et aux outils essentiels (petitsModeles.ts).
-  return { model: { providerID: "helix", modelID: id }, ...(variante ? { variant: variante } : {}), ...agentPourModele(id) };
+  /*
+   * Un petit modèle : l'agent aux consignes courtes et aux outils essentiels
+   * (petitsModeles.ts), qui ne lance aucun sous-agent (`task: deny`), les
+   * personnalisés compris. Sinon, l'agent principal de la personne s'il est
+   * dans la configuration lue par l'OpenCode en marche, sinon `build`.
+   */
+  const petit = agentPourModele(id);
+  const principal = petit.agent ? undefined : agentPrincipalEcrit(userId);
+  return { model: { providerID: "helix", modelID: id }, ...(variante ? { variant: variante } : {}), ...petit, ...(principal ? { agent: principal } : {}) };
+}
+
+/**
+ * Les sous-agents ont changé depuis le démarrage d'OpenCode, qui ne relit sa
+ * configuration qu'au démarrage (14/12/2026). On le redémarre, mais seulement
+ * quand aucune session de Code ne travaille (`occupe`) : un redémarrage coupe
+ * les tours en cours de toute l'instance. Sinon, les changements attendent la
+ * prochaine demande faite au repos, et l'écran le dit (`enAttente`).
+ */
+export async function appliquerSousAgents(occupe: () => boolean): Promise<"arrete" | "a-jour" | "en-attente" | "redemarre"> {
+  if (!enMarche()) return "arrete";
+  const voulus = await preparerAgents(modelesEcrits);
+  if (voulus.signature === signatureEcrite()) return "a-jour";
+  if (occupe()) return "en-attente";
+  console.log("[opencode] sous-agents changés : redémarrage du serveur pour qu'il les relise.");
+  stopServer();
+  return "redemarre";
+}
+
+/** Les changements de sous-agents attendent-ils un redémarrage d'OpenCode ? */
+export async function sousAgentsEnAttente(): Promise<boolean> {
+  if (!enMarche()) return false;
+  return (await preparerAgents(modelesEcrits)).signature !== signatureEcrite();
 }
 
 /** Un port TCP libre sur la boucle locale, attribué par le système. */

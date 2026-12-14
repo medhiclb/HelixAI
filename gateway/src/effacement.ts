@@ -15,6 +15,7 @@ import { oublierPersonneEntrainement } from "./entrainement.ts";
 import { oublierSessionsCode } from "./sessionsCode.ts";
 import { oublierClesDe } from "./clesApi.ts";
 import { oublierConsignesDe } from "./consignes.ts";
+import { oublierSousAgentsDe } from "./sousAgentsCode.ts";
 import { api, enMarche } from "./opencode.ts";
 import { oublierPersonne as oublierTachesProgrammees } from "./tachesProgrammees.ts";
 
@@ -259,6 +260,8 @@ export async function effacerCompte(
   const groupesQuittes = await oublierPersonneGroupes(userId);
   // Ses consignes enregistrées, partagées comprises : elles sont à lui (consignes.ts).
   const consignes = await oublierConsignesDe(userId);
+  // Ses sous-agents de Code (sousAgentsCode.ts) : OpenCode les oublie à son prochain redémarrage.
+  const sousAgentsCode = await oublierSousAgentsDe(userId);
   /*
    * Ses documents, relevés **avant** que la Bibliothèque ne les oublie : ils
    * quittent ensuite toutes les bases de connaissances, celles des collègues
@@ -307,6 +310,7 @@ export async function effacerCompte(
     mentionsRetirees: apercu.mentionsRetirees,
     groupesQuittes,
     consignes,
+    sousAgentsCode,
     elementsBibliotheque,
     basesDeConnaissances,
     projetsEntrainement: entrainement.projets,
