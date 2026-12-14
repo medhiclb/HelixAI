@@ -155,6 +155,7 @@ docker exec helixai cat /data/instance-token
 - **知识库（RAG）**：汇集文档，实例在本机为其建立索引，回答会引用所用的段落。每个人只能找到自己有权查看的文档。
 - **Cowork**：在您的文件上工作的智能体，经您同意后还可在虚拟桌面（LibreOffice、浏览器）上操作，生成 Word、Excel、PowerPoint 和 PDF 文档。
 - **Helix Code**：作用于项目文件夹的代码智能体（基于 OpenCode），配有实时面板，显示其任务、命令和修改的文件；也可在 **VS Code**（扩展随每个[版本](https://github.com/medhiclb/HelixAI/releases/latest)附带，通过“Install from VSIX…”安装）和终端中通过 **`helix` 命令行**使用。在 macOS 和 Linux 上使用云端模型时，其命令的输出会先经过 [RTK](https://github.com/rtk-ai/rtk) 精简，以减少 token 消耗；审批卡片仍显示原始命令。
+- **浏览器扩展**（Chrome、Edge、Brave）：侧边面板，可总结当前页面、回答关于页面的问题，或解释选中的段落（右键“询问 Helix”），使用您实例的模型和可撤销的 API 密钥。只有在您点击时才会读取页面，且只发送到您的实例（[`extensions/navigateur`](extensions/navigateur)，通过“加载已解压的扩展程序”载入）。
 - **连接器**：邮件、Google 日历（读写）、Google Drive、Slack、Notion 和 MCP 服务器，均受**审批机制**保护：任何修改操作都须经您同意。LinkedIn 可连接个人资料，并通过第二个 LinkedIn 应用连接公司主页；Palmier Pro（适用于 Apple 芯片 Mac 的视频剪辑软件）在实例所在的 Mac 上打开时，智能体可在其时间线上剪辑。Roblox Studio（macOS、Windows）和 Blender（macOS、Windows、Linux）让智能体读取并构建在实例所在机器上打开的 place 或 3D 场景；运行代码、修改和生成始终需要您的同意。Unreal Engine（5.8 或更高版本）通过 Epic 在编辑器中提供的 MCP 服务器接入，一次一个操作，每个都需批准。管理员还可以添加自己的 MCP 服务器（本机上的程序或某个地址）：其每个工具都会请求批准，标记为只读的除外。
 - **定时任务**：一条指令加一个频率（每天、周一至周五、每周或每月某天），用您的工具执行，即使窗口关闭也会运行，可指定执行的智能体。
 - **全天候智能体**：定时任务、回复收到的邮件和即时消息，并可使用各自的知识库和头像。处理收到的邮件时权限受限：上网时只打开已见过的地址。

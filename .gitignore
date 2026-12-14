@@ -11,6 +11,9 @@ yarn-error.log*
 dist-gateway
 release
 
+# Paquets de l'extension de navigateur (scripts/construire-extension-navigateur.mjs)
+dist-extension
+
 # Paquets de l'extension VS Code (se refont avec vsce)
 *.vsix
 

@@ -219,6 +219,10 @@ Docker Compose: [docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docker) (
   terminal con la **línea de comandos `helix`**. En macOS y Linux, con un modelo en la nube, la
   salida de sus comandos pasa primero por [RTK](https://github.com/rtk-ai/rtk), para gastar
   menos tokens; la tarjeta de aprobación sigue mostrando el comando tal como está escrito.
+- **Extensión de navegador** (Chrome, Edge, Brave): un panel lateral que resume la página abierta,
+  responde a una pregunta sobre ella o explica un fragmento seleccionado (clic derecho, «Preguntar a Helix»),
+  con los modelos de tu instancia y una clave de API revocable. La página solo se lee al hacer clic, y solo va
+  a tu instancia ([`extensions/navigateur`](extensions/navigateur), cárgala con «Cargar descomprimida»).
 - **Conectores**: correo, Google Calendar (lectura y escritura), Google Drive, Slack, Notion y
   servidores MCP, detrás de una **barrera de aprobación**: nada que modifique algo ocurre sin tu
   visto bueno. LinkedIn conecta un perfil y, mediante una segunda aplicación de LinkedIn, una

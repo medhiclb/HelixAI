@@ -8914,3 +8914,50 @@ Ollama sur le Mac, et rien n'a été téléchargé) ; le service Ollama du compo
 et un vrai serveur Linux ; le travail GitHub `image-docker.yml` (il tournera au premier envoi
 sur main) ; la construction depuis l'adresse git ; un reverse proxy ; `motdepasse.cjs` dans le
 conteneur ; un certificat fourni ; `npm run securite` complet ; `npm run build`.
+
+### 14/12/2026 : extension de navigateur (résumer la page, lui poser une question)
+
+Demande : une extension Chrome, Edge, Brave (Manifest V3, et Firefox si le même code suffit)
+avec un panneau latéral : « Résumer cette page », « Poser une question sur cette page », et
+sur une sélection, menu contextuel « Demander à Helix ». La page part vers l'instance de la
+personne, jamais ailleurs.
+
+**Accès** : la clé d'API personnelle (§ 3.13, `clesApi.ts`), pas le jeton d'instance ni une
+séance. Elle n'ouvre que l'API compatible OpenAI, refuse `tools: true`, nomme sa titulaire et
+se révoque : c'est le chemin le plus étroit qui existait. Gardée dans `chrome.storage.local`.
+**La passerelle n'a pas changé** : l'extension joint l'instance grâce à ses permissions d'hôte
+(127.0.0.1 et localhost déclarés ; une instance distante, en https seulement, demandée au
+moment de l'enregistrer), ce qui la dispense de CORS ; aucune origine `chrome-extension://`
+n'est admise par `entetes.ts`.
+
+**Code** (`extensions/navigateur/`) : `manifest.json` (permissions `activeTab`,
+`contextMenus`, `scripting`, `sidePanel`, `storage`, CSP stricte), `fond.js` (menus, ouverture
+du panneau par `action.onClicked` pour que le clic accorde `activeTab` ; `sidebarAction` sous
+Firefox), `panneau.html/.css/.js` (couleurs système du navigateur, aucune couleur écrite),
+`logique.js` (adresse, lecture injectée, messages au modèle, flux et `<think>` comme
+l'extension VS Code, Markdown en blocs rendus par `textContent`). Sept catalogues
+`_locales/{fr,en,zh,ja,es,de,ar}`, 60 clés, consignes au modèle comprises (l'espagnol tutoie,
+comme le catalogue de l'application). Icônes tirées de `public/brand/app-icon-256.png`.
+
+**Pas fait : « Enregistrer dans un Chat ».** `PUT /helix/data/sessions/<id>` exige une séance,
+la clé y reçoit 403 ; le faire demanderait d'élargir la portée des clés. À décider par Medhi.
+
+Construction : `npm run extension:navigateur` → `dist-extension/helix-navigateur-chrome-0.1.0.zip`
+et `…-firefox-0.1.0.zip` (zip écrit sans dépendance, reproductible). Rien n'est publié, ni
+sur le Chrome Web Store ni sur addons.mozilla.org, ni joint aux versions GitHub (à décider :
+le joindre comme le `.vsix`). Aide intégrée : article « extension-navigateur » ; GUIDE,
+README (sept langues : Chrome, Edge, Brave ; Firefox n'y est pas annoncé tant qu'il n'a pas été
+chargé), SECURITE.md § 78, batterie § 57 (statique) et essai repris en § 55.
+`src/components/chat/*`, `useChat.ts` et `Sidebar.tsx` ne sont pas touchés.
+
+Vérifié : `npm run typecheck` ; i18n 100 % ; `node scripts/essai-extension-navigateur.mjs`
+(13 essais, instance jetable et faux moteur) et `-- --chrome` (18 : vraie extension dans un
+Chrome 158 jetable, sans interface, chargée par le protocole de débogage, `--load-extension`
+n'étant plus accepté par Chrome de marque) ; section 57 lancée seule.
+Pas essayé : le panneau ouvert par un vrai clic, le menu contextuel et `activeTab` donnés par
+un vrai geste ; une instance distante en https ; Edge, Brave, Firefox ; un vrai modèle ;
+`npm run securite` complet ; `npm run build`. Essai à faire sur le poste : Chrome, page des
+extensions, Mode développeur, « Charger l'extension non empaquetée », dossier
+`extensions/navigateur` ; créer une clé dans Helix (Réglages, API développeur), la coller dans
+le panneau ; sur un article, cliquer l'icône puis « Résumer cette page » ; sélectionner un
+paragraphe, clic droit, « Demander à Helix », « Expliquer ce passage ».

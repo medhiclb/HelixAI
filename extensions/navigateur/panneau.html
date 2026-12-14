@@ -1,0 +1,71 @@
+<!doctype html>
+<!--
+  Panneau latéral de l'extension (14/12/2026). Aucun texte en dur : chaque
+  libellé vient de _locales par data-i18n (panneau.js). Aucun script en ligne :
+  la politique de contenu du manifeste n'admet que les fichiers de l'extension.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="panneau.css" />
+    <script type="module" src="panneau.js"></script>
+  </head>
+  <body>
+    <header>
+      <img src="icones/helix-32.png" alt="" width="20" height="20" />
+      <h1 data-i18n="nomCourt"></h1>
+      <button type="button" id="bouton-reglages" class="discret" data-i18n="boutonReglages"></button>
+    </header>
+
+    <section id="reglages" hidden>
+      <h2 data-i18n="reglagesTitre"></h2>
+      <p class="aide" data-i18n="reglagesExplication"></p>
+      <label for="champ-adresse" data-i18n="champAdresse"></label>
+      <input id="champ-adresse" type="url" spellcheck="false" autocomplete="off" />
+      <p class="aide" data-i18n="champAdresseAide"></p>
+      <label for="champ-cle" data-i18n="champCle"></label>
+      <input id="champ-cle" type="password" spellcheck="false" autocomplete="off" />
+      <p class="aide" data-i18n="champCleAide"></p>
+      <div class="actions">
+        <button type="button" id="bouton-enregistrer" class="principal" data-i18n="boutonEnregistrer"></button>
+        <button type="button" id="bouton-oublier" data-i18n="boutonOublier"></button>
+      </div>
+      <p id="etat-reglages" class="etat" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="principal" hidden>
+      <label for="choix-modele" data-i18n="champModele"></label>
+      <select id="choix-modele"></select>
+
+      <div id="selection" hidden>
+        <p class="aide" data-i18n="selectionTitre"></p>
+        <blockquote id="selection-texte"></blockquote>
+        <div class="actions">
+          <button type="button" id="bouton-expliquer" data-i18n="boutonExpliquer"></button>
+          <button type="button" id="bouton-oublier-selection" class="discret" data-i18n="boutonOublierSelection"></button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="bouton-resumer" class="principal" data-i18n="boutonResumer"></button>
+      </div>
+      <label for="champ-question" id="libelle-question" data-i18n="champQuestion"></label>
+      <textarea id="champ-question" rows="3"></textarea>
+      <div class="actions">
+        <button type="button" id="bouton-poser" data-i18n="boutonPoser"></button>
+        <button type="button" id="bouton-arreter" hidden data-i18n="boutonArreter"></button>
+      </div>
+      <p class="aide" data-i18n="envoiExplication"></p>
+
+      <p id="etat" class="etat" role="status" aria-live="polite"></p>
+      <article id="source" hidden>
+        <p class="aide" id="source-texte"></p>
+      </article>
+      <article id="reponse" hidden></article>
+      <div class="actions" id="actions-reponse" hidden>
+        <button type="button" id="bouton-copier" class="discret" data-i18n="boutonCopier"></button>
+      </div>
+    </section>
+  </body>
+</html>
