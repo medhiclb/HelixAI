@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { TriangleAlert } from "lucide-react";
 import { LogoMark } from "@/components/ui/Logo";
@@ -309,6 +309,22 @@ export function HomePage() {
   const [erreurDocument, setErreurDocument] = useState<string | null>(null);
   useEffect(() => setErreurDocument(null), [idEnCours, documentCote.ouvert]);
   const { ouvrirDepuis } = documentCote;
+  /*
+   * « Régénérer » et « Modifier » (14/12/2026). Les fonctions passées à la liste
+   * restent les mêmes d'un rendu à l'autre (les bulles sont mémorisées,
+   * MessageList.tsx) : elles appellent la version du moment par une référence.
+   * Pas pendant une réponse, pas dans le Chat d'une autre personne, et pas
+   * quand un document est ouvert à côté (ce qu'on écrit y devient une
+   * demande de révision, que la reprise contournerait).
+   */
+  const reprendreRef = useRef(chat.reprendre);
+  reprendreRef.current = chat.reprendre;
+  const modifierQuestion = useCallback((id: string, texte: string) => void reprendreRef.current(id, texte), []);
+  const regenererRef = useRef(chat.regenerer);
+  regenererRef.current = chat.regenerer;
+  const regenerer = useCallback(() => regenererRef.current(), []);
+  const repriseOuverte = !chat.busy && !documentCote.ouvert && (!enCours || enCours.ownerId === currentUser().id);
+
   const ouvrirACote = useCallback(
     (message: Parameters<typeof ouvrirDepuis>[0]) => {
       setDocumentVisible(true);
@@ -573,6 +589,8 @@ export function HomePage() {
                 messages={chat.messages}
                 onContinuer={chat.busy ? undefined : () => void chat.send(t("Continue ta réponse."))}
                 onOuvrirACote={idEnCours ? ouvrirACote : undefined}
+                onRegenerer={repriseOuverte ? regenerer : undefined}
+                onModifier={repriseOuverte ? modifierQuestion : undefined}
               />
             </div>
           </div>

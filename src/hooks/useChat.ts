@@ -410,6 +410,12 @@ async function repondre(
   pieces: Attachment[],
   options: Options,
   complement?: ComplementEnvoi,
+  /**
+   * « Régénérer » ou « Modifier » (14/12/2026) : la question reprise. Ses pièces
+   * jointes repartent avec elle (le contenu des documents tant que le Chat est
+   * resté ouvert ; rouvert, seuls leurs noms sont gardés, voir persisterDans).
+   */
+  depart?: Message,
 ): Promise<void> {
   const prompt = text.trim();
 
@@ -421,16 +427,24 @@ async function repondre(
   const documents = documentsDe(pieces);
   const vues = images(pieces);
 
-  const userMsg: Message = {
-    id: newId(),
-    role: "user",
-    content: prompt || (pieces.length > 0 ? etiquetteDes(pieces) : ""),
-    pieces:
-      pieces.length > 0
-        ? pieces.map((p) => ({ nom: p.nom, type: p.type, taille: p.taille, ...(p.type === "texte" && p.tronque ? { tronque: true } : {}) }))
-        : undefined,
-    ...(documents.length > 0 ? { documents } : {}),
-  };
+  const userMsg: Message = depart
+    ? {
+        id: newId(),
+        role: "user",
+        content: prompt || depart.content,
+        ...(depart.pieces && depart.pieces.length > 0 ? { pieces: depart.pieces } : {}),
+        ...(depart.documents && depart.documents.length > 0 ? { documents: depart.documents } : {}),
+      }
+    : {
+        id: newId(),
+        role: "user",
+        content: prompt || (pieces.length > 0 ? etiquetteDes(pieces) : ""),
+        pieces:
+          pieces.length > 0
+            ? pieces.map((p) => ({ nom: p.nom, type: p.type, taille: p.taille, ...(p.type === "texte" && p.tronque ? { tronque: true } : {}) }))
+            : undefined,
+        ...(documents.length > 0 ? { documents } : {}),
+      };
   const replyId = newId();
 
   // Historique envoyé : message système du profil + tours valides.
@@ -909,6 +923,35 @@ export function useChat(options: Options) {
     [busy, options, sessionPour, attacher],
   );
 
+  /**
+   * « Modifier » une question déjà envoyée, ou « Régénérer » la dernière réponse
+   * (14/12/2026) : le Chat repart de cette question, ce qui la suivait est
+   * remplacé par la nouvelle réponse. Sans `nouveauTexte`, la question est
+   * reprise telle quelle (Régénérer).
+   */
+  const reprendre = useCallback(
+    async (idQuestion: string, nouveauTexte?: string) => {
+      const session = sessionRef.current;
+      if (busy || !session) return;
+      const historique = historyRef.current;
+      const i = historique.findIndex((m) => m.id === idQuestion && m.role === "user");
+      if (i < 0) return;
+      const depart = historique[i];
+      const texte = nouveauTexte ?? depart.content;
+      if (!texte.trim() && !(depart.pieces && depart.pieces.length > 0)) return;
+      const reponse = repondre(session, historique.slice(0, i), texte, [], { ...options }, undefined, depart);
+      attacher(session.id);
+      await reponse;
+    },
+    [busy, options, attacher],
+  );
+
+  /** « Régénérer » : la dernière question repart, sa réponse est remplacée. */
+  const regenerer = useCallback(() => {
+    const derniere = [...historyRef.current].reverse().find((m) => m.role === "user");
+    if (derniere) void reprendre(derniere.id);
+  }, [reprendre]);
+
   /** Nouvelle conversation : la session courante est close, pas supprimée. */
   const reset = useCallback(() => {
     // Nouvelle conversation : la réponse en cours de l'autre Chat continue, et sa file aussi.
@@ -1033,6 +1076,8 @@ export function useChat(options: Options) {
     messages,
     busy,
     send,
+    reprendre,
+    regenerer,
     creerImage,
     stop,
     reset,

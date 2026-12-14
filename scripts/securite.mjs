@@ -8066,6 +8066,14 @@ console.log("\n28. Tournée à l'écran : mise en route, Chat, réglages, écran
   const lire = (...p) => readFileSync(join(RACINE, ...p), "utf8");
   const login = lire("src", "pages", "LoginPage.tsx");
   verifier("connexion : un choix parmi zéro compte (instance neuve relue) repasse à la création du premier compte", /courant === "choix" && liste\.length === 0\s*\?\s*"creation"/.test(login), "LoginPage.tsx");
+  // Régénérer et Modifier (14/12/2026) : le Chat repart de la question reprise (rien de dupliqué), et seulement dans son propre Chat.
+  const chatHook = lire("src", "hooks", "useChat.ts");
+  verifier(
+    "Chat : Régénérer et Modifier repartent de la question (historique coupé avant elle), jamais dans le Chat d'une autre personne",
+    /repondre\(session, historique\.slice\(0, i\), texte, \[\], \{ \.\.\.options \}, undefined, depart\)/.test(chatHook) &&
+      /const repriseOuverte = !chat\.busy && !documentCote\.ouvert && \(!enCours \|\| enCours\.ownerId === currentUser\(\)\.id\);/.test(lire("src", "pages", "HomePage.tsx")),
+    "useChat.ts, HomePage.tsx",
+  );
   const outils = lire("src", "components", "chat", "OutilsChip.tsx");
   verifier("outils du Chat : l'écran ne dit plus « pour cette conversation » d'un choix retenu d'un Chat à l'autre", !/\bt\("[^"]*(pour|de) cette conversation/.test(outils) && /t\("Actifs dans vos Chats, jusqu'à ce que vous les coupiez\."\)/.test(outils), "OutilsChip.tsx");
   verifier("outils du Chat : le nombre de groupes passe par la traduction", /tf\("Groupes disponibles : \{0\}"/.test(outils) && !/groupe\(s\) disponible\(s\)/.test(outils), "OutilsChip.tsx");

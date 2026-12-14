@@ -19,6 +19,9 @@ import {
   Sparkles,
   FileDown,
   PanelRightOpen,
+  Copy,
+  RotateCcw,
+  Pencil,
 } from "lucide-react";
 import { exporterDocx, exporterPdf } from "@/lib/pdf";
 import { dureeCourte, dureeMesuree, useMaintenant } from "@/lib/durees";
@@ -28,6 +31,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Popover } from "@/components/ui/Popover";
 import { PiecesJointesMessage } from "./PiecesJointesMessage";
 import { cn } from "@/lib/cn";
+import { copierTexte } from "@/lib/pressePapiers";
 import type { DureesReponse, EtapePlan, Message, ToolTrace } from "@/hooks/useChat";
 import { TexteRiche } from "@/components/ui/TexteRiche";
 import { urlImage, type ImageCreee } from "@/lib/images";
@@ -505,20 +509,79 @@ const Bubble = memo(function Bubble({
   message,
   onContinuer,
   onOuvrirACote,
+  onRegenerer,
+  onModifier,
 }: {
   message: Message;
   onContinuer?: () => void;
   onOuvrirACote?: (message: Message) => void;
+  /** La dernière réponse seulement, quand rien ne s'écrit (14/12/2026). */
+  onRegenerer?: () => void;
+  /** Une question de la personne, quand rien ne s'écrit : le Chat repart de la version modifiée (14/12/2026). */
+  onModifier?: (id: string, texte: string) => void;
 }) {
   const isUser = message.role === "user";
   const contenuRef = useRef<HTMLDivElement>(null);
+  const [edition, setEdition] = useState<string | null>(null);
 
   if (isUser) {
     // Les pièces jointes en cartes au-dessus du texte ; sans texte tapé, les cartes seules (27/09/2026).
     const pieces = message.pieces ?? [];
     const texte = pieces.length > 0 && message.content === `(${pieces.map((p) => p.nom).join(", ")})` ? "" : message.content;
+    if (edition !== null && onModifier) {
+      const valider = () => {
+        const nouveau = edition.trim();
+        if (!nouveau && pieces.length === 0) return;
+        setEdition(null);
+        onModifier(message.id, nouveau);
+      };
+      return (
+        <div className="flex justify-end gap-3">
+          <div className="flex w-full max-w-[80%] flex-col items-end gap-2">
+            <PiecesJointesMessage pieces={pieces} />
+            <div className="w-full rounded-2xl border border-border bg-card p-2 shadow-sm">
+              <textarea
+                dir="auto"
+                autoFocus
+                aria-label={t("Modifier le message")}
+                value={edition}
+                onChange={(e) => setEdition(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setEdition(null);
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    valider();
+                  }
+                }}
+                rows={Math.min(10, Math.max(2, edition.split("\n").length))}
+                className="w-full resize-none bg-transparent px-2 py-1.5 text-[15px] leading-relaxed text-foreground outline-none"
+              />
+              <div className="flex flex-wrap items-center justify-end gap-2 px-1 pb-0.5">
+                <span className="me-auto text-xs text-muted-foreground">{t("La suite du Chat sera remplacée par la nouvelle réponse.")}</span>
+                <button
+                  type="button"
+                  onClick={() => setEdition(null)}
+                  className="rounded-lg px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  {t("Annuler")}
+                </button>
+                <button
+                  type="button"
+                  onClick={valider}
+                  disabled={!edition.trim() && pieces.length === 0}
+                  className="rounded-lg bg-foreground px-2.5 py-1 text-xs font-medium text-background disabled:opacity-40"
+                >
+                  {t("Envoyer")}
+                </button>
+              </div>
+            </div>
+          </div>
+          <Avatar size={28} className="mt-0.5 shrink-0" />
+        </div>
+      );
+    }
     return (
-      <div className="flex justify-end gap-3">
+      <div className="group/question flex justify-end gap-3">
         <div className="flex max-w-[80%] flex-col items-end gap-2">
           <PiecesJointesMessage pieces={pieces} />
           {texte && (
@@ -530,6 +593,22 @@ const Bubble = memo(function Bubble({
               */}
               {/* `dir="auto"` : le message s'aligne selon sa propre langue, pas celle de l'interface (30/09/2026). */}
               <p dir="auto" className="whitespace-pre-wrap [overflow-wrap:anywhere]">{texte}</p>
+            </div>
+          )}
+          {(texte || onModifier) && (
+            <div className="flex items-center gap-0.5 text-muted-foreground/80 opacity-0 transition-opacity focus-within:opacity-100 group-hover/question:opacity-100 [@media(hover:none)]:opacity-100">
+              {texte && <BoutonCopier texte={texte} />}
+              {onModifier && (
+                <button
+                  type="button"
+                  onClick={() => setEdition(texte)}
+                  aria-label={t("Modifier le message")}
+                  title={t("Modifier le message")}
+                  className="inline-flex size-6 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
+                >
+                  <Pencil size={13} strokeWidth={1.75} />
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -626,6 +705,7 @@ const Bubble = memo(function Bubble({
         {!message.streaming && (
           <PiedReponse
             durees={message.durees}
+            onRegenerer={onRegenerer}
             export={
               message.content.trim()
                 ? {
@@ -653,6 +733,34 @@ const Bubble = memo(function Bubble({
  * case ») : une seule icône discrète au bout de la ligne de durée, visible au
  * survol de la réponse ou au clavier, qui ouvre « Ouvrir à côté », PDF et Word.
  */
+/** Copier le texte d'un message (14/12/2026), par le presse-papiers de l'application (pressePapiers.ts). */
+function BoutonCopier({ texte }: { texte: string }) {
+  const [etat, setEtat] = useState<"copie" | "echec" | null>(null);
+  const copier = async () => {
+    const ok = await copierTexte(texte);
+    setEtat(ok ? "copie" : "echec");
+    setTimeout(() => setEtat(null), 2000);
+  };
+  const libelle = etat === "copie" ? t("Copié") : etat === "echec" ? t("Copie impossible") : t("Copier");
+  return (
+    <button
+      type="button"
+      onClick={() => void copier()}
+      aria-label={libelle}
+      title={libelle}
+      className="inline-flex size-6 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
+    >
+      {etat === "copie" ? (
+        <Check size={13} strokeWidth={2.25} className="text-success" />
+      ) : etat === "echec" ? (
+        <TriangleAlert size={13} strokeWidth={1.75} className="text-destructive" />
+      ) : (
+        <Copy size={13} strokeWidth={1.75} />
+      )}
+    </button>
+  );
+}
+
 interface ExportReponse {
   texte: string;
   contenu: React.RefObject<HTMLDivElement | null>;
@@ -660,12 +768,12 @@ interface ExportReponse {
   ouvrirACote?: () => void;
 }
 
-function PiedReponse({ durees, export: exp }: { durees?: DureesReponse; export?: ExportReponse }) {
+function PiedReponse({ durees, export: exp, onRegenerer }: { durees?: DureesReponse; export?: ExportReponse; onRegenerer?: () => void }) {
   const [ouvert, setOuvert] = useState(false);
   const [travail, setTravail] = useState<"pdf" | "word" | null>(null);
   const [fait, setFait] = useState<string | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
-  if (durees?.reponse === undefined && !exp) return null;
+  if (durees?.reponse === undefined && !exp && !onRegenerer) return null;
   const lancer = async (quoi: "pdf" | "word") => {
     if (!exp) return;
     setOuvert(false);
@@ -687,6 +795,26 @@ function PiedReponse({ durees, export: exp }: { durees?: DureesReponse; export?:
   return (
     <div className="mt-2 flex min-h-6 flex-wrap items-center gap-2 text-[11px] text-muted-foreground/80">
       <DureeReponse durees={durees} />
+      {/* Copier et Régénérer (14/12/2026) : discrets comme le menu, visibles au survol de la réponse, au clavier ou au toucher. */}
+      <span
+        className={cn(
+          "inline-flex items-center gap-0.5 transition-opacity focus-within:opacity-100",
+          visible ? "opacity-100" : "opacity-0 group-hover/reponse:opacity-100 [@media(hover:none)]:opacity-100",
+        )}
+      >
+        {exp && <BoutonCopier texte={exp.texte} />}
+        {onRegenerer && (
+          <button
+            type="button"
+            onClick={onRegenerer}
+            aria-label={t("Régénérer la réponse")}
+            title={t("Régénérer la réponse")}
+            className="inline-flex size-6 items-center justify-center rounded-md hover:bg-muted hover:text-foreground"
+          >
+            <RotateCcw size={13} strokeWidth={1.75} />
+          </button>
+        )}
+      </span>
       {exp && (
         <Popover
           open={ouvert}
@@ -824,9 +952,15 @@ export function MessageList({
   messages,
   onContinuer,
   onOuvrirACote,
+  onRegenerer,
+  onModifier,
 }: {
   messages: Message[];
   onContinuer?: () => void;
+  /** Le Chat seulement, rien en cours d'écriture : sous la dernière réponse (14/12/2026). */
+  onRegenerer?: () => void;
+  /** Le Chat seulement, rien en cours d'écriture : « Modifier » sur les questions (doit rester la même fonction d'un rendu à l'autre). */
+  onModifier?: (id: string, texte: string) => void;
   /** Le Chat seulement : « Ouvrir à côté » sous chaque réponse (doit rester la même fonction d'un rendu à l'autre). */
   onOuvrirACote?: (message: Message) => void;
 }) {
@@ -863,7 +997,14 @@ export function MessageList({
   return (
     <div className="space-y-6">
       {messages.map((m, i) => (
-        <Bubble key={m.id} message={m} onContinuer={i === messages.length - 1 ? onContinuer : undefined} onOuvrirACote={onOuvrirACote} />
+        <Bubble
+          key={m.id}
+          message={m}
+          onContinuer={i === messages.length - 1 ? onContinuer : undefined}
+          onOuvrirACote={onOuvrirACote}
+          onRegenerer={i === messages.length - 1 && m.role === "assistant" ? onRegenerer : undefined}
+          onModifier={m.role === "user" ? onModifier : undefined}
+        />
       ))}
       <div ref={endRef} />
     </div>
