@@ -58,7 +58,7 @@ for(const liberes of [0,1]){
  vm.runInNewContext((await transform(`${chargement}\nmodule.exports=chargerModele`,{loader:'ts'})).code,{
  module:mod,console,findLms:async()=>'/lms',
  exec:async(_lms,args)=>{if(args[0]==='ps')return {stdout:'[]'};essais++;throw Error('Command failed C:\\Utilisateur\\lms.exe: unable to allocate Vulkan0 buffer')},
- delaiVeilleSecondes:()=>1200,optionsDeChargement:()=>[],faireLaPlace:async()=>{},preparerDossiersLlmster(){},chargesParHelix:new Set(),
+ delaiVeilleSecondes:()=>1200,optionsDeChargement:()=>[],faireLaPlace:async()=>{},arreterModeleDisque:async()=>{},preparerDossiersLlmster(){},chargesParHelix:new Set(),
  manqueDeMemoire:reconnaitre,unloadOthers:async()=>liberes,t:x=>x,tf:(x,v)=>x.replace('{0}',v),
  });
  const resultat=await mod.exports('qwen/qwen3.5-9b');

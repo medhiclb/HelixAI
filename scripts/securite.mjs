@@ -11405,7 +11405,7 @@ console.log("\n82. Lire un modèle en partie depuis le disque : désactivé par 
   verifier(
     "jamais deux gros modèles locaux ensemble : LM Studio vidé avant un modèle lu depuis le disque, et l'inverse",
     /await faireLaPlace\(\);\s*\/\/ Un autre modèle lu depuis le disque/.test(llama) && /if \(lms\) await unloadOthers\(lms, ""\);/.test(backends) &&
-      /if \(!\/embed\|nomic\|rerank\|bge-\|e5-\/i\.test\(modelKey\)\) await arreterModeleDisque\(\);\s*await faireLaPlace\(lms, modelKey, enMemoire\);/.test(backends),
+      /if \(!\/embed\|nomic\|rerank\|bge-\|e5-\/i\.test\(modelKey\)\) await arreterModeleDisque\(\);\s*await faireLaPlace\(lms, modelKey, enMemoire, \{ aCote \}\);/.test(backends),
     "llamaCpp.ts, backends.ts",
   );
   verifier(

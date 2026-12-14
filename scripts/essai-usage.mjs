@@ -362,5 +362,6 @@ try {
   }
   moteur.closeAllConnections?.();
   moteur.close();
-  rmSync(d, { recursive: true, force: true });
+  // maxRetries : la passerelle peut encore écrire un fichier pendant l'effacement (ENOTEMPTY vu le 14/12/2026).
+  rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
