@@ -12,7 +12,7 @@ refaite à l'envers.
 |---|---|
 | Version | 2026.1214.1 (`package.json`), publiée sur GitHub |
 | Dernière mise à jour | 14 décembre 2026 |
-| Vérifié | 2026.1214.1 : batterie complète 2 924 contrôles réussis, 1 échec qui ne vient pas de cette version (l'adresse de l'auteur des commits dans 9 fichiers de `agence/crm`, déjà publics : le contrôle ne se déclenchait pas tant que git n'avait pas d'adresse sur ce poste ; à traiter avec une migration du CRM avant de pousser) ; `essai-sous-agents-code.mjs` avec le vrai OpenCode lancé seul, 3 passages sur 3 (dans la batterie, sans sa partie OpenCode : bloquée sous la charge). Copier, régénérer, modifier une question vus dans le navigateur intégré contre une instance jetable et un faux moteur. Pas essayé : les écrans de l'arène, des consignes, du tableau d'usage, du mode « Rendu », de l'export, des sous-agents et du catalogue dans l'application ; l'extension par de vrais clics, Firefox ; l'image Docker sur un serveur Linux et avec un vrai moteur ; le catalogue lu sur GitHub (il n'existe qu'à partir de ce tag) ; deux modèles locaux de l'arène dans LM Studio. Étude du moteur lisant le modèle sur le SSD : docs/etude-moteur-ssd.md (rien d'intégré). |
+| Vérifié | 2026.1214.1 : batterie complète 2 924 contrôles réussis, 1 échec qui ne vient pas de cette version (l'adresse de l'auteur des commits dans 9 fichiers de `agence/crm`, déjà publics : le contrôle ne se déclenchait pas tant que git n'avait pas d'adresse sur ce poste ; à traiter avec une migration du CRM avant de pousser) ; `essai-sous-agents-code.mjs` avec le vrai OpenCode lancé seul, 3 passages sur 3 (dans la batterie, sans sa partie OpenCode : bloquée sous la charge). Copier, régénérer, modifier une question vus dans le navigateur intégré contre une instance jetable et un faux moteur. Pas essayé : les écrans de l'arène, des consignes, du tableau d'usage, du mode « Rendu », de l'export, des sous-agents et du catalogue dans l'application ; l'extension par de vrais clics, Firefox ; l'image Docker sur un serveur Linux et avec un vrai moteur ; le catalogue lu sur GitHub (il n'existe qu'à partir de ce tag) ; deux modèles locaux de l'arène dans LM Studio. Étude du moteur lisant le modèle sur le SSD : docs/etude-moteur-ssd.md ; intégré sur la branche `moteur-ssd-option` (réglage désactivé par défaut, essai réel avec gpt-oss 20B : « 14/12/2026 : lire un modèle plus gros que la mémoire »). |
 | Reste à essayer | sur les vraies machines : § 5, « Ce qui reste à essayer sur les postes de Medhi » |
 | Documents liés | [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITE.md](SECURITE.md), [SCREENS.md](SCREENS.md), [SIGNATURE.md](SIGNATURE.md), [README.md](README.md), [docs/GUIDE.md](docs/GUIDE.md) |
 
@@ -2362,7 +2362,8 @@ publiée : `electron-builder` ne fabriquait que l'arm64.
 
 **Décidé :**
 - Sur Mac Intel, le moteur est **llama.cpp** (MIT) : `llama-server` en mode routeur, posé dans
-  `<données>/llamacpp/` à une version épinglée (b11146 = v0.5.0), sur 127.0.0.1 avec une clé,
+  `<données>/llamacpp/` à une version épinglée (b11146 = v0.5.0 ; depuis le 14/12/2026, b13171 sur
+  Mac Intel et b13267 sur puce Apple, voir « lire un modèle plus gros que la mémoire »), sur 127.0.0.1 avec une clé,
   sans réseau ni interface web. LM Studio y est coupé : un seul moteur local à la fois. Ailleurs,
   `HELIX_MOTEUR=llamacpp` le choisit (c'est ainsi qu'il a été essayé).
 - **Modèles** : seulement les Qwen3 déjà essayés avec Helix (1.7B, 4B, 8B, 30B A3B), en GGUF publiés
@@ -9071,3 +9072,77 @@ complet, Windows.
 
 Au passage : `scripts/securite.mjs` sur `ajouts` ne se compilait plus (bloc de la section 56
 « Consignes » jamais fermé, reste d'une fusion) ; refermé.
+
+### 14/12/2026 : lire un modèle plus gros que la mémoire (branche `moteur-ssd-option`)
+
+**Demande de Medhi** : faire tourner un modèle plus gros que la mémoire en le lisant en partie
+depuis le SSD, en choix désactivé par défaut ; « Utilise le meilleur ». Étude :
+[docs/etude-moteur-ssd.md](docs/etude-moteur-ssd.md).
+
+**Décidé :**
+- **Pas de moteur de plus** : llama.cpp, déjà posé par Helix, a le « cache MoE » (les experts
+  les plus servis restent en mémoire, les autres sont lus sur le disque, sans changer le
+  résultat). Version épinglée montée : **b13267** sur puce Apple (première avec la lecture
+  directe sous macOS, sans laquelle le cache ne sert à rien : mesures plus bas) et **b13171**
+  sur Mac Intel (ggml-org ne publie plus d'archive macOS x64 après elle). Empreintes écrites
+  dans `llamaCpp.ts`. Au passage : b11146 laissait les instances filles du mode routeur
+  répondre à n'importe quelle page web (SECURITE.md § 82.1), réglé par la mise à jour.
+- **Un réglage**, Réglages, Modèles locaux, « Lire le modèle en partie depuis le disque »,
+  **désactivé par défaut**, changé par l'administration seulement, proposé seulement sur Mac à
+  puce Apple. LM Studio reste le moteur des modèles qui tiennent ; le réglage ajoute une
+  source « llama.cpp » qui ne liste que les modèles **à experts** (MoE, lus dans les
+  métadonnées GGUF) déjà sur la machine et **plus gros que la mémoire** (même règle que le
+  choix des modèles sous LM Studio). Rien n'est téléchargé par ce réglage.
+- **Un seul gros modèle local à la fois** : un modèle lu depuis le disque vide LM Studio
+  avant de charger, et l'inverse.
+- **Le cache** est calculé au chargement : mémoire que macOS tient pour disponible
+  (`kern.memorystatus_level`, le pourcentage de `memory_pressure`), moins une réserve de 35 %
+  de la mémoire (au moins 3 Gio), moins le reste du modèle, la conversation (16 384 jetons) et
+  1 Gio de calculs ; borné aux deux tiers de la mémoire et aux experts. Le calcul est montré à
+  l'écran et écrit dans le journal du serveur.
+- **À l'écran**, une seule phrase : « Pour des modèles plus gros que la mémoire ; plus lents
+  qu'un modèle qui tient en mémoire. » Article d'aide « Un modèle plus gros que la mémoire ».
+
+**Essai réel, 14/12/2026, Mac M4 de 16 Go de Medhi** (SSD interne), gpt-oss 20B
+MXFP4 (`ggml-org/gpt-oss-20b-GGUF`, Apache 2.0, 12,1 Go dont 10,2 d'experts, 32 experts dont
+4 servis par jeton ; empreinte vérifiée ; effacé à la fin). llama.cpp b13267, `-ngl all`,
+contexte 16 384, une conversation. Même question (237 jetons d'invite, résumé en cinq points
+en français), 128 jetons produits, température 0, `reasoning_effort` bas, posée deux fois.
+LM Studio pas lancé ; son service `llmster`, un serveur de reclassement d'Actelyo et Ollama
+tournaient déjà, avec les applications ouvertes de Medhi : 75 à 81 % de mémoire libre avant
+chaque passage. Un passage à la fois ; arrêt automatique si la mémoire libre passe sous 10 %.
+
+| Passage | Invite (jetons/s) | Génération (jetons/s) | Mémoire libre au plus bas | Échangé sur le disque | Empreinte propre |
+|---|---|---|---|---|---|
+| Modèle entier en mémoire (mmap, comme LM Studio) | pas de réponse | pas de réponse | **7 %** pendant le chargement : arrêté | 0,5 Gio | |
+| Experts sur le processeur, sans cache (`-cmoe`) | 4,2 | 7,5 puis 1,6 (le second : pages du fichier chassées) | 55 % | 0 | 0,9 Go |
+| Cache 512 Mio | 17,8 | 1,2 et 1,1 | 58 % | 0 | 1,5 Go |
+| Cache 3 Gio, lecture directe (automatique) | 18,0 | **2,7 et 2,7** | 42 % | 0 | 4,1 Go |
+| Cache 3 Gio, lecture directe coupée | 3,2 | 1,0 et 1,0 | 35 % | 0 | 4,1 Go |
+| Cache 6,25 Gio (réserve de 15 %, premier réglage) | 13,9 | 2,5 et 3,0 | **12 %** | **1,8 Gio** | 7,6 Go |
+| **Chemin de Helix** (`chargerModeleDisque`, cache calculé : 3 Gio) | 16,5 | **2,6 et 2,8** | 40 % | 0 | |
+
+- **Même texte, mot pour mot**, dans tous les passages qui ont répondu (cache ou non, lecture
+  directe ou non). La référence « tout en mémoire » n'a pas pu répondre : l'égalité avec elle
+  n'est donc pas vérifiée sur ce modèle (elle l'avait été sur un modèle plus petit, étude § 3).
+- **Le chemin de Helix** : llama.cpp b13267 téléchargé et vérifié par la passerelle dans un
+  dossier de données jetable, prêt en 34 s (téléchargement compris), 401 sans la clé, arrêt
+  propre. Lancé en Node seul, sans l'application ni l'écran.
+- **Ce qui a été changé d'après ces mesures** : la mémoire disponible se lisait d'abord comme
+  llama.cpp la compte (2,3 à 6,3 Gio selon la méthode, pour 12,5 Gio que macOS annonçait) :
+  le cache tombait à 256 ou 512 Mio, et 1,1 jeton/s. Puis, lue comme macOS, avec une réserve
+  de 15 %, le cache montait à 6,25 Gio et macOS échangeait 1,8 Gio sur le disque pour un gain
+  nul. Réserve portée à 35 % : 3 Gio de cache, le même débit, rien d'échangé.
+- **Verdict** : un modèle qui ne se chargeait pas du tout répond, à 2,5 à 3 jetons/s, sans
+  rendre le Mac inutilisable. C'est loin des 8 à 10 jetons/s espérés dans l'étude (mesurés
+  ailleurs, sur des Mac de plus de mémoire) : utile pour une question qu'on laisse tourner,
+  pas pour converser. D'où le réglage désactivé par défaut et la phrase à l'écran.
+
+**Pas essayé** : b13171 sur un vrai Mac Intel (seulement sous Rosetta : 401 sans clé, réponse
+juste, 1,5 jeton/s) ; l'écran du réglage et le parcours dans l'application empaquetée ;
+Qwen3 30B A3B (18,6 Go : la place manquait) ; un modèle en plusieurs fichiers réel ; un Mac
+d'une autre taille de mémoire (la réserve de 35 % vient de ce seul Mac) ; `npm run securite`
+complet (section 82 lancée seule, 10 contrôles réussis) ; `essai-llamacpp.mjs` (vrai modèle
+à télécharger), `essai-tournee-ecran.mjs` et `essai-intrusion-928-6.mjs`, mis à jour pour la
+nouvelle version mais pas relancés. Relancés : `essai-moteur-disque.mjs` (12 sur 12),
+`essai-emplacement-modeles.mjs` (58 sur 58, faux llama.cpp à la nouvelle version).

@@ -5,9 +5,20 @@ import { existsSync } from "node:fs";
 import { promisify } from "node:util";
 import { homedir, totalmem } from "node:os";
 import { join } from "node:path";
-import { assurerServeurLlama, chargerModeleLlama, dechargerModeleLlama, infoGguf } from "./llamaCpp.ts";
-import { cleLlamaCpp, moteurOuvert, urlLlamaCpp } from "./llamaCppBase.ts";
-import { applicationLmStudio, lmsDeLlmster, moteurAPoser, moteurGereParHelix, moteurSansInterface, preparerDossiersLlmster } from "./engine.ts";
+import {
+  arreterModeleDisque,
+  assurerServeurLlama,
+  brancherDossiersDisque,
+  chargerModeleDisque,
+  chargerModeleLlama,
+  dechargerModeleLlama,
+  estModeleDisque,
+  infoGguf,
+  modeleDisqueServi,
+  modelesDisque,
+} from "./llamaCpp.ts";
+import { BACKEND_DISQUE, cleLlamaCpp, dossierModelesLlama, moteurOuvert, urlLlamaCpp } from "./llamaCppBase.ts";
+import { applicationLmStudio, dossierModelesLmStudio, lmsDeLlmster, moteurAPoser, moteurGereParHelix, moteurSansInterface, preparerDossiersLlmster } from "./engine.ts";
 import { BACKENDS, classifyRoles, isReasoningModel, tousLesBackends } from "./config.ts";
 import type { BackendConfig, BackendStatus, ModelInfo } from "./types.ts";
 import { t, tf } from "./langue.ts";
@@ -606,7 +617,8 @@ export async function discover(options: { attendreLmStudio?: boolean } = {}): Pr
    * test d'intrusion du 28/09/2026, SECURITE.md § 58) : il n'est alors pas
    * interrogé ci-dessous, la clé et les Chats ne partent pas chez cet autre.
    */
-  const llamaSur = enabled.some((b) => b.kind === "llamacpp") ? await assurerServeurLlama() : false;
+  // Le routeur seulement : les modèles lus depuis le disque n'ont de serveur que chargés (llamaCpp.ts, 14/12/2026).
+  const llamaSur = enabled.some((b) => b.kind === "llamacpp" && b.id !== BACKEND_DISQUE) ? await assurerServeurLlama() : false;
 
   /*
    * `lms` seulement si une source LM Studio est activée : ses réponses ne
@@ -627,6 +639,19 @@ export async function discover(options: { attendreLmStudio?: boolean } = {}): Pr
         const distant = backend.origine === "agence" || backend.origine === "cle";
         const refus = await refusSortie(backend);
         if (refus) throw new Error(refus);
+        /*
+         * Les modèles lus en partie depuis le disque (14/12/2026) : listés
+         * d'après les fichiers de la machine, sans serveur tant qu'aucun
+         * n'est demandé ; « chargé » quand son serveur tourne.
+         */
+        if (backend.id === BACKEND_DISQUE) {
+          const enMemoire = modeleDisqueServi();
+          const models = modelesDisque().map((m) => ({ ...toModelInfo(m.id, backend, lmMeta), loaded: m.id === enMemoire }));
+          return {
+            status: { id: backend.id, label: backend.label, kind: backend.kind, baseUrl: backend.baseUrl, online: true, latencyMs: Date.now() - started, modelCount: models.length },
+            models,
+          };
+        }
         if (backend.kind === "llamacpp" && !llamaSur) throw new Error(t("Le moteur llama.cpp ne répond pas."));
         const retenus = backend.modeles ? new Set(backend.modeles) : null;
         /*
@@ -1112,6 +1137,7 @@ export async function loadModel(modelKey: string, options: { auto?: boolean } = 
 const chargementsEnCours = new Map<string, Promise<{ ok: boolean; message: string }>>();
 
 async function chargerUneFois(modelKey: string, options: { auto?: boolean }): Promise<{ ok: boolean; message: string }> {
+  if (estModeleDisque(modelKey)) return chargerSurDisque(modelKey, options);
   if (moteurOuvert()) return chargerSurMoteurOuvert(modelKey, options);
   const essaye = aEssayer(modelKey) && !/embed|nomic|rerank|bge-|e5-/i.test(modelKey);
   const r = await chargerModele(modelKey);
@@ -1141,6 +1167,32 @@ async function chargerSurMoteurOuvert(modelKey: string, options: { auto?: boolea
   noterEssai(modelKey, verdict);
   if (verdict.ok) return r;
   await dechargerModeleLlama(modelKey);
+  const relais = await relaisApresDefaillance(modelKey, options.auto === true);
+  return {
+    ok: false,
+    message: `${tf("{0} ne répond pas correctement sur cette machine (réponse d'essai illisible) : il a été déchargé.", modelKey)} ${relais} ${t("Renvoyez votre message.")}`,
+  };
+}
+
+/** Où le réglage « lire depuis le disque » cherche les fichiers GGUF : le dossier des modèles de LM Studio, et celui du moteur ouvert. */
+brancherDossiersDisque(() => [dossierModelesLmStudio(), dossierModelesLlama()]);
+
+/**
+ * Un modèle lu en partie depuis le disque (llamaCpp.ts, 14/12/2026) : la
+ * place d'abord (les modèles de LM Studio déchargés, sauf ceux qui répondent
+ * et ceux de plongements), puis le même essai de santé qu'ailleurs.
+ */
+async function chargerSurDisque(modelKey: string, options: { auto?: boolean }): Promise<{ ok: boolean; message: string }> {
+  const r = await chargerModeleDisque(modelKey, async () => {
+    if (backendById("lmstudio")?.enabled !== true) return;
+    const lms = await findLms();
+    if (lms) await unloadOthers(lms, "");
+  });
+  if (!r.ok || !aEssayer(modelKey)) return r;
+  const verdict = await essayerModele(urlLlamaCpp(), modelKey, cleLlamaCpp());
+  noterEssai(modelKey, verdict);
+  if (verdict.ok) return r;
+  await arreterModeleDisque();
   const relais = await relaisApresDefaillance(modelKey, options.auto === true);
   return {
     ok: false,
@@ -1184,6 +1236,8 @@ async function chargerModele(modelKey: string): Promise<{ ok: boolean; message: 
   const charger = () =>
     exec(lms, ["load", modelKey, "--yes", "--ttl", delaiVeilleSecondes(), ...optionsDeChargement(modelKey)], { timeout: 300_000 });
 
+  // Un modèle lu depuis le disque occupe la mémoire : il part avant (jamais deux gros modèles locaux ensemble, 14/12/2026).
+  if (!/embed|nomic|rerank|bge-|e5-/i.test(modelKey)) await arreterModeleDisque();
   await faireLaPlace(lms, modelKey, enMemoire);
   // Sans ce dossier, llmster ne charge aucun modèle (engine.ts) : garanti avant chaque chargement, pas seulement au démarrage.
   preparerDossiersLlmster();

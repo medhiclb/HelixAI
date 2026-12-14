@@ -27,6 +27,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+// La construction de llama.cpp épinglée pour ce Mac (gateway/src/llamaCpp.ts, 14/12/2026 : b13171 sur Intel, b13267 sur puce Apple).
+const VERSION_LLAMA = process.arch === "x64" ? "b13171" : "b13267";
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const portLibre = () =>
@@ -178,7 +180,7 @@ const fs = require("node:fs");
 const http = require("node:http");
 const a = process.argv.slice(2);
 const arg = (n) => a[a.indexOf(n) + 1];
-if (a.includes("--version")) { console.log("version: 11146 (faux)"); process.exit(0); }
+if (a.includes("--version")) { console.log("version: ${VERSION_LLAMA.slice(1)} (faux)"); process.exit(0); }
 const cle = fs.readFileSync(arg("--api-key-file"), "utf8").trim();
 const noms = fs.readFileSync(arg("--models-preset"), "utf8").split("\\n").map((l) => (/^\\[(.+)\\]$/.exec(l.trim()) || [])[1]).filter((n) => n && n !== "*");
 const etats = Object.fromEntries(noms.map((n) => [n, "unloaded"]));
@@ -203,7 +205,7 @@ function fauxServeurs() {
   try {
     return execFileSync("/bin/ps", ["-axo", "pid=,command="], { encoding: "utf8" })
       .split("\n")
-      .filter((l) => l.includes(join(TMP, "donnees-b", "llamacpp", "b11146", "llama-server")))
+      .filter((l) => l.includes(join(TMP, "donnees-b", "llamacpp", VERSION_LLAMA, "llama-server")))
       .map((l) => Number(l.trim().split(/\s+/)[0]));
   } catch {
     return [];
@@ -480,7 +482,7 @@ try {
     // Le dossier de travail d'une installation du moteur coupée (28/09/2026) : il s'accumulait à chaque coupure.
     const travailCoupe = join(DONNEES, "llamacpp", ".telechargement-essai");
     mkdirSync(travailCoupe, { recursive: true });
-    writeFileSync(join(travailCoupe, "llama-b11146-bin-macos-x64.tar.gz.partiel"), randomBytes(1024));
+    writeFileSync(join(travailCoupe, `llama-${VERSION_LLAMA}-bin-macos-x64.tar.gz.partiel`), randomBytes(1024));
     await arreter();
     await demarrer("llamacpp", DONNEES);
     await attendre(500);
@@ -493,7 +495,7 @@ try {
      * mise en route doit s'arrêter en le disant, sans passer au modèle
      * suivant (qu'elle téléchargeait, plusieurs Go, pour dire « trop lourd »).
      */
-    const faux = join(DONNEES, "llamacpp", "b11146", "llama-server");
+    const faux = join(DONNEES, "llamacpp", VERSION_LLAMA, "llama-server");
     mkdirSync(dirname(faux), { recursive: true });
     writeFileSync(faux, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
     const dossierModeles = (await etat(s)).dossier;
@@ -585,7 +587,7 @@ try {
       await attendre(1500);
       verifier("il s'arrête avec la passerelle", fauxServeurs().length === 0, fauxServeurs().join(","));
     }
-    rmSync(join(DONNEES, "llamacpp", "b11146"), { recursive: true, force: true });
+    rmSync(join(DONNEES, "llamacpp", VERSION_LLAMA), { recursive: true, force: true });
     await arreter();
   }
 } catch (err) {

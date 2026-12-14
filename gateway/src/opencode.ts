@@ -1,4 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { BACKEND_DISQUE } from "./llamaCppBase.ts";
+import { CONTEXTE_DISQUE } from "./moteurDisque.ts";
 import http from "node:http";
 import { createServer } from "node:net";
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
@@ -316,6 +318,8 @@ const cheminConfig = (): string => join(dossierConfig(), "opencode.json");
  * trois quarts pour la demande et l'historique avant le résumé.
  */
 function limiteDe(m: ModelInfo): { context: number; output: number } | undefined {
+  // Un modèle lu depuis le disque : 16 384 jetons (moteurDisque.ts, 14/12/2026).
+  if (m.backendId === BACKEND_DISQUE) return { context: CONTEXTE_DISQUE, output: 4096 };
   // Le moteur ouvert (Mac Intel) charge toujours à 32 768 jetons (llamaCpp.ts).
   if (m.backendKind === "llamacpp") return { context: 32_768, output: 8192 };
   if (m.backendKind !== "lmstudio") return undefined;

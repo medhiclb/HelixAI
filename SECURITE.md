@@ -5965,7 +5965,7 @@ Intel (`Helix-<version>-x64.dmg`, partie `macIntel` du manifeste de mise à jour
 
 | Élément | Origine | Vérification |
 |---|---|---|
-| Moteur `llama-server` | archive `llama-b11146-bin-macos-x64.tar.gz` de ggml-org (b11146 = v0.5.0 du 23/09/2026, MIT), 11 Mo | SHA-256 écrite dans le code (relevée dans l'API de GitHub et recalculée) ; essayé (`--version`) avant d'être mis en place |
+| Moteur `llama-server` | archive `llama-b11146-bin-macos-x64.tar.gz` de ggml-org (b11146 = v0.5.0 du 23/09/2026, MIT), 11 Mo ; depuis le 14/12/2026, `llama-b13171-bin-macos-x64.tar.gz` (12,9 Mo) et `llama-b13267-bin-macos-arm64.tar.gz` (17,5 Mo), § 82 | SHA-256 écrite dans le code (relevée dans l'API de GitHub et recalculée) ; essayé (`--version`) avant d'être mis en place |
 | Modèles | fichiers GGUF des dépôts `Qwen/Qwen3-*-GGUF` (Apache 2.0), révision figée (hash de commit) | SHA-256 écrite dans le code (identifiant LFS de Hugging Face) ; un fichier n'a son nom définitif qu'après vérification ; empreinte fausse : effacé sans être ouvert |
 
 Pas de Qwen3.5 sous llama.cpp : c'est avec ce moteur, au processeur, qu'il rendait une réponse
@@ -8168,3 +8168,105 @@ interne, export et effacement).
   session sur ce modèle ; l'écran ne le redit pas à côté du choix du modèle.
 - Le redémarrage d'OpenCode attend la fin des travaux en cours ; une session ouverte et
   inactive ne le retient pas.
+
+## 82. Lire un modèle en partie depuis le disque (14 décembre 2026)
+
+Demande de Medhi : faire tourner un modèle plus gros que la mémoire en le lisant en partie
+depuis le SSD, en choix désactivé par défaut. Étude préalable : `docs/etude-moteur-ssd.md`.
+Code : `gateway/src/moteurDisque.ts` (lecture des en-têtes GGUF, plan de mémoire, ligne de
+commande), `llamaCpp.ts` (section « Lire un modèle en partie depuis le disque »),
+`llamaCppBase.ts` (réglage), routes `/api/moteur-disque` dans `index.ts`, écran
+`src/components/settings/MoteurDisque.tsx`.
+
+### 82.1 Nouvelle version épinglée de llama.cpp
+
+b11146 (23/09/2026) remplacée, par système : **b13267** sur Mac à puce Apple (première
+construction avec le cache MoE et la lecture directe sous macOS, `F_NOCACHE`, PR 34226) et
+**b13171** sur Mac Intel (dernière construction publiée pour macOS x64 : ggml-org a retiré
+cette archive ensuite, PR 34402). Archives officielles de GitHub, SHA-256 relevées dans l'API
+de GitHub et recalculées sur les fichiers téléchargés, écrites dans `ARCHIVES` avec la taille
+et la version ; `--version` lancé avant la mise en place (comme au § 54). Une construction
+d'une version précédente reste reconnue pour être arrêtée si elle tourne encore, puis son
+dossier est effacé au ménage, seulement quand aucun moteur ne tourne.
+
+Essayées sur le Mac M4 de Medhi, en mode routeur comme Helix le lance (Qwen3 8B Q4_K_M lu
+dans `~/.lmstudio/models` sans rien y changer, port et dossier jetables) : 401 sans clé,
+réponse juste avec la clé, pour les deux (b13171 sous Rosetta, pas sur un vrai Mac Intel).
+
+**Constat sur b11146, réglé par la mise à jour** : en mode routeur, l'instance que le routeur
+ouvre pour chaque modèle écoute sur un port local au hasard, sans clé (le routeur ne lui
+transmet pas `--api-key-file`, par construction), et b11146 y répondait à une page web de
+n'importe quelle origine, en renvoyant son origine dans `Access-Control-Allow-Origin` : une
+page ouverte dans le navigateur qui devinait le port pouvait se servir du modèle. b13171 et
+b13267 refusent ces requêtes de navigateur (403 « Browser requests must go through the
+router »). Reste vrai, sur les trois versions : un programme local, qui n'est pas un
+navigateur, peut parler à cette instance sans clé, comme à LM Studio. Même frontière que le
+§ 54 : la machine de l'utilisateur.
+
+### 82.2 Le réglage, et ce qu'il ouvre
+
+- **Désactivé par défaut**, fichier `<données>/llamacpp/disque.json` (0600, écrit par
+  renommage) ; un fichier absent, illisible ou dont `actif` n'est pas exactement `true` vaut
+  « désactivé ». Proposé seulement sur Mac à puce Apple et quand le moteur ouvert ne sert pas
+  déjà tout (`moteurDisquePossible`) ; sinon la route répond 409.
+- **Qui le change** : `POST /api/moteur-disque` est réservé à l'administration
+  (`reserveeALAdministration`), `actif` doit être un booléen (400 sinon), journalisé
+  (`moteur.disque`, `{ actif }`). `GET` demande une séance ; il ne rend que le nom des
+  fichiers, pas leur chemin.
+- **Quels modèles** : seulement les GGUF déjà sur la machine (dossier des modèles de LM Studio
+  et celui de llama.cpp de Helix), à experts (métadonnées `<arch>.expert_count` ≥ 2 et
+  tenseurs d'experts présents) et plus gros que la mémoire d'après la même règle que le
+  choix des modèles sous LM Studio. Rien n'est téléchargé par ce réglage ; aucun chemin ne
+  vient de la requête : l'identifiant `disque/…` est cherché dans la liste parcourue, un
+  identifiant inconnu est refusé avant toute installation.
+- **Lecture des en-têtes GGUF** bornée (128 Mio d'en-tête, 100 000 clés et tenseurs, chaînes
+  de 64 Mio, tableaux de 20 millions, deux niveaux d'imbrication) ; un fichier tronqué ou
+  faux est écarté, jamais lu au-delà de sa taille ; un modèle en plusieurs parties dont une
+  manque est écarté.
+- **Lancement** : un seul `llama-server`, sans mode routeur (donc sans instance fille sans
+  clé), `--host 127.0.0.1`, `--api-key-file` (la clé de la machine, la même qu'au § 54),
+  `--no-webui`, `--offline`, `-np 1`, contexte 16 384. Les options de lecture depuis le disque
+  (`-cmoe --moe-cache-mib N -lm mmap --no-repack --fit off --no-warmup`) ne vont qu'à ce
+  serveur-là. Le port est celui du moteur ouvert ; s'il est pris par un autre programme, refus.
+- **Un seul gros modèle local à la fois** : charger un modèle lu depuis le disque décharge
+  d'abord ceux de LM Studio ; charger un modèle de LM Studio (hors modèles de plongement)
+  arrête d'abord le modèle lu depuis le disque. Désactiver le réglage l'arrête.
+- **Mémoire** : le cache est calculé d'après la mémoire que macOS tient pour disponible
+  (`kern.memorystatus_level`), moins une réserve de 35 % de la mémoire (au moins 3 Gio), le
+  reste du modèle, la conversation et 1 Gio de calculs ; borné aux deux tiers de la mémoire
+  (part de la puce graphique) et aux experts eux-mêmes ; refus sous 512 Mio. Le calcul est
+  écrit dans le journal du serveur et montré à l'écran.
+
+### 82.3 Essai réel (14/12/2026, Mac M4 16 Go)
+
+gpt-oss 20B MXFP4 (`ggml-org/gpt-oss-20b-GGUF`, révision `41e8a94d…`, 12,1 Go, SHA-256
+vérifiée, Apache 2.0), téléchargé dans un dossier jetable puis effacé. LM Studio pas lancé
+(son service `llmster` et un serveur de reclassement d'Actelyo tournaient déjà, pas touchés).
+Chiffres et conditions : PROJET.md, « 14/12/2026 : lire un modèle plus gros que la
+mémoire ». En bref : chargé entièrement en mémoire, le modèle a fait passer la mémoire libre
+sous 10 % pendant le chargement (arrêté) ; par le chemin de Helix, il répond, à 2,6 à
+2,8 jetons/s, 40 % de mémoire libre au plus bas, rien d'échangé sur le disque, même texte à
+température 0 dans toutes les configurations essayées.
+
+### 82.4 Contrôles
+
+`scripts/essai-moteur-disque.mjs` (12 essais, section 55 de la batterie) : en-têtes GGUF faux
+ou tronqués, modèles denses, parties manquantes, règle de taille identique à celle de LM
+Studio, plan, ligne de commande, identifiants, réglage désactivé par défaut et illisible,
+source qui n'apparaît qu'activée. `scripts/securite.mjs` : routes en sections 1 et 2,
+contrôles vivants (désactivé par défaut, 403 pour un collègue, 400 pour un `actif` non
+booléen), section 82 (versions et empreintes, b11146 absente, réglage désactivé par défaut
+et seulement sur puce Apple, source qui n'existe qu'activée, 127.0.0.1, clé, `--offline`,
+même chemin de lancement que le moteur ouvert, un seul gros modèle à la fois, bornes de la
+lecture GGUF, routes, ménage des anciennes constructions).
+
+### 82.5 Ce qui reste, dit comme tel
+
+- Pas essayé : b13171 sur un vrai Mac Intel (seulement sous Rosetta) ; le réglage dans
+  l'application empaquetée (l'écran n'a pas été ouvert ; le chemin de la passerelle a été
+  lancé seul, en Node) ; un modèle en plusieurs parties réel ; Qwen3 30B A3B ; un Mac d'une
+  autre taille de mémoire ; `npm run securite` complet (la section 82 a été lancée seule).
+- La réserve de 35 % vient d'un seul modèle sur un seul Mac ; elle peut être trop prudente
+  sur 64 Go et plus.
+- Le modèle lu depuis le disque relit le SSD à chaque jeton : usure en lecture seulement,
+  mais un Mac sur batterie la vide plus vite.

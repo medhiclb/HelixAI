@@ -42,6 +42,7 @@ import { SettingsPage, SettingsRow, Card } from "@/components/settings/SettingsS
 import { SeancesEtJournal } from "@/components/settings/SeancesEtJournal";
 import { EmplacementModeles } from "@/components/onboarding/EmplacementModeles";
 import { MoteurLmStudio } from "@/components/settings/MoteurLmStudio";
+import { MoteurDisque } from "@/components/settings/MoteurDisque";
 import { DeuxFacteurs } from "@/components/settings/DeuxFacteurs";
 import { SupprimerCompte } from "@/components/settings/SupprimerCompte";
 import { SignalerProbleme } from "@/components/settings/SignalerProbleme";
@@ -1378,6 +1379,8 @@ export function ModelesLocauxSettings() {
       {/* L'application LM Studio, ou Bionic, qui s'ouvrait toute seule (23/10/2026) : rien ne s'affiche sans application LM Studio sur la machine. */}
       <MoteurLmStudioCarte />
       <Card className="mt-4"><OptimisationLocale /></Card>
+      {/* Lire un modèle en partie depuis le disque (14/12/2026) : rien ne s'affiche hors d'un Mac à puce Apple. */}
+      <Card className="mt-4 empty:hidden"><MoteurDisque /></Card>
     </SettingsPage>
   );
 }

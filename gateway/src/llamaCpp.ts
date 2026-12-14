@@ -17,6 +17,7 @@ import {
   statfsSync,
   writeFileSync,
 } from "node:fs";
+import { totalmem } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -28,11 +29,13 @@ import {
   ecrireEmplacementLlama,
   emplacementLlamaChoisi,
   fichierCleLlamaCpp,
+  moteurDisqueActif,
   moteurOuvert,
   portLlamaCpp,
   racineLlamaCpp,
   urlLlamaCpp,
 } from "./llamaCppBase.ts";
+import { argumentsDisque, memoireDisponible, modelesSurLeDisque, planDisque, PREFIXE_DISQUE, type ModeleDisque, type PlanDisque } from "./moteurDisque.ts";
 import { renommer } from "./processus.ts";
 import { tarDuSysteme } from "./pythonPrive.ts";
 
@@ -55,11 +58,11 @@ import { tarDuSysteme } from "./pythonPrive.ts";
  *
  * Même règle que RTK et OpenCode : version épinglée, empreinte SHA-256 écrite
  * ici, aucun script exécuté, rien hors de `<données>/llamacpp/`.
- *  - Le moteur : l'archive publiée par ggml-org pour macOS (b11146, la
- *    construction de la version v0.5.0 du 23/09/2026 ; `nightly-tag.txt` de
- *    la publication v0.5.0 pointe sur elle). Empreintes relevées le
- *    28/09/2026 dans l'API de GitHub (`digest` de chaque fichier) et
- *    recalculées sur les archives téléchargées : identiques. 11 Mo.
+ *  - Le moteur : l'archive publiée par ggml-org pour macOS, une construction
+ *    par système depuis le 14/12/2026 (`ARCHIVES`, plus bas ; avant, b11146
+ *    du 23/09/2026 pour les deux). Empreintes relevées dans l'API de GitHub
+ *    (`digest` de chaque fichier) et recalculées sur les archives
+ *    téléchargées : identiques. 13 à 18 Mo.
  *    L'archive Intel ne contient pas Metal : le calcul se fait au
  *    processeur, ce que `tientSur` suppose déjà pour une machine sans puce
  *    Apple (provision.ts).
@@ -86,13 +89,37 @@ import { tarDuSysteme } from "./pythonPrive.ts";
  * conversation, une réponse à la fois (le processeur calcule).
  */
 
-const VERSION = "b11146";
 const DEPOT = "https://github.com/ggml-org/llama.cpp/releases/download";
 
-const ARCHIVES: Record<string, { fichier: string; sha256: string; octets: number }> = {
-  "darwin-x64": { fichier: "llama-b11146-bin-macos-x64.tar.gz", sha256: "305f0e3a17d2c01eb205cd0a62128357f1ec3b55329cb084d94e5ec0115d7a3b", octets: 11_237_237 },
-  "darwin-arm64": { fichier: "llama-b11146-bin-macos-arm64.tar.gz", sha256: "1ad3f9eff80edb9dbef4259ad564d1720612ef7eea48fa4afed0e54f5f3d5711", octets: 11_189_714 },
+/*
+ * Les versions épinglées (14/12/2026), une par système :
+ *  - Mac à puce Apple : b13267 (14/12/2026). C'est la première construction
+ *    publiée avec la lecture directe des experts sous macOS (PR 34226,
+ *    commit 4f70dda du 10/12/2026), qui fait le réglage « lire le modèle en
+ *    partie depuis le disque » (moteurDisque.ts). b13269, publiée le même
+ *    jour, n'ajoute que l'interface web et CUDA, dont Helix ne se sert pas.
+ *  - Mac Intel : b13171 (11/12/2026), la dernière construction macOS x64
+ *    publiée : ggml-org a retiré cette archive de ses publications juste
+ *    après (« release : remove macos-cpu x64 job », PR 34402). Elle n'a pas
+ *    la lecture directe sous macOS, qui ne servirait pas ici : sans Metal,
+ *    pas de cache des experts en mémoire graphique.
+ * Les deux remplacent b11146 (23/09/2026). Essayées sur le Mac M4 de Medhi
+ * en mode routeur, avec le préréglage de Helix et Qwen3 8B (l'archive Intel
+ * par Rosetta, pas sur un vrai Mac Intel) : PROJET.md, 14/12/2026. Au
+ * passage, sur b11146, l'instance qu'ouvre le routeur pour chaque modèle
+ * écoutait sur un port pris au hasard, sans clé, et répondait à n'importe
+ * quelle page web (en-tête CORS renvoyé tel quel) : mesuré le 14/12/2026,
+ * SECURITE.md § 82. Les deux nouvelles constructions refusent les
+ * navigateurs sur ces instances (403).
+ */
+const ARCHIVES: Record<string, { version: string; fichier: string; sha256: string; octets: number }> = {
+  "darwin-x64": { version: "b13171", fichier: "llama-b13171-bin-macos-x64.tar.gz", sha256: "bae9cd399cb4d676a85c736edbc7c0ef4e186a5be615efd0b8d17bdaaff04b86", octets: 12_864_698 },
+  "darwin-arm64": { version: "b13267", fichier: "llama-b13267-bin-macos-arm64.tar.gz", sha256: "8823f4d9c70b8e69e51c86d361a7050bfa9a2b04d5ea2565f43e1757c8833a47", octets: 17_542_556 },
 };
+
+const cible = () => `${process.platform}-${process.arch}`;
+/** La construction épinglée pour ce système (celle du Mac à puce Apple ailleurs : aucune n'y sera posée, `poser` refuse). */
+const VERSION = ARCHIVES[cible()]?.version ?? "b13267";
 
 export interface FichierGguf {
   depot: string;
@@ -144,7 +171,6 @@ export const MODELES_GGUF: Record<string, FichierGguf> = {
   },
 };
 
-const cible = () => `${process.platform}-${process.arch}`;
 const dossierVersion = () => join(racineLlamaCpp(), VERSION);
 // Celui choisi par l'administrateur, sinon `<données>/llamacpp/modeles` (llamaCppBase.ts, 28/09/2026).
 const dossierModeles = dossierModelesLlama;
@@ -154,6 +180,17 @@ const fichierJournal = () => join(racineLlamaCpp(), "serveur.log");
 const dossierCache = () => join(racineLlamaCpp(), "cache");
 
 export const serveurLlamaCpp = (): string => join(dossierVersion(), "llama-server");
+
+/** Les constructions posées dans `<données>/llamacpp` (`b<numéro>`), l'épinglée d'abord. */
+function versionsPosees(): string[] {
+  let noms: string[] = [];
+  try {
+    noms = readdirSync(racineLlamaCpp()).filter((n) => /^b\d{1,6}$/.test(n) && n !== VERSION);
+  } catch {
+    /* pas encore de dossier */
+  }
+  return [VERSION, ...noms];
+}
 const cheminModele = (cle: string) => join(dossierModeles(), MODELES_GGUF[cle]!.fichier);
 
 /** Le moteur est-il posé ? */
@@ -164,10 +201,12 @@ export function modelesLlamaCpp(): string[] {
   return Object.keys(MODELES_GGUF).filter((cle) => existsSync(cheminModele(cle)));
 }
 
-/** Ce que la découverte ajoute à un modèle servi par le moteur ouvert (backends.ts). */
-export function infoGguf(id: string): { sizeBytes: number; params: string; outils: true } | null {
+/** Ce que la découverte ajoute à un modèle servi par le moteur ouvert, ou lu depuis le disque (backends.ts). */
+export function infoGguf(id: string): { sizeBytes: number; params?: string; outils: true } | null {
   const f = MODELES_GGUF[id];
-  return f ? { sizeBytes: f.octets, params: f.params, outils: true } : null;
+  if (f) return { sizeBytes: f.octets, params: f.params, outils: true };
+  const d = id.startsWith(PREFIXE_DISQUE) ? modelesDisque().find((m) => m.id === id) : undefined;
+  return d ? { sizeBytes: d.info.octets, ...(d.info.etiquette ? { params: d.info.etiquette } : {}), outils: true } : null;
 }
 
 export interface AvanceeLlama {
@@ -327,7 +366,7 @@ async function poser(avancer: (a: AvanceeLlama) => void): Promise<string> {
     const erreur = await new Promise<string | null>((resolve) =>
       execFile(tarDuSysteme(), ["-xf", archive, "-C", extrait], { timeout: 5 * 60_000 }, (err, _o, e) => resolve(err ? String(e || err.message) : null)),
     );
-    // L'archive range tout sous `llama-b11146/` : le serveur et ses bibliothèques, côte à côte.
+    // L'archive range tout sous `llama-<version>/` (`llama-b13267/`) : le serveur et ses bibliothèques, côte à côte.
     const dedans = join(extrait, `llama-${VERSION}`);
     const serveur = join(dedans, "llama-server");
     if (erreur !== null || !existsSync(serveur)) {
@@ -544,7 +583,19 @@ function orphelinSurLePort(): number | null {
   const lsof = (args: string[]) =>
     execFileSync("/usr/sbin/lsof", args, { encoding: "utf8", timeout: 15_000, stdio: ["ignore", "pipe", "ignore"] });
   try {
-    const attendu = realpathSync(serveurLlamaCpp());
+    /*
+     * Le serveur de la version épinglée, ou d'une version posée avant
+     * (14/12/2026 : b11146 restée d'avant la mise à jour) : une passerelle
+     * arrêtée net sous l'ancienne version laisse l'ancien binaire à
+     * l'écoute. Reconnu pour être arrêté, jamais pour recevoir la clé
+     * (`ecouteurReconnu` ne connaît que la version épinglée).
+     */
+    const attendus = new Set(
+      versionsPosees()
+        .map((v) => join(racineLlamaCpp(), v, "llama-server"))
+        .filter((p) => existsSync(p))
+        .map((p) => realpathSync(p)),
+    );
     const pids = lsof(["-nP", "-a", `-iTCP:${portLlamaCpp()}`, "-sTCP:LISTEN", "-t"])
       .split("\n")
       .map(Number)
@@ -552,7 +603,7 @@ function orphelinSurLePort(): number | null {
     for (const pid of pids) {
       const execute = lsof(["-nP", "-a", "-p", String(pid), "-d", "txt", "-Fn"])
         .split("\n")
-        .some((l) => l.startsWith("n") && l.slice(1) === attendu);
+        .some((l) => l.startsWith("n") && attendus.has(l.slice(1)));
       if (execute) return pid;
       /*
        * Ou lancé par un interpréteur avec notre chemin en tête de sa commande
@@ -562,7 +613,10 @@ function orphelinSurLePort(): number | null {
        * écouteur reconnu au fichier qu'il exécute (`ecouteurReconnu`).
        */
       const commande = `${execFileSync("/bin/ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8", timeout: 5000 }).trim()} `;
-      if (commande.startsWith(`${serveurLlamaCpp()} `) || commande.includes(` ${serveurLlamaCpp()} `)) return pid;
+      for (const v of versionsPosees()) {
+        const chemin = join(racineLlamaCpp(), v, "llama-server");
+        if (commande.startsWith(`${chemin} `) || commande.includes(` ${chemin} `)) return pid;
+      }
     }
   } catch {
     /* lsof muet, ou rien à lire : rien de reconnu */
@@ -615,23 +669,25 @@ async function lancer(): Promise<boolean> {
   }
   cleLlamaCpp();
   ecrirePreset();
+  demarrer([
+    "--models-preset", fichierPreset(),
+    "--models-max", "1",
+    "--host", "127.0.0.1",
+    "--port", String(portLlamaCpp()),
+    "--api-key-file", fichierCleLlamaCpp(),
+    "--no-webui",
+    "--offline",
+  ]);
+  return attendreReponse(20_000);
+}
+
+/** Lance `llama-server` avec `args` (routeur, ou un modèle lu depuis le disque), journal remis à zéro. */
+function demarrer(args: string[]): ChildProcess {
   mkdirSync(dossierCache(), { recursive: true, mode: 0o700 });
   // Le journal repart de zéro à chaque démarrage : il ne grossit pas sans fin.
   const journal = openSync(fichierJournal(), "w", 0o600);
   try {
-    serveur = spawn(
-      serveurLlamaCpp(),
-      [
-        "--models-preset", fichierPreset(),
-        "--models-max", "1",
-        "--host", "127.0.0.1",
-        "--port", String(portLlamaCpp()),
-        "--api-key-file", fichierCleLlamaCpp(),
-        "--no-webui",
-        "--offline",
-      ],
-      { cwd: racineLlamaCpp(), env: envServeur(), stdio: ["ignore", journal, journal], detached: false },
-    );
+    serveur = spawn(serveurLlamaCpp(), args, { cwd: racineLlamaCpp(), env: envServeur(), stdio: ["ignore", journal, journal], detached: false });
   } finally {
     closeSync(journal);
   }
@@ -643,7 +699,7 @@ async function lancer(): Promise<boolean> {
   });
   lui.on("error", (err) => console.warn(`[helix] llama.cpp n'a pas pu démarrer : ${err.message}`));
   console.log(`[helix] llama.cpp démarré (PID ${lui.pid}) sur 127.0.0.1:${portLlamaCpp()}.`);
-  return attendreReponse(20_000);
+  return lui;
 }
 
 async function attendreReponse(delaiMs: number): Promise<boolean> {
@@ -823,6 +879,16 @@ export function menageLlama(): void {
       }
     } catch {
       /* pas encore de dossier */
+    }
+    /*
+     * Les constructions d'avant la version épinglée (14/12/2026 : b11146,
+     * 11 Mo), une fois personne à l'écoute sur le port : un serveur resté
+     * d'une passerelle arrêtée net s'exécuterait encore depuis ce dossier.
+     * Seulement des dossiers `b<numéro>` rangés par Helix dans
+     * `<données>/llamacpp`.
+     */
+    if (serveur === null && orphelinSurLePort() === null) {
+      for (const v of versionsPosees().slice(1)) rmSync(join(racineLlamaCpp(), v), { recursive: true, force: true });
     }
   }
   try {
@@ -1018,4 +1084,130 @@ async function deplacer(cible: string | null, avancer: (a: AvanceeLlama) => void
     /* pas vide, ou déjà parti */
   }
   avancer({ message: t("Modèles déplacés."), percent: 100 });
+}
+
+/* ── Les modèles lus en partie depuis le disque (14/12/2026) ────────────── */
+
+/*
+ * Le réglage « Lire le modèle en partie depuis le disque » (llamaCppBase.ts,
+ * moteurDisque.ts) : sur un Mac à puce Apple, LM Studio garde les modèles qui
+ * tiennent en mémoire ; un modèle à experts plus gros que la mémoire est servi
+ * par `llama-server`, lancé pour lui seul quand il est demandé, avec le cache
+ * des experts. Même binaire, même port, même clé, même reconnaissance de
+ * l'écouteur que le moteur ouvert (les deux ne servent jamais ensemble).
+ * Pas de routeur ici : le cache se calcule d'après la mémoire libre au moment
+ * du chargement, et un serveur à un seul modèle n'ouvre pas d'instance à
+ * côté sur un port sans clé (SECURITE.md § 82).
+ */
+
+let dossiersDisque: () => string[] = () => [dossierModeles()];
+
+/** Où chercher les fichiers GGUF : le dossier de LM Studio et celui du moteur ouvert (branché par backends.ts, qui connaît engine.ts). */
+export function brancherDossiersDisque(source: () => string[]): void {
+  dossiersDisque = source;
+  parcours = null;
+}
+
+/** Les modèles que le réglage peut servir sur cette machine : vide s'il est désactivé. */
+export function modelesDisque(): ModeleDisque[] {
+  if (!moteurDisqueActif()) return [];
+  return modelesDisqueCandidats();
+}
+
+/*
+ * Le parcours des dossiers, gardé cinq secondes : la découverte le demande
+ * pour la liste, puis une fois par modèle (`infoGguf`). Chaque en-tête n'est
+ * de toute façon relu que si son fichier a changé (moteurDisque.ts).
+ */
+let parcours: { quand: number; liste: ModeleDisque[] } | null = null;
+
+/** Les mêmes, réglage activé ou non : ce que l'écran des réglages montre avant d'activer. */
+export function modelesDisqueCandidats(): ModeleDisque[] {
+  if (!parcours || Date.now() - parcours.quand > 5000) parcours = { quand: Date.now(), liste: modelesSurLeDisque(dossiersDisque()) };
+  return parcours.liste;
+}
+
+export const estModeleDisque = (id: string): boolean => id.startsWith(PREFIXE_DISQUE) && moteurDisqueActif();
+
+/** Le modèle lu depuis le disque que sert le serveur, et le plan avec lequel il a été lancé. */
+let servi: { id: string; plan: PlanDisque; pid: number | undefined } | null = null;
+
+/** Le modèle lu depuis le disque actuellement en mémoire (son serveur tourne), ou null. */
+export function modeleDisqueServi(): string | null {
+  if (!servi || !serveur || serveur.exitCode !== null || serveur.pid !== servi.pid) return null;
+  return servi.id;
+}
+
+/** Le plan de `m` avec la mémoire libre de cet instant ; null si elle ne se lit pas (hors macOS). */
+export function planPour(m: ModeleDisque): PlanDisque | null {
+  const disponible = memoireDisponible();
+  return disponible === null ? null : planDisque(m.info, { totale: totalmem(), disponible });
+}
+
+/** Arrête le serveur (quel que soit son mode) et attend qu'il soit parti, dix secondes au plus. */
+async function arreterEtAttendre(): Promise<void> {
+  const lui = serveur;
+  arreterLlama();
+  for (let i = 0; i < 50 && lui && lui.exitCode === null && lui.signalCode === null; i++) await new Promise((r) => setTimeout(r, 200));
+}
+
+/** Libère la mémoire d'un modèle lu depuis le disque (avant qu'un modèle de LM Studio se charge, ou le réglage coupé). */
+export async function arreterModeleDisque(): Promise<void> {
+  if (!servi) return;
+  servi = null;
+  await arreterEtAttendre();
+}
+
+/**
+ * Charge le modèle `id` lu en partie depuis le disque, et attend qu'il soit
+ * prêt. `faireLaPlace` libère d'abord la mémoire (les modèles de LM Studio,
+ * backends.ts) : jamais deux gros modèles locaux ensemble.
+ */
+export async function chargerModeleDisque(id: string, faireLaPlace: () => Promise<void>): Promise<ChargementLlama> {
+  if (!moteurDisqueActif()) return { ok: false, message: t("La lecture des modèles depuis le disque est désactivée dans les réglages.") };
+  const m = modelesDisque().find((x) => x.id === id);
+  if (!m) return { ok: false, message: tf("{0} n'est plus sur le disque de cette machine.", id) };
+  if (modeleDisqueServi() === id && reconnu === serveur?.pid && (await llamaCppRepond())) return { ok: true, message: "" };
+  if (deplacement) return { ok: false, message: t("Les modèles changent d'emplacement : attendez la fin du déplacement, puis réessayez.") };
+  try {
+    await installerLlamaCpp(() => {});
+  } catch (err) {
+    return { ok: false, moteur: true, message: err instanceof Error ? err.message : String(err) };
+  }
+  await faireLaPlace();
+  // Un autre modèle lu depuis le disque, ou un serveur resté d'une passerelle arrêtée net : arrêtés d'abord.
+  servi = null;
+  await arreterEtAttendre();
+  await arreterOrphelin();
+  if (await portPrisParUnAutre()) {
+    return { ok: false, moteur: true, message: tf("Le port {0} est déjà pris par un autre programme : le modèle n'a pas été chargé.", portLlamaCpp()) };
+  }
+  // Calculé après avoir fait la place : c'est la mémoire libre de cet instant qui compte.
+  const plan = planPour(m);
+  if (!plan || !plan.ok) {
+    return {
+      ok: false,
+      message: tf(
+        "Pas assez de mémoire libre en ce moment pour lire {0} depuis le disque ({1} Go disponibles). Fermez des applications, puis réessayez.",
+        id,
+        plan ? (plan.detail.disponible / 1e9).toFixed(1) : "?",
+      ),
+    };
+  }
+  cleLlamaCpp();
+  const lui = demarrer(
+    argumentsDisque({ modele: m.chemin, alias: id, cacheMio: plan.cacheMio, contexte: plan.contexte, port: portLlamaCpp(), fichierCle: fichierCleLlamaCpp() }),
+  );
+  servi = { id, plan, pid: lui.pid };
+  const go = (n: number) => (n / 1024 ** 3).toFixed(1);
+  const d = plan.detail;
+  console.log(
+    `[helix] llama.cpp lit ${id} en partie depuis le disque : cache des experts ${plan.cacheMio} Mio ` +
+      `(disponible ${go(d.disponible)} Gio, réserve ${go(d.reserve)}, hors experts ${go(d.horsExperts)}, conversation ${go(d.conversation)}, tampons ${go(d.tampons)}, experts ${go(d.experts)}).`,
+  );
+  // Chargement : les poids hors experts sont lus, les experts restent dans le fichier ; cinq minutes au plus.
+  if (await attendreReponse(5 * 60_000)) return { ok: true, message: "" };
+  servi = null;
+  await arreterEtAttendre();
+  return { ok: false, message: tf("{0} n'a pas pu être chargé depuis le disque : la mémoire de cette machine ne suffit peut-être pas en ce moment.", id) };
 }

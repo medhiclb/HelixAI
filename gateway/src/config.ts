@@ -1,6 +1,7 @@
 import { deployment, modeServeur } from "./deployment.ts";
 import { ouverteDepuisLEcran } from "./reseau.ts";
-import { cleLlamaCpp, moteurOuvert, urlLlamaCpp } from "./llamaCppBase.ts";
+import { BACKEND_DISQUE, cleLlamaCpp, moteurDisqueActif, moteurOuvert, urlLlamaCpp } from "./llamaCppBase.ts";
+import { CONTEXTE_DISQUE } from "./moteurDisque.ts";
 import type { BackendConfig, Role } from "./types.ts";
 
 /** Port d'écoute de la passerelle. */
@@ -158,7 +159,33 @@ export function brancherBackendsSupplementaires(source: () => BackendConfig[]): 
 
 /** Tous les backends : ceux de la machine, ceux du profil, ceux des clés. */
 export function tousLesBackends(): BackendConfig[] {
-  return [...BACKENDS, ...supplementaires()];
+  return [...BACKENDS, ...backendDisque(), ...supplementaires()];
+}
+
+/*
+ * Les modèles lus en partie depuis le disque (14/12/2026, moteurDisque.ts) :
+ * présents seulement quand l'administrateur a activé le réglage, sur un Mac
+ * à puce Apple. Le même llama-server que le moteur ouvert, sur le même port
+ * et avec la même clé (les deux ne servent jamais ensemble :
+ * `moteurDisquePossible` exclut le moteur ouvert), lancé seulement quand un
+ * de ces modèles est demandé (llamaCpp.ts, `chargerModeleDisque`). Calculé à
+ * chaque appel : le réglage change sans redémarrer.
+ */
+function backendDisque(): BackendConfig[] {
+  if (!moteurDisqueActif()) return [];
+  return [
+    {
+      id: BACKEND_DISQUE,
+      label: "llama.cpp",
+      baseUrl: urlLlamaCpp(),
+      kind: "llamacpp",
+      priority: 11,
+      apiKey: cleLlamaCpp(),
+      enabled: true,
+      origine: "local",
+      contexte: CONTEXTE_DISQUE,
+    },
+  ];
 }
 
 /**
