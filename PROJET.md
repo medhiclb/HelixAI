@@ -9060,7 +9060,9 @@ auteur et chacun a son agent principal (`helix-code-u…`) qui ne lance que les 
 OpenCode sert toute l'instance. **Mémoire** : un sous-agent prend le modèle de la session ou
 un modèle distant, jamais un autre modèle de la machine (refus à l'écran avec la raison) ;
 une file aurait fait attendre l'agent principal sur son propre sous-agent, et deux modèles
-locaux saturent un Mac de 16 Go. Une modification redémarre OpenCode au repos seulement.
+locaux saturent un Mac de 16 Go (**révisé le même jour** à la demande de Medhi : voir
+« sous-agents sur un autre modèle de la machine » ci-dessous). Une modification redémarre
+OpenCode au repos seulement.
 
 **Essayé le 14/12/2026** : `node scripts/essai-sous-agents-code.mjs` (13 essais, dont le vrai
 OpenCode 1.18.32 dans un dossier personnel jetable avec un faux fournisseur : liste des
@@ -9072,3 +9074,43 @@ complet, Windows.
 
 Au passage : `scripts/securite.mjs` sur `ajouts` ne se compilait plus (bloc de la section 56
 « Consignes » jamais fermé, reste d'une fusion) ; refermé.
+
+### 14/12/2026 : sous-agents sur un autre modèle de la machine, si la mémoire le permet
+
+Demande de Medhi : sur une machine puissante (Mac de 32, 64, 128 Go, PC à grosse carte
+graphique, serveur), l'agent de code sur un modèle local X et des sous-agents sur un modèle
+local Y, en même temps ; sur un poste trop faible, refus avec la raison chiffrée. Le refus
+systématique devient un calcul (`gateway/src/placeModeles.ts`, détail et marges : SECURITE.md
+§ 81.5).
+
+**Règle.** Empreinte d'un modèle = poids × 1,1 + 4,5 Go par tranche de 32 768 jetons de
+contexte (32 768 au moins). Mémoire utilisable : Mac à puce Apple ou machine sans carte dédiée
+connue, `min(3/4, mémoire − 6 Go)` (16 → 10, 32 → 24, 64 → 48, 128 → 96) ; PC à carte dédiée
+de 6 Go ou plus, la carte moins 10 % (la mémoire vive n'est pas ajoutée). Taille inconnue :
+refus. Qwen3 8B compte 9,7 Go : seul, il tient sur 16 Go ; deux non ; sur 32 Go, oui.
+
+**Décisions.** Calcul à l'enregistrement (Y + le modèle de la dernière session de Code de la
+personne, à défaut celui par défaut de Code) et **au lancement** (X + Y + tout ce que le moteur
+dit en mémoire + les réservations des sous-agents en cours). Au lancement, s'ils ne tiennent
+plus : **repli sur le modèle de la session** pour toute la sous-session, et le suivi le dit
+(« … ne tient plus en mémoire à côté des modèles chargés (N Go demandés, M Go disponibles), il
+travaille avec X »). Pas de file : l'agent principal attend son sous-agent, une file attendrait
+une mémoire qui ne se libère pas. Quand ça tient, Y est chargé **à côté** de X (`aCote` :
+`faireLaPlace` ne décharge pas X au repos). Écran : la liste montre les modèles de la machine,
+grisés avec la raison quand ils ne tiennent pas ; aide « Code : vos sous-agents » mise à jour.
+
+**Corrigé au passage** : index.ts remplaçait le modèle de tout appel d'une session de Code par
+celui de la session (issue 39), sous-sessions comprises : le modèle choisi pour un sous-agent,
+même distant, n'était jamais appelé. Vu avec l'essai, exception retirée. Il passe désormais,
+pour un modèle écrit pour un sous-agent de la propriétaire seulement.
+
+**Essayé le 14/12/2026** : `node scripts/essai-sous-agents-code.mjs` (15 essais, dont le vrai
+OpenCode 1.18.32 avec une fausse machine de 64 Go et de fausses tailles injectées,
+`HELIX_ESSAI_MEMOIRE`, `HELIX_ESSAI_TAILLES`, `HELIX_ESSAI_CHARGES` : le sous-agent appelle
+son modèle « local » servi par un faux exo, puis se replie sur celui de la session quand un
+troisième modèle est dit chargé), `HELIX_ESSAI_OPENCODE=/absent` (10 essais), section 81 de la
+batterie isolée, typecheck, i18n. Aucun vrai modèle chargé, LM Studio non démarré.
+**Pas essayé** : deux vrais modèles dans LM Studio (les marges ne sont confrontées à aucune
+mesure nouvelle), `lms load` « à côté », une vraie carte NVIDIA ou Radeon, le Mac Intel
+(llama.cpp), l'écran dans l'application (liste grisée, repli affiché dans le suivi),
+`npm run securite` complet, Windows.

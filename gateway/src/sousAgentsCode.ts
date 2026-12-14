@@ -4,8 +4,10 @@ import { journaliser } from "./audit.ts";
 import { models, resolve } from "./router.ts";
 import { CONSIGNES_CODE } from "./allegementCode.ts";
 import { AGENT_PETIT } from "./petitsModeles.ts";
-import { t, tf } from "./langue.ts";
+import { locale, t, tf } from "./langue.ts";
 import type { ModelInfo } from "./types.ts";
+import { deployment } from "./deployment.ts";
+import { besoinDe, machine, memoireUtilisable, modeleLocal, modelesCharges, tiennentEnsemble, type Verdict } from "./placeModeles.ts";
 
 /**
  * Sous-agents personnalisés de l'écran Code (14/12/2026).
@@ -66,20 +68,41 @@ import type { ModelInfo } from "./types.ts";
  * la barrière, outilsCode.ts). Jamais `allow` sur un outil d'action. Un
  * sous-agent ne lance pas lui-même de sous-agent (`task: deny`).
  *
- * ── La mémoire d'un poste de 16 Go ─────────────────────────────────────────
+ * ── La mémoire : un calcul, deux fois (14/12/2026) ─────────────────────────
  *
- * Un sous-agent prend le modèle de la session, ou un modèle **distant**.
- * Jamais un autre modèle de cette machine : l'agent principal attend le
- * sous-agent, LM Studio chargerait le second modèle à côté du premier, ou le
- * déchargerait puis le rechargerait à chaque aller-retour (`faireLaPlace`,
- * backends.ts, ne décharge jamais un modèle en train de répondre : deux
- * sous-agents en parallèle chargeraient les deux ensemble). Sur un Mac de
- * 16 Go, deux modèles de 8 milliards de paramètres saturent la mémoire (le
- * poste se fige, constaté le 30/09/2026 avec trop de travaux en parallèle).
- * Une file d'un seul modèle local à la fois aurait fait attendre l'agent
- * principal sur son propre sous-agent : refuser à l'écran, avec la raison, est
- * plus simple et plus honnête. Les modèles distants peuvent tourner en
- * parallèle.
+ * Un sous-agent prend le modèle de la session, un modèle distant, ou un autre
+ * modèle de cette machine **s'il tient en mémoire à côté de celui de la
+ * session** (placeModeles.ts : la règle et ses marges). Jusqu'au 14/12/2026
+ * au matin, un autre modèle local était toujours refusé, pour qu'un Mac de
+ * 16 Go ne se fige pas (deux modèles de 8 milliards de paramètres saturent sa
+ * mémoire, constaté le 30/09/2026) ; Medhi veut qu'une machine plus grosse
+ * (Mac de 32 à 128 Go, grosse carte graphique, serveur) puisse le faire.
+ *
+ *  1. À l'enregistrement (`lireModele`) et dans la liste de l'écran
+ *     (`modelesProposes`) : le modèle choisi plus le modèle de la session la
+ *     plus récente de la personne (à défaut, le modèle par défaut de Code), à
+ *     comparer à la mémoire utilisable. Trop gros : refusé, chiffré
+ *     (« 14 Go demandés, 10 Go disponibles »), grisé dans la liste.
+ *  2. Au moment où le sous-agent appelle son modèle (`placePourSousAgent`,
+ *     appelé par index.ts) : le modèle de la session, celui du sous-agent, tous
+ *     les modèles de la machine déjà en mémoire et ceux que d'autres
+ *     sous-agents viennent de réserver. S'ils ne tiennent plus (un autre
+ *     modèle chargé entre temps), le sous-agent travaille avec le modèle de la
+ *     session, et le suivi le dit avec les chiffres.
+ *
+ * Pourquoi le repli plutôt qu'une file d'attente : l'agent principal attend
+ * son sous-agent. Si la place manque à cause de son propre modèle, ou d'un
+ * modèle qu'une autre personne garde, la file attendrait une mémoire qui ne
+ * se libère pas, et le tour resterait figé sans rien dire. Le modèle de la
+ * session, lui, est déjà compté : le prendre ne demande aucune mémoire de plus.
+ * Le sous-agent travaille donc toujours, au pire avec un modèle moins choisi.
+ *
+ * Quand les deux tiennent, la passerelle charge le modèle du sous-agent **à
+ * côté** de celui de la session (`aCote`, backends.ts) : sans cela,
+ * `faireLaPlace` (budget de 45 % de la mémoire) déchargerait le modèle de
+ * l'agent principal, au repos pendant qu'il attend, et le rechargerait au
+ * retour, à chaque sous-tâche. Les modèles distants peuvent tourner en
+ * parallèle sans compter.
  *
  * Collection interne, chiffrée (db.ts), bornée, dans l'export et l'effacement
  * du compte (export.ts, effacement.ts).
@@ -98,7 +121,7 @@ export interface SousAgentCode {
   outils: OutilSousAgent[];
   /** Extensions auxquelles l'écriture est limitée (« md ») ; vide : tout le projet. N'a de sens qu'avec « modifier ». */
   extensions: string[];
-  /** `uid` d'un modèle distant ; absent : celui de la session. */
+  /** `uid` d'un modèle distant, ou d'un modèle de la machine qui tient en mémoire ; absent : celui de la session. */
   modele?: string;
   /** Clé de l'exemple d'où il vient. */
   exemple?: string;
@@ -272,10 +295,54 @@ function texte(v: unknown): string {
   return v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").trim();
 }
 
-/** Un modèle distant que cette personne peut utiliser, ou la raison du refus. */
+/** Un modèle de cette machine ou d'un service distant. */
 export function verdictModele(m: Pick<ModelInfo, "backendKind" | "origine"> | undefined): "local" | "distant" | "inconnu" {
   if (!m) return "inconnu";
-  return m.backendKind === "lmstudio" || m.backendKind === "llamacpp" || m.backendKind === "exo" ? "local" : "distant";
+  return modeleLocal(m) ? "local" : "distant";
+}
+
+/* ------------------------------ place en mémoire ------------------------------ */
+
+const utilisable = (m: ModelInfo) => m.roles.includes("code") || m.roles.includes("chat");
+
+/**
+ * Le modèle avec lequel le sous-agent devra tenir, au moment d'enregistrer :
+ * celui de la session de Code la plus récente de la personne, à défaut le
+ * modèle par défaut de Code (même choix que `writeConfig`, opencode.ts). Un
+ * sous-agent sert toutes les sessions de son auteur, et l'enregistrement ne
+ * sait pas laquelle le lancera : la vraie vérification se refait au lancement
+ * (`placePourSousAgent`).
+ */
+async function modeleDeReference(userId: string, tous: ModelInfo[]): Promise<ModelInfo | undefined> {
+  const permis = (m: ModelInfo) => !m.proprietaire || m.proprietaire === userId;
+  try {
+    // Import tardif : sessionsCode.ts tire le contrôle de fin de tour et ses dépendances.
+    const { sessionsDe } = await import("./sessionsCode.ts");
+    const derniere = (await sessionsDe(userId))[0]?.modele;
+    const m = derniere ? tous.find((x) => (x.id === derniere || x.uid === derniere) && permis(x)) : undefined;
+    if (m) return m;
+  } catch {
+    /* registre illisible : le modèle par défaut */
+  }
+  const usables = tous.filter((m) => utilisable(m) && permis(m));
+  const impose = deployment().models?.code;
+  return usables.find((m) => m.uid === impose) ?? usables.find((m) => m.id === impose) ?? usables[0];
+}
+
+/** Le verdict, avec le modèle de référence : pour l'écran et l'enregistrement. */
+export function verdictALEnregistrement(choisi: ModelInfo, reference: ModelInfo | undefined): Verdict {
+  const besoins = [besoinDe(choisi), ...(reference && modeleLocal(reference) ? [besoinDe(reference)] : [])];
+  return tiennentEnsemble(machine(), besoins);
+}
+
+/** Go avec une décimale, dans la langue de la personne. */
+const go = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 1 });
+
+/** La raison d'un refus, chiffrée. */
+export function raisonPlace(v: Verdict): string {
+  if (v.tient) return "";
+  if (v.raison === "taille") return tf("La taille de {0} est inconnue : impossible de vérifier qu'il tient en mémoire à côté du modèle de la session.", v.inconnu);
+  return tf("{0} Go demandés, {1} Go disponibles", go(v.demandeGo), go(v.disponibleGo));
 }
 
 async function lireModele(brut: unknown, userId: string): Promise<Resultat<string | undefined>> {
@@ -284,13 +351,28 @@ async function lireModele(brut: unknown, userId: string): Promise<Resultat<strin
   const choix = await resolve({ model: brut, acces: userId });
   if ("error" in choix) return { ok: false, statut: 400, message: choix.error };
   if (verdictModele(choix.model) === "local") {
-    return {
-      ok: false,
-      statut: 400,
-      message: t("Un sous-agent ne peut pas prendre un autre modèle de cette machine : deux modèles chargés ensemble saturent la mémoire d'un poste ordinaire. Gardez « Celui de la session », ou choisissez un modèle distant."),
-    };
+    const tous = await models();
+    const v = verdictALEnregistrement(choix.model, await modeleDeReference(userId, tous));
+    if (!v.tient) {
+      return {
+        ok: false,
+        statut: 400,
+        message: tf(
+          "{0} ne tient pas en mémoire à côté du modèle de la session sur cette machine ({1}). Gardez « Celui de la session », ou choisissez un modèle plus léger ou distant.",
+          choix.model.id,
+          raisonPlace(v),
+        ),
+      };
+    }
   }
   return { ok: true, valeur: choix.model.uid };
+}
+
+/** Pour le journal : jamais le nom du modèle, seulement sa sorte. */
+async function genreDuModele(uid: string | undefined): Promise<"session" | "local" | "distant"> {
+  if (!uid) return "session";
+  const m = (await models().catch(() => [] as ModelInfo[])).find((x) => x.uid === uid);
+  return m && verdictModele(m) === "local" ? "local" : "distant";
 }
 
 /**
@@ -375,7 +457,7 @@ export function creer(brut: Record<string, unknown>, userId: string): Promise<Re
     };
     await db().write(COLLECTION, [...liste, s]);
     // Des faits, jamais la consigne : elle peut nommer un client ou un projet.
-    journaliser("code.sous_agent_cree", userId, { sousAgent: s.id, nom: s.nom, outils: s.outils, modele: s.modele ? "distant" : "session" });
+    journaliser("code.sous_agent_cree", userId, { sousAgent: s.id, nom: s.nom, outils: s.outils, modele: await genreDuModele(s.modele) });
     return { ok: true, valeur: s };
   });
 }
@@ -395,7 +477,7 @@ export function modifier(id: string, brut: Record<string, unknown>, userId: stri
     // Revenu à « celui de la session » : l'ancien modèle ne reste pas.
     if (!contenu.valeur.modele) delete nouveau.modele;
     await db().write(COLLECTION, liste.map((x) => (x.id === id ? nouveau : x)));
-    journaliser("code.sous_agent_modifie", userId, { sousAgent: id, nom: nouveau.nom, outils: nouveau.outils, modele: nouveau.modele ? "distant" : "session" });
+    journaliser("code.sous_agent_modifie", userId, { sousAgent: id, nom: nouveau.nom, outils: nouveau.outils, modele: await genreDuModele(nouveau.modele) });
     return { ok: true, valeur: nouveau };
   });
 }
@@ -426,14 +508,107 @@ export function oublierSousAgentsDe(userId: string): Promise<number> {
   });
 }
 
+export interface ModeleProposable {
+  uid: string;
+  nom: string;
+  fournisseur: string;
+  /** Un modèle de cette machine : `tient` dit s'il se charge à côté du modèle de la session. */
+  local?: true;
+  tient?: boolean;
+  /** Raison chiffrée quand il ne tient pas (« 14 Go demandés, 10 Go disponibles »). */
+  raison?: string;
+}
+
 /**
- * Modèles qu'on peut donner à un sous-agent : ceux, distants, que cette
- * personne peut utiliser pour le code ou le Chat. Pour le sélecteur de l'écran.
+ * Modèles qu'on peut donner à un sous-agent, pour le sélecteur de l'écran :
+ * ceux que cette personne peut utiliser pour le code ou le Chat, distants, et
+ * ceux de la machine avec leur verdict de place (`tient`, `raison`).
+ * `reference` : le modèle de session avec lequel le calcul est fait.
  */
-export async function modelesProposes(userId: string): Promise<{ uid: string; nom: string; fournisseur: string }[]> {
-  return (await models())
-    .filter((m) => (!m.proprietaire || m.proprietaire === userId) && verdictModele(m) === "distant" && (m.roles.includes("code") || m.roles.includes("chat")))
-    .map((m) => ({ uid: m.uid, nom: m.id, fournisseur: m.backendLabel }));
+export async function modelesProposes(userId: string): Promise<{ modeles: ModeleProposable[]; memoire: { disponibleGo: number; ou: string; reference?: string } }> {
+  const tous = await models();
+  const reference = await modeleDeReference(userId, tous);
+  const modeles = tous
+    .filter((m) => (!m.proprietaire || m.proprietaire === userId) && utilisable(m) && !/embed/i.test(m.id) && m.nature !== "embedding")
+    .map((m): ModeleProposable => {
+      const base = { uid: m.uid, nom: m.id, fournisseur: m.backendLabel };
+      if (verdictModele(m) !== "local") return base;
+      const v = verdictALEnregistrement(m, reference);
+      return { ...base, local: true, tient: v.tient, ...(v.tient ? {} : { raison: raisonPlace(v) }) };
+    });
+  const u = memoireUtilisable(machine());
+  return { modeles, memoire: { disponibleGo: u.go, ou: u.ou, ...(reference && verdictModele(reference) === "local" ? { reference: reference.id } : {}) } };
+}
+
+/* ----------------------------- au moment de lancer ----------------------------- */
+
+/**
+ * Modèles réservés par des appels de sous-agents en cours, avant même que le
+ * moteur les dise chargés : deux sous-agents lancés ensemble ne prennent pas
+ * chacun la même place libre. Compté par appel, rendu à la fin du flux.
+ */
+const reserves = new Map<string, number>();
+/** Sous-sessions déjà repliées sur le modèle de la session : elles y restent, et le suivi ne le dit qu'une fois. */
+const replies = new Map<string, Verdict>();
+const REPLIES_MAX = 500;
+
+export type Placement =
+  | { modele: string; reserve?: undefined; repli?: undefined }
+  | { modele: string; reserve: () => void; repli?: undefined }
+  | { modele: string; repli: { voulu: string; verdict: Verdict; nouveau: boolean }; reserve?: undefined };
+
+/**
+ * Au moment où un sous-agent appelle un modèle de la machine autre que celui
+ * de sa session : tiennent-ils ensemble, avec tout ce qui est déjà en mémoire ?
+ * Oui : le modèle demandé, réservé jusqu'à la fin de l'appel (`reserve`, à
+ * appeler à la fermeture du flux). Non : celui de la session (`repli`).
+ *
+ * Le calcul et la réservation se font sans attente entre eux (après le seul
+ * `await` de la liste des modèles) : deux appels simultanés ne se croisent pas.
+ */
+export async function placePourSousAgent(sousSession: string, demande: string, modeleSession: string, ownerId: string): Promise<Placement> {
+  if (demande === modeleSession) return { modele: demande };
+  const tous = await models().catch(() => [] as ModelInfo[]);
+  const permis = (m: ModelInfo) => !m.proprietaire || m.proprietaire === ownerId;
+  const voulu = tous.find((m) => m.id === demande && permis(m));
+  if (!voulu || !modeleLocal(voulu)) return { modele: demande };
+  const deja = replies.get(sousSession);
+  if (deja) return { modele: modeleSession, repli: { voulu: demande, verdict: deja, nouveau: false } };
+  const session = tous.find((m) => m.id === modeleSession && permis(m));
+  const besoins = [
+    ...(session && modeleLocal(session) ? [besoinDe(session)] : []),
+    besoinDe(voulu),
+    ...modelesCharges(tous).map(besoinDe),
+    ...[...reserves.keys()].map((id) => tous.find((m) => m.id === id)).filter((m): m is ModelInfo => Boolean(m)).map(besoinDe),
+  ];
+  const verdict = tiennentEnsemble(machine(), besoins);
+  if (!verdict.tient) {
+    if (replies.size >= REPLIES_MAX) replies.delete(replies.keys().next().value!);
+    replies.set(sousSession, verdict);
+    return { modele: modeleSession, repli: { voulu: demande, verdict, nouveau: true } };
+  }
+  reserves.set(demande, (reserves.get(demande) ?? 0) + 1);
+  let rendu = false;
+  return {
+    modele: demande,
+    reserve: () => {
+      if (rendu) return;
+      rendu = true;
+      const n = (reserves.get(demande) ?? 1) - 1;
+      if (n > 0) reserves.set(demande, n);
+      else reserves.delete(demande);
+    },
+  };
+}
+
+/**
+ * Ce modèle est-il celui d'un sous-agent de cette personne, tel qu'écrit dans
+ * la configuration lue par OpenCode ? Sert à index.ts : les appels d'une
+ * sous-session prennent sinon le modèle de la session (issue 39).
+ */
+export function modeleDUnSousAgent(userId: string, modele: string): boolean {
+  const suffixe = `-u${empreinteCompte(userId)}`;
+  return Object.entries(ecrits.agent).some(([cle, a]) => cle.endsWith(suffixe) && a.mode === "subagent" && a.model === `helix/${modele}`);
 }
 
 /* ----------------------------- ce qu'OpenCode a lu ----------------------------- */
@@ -461,10 +636,11 @@ export async function preparerAgents(servis: Set<string>): Promise<AgentsPersonn
     return { agent: {}, principaux: {}, signature: "illisible" };
   }
   const tous = liste.some((s) => s.modele) ? await models().catch(() => [] as ModelInfo[]) : [];
+  // Un modèle de la machine aussi : la place se vérifie au lancement (`placePourSousAgent`).
   return construireAgents(liste, (s) => {
     if (!s.modele) return undefined;
     const m = tous.find((x) => x.uid === s.modele && (!x.proprietaire || x.proprietaire === s.ownerId));
-    return m && verdictModele(m) === "distant" && servis.has(m.id) ? `helix/${m.id}` : undefined;
+    return m && servis.has(m.id) ? `helix/${m.id}` : undefined;
   });
 }
 

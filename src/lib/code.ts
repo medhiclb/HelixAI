@@ -283,6 +283,22 @@ export function translate(raw: unknown): CodeEvent | null {
     if (etat === "controle") return typeof data.message === "string" ? { kind: "statut", text: data.message, controle: true } : null;
     // Préparation d'une application en plusieurs étapes (gateway/src/application.ts), avant que la demande parte à l'agent.
     if (etat === "preparation") return typeof data.message === "string" ? { kind: "statut", text: data.message, preparation: true } : null;
+    /*
+     * Un sous-agent devait travailler avec un autre modèle de la machine, qui
+     * ne tient plus en mémoire à côté de ce qui y est déjà (14/12/2026,
+     * gateway/src/sousAgentsCode.ts) : il travaille avec celui de la session.
+     */
+    if (etat === "repli") {
+      const nom = (v: unknown) => (typeof v === "string" ? v.slice(0, 120) : "?");
+      const chiffre = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v.toLocaleString(locale(), { maximumFractionDigits: 1 }) : "?");
+      return {
+        kind: "statut",
+        text:
+          typeof data.inconnu === "string"
+            ? tf("Sous-agent : la taille de {0} est inconnue, il travaille avec {1}, le modèle de la session.", nom(data.voulu), nom(data.repli))
+            : tf("Sous-agent : {0} ne tient plus en mémoire à côté des modèles chargés ({1} Go demandés, {2} Go disponibles), il travaille avec {3}, le modèle de la session.", nom(data.voulu), chiffre(data.demandeGo), chiffre(data.disponibleGo), nom(data.repli)),
+      };
+    }
     if (etat !== "lecture" && etat !== "attente" && etat !== "chargement" && etat !== "fin") return null;
     const nombre = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
     /*

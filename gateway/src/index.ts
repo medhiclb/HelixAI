@@ -574,6 +574,8 @@ async function handleChat(
    */
   const relais = req.headers["x-helix-relais"];
   let titulaireCode: string | undefined;
+  /** Un sous-agent sur un modèle de la machine qui tient en mémoire : chargé à côté de celui de la session (placeModeles.ts). */
+  let chargerACote = false;
   const parRelais = !qui && !parEmploye && cleRelaisValide(Array.isArray(relais) ? relais[0] : relais);
   if (parRelais) {
     for (const nom of ["x-session-id", "x-session-affinity", "x-parent-session-id"]) {
@@ -593,7 +595,41 @@ async function handleChat(
        * que la personne a choisi (`toucherSession`).
        */
       if (session?.modele && typeof body.model === "string" && body.model !== session.modele) {
-        body.model = session.modele;
+        /*
+         * Sauf le modèle d'un sous-agent personnalisé de la propriétaire
+         * (sousAgentsCode.ts, 14/12/2026), dans sa sous-session : sans cette
+         * exception, le modèle choisi pour un sous-agent était remplacé ici
+         * par celui de la session, en silence. Un modèle de la machine passe
+         * alors le calcul de place au moment même (`placePourSousAgent`) :
+         * s'il ne tient plus à côté de ce qui est en mémoire, le sous-agent
+         * travaille avec le modèle de la session, et le suivi le dit. Une
+         * sous-session est inscrite au registre quand son évènement de
+         * création passe (fluxCode.ts) : son premier appel peut arriver avant,
+         * reconnu alors par l'en-tête de la session parente.
+         */
+        const parSousSession = session.parent ?? (nom === "x-parent-session-id" ? session.id : undefined);
+        const sousSession = parSousSession && (session.parent ? session.id : (() => {
+          const v = req.headers["x-session-id"];
+          return ((Array.isArray(v) ? v[0] : v) ?? `${session.id}:?`).slice(0, 80);
+        })());
+        if (parSousSession && sousSession && sousAgentsCode.modeleDUnSousAgent(session.userId, body.model)) {
+          const place = await sousAgentsCode.placePourSousAgent(sousSession, body.model, session.modele, session.userId);
+          body.model = place.modele;
+          if (place.reserve) {
+            chargerACote = true;
+            res.once("close", place.reserve);
+          } else if (place.repli?.nouveau) {
+            const v = place.repli.verdict;
+            console.log(`[code] sous-agent sur ${place.repli.voulu} : ${v.tient ? "" : v.raison === "taille" ? `taille de ${v.inconnu} inconnue` : `${v.demandeGo} Go demandés, ${v.disponibleGo} Go disponibles`}, repli sur ${session.modele}.`);
+            publierStatutCode(parSousSession, {
+              etat: "repli",
+              sousTache: true,
+              voulu: place.repli.voulu,
+              repli: session.modele,
+              ...(v.tient ? {} : v.raison === "taille" ? { inconnu: v.inconnu } : { demandeGo: v.demandeGo, disponibleGo: v.disponibleGo }),
+            });
+          }
+        } else body.model = session.modele;
       }
       break;
     }
@@ -671,6 +707,7 @@ async function handleChat(
       surface,
       // Code : la consommation va à la propriétaire de la session (sans rien changer à ses droits ni au journal).
       ...(!qui && !parEmploye && titulaireCode ? { compteUsage: titulaireCode } : {}),
+      ...(chargerACote ? { chargerACote: true } : {}),
     },
   );
   if (idCle && qui) {
@@ -5925,12 +5962,13 @@ async function handleSousAgentsCode(req: http.IncomingMessage, res: http.ServerR
     r.ok ? send(res, 200, succes(r.valeur)) : send(res, r.statut, { error: { message: r.message } });
 
   if (reste.length === 0 && !id && req.method === "GET") {
-    const [liste, modeles, enAttente] = await Promise.all([
+    const [liste, proposes, enAttente] = await Promise.all([
       sousAgentsCode.lister(qui.userId),
-      sousAgentsCode.modelesProposes(qui.userId).catch(() => []),
+      sousAgentsCode.modelesProposes(qui.userId).catch(() => ({ modeles: [], memoire: undefined })),
       sousAgentsEnAttente().catch(() => false),
     ]);
-    return send(res, 200, { sousAgents: liste, modeles, enAttente, bornes: sousAgentsCode.BORNES });
+    // `memoire` : la place que deux modèles de la machine peuvent se partager, pour l'aide sous le sélecteur.
+    return send(res, 200, { sousAgents: liste, modeles: proposes.modeles, memoire: proposes.memoire, enAttente, bornes: sousAgentsCode.BORNES });
   }
   if (reste.length === 0 && !id && req.method === "POST") {
     const b = await corps();

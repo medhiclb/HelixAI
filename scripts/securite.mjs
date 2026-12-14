@@ -10987,10 +10987,50 @@ console.log("\n81. Sous-agents de Code : définis dans Helix, jamais par le proj
         Object.values(g.agent).filter((a) => a.mode === "primary").every((a) => a.permission.task["*"] === "deny" && Object.keys(a.permission.task).every((k) => k === "*" || k === "general" || k === "explore" || k.endsWith(`-u${S.empreinteCompte("u1")}`))),
       JSON.stringify(g.agent).slice(0, 200),
     );
+    /*
+     * Un autre modèle de la machine pour un sous-agent (14/12/2026, § 81.5) : la règle de place,
+     * sur des machines inventées. Jamais deux modèles de 8 milliards sur un Mac de 16 Go.
+     */
+    await construire({ entryPoints: [join(RACINE, "gateway", "src", "placeModeles.ts")], outfile: join(dossierSa, "place.cjs"), bundle: true, platform: "node", format: "cjs", external: ["pg-native"], logLevel: "silent" });
+    const P = exiger(import.meta.url)(join(dossierSa, "place.cjs"));
+    const huitB = [{ id: "a", octets: 5e9 }, { id: "b", octets: 5e9 }];
+    const mac = (totalGo) => ({ totalGo, appleSilicon: true });
+    verifier(
+      "sous-agents : deux modèles de 8 milliards refusés sur un Mac de 16 Go et sur une carte de 12 Go, acceptés sur un Mac de 32 Go ; un seul tient sur 16 Go",
+      P.tiennentEnsemble(mac(16), huitB).tient === false &&
+        P.tiennentEnsemble({ totalGo: 64, appleSilicon: false, carteGo: 12 }, huitB).tient === false &&
+        P.tiennentEnsemble(mac(32), huitB).tient === true &&
+        P.tiennentEnsemble(mac(16), huitB.slice(0, 1)).tient === true,
+      JSON.stringify(P.tiennentEnsemble(mac(16), huitB)),
+    );
+    verifier(
+      "sous-agents : mémoire utilisable prudente (Mac 16/64/128 Go : 10/48/96 ; carte de 24 Go : 21,6, la mémoire vive non ajoutée)",
+      [16, 64, 128].map((x) => P.memoireUtilisable(mac(x)).go).join() === "10,48,96" && P.memoireUtilisable({ totalGo: 128, appleSilicon: false, carteGo: 24 }).go === 21.6,
+      "placeModeles.ts",
+    );
+    verifier("sous-agents : un modèle de taille inconnue ne passe jamais le calcul", P.tiennentEnsemble(mac(512), [{ id: "x" }]).tient === false, "placeModeles.ts");
   } finally {
     effacer(dossierSa, { recursive: true, force: true });
   }
   const indexSa = lireS("gateway", "src", "index.ts");
+  const saSrc = lireS("gateway", "src", "sousAgentsCode.ts");
+  verifier(
+    "sous-agents : un modèle de la machine n'est enregistré qu'après le calcul de place (refus chiffré sinon)",
+    /if \(verdictModele\(choix\.model\) === "local"\) \{[\s\S]{0,200}verdictALEnregistrement\([\s\S]{0,80}if \(!v\.tient\) \{\s*return \{\s*ok: false/.test(saSrc),
+    "sousAgentsCode.ts, lireModele",
+  );
+  verifier(
+    "sous-agents : au lancement, le modèle d'un sous-agent passe le calcul de place, sinon le modèle de la session (jamais un autre modèle sans calcul)",
+    /modeleDUnSousAgent\(session\.userId, body\.model\)\) \{\s*const place = await sousAgentsCode\.placePourSousAgent\([\s\S]{0,120}body\.model = place\.modele;[\s\S]{0,1600}\} else body\.model = session\.modele;/.test(indexSa) &&
+      /reserves\.set\(demande[\s\S]{0,40}\n[\s\S]*?return \{\s*modele: demande,\s*reserve:/.test(saSrc) &&
+      /if \(!verdict\.tient\) \{[\s\S]{0,200}return \{ modele: modeleSession, repli:/.test(saSrc),
+    "index.ts, sousAgentsCode.ts placePourSousAgent",
+  );
+  verifier(
+    "sous-agents : le chargement « à côté » (sans décharger le modèle de la session) ne vient que d'une place vérifiée",
+    (indexSa.match(/chargerACote = true/g) ?? []).length === 1 && /if \(place\.reserve\) \{\s*chargerACote = true;/.test(indexSa) && /if \(options\.aCote\) return;/.test(lireS("gateway", "src", "backends.ts")),
+    "index.ts, backends.ts faireLaPlace",
+  );
   verifier(
     "sous-agents : tout le préfixe /helix/code/sous-agents exige une séance, et la route vérifie le demandeur",
     /routeSousAgentsCode\(chemin\) \|\|/.test(indexSa) && /async function handleSousAgentsCode[\s\S]{0,300}if \(!qui\) return send\(res, 401, sansSeance\(\)\);/.test(indexSa),

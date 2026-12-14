@@ -19,11 +19,12 @@ import {
   supprimerSousAgent,
   useSousAgents,
   type DonneesSousAgent,
+  type EtatSousAgents,
   type ModeleProposable,
   type OutilSousAgent,
   type SousAgent,
 } from "@/lib/sousAgentsCode";
-import { t, tf } from "@/lib/i18n";
+import { locale, t, tf } from "@/lib/i18n";
 
 type Ouvert = { genre: "nouveau"; initial?: Partial<DonneesSousAgent> } | { genre: "existant"; sousAgent: SousAgent };
 
@@ -163,6 +164,7 @@ export function ListeSousAgents({ onFermer }: { onFermer: () => void }) {
           sousAgent={ouvert.genre === "existant" ? ouvert.sousAgent : null}
           initial={ouvert.genre === "nouveau" ? ouvert.initial : undefined}
           modeles={modeles}
+          memoire={etat?.memoire}
           noms={liste.filter((s) => ouvert.genre === "nouveau" || s.id !== ouvert.sousAgent.id).map((s) => s.nom)}
           onFini={() => {
             setOuvert(null);
@@ -179,6 +181,7 @@ export function EditeurSousAgent({
   sousAgent,
   initial,
   modeles,
+  memoire,
   noms,
   onFini,
   onFermer,
@@ -186,6 +189,7 @@ export function EditeurSousAgent({
   sousAgent: SousAgent | null;
   initial?: Partial<DonneesSousAgent>;
   modeles: ModeleProposable[];
+  memoire?: EtatSousAgents["memoire"];
   /** Noms déjà pris par ses autres sous-agents. */
   noms: string[];
   onFini: () => void;
@@ -264,10 +268,19 @@ export function EditeurSousAgent({
     }
   };
 
-  // Un modèle gardé qui n'est plus proposé reste affiché tel quel, pour qu'on le voie et le change.
+  /*
+   * Un modèle gardé qui n'est plus proposé reste affiché tel quel, pour qu'on le voie et le change.
+   * Les modèles de la machine qui ne tiennent pas à côté de celui de la session sont montrés
+   * grisés, avec la raison chiffrée par l'instance (14/12/2026) : on voit ce qu'il faudrait.
+   */
   const options = [
     { value: "", label: t("Celui de la session") },
-    ...modeles.map((m) => ({ value: m.uid, label: `${m.nom} (${m.fournisseur})` })),
+    ...modeles.map((m) => ({
+      value: m.uid,
+      label: `${m.nom} (${m.fournisseur})`,
+      ...(m.local && m.tient === false ? { disabled: true, detail: tf("Ne tient pas en mémoire à côté du modèle de la session : {0}.", m.raison ?? "?") } : {}),
+      ...(m.local && m.tient ? { detail: t("Modèle de cette machine : tient en mémoire à côté de celui de la session.") } : {}),
+    })),
     ...(modele && !modeles.some((m) => m.uid === modele) ? [{ value: modele, label: tf("{0} (indisponible : il suit la session)", modele) }] : []),
   ];
 
@@ -315,7 +328,14 @@ export function EditeurSousAgent({
         </fieldset>
         <Field
           label={t("Modèle")}
-          hint={t("Celui de la session, ou un modèle distant. Pas un autre modèle de cette machine : deux modèles chargés ensemble saturent la mémoire d'un poste ordinaire.")}
+          hint={
+            memoire
+              ? tf(
+                  "Celui de la session, un modèle distant, ou un autre modèle de cette machine s'il tient en mémoire à côté de celui de la session ({0} Go utilisables ici). S'il ne tient plus au moment de lancer le sous-agent, celui-ci travaille avec le modèle de la session, et le suivi le dit.",
+                  memoire.disponibleGo.toLocaleString(locale(), { maximumFractionDigits: 1 }),
+                )
+              : t("Celui de la session, un modèle distant, ou un autre modèle de cette machine s'il tient en mémoire à côté de celui de la session.")
+          }
         >
           <Select value={modele} onChange={setModele} options={options} />
         </Field>

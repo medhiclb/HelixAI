@@ -40,6 +40,15 @@ export interface ModeleProposable {
   uid: string;
   nom: string;
   fournisseur: string;
+  /**
+   * Un modèle de la machine (14/12/2026) : `tient` dit s'il se charge en
+   * mémoire à côté du modèle de la session ; sinon `raison`, chiffrée par
+   * l'instance (« 14 Go demandés, 10 Go disponibles »). L'instance refait le
+   * calcul à l'enregistrement et au lancement du sous-agent.
+   */
+  local?: boolean;
+  tient?: boolean;
+  raison?: string;
 }
 
 /** Mêmes bornes que l'instance, pour le dire avant l'envoi. Celles de l'instance font foi. */
@@ -99,6 +108,8 @@ const poster = (chemin: string, corps: unknown) =>
 export interface EtatSousAgents {
   sousAgents: SousAgent[];
   modeles: ModeleProposable[];
+  /** Place que deux modèles de la machine peuvent se partager ; `reference` : le modèle de session pris pour le calcul. */
+  memoire?: { disponibleGo: number; ou: "unifiee" | "carte" | "vive"; reference?: string };
   /** L'agent de code n'a pas encore relu les derniers changements. */
   enAttente: boolean;
 }
