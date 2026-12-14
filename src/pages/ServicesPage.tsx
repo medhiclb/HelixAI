@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Film, Mic, Search, Grid2X2, Calendar, FolderOpen, GraduationCap } from "lucide-react";
+import { ArrowUpRight, Boxes, Film, Mic, Search, Grid2X2, Calendar, FolderOpen, GraduationCap } from "lucide-react";
 import { features } from "@/config/branding";
 import { Input } from "@/components/ui/Field";
 import { t } from "@/lib/i18n";
@@ -9,6 +9,8 @@ import { t } from "@/lib/i18n";
 export function ServicesPage(){
  const [recherche,setRecherche]=useState('');
  const services=[
+  // Outils métier (14/12/2026) : un agent, des compétences et des consignes posés d'un coup.
+  {id:'outils-metier',titre:t("Outils métier"),description:t("Devis, e-mails clients, RH, relances, comptes rendus : des outils prêts à installer en un clic, puis à adapter."),categorie:t("Travail"),chemin:'/services/outils-metier',icone:Boxes},
   {id:'video',titre:t("Studio vidéo"),description:t("De l'idée au montage : scènes, images, clips, titres et bande sonore."),categorie:t("Création"),chemin:'/videos',icone:Film},
   {id:'cours',titre:t("Prof particulier"),description:t("Vos cours, un prof à votre rythme et des exercices corrigés pour progresser."),categorie:t("Apprentissage"),chemin:'/services/cours',icone:GraduationCap},
   {id:'entretien',titre:t("Simulations d'entretien"),description:t("Préparez votre poste, entraînez vos réponses à l'oral et recevez un bilan personnalisé."),categorie:t("Entraînement"),chemin:'/services/entretiens',icone:Mic},

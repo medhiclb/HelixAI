@@ -57,13 +57,18 @@ export interface Competence {
   /** Au plus cinq fichiers texte (23/10/2026). */
   fichiers?: FichierCompetence[];
   /** D'où elle vient : un fichier importé, un exemple ajouté, le catalogue de la communauté, ou écrite ici (absent). */
-  origine?: "importee" | "exemple" | "catalogue";
+  origine?: "importee" | "exemple" | "catalogue" | "modele";
   /**
    * Installée depuis le catalogue de la communauté (14/12/2026) : laquelle, de
    * quelle version, de qui, sous quelle licence, à quelle révision du dépôt.
    * Une étiquette, rien de plus : elle ne donne aucun droit.
    */
   catalogue?: { id: string; version: string; auteur: string; licence: string; revision: string; langue: string };
+  /**
+   * Posée par un outil métier (14/12/2026, gateway/src/modelesMetier.ts) :
+   * lequel, et quelle de ses compétences. Une étiquette, sans droit.
+   */
+  modeleMetier?: { id: string; cle: string; version: string };
 }
 
 /**

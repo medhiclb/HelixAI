@@ -9190,3 +9190,43 @@ complet (section 82 lancée seule, 10 contrôles réussis) ; `essai-llamacpp.mjs
 à télécharger), `essai-tournee-ecran.mjs` et `essai-intrusion-928-6.mjs`, mis à jour pour la
 nouvelle version mais pas relancés. Relancés : `essai-moteur-disque.mjs` (12 sur 12),
 `essai-emplacement-modeles.mjs` (58 sur 58, faux llama.cpp à la nouvelle version).
+
+### 14/12/2026 : outils métier tout faits (Services, Outils métier)
+
+Demande de Medhi : « en 2 clics tu peux créer un logiciel métier ou un truc du style, une
+bibliothèque de trucs déjà prêts ». Nom à l'écran : « Outils métier » (« Modèles » désigne
+déjà les modèles d'IA, `ModelesPage.tsx`) ; carte dans Services, page
+`/services/outils-metier`. Aucun moteur nouveau : un outil pose des briques existantes.
+
+**Ce qu'un outil pose** : un agent (collection `agents`, comme créé dans l'écran des agents),
+une à trois compétences allumées (`competences`, `origine: "modele"`, étiquette `modeleMetier`),
+deux à cinq consignes (`consignes.creer`, appelées par « / » dans le Chat), et il **nomme** les
+connecteurs utiles (messagerie, agenda, Drive, Stripe…) sans jamais les brancher : la fiche
+mène à Connecteurs. Pas d'automatisation posée : une tâche programmée agirait seule, ce qui
+dépasse « installer ». Pour soi (tout personnel) ou, administrateur seulement, pour toute
+l'instance (tout partagé à l'organisation, à son nom).
+
+**Les huit outils** (`catalogue/modeles/*.json`, français et anglais, repli sur l'anglais pour
+les autres langues, la fiche le dit) : devis et factures, courriels clients, assistant RH, suivi
+commercial et relances, compte rendu de réunion, veille, support client, relecture simple de
+contrat (avertissement « pas un conseil juridique » dans l'agent, la compétence et chaque
+consigne). La procédure des devis mentionne la facturation électronique entre entreprises à
+partir de septembre 2026 avec prudence, en renvoyant à l'expert-comptable : écrit de mémoire,
+non vérifié sur une source.
+
+**Passerelle** : `modelesMetierRegles.ts` (règles pures : schéma fermé, bornes, ni adresse, ni
+code, ni commande, ni tiret cadratin), `modelesMetier.ts` (fichiers embarqués par import JSON,
+relus au premier usage ; collection interne `modelesMetier` : par installation, identifiants
+et empreintes de ce qui a été posé). Réinstaller ne duplique rien ; désinstaller ne retire que
+ce qui n'a pas été modifié et nomme le reste. Journal `modele_metier.installe` /
+`modele_metier.desinstalle` (libellés dans `SeancesEtJournal.tsx`), export et effacement du
+compte. Aide intégrée : article « outils-metier ». SECURITE.md § 83.
+
+Vérifié : `npm run typecheck` ; i18n 100 % dans les huit langues (interface et passerelle) ;
+`node scripts/essai-modeles-metier.mjs` (10 essais : règles et 20 outils invalides, rendu de
+Services et de la page, instance jetable : 401, liste et repli de langue, installer pour soi,
+réinstaller sans doublon, consigne supprimée reposée seule, désinstaller en laissant la
+consigne modifiée, 403 pour un non-administrateur sur l'instance, demandes invalides, journal
+sans texte) ; la section 83 de la batterie lancée seule (9 contrôles).
+Pas essayé : l'écran dans l'application, la mise à jour par une version 2 d'un outil,
+PostgreSQL, `npm run securite` complet, `npm run build`.

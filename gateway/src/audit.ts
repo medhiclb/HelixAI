@@ -247,6 +247,9 @@ export type AuditAction =
   | "consigne.creee"
   | "consigne.modifiee"
   | "consigne.supprimee"
+  /** Outils métier (modelesMetier.ts) : quel outil, pour qui, combien d'éléments posés ou retirés ; jamais leur texte. */
+  | "modele_metier.installe"
+  | "modele_metier.desinstalle"
   /** Bibliothèque : ce qui entre, change de visibilité, part, et qui consulte le document d'un autre. */
   | "bibliotheque.dossier_cree"
   | "bibliotheque.importe"

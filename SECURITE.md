@@ -8319,3 +8319,48 @@ lecture GGUF, routes, ménage des anciennes constructions).
   sur 64 Go et plus.
 - Le modèle lu depuis le disque relit le SSD à chaque jeton : usure en lecture seulement,
   mais un Mac sur batterie la vide plus vite.
+
+## 83. Outils métier tout faits (14 décembre 2026)
+
+Demande de Medhi : « en 2 clics tu peux créer un logiciel métier ou un truc du style, une
+bibliothèque de trucs déjà prêts ». Un outil métier est un fichier du dépôt,
+`catalogue/modeles/<id>.json` (titre, description, un agent, une à trois compétences, des
+consignes, des connecteurs suggérés, en français et en anglais au moins), qui pose d'un coup des
+briques que l'instance tient déjà. Règles : `gateway/src/modelesMetierRegles.ts`. Instance :
+`gateway/src/modelesMetier.ts`, routes `GET /helix/modeles-metier`,
+`POST /helix/modeles-metier/installer`, `POST /helix/modeles-metier/desinstaller`. Écran :
+`src/pages/OutilsMetierPage.tsx`, `src/lib/outilsMetier.ts` (Services, Outils métier).
+
+### 83.1 Ce qui est tenu
+
+| Menace | Ce qui la ferme | Contrôle |
+|---|---|---|
+| Un outil qui exécute ou télécharge quelque chose | Les fichiers sont embarqués dans la passerelle à la construction (import JSON d'esbuild) : rien n'est lu sur le disque ni sur le réseau à l'exécution. Le module n'importe aucun moyen de lancer un programme, d'écrire un fichier ou de joindre une adresse. Ce qu'il pose est du texte (agent, compétence, consigne) | § 83 de la batterie (statique) |
+| Un texte piégé dans un outil | Schéma fermé : une clé inconnue est refusée, pas ignorée. Refusés dans tout texte : adresses (`http`, `www.`, `mailto:`, `data:`, `javascript:`…), accent grave et chevrons (ni bloc de code, ni balise), commandes de terminal (`curl`, `sudo`, `powershell`…), caractères de contrôle et de réordonnancement bidirectionnel, tiret cadratin. Bornes plus courtes que celles des briques : titre 60, description 300, agent 4 000, compétence 6 000, consigne 2 000, 64 Ko par fichier, 40 outils. Un outil refusé n'est pas proposé, et le journal de la passerelle le dit | § 83 ; `essai-modeles-metier.mjs` (20 sortes d'outils invalides) |
+| Un outil qui élargit des droits | Il ne pose que des briques ordinaires : consignes par `consignes.creer` (mêmes bornes, même limite de 200, même journal), compétences aux bornes de `competenceAcceptable`, agent sans photo ni modèle imposé. Les connecteurs ne sont que des clés d'une liste fermée, traduites par l'écran : rien n'est branché, la fiche mène à la page des connecteurs | § 83 ; `essai-modeles-metier.mjs` |
+| Imposer un outil à toute l'équipe sans en avoir le droit | Portée `instance` (agent, compétences, consignes partagés à l'organisation) réservée aux administrateurs (`roles.ts`), à l'installation comme au retrait ; un non-administrateur reçoit 403 et rien n'est posé | § 83 ; `essai-modeles-metier.mjs` |
+| Réinstaller qui duplique, désinstaller qui détruit le travail de quelqu'un | L'instance garde, par installation, l'identifiant et une empreinte SHA-256 de chaque élément tel que posé (contenu et partage). Réinstaller garde ce qui est là, ne repose que ce qui a été supprimé, ne met à jour que ce qui n'a pas été touché. Désinstaller ne retire que ce qui est identique à ce qui a été posé ; le reste est laissé et nommé dans la réponse | § 83 ; `essai-modeles-metier.mjs` |
+| Une écriture qui en efface une autre | Agents et compétences sont écrits dans la file de leur collection, la même que la synchronisation (`enFileDeCollection`) ; un poste qui envoie une copie plus ancienne reçoit 409 et fusionne. Un échec en route retire ce que l'appel venait de poser | relecture du code ; `essai-modeles-metier.mjs` |
+| Se servir des routes sans être quelqu'un | Séance exigée (jeton d'instance seul : 401), corps borné à 4 Ko | sections 1 et 2 ; `essai-modeles-metier.mjs` |
+| Fuite par le journal | `modele_metier.installe` et `modele_metier.desinstalle` : outil, version, portée, nombres ; jamais de texte. Le suivi (`modelesMetier`) est une collection interne, jamais synchronisée, effacée avec le compte et rendue dans son export | § 83 ; `essai-modeles-metier.mjs` |
+
+### 83.2 Ce qui reste, dit comme tel
+
+- La vérification automatique ne juge pas le sens : un outil peut donner une mauvaise méthode.
+  Les outils sont écrits et relus dans le dépôt, et la fiche montre le texte entier de chaque
+  élément avant l'installation. La relecture de contrat rappelle partout qu'elle n'est pas un
+  conseil juridique.
+- Une compétence partagée à toute l'instance part aussi chez les employés toujours actifs,
+  comme toute compétence d'organisation ; la fiche le dit.
+- Une suppression faite par l'instance peut revenir si un poste avait des modifications en
+  attente sur la même collection au même moment (la fusion à trois de `sync.ts` garde ce
+  qu'elle a en local) ; la personne la retire alors à la main.
+- Les textes ne sont qu'en français et en anglais : dans les sept autres langues, la fiche dit
+  que le contenu est en anglais, et l'écran autour est traduit.
+
+### 83.3 Pas essayé
+
+L'écran dans l'application (Services, fiche, installation, sélecteur d'agent du Chat) ; la mise
+à jour d'un élément par une nouvelle version d'un outil (écrite, aucune version 2 n'existe pour
+l'essayer) ; PostgreSQL ; `npm run securite` complet (la section 83 a été lancée seule,
+`scripts/essai-modeles-metier.mjs` l'a été).

@@ -15,6 +15,7 @@ import { oublierPersonneEntrainement } from "./entrainement.ts";
 import { oublierSessionsCode } from "./sessionsCode.ts";
 import { oublierClesDe } from "./clesApi.ts";
 import { oublierConsignesDe } from "./consignes.ts";
+import { oublierModelesMetierDe } from "./modelesMetier.ts";
 import { oublierVotesDe } from "./arene.ts";
 import { oublierSousAgentsDe } from "./sousAgentsCode.ts";
 import { api, enMarche } from "./opencode.ts";
@@ -261,6 +262,8 @@ export async function effacerCompte(
   const groupesQuittes = await oublierPersonneGroupes(userId);
   // Ses consignes enregistrées, partagées comprises : elles sont à lui (consignes.ts).
   const consignes = await oublierConsignesDe(userId);
+  // Le suivi de ses outils métier installés (modelesMetier.ts) : ce qu'ils avaient posé est parti ci-dessus.
+  await oublierModelesMetierDe(userId);
   // Ses votes de l'arène de modèles : ils quittent aussi le classement de l'instance (arene.ts).
   const votesArene = await oublierVotesDe(userId);
   // Ses sous-agents de Code (sousAgentsCode.ts) : OpenCode les oublie à son prochain redémarrage.

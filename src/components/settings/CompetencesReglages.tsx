@@ -73,6 +73,7 @@ export function CompetencesSettings() {
             </span>
             {(c.fichiers?.length ?? 0) > 0 && <span>{tf("{0} fichier(s) joint(s)", c.fichiers!.length)}</span>}
             {c.origine === "importee" && <span>{t("Importée")}</span>}
+            {c.origine === "modele" && <span>{t("Outil métier")}</span>}
             {c.origine === "catalogue" && <span>{tf("Catalogue de la communauté, par {0}, {1}", c.catalogue?.auteur ?? "", c.catalogue?.licence ?? "")}</span>}
           </p>
         </div>

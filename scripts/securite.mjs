@@ -402,6 +402,8 @@ const ROUTES = [
   ["GET", "/helix/code/sous-agents"], ["POST", "/helix/code/sous-agents"],
   // Lire un modèle en partie depuis le disque (14/12/2026, SECURITE.md § 82).
   ["GET", "/helix/moteur-disque"], ["POST", "/helix/moteur-disque"],
+  // Outils métier (14/12/2026, SECURITE.md § 83).
+  ["GET", "/helix/modeles-metier"], ["POST", "/helix/modeles-metier/installer"], ["POST", "/helix/modeles-metier/desinstaller"],
   // Ajoutées le 26/09/2026 : mises à jour des postes servies par l'instance (telechargement.ts).
   ["GET", "/helix/mises-a-jour/latest-mac.yml"], ["GET", "/helix/mises-a-jour/Helix-0.27.0-mac-arm64.zip"],
   // Ajoutées le 26/09/2026 : application Google de l'instance et Google Agenda (clientGoogle.ts, agendaGoogle.ts).
@@ -468,6 +470,8 @@ const SEANCE_REQUISE = [
   ["GET", "/helix/code/sous-agents"], ["POST", "/helix/code/sous-agents"], ["POST", "/helix/code/sous-agents/sag_x"], ["POST", "/helix/code/sous-agents/sag_x/supprimer"],
   // Ajoutés le 14/12/2026 : lire un modèle en partie depuis le disque (moteurDisque.ts, SECURITE.md § 82).
   ["GET", "/helix/moteur-disque"], ["POST", "/helix/moteur-disque"],
+  // Ajoutés le 14/12/2026 : outils métier (modelesMetier.ts, SECURITE.md § 83).
+  ["GET", "/helix/modeles-metier"], ["POST", "/helix/modeles-metier/installer"], ["POST", "/helix/modeles-metier/desinstaller"],
   // Ajoutés le 27/09/2026 : Codex (codex.ts).
   ["GET", "/helix/codex"], ["POST", "/helix/codex/connexion"], ["POST", "/helix/codex/connexion/annuler"], ["POST", "/helix/codex/tache"], ["POST", "/helix/codex/arreter"],
   // Ajoutés le 28/09/2026 : Sheets, Slides, YouTube et réseaux sociaux (oauthNatif.ts).
@@ -10928,7 +10932,7 @@ console.log("\n73. Mode « Rendu » du panneau Document : page HTML dans un cadr
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs", "essai-moteur-disque.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs", "essai-moteur-disque.mjs", "essai-modeles-metier.mjs"]) {
   try {
     /*
      * essai-sous-agents-code.mjs sans sa partie « vrai OpenCode » ici : au milieu de la batterie
@@ -11425,6 +11429,80 @@ console.log("\n82. Lire un modèle en partie depuis le disque : désactivé par 
     /noms = readdirSync\(racineLlamaCpp\(\)\)\.filter\(\(n\) => \/\^b\\d\{1,6\}\$\/\.test\(n\) && n !== VERSION\);/.test(llama) &&
       /if \(serveur === null && orphelinSurLePort\(\) === null\) \{\s*for \(const v of versionsPosees\(\)\.slice\(1\)\)/.test(llama),
     "llamaCpp.ts",
+  );
+}
+
+/*
+ * Outils métier (14/12/2026, SECURITE.md § 83). Contrôles sur le code et sur
+ * les fichiers du dépôt ; les routes sont essayées en sections 1 et 2, le
+ * parcours entier (installer, réinstaller, désinstaller, droits, refus d'un
+ * outil invalide) par scripts/essai-modeles-metier.mjs (section 55).
+ */
+console.log("\n83. Outils métier : des fichiers du dépôt relus, des briques ordinaires, l'instance réservée aux administrateurs");
+{
+  const lire = (...p) => readFileSync(join(RACINE, ...p), "utf8");
+  const regles = lire("gateway", "src", "modelesMetierRegles.ts");
+  const mm = lire("gateway", "src", "modelesMetier.ts");
+  const indexSrc = lire("gateway", "src", "index.ts");
+  const dbSrc = lire("gateway", "src", "db.ts");
+  verifier(
+    "outils métier : les règles n'importent rien, le module ne lance rien, ne lit aucun fichier à l'exécution et n'appelle aucun réseau",
+    !/^import /m.test(regles) && !/child_process|node:fs|from "fs"|\beval\(|new Function|spawn|execFile|fetch\(|node:http|lireLienPublic|connecteurs\.ts|oauth/i.test(mm),
+    "modelesMetierRegles.ts, modelesMetier.ts",
+  );
+  const fichiers = readdirSync(join(RACINE, "catalogue", "modeles")).filter((f) => f.endsWith(".json"));
+  const importes = [...mm.matchAll(/from "\.\.\/\.\.\/catalogue\/modeles\/([a-z0-9-]+)\.json" with \{ type: "json" \};/g)].map((m) => m[1]);
+  verifier(
+    "outils métier : chaque fichier de catalogue/modeles est embarqué et inscrit dans la liste, et rien d'autre",
+    fichiers.length > 0 && fichiers.every((f) => importes.includes(f.replace(/\.json$/, "")) && mm.includes(`["${f.replace(/\.json$/, "")}", `)) && importes.length === fichiers.length,
+    `${fichiers.length} fichier(s), ${importes.length} import(s)`,
+  );
+  try {
+    const R = await import(join(RACINE, "gateway", "src", "modelesMetierRegles.ts"));
+    const problemes = fichiers.map((f) => [f, R.problemeModele(JSON.parse(readFileSync(join(RACINE, "catalogue", "modeles", f), "utf8")), f.replace(/\.json$/, ""))]).filter(([, p]) => p);
+    verifier("outils métier : chaque fichier du dépôt passe les règles (schéma fermé, bornes, ni adresse, ni code, ni commande)", problemes.length === 0, JSON.stringify(problemes));
+    const essai = { id: "x-y", version: "1.0.0", icone: "rh", langues: ["fr", "en"], titre: { fr: "a", en: "a" }, description: { fr: "a", en: "a" }, connecteurs: [], competences: [], consignes: [{ cle: "c", titre: { fr: "a", en: "a" }, texte: { fr: "a", en: "a" } }] };
+    const avec = (champ, valeur) => R.problemeModele({ ...essai, consignes: [{ ...essai.consignes[0], texte: { fr: valeur, en: "a" } }], ...champ });
+    verifier(
+      "outils métier : un outil sain passe, et une adresse, un bloc de code, une commande, une clé inconnue ou un connecteur inconnu sont refusés",
+      R.problemeModele(essai) === null && avec({}, "voir https://x.test") !== null && avec({}, "```sh") !== null && avec({}, "lance curl") !== null &&
+        R.problemeModele({ ...essai, droits: "admin" }) !== null && R.problemeModele({ ...essai, connecteurs: ["ssh"] }) !== null,
+      "modelesMetierRegles.ts",
+    );
+  } catch (e) {
+    verifier("outils métier : les règles se chargent", false, String(e?.message ?? e));
+  }
+  verifier(
+    "outils métier : les routes exigent une séance (jeton d'instance seul : 401) et le corps est borné à 4 Ko",
+    /routeConsignes\(chemin\) \|\|\s*routeModelesMetier\(chemin\) \|\|/.test(indexSrc) &&
+      /async function handleModelesMetier[\s\S]{0,300}const qui = await demandeur\(req, url\);\s*if \(!qui\) return send\(res, 401, sansSeance\(\)\);/.test(indexSrc) &&
+      /admin: await estAdministrateur\(qui\.userId\)/.test(indexSrc.slice(indexSrc.indexOf("async function handleModelesMetier"))) &&
+      /readJson\(req, 4 \* 1024\)/.test(indexSrc.slice(indexSrc.indexOf("async function handleModelesMetier"))),
+    "index.ts",
+  );
+  verifier(
+    "outils métier : pour toute l'instance, administrateur seulement, à l'installation comme au retrait",
+    /if \(p === "instance" && !qui\.admin\) \{\s*return \{ ok: false, statut: 403,/.test(mm) &&
+      (mm.match(/const demande = lireDemande\(brut, qui\);\s*if \(!demande\.ok\) return demande;/g) ?? []).length === 2,
+    "modelesMetier.ts",
+  );
+  verifier(
+    "outils métier : désinstaller ne retire que ce qui est identique à ce qui a été posé, le reste est laissé et nommé",
+    /else if \(actuelle === e\.empreinte && \(await retirer\(e, qui\)\)\) bilan\.retires \+= 1;\s*else bilan\.gardes\.push/.test(mm),
+    "modelesMetier.ts",
+  );
+  verifier(
+    "outils métier : consignes posées par consignes.creer (bornes, journal), compétences aux bornes ordinaires, écritures dans la file de chaque collection",
+    /await consignes\.creer\(\{ titre: v\.a, texte: v\.b, visibilite: partage \? "organisation" : "prive" \}, x\.qui\)/.test(mm) &&
+      /if \(!competenceAcceptable\(c\)\) return/.test(mm) && /enFileDeCollection\("competences", async/.test(mm) && /enFileDeCollection\("agents", async/.test(mm),
+    "modelesMetier.ts",
+  );
+  verifier(
+    "outils métier : suivi interne à l'instance (jamais synchronisé), installation et retrait journalisés sans texte",
+    /"modelesMetier",\s*\] as const;/.test(dbSrc) && !/export const COLLECTIONS = \[[^\]]*"modelesMetier"/.test(dbSrc) &&
+      /journaliser\("modele_metier\.installe", qui\.userId, \{ modele: modele\.id, version: modele\.version, portee: p, \.\.\.bilan/.test(mm) &&
+      /journaliser\("modele_metier\.desinstalle", qui\.userId, \{ modele: modele\.id, portee: p, retires:/.test(mm),
+    "db.ts, modelesMetier.ts",
   );
 }
 

@@ -111,6 +111,7 @@ import * as fournisseurs from "./fournisseurs.ts";
 import * as groupes from "./groupes.ts";
 import * as bibliotheque from "./bibliotheque.ts";
 import * as consignes from "./consignes.ts";
+import * as modelesMetier from "./modelesMetier.ts";
 import * as arene from "./arene.ts";
 import * as sousAgentsCode from "./sousAgentsCode.ts";
 import * as connaissances from "./connaissances.ts";
@@ -2444,6 +2445,9 @@ const routeBibliotheque = (chemin: string) => chemin === "/helix/bibliotheque" |
 // Consignes enregistrées (14/12/2026) : chaque lecture filtrée pour qui la demande, chaque écriture a un auteur.
 const routeConsignes = (chemin: string) => chemin === "/helix/consignes" || chemin.startsWith("/helix/consignes/");
 
+// Outils métier (14/12/2026) : installer pose des briques au nom de qui demande ; pour l'instance, un administrateur.
+const routeModelesMetier = (chemin: string) => chemin === "/helix/modeles-metier" || chemin.startsWith("/helix/modeles-metier/");
+
 // Arène de modèles (14/12/2026) : les votes de qui demande, et l'agrégat pour l'administrateur.
 const routeArene = (chemin: string) => chemin === "/helix/arene" || chemin.startsWith("/helix/arene/");
 // Sous-agents personnalisés de Code (14/12/2026) : chacun ne lit et ne change que les siens.
@@ -2479,6 +2483,7 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeGroupe(chemin) ||
   routeBibliotheque(chemin) ||
   routeConsignes(chemin) ||
+  routeModelesMetier(chemin) ||
   routeArene(chemin) ||
   routeSousAgentsCode(chemin) ||
   routeConnaissances(chemin) ||
@@ -5956,6 +5961,33 @@ async function handleConsignes(req: http.IncomingMessage, res: http.ServerRespon
   send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
 }
 
+/* -------------------------------- outils métier -------------------------------- */
+
+/**
+ * Outils métier (modelesMetier.ts) : la liste, installer, désinstaller. Les
+ * outils eux-mêmes sont dans la passerelle ; le corps d'une demande ne porte
+ * qu'un identifiant, une portée et une langue (4 Ko suffisent). Pour toute
+ * l'instance : administrateur seulement, vérifié dans modelesMetier.ts.
+ */
+async function handleModelesMetier(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const moi = { userId: qui.userId, groupes: qui.groupes ?? [], admin: await estAdministrateur(qui.userId) };
+  if (path === "/helix/modeles-metier" && req.method === "GET") {
+    return send(res, 200, await modelesMetier.lister(moi, url.searchParams.get("langue") ?? undefined));
+  }
+  const action = path === "/helix/modeles-metier/installer" ? "installer" : path === "/helix/modeles-metier/desinstaller" ? "desinstaller" : null;
+  if (!action || req.method !== "POST") return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+  const b = await readJson(req, 4 * 1024).catch(() => null);
+  if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+  if (action === "installer") {
+    const r = await modelesMetier.installer(b as Record<string, unknown>, moi);
+    return r.ok ? send(res, 200, { ...r.valeur, message: modelesMetier.phraseInstallation(r.valeur) }) : send(res, r.statut, { error: { message: r.message } });
+  }
+  const r = await modelesMetier.desinstaller(b as Record<string, unknown>, moi);
+  return r.ok ? send(res, 200, r.valeur) : send(res, r.statut, { error: { message: r.message } });
+}
+
 /* ------------------------------------ arène ------------------------------------ */
 
 /**
@@ -7199,6 +7231,7 @@ const traiter = (
     if (routeGroupe(path)) return handleGroupes(req, res, url, path);
     if (routeBibliotheque(path)) return handleBibliotheque(req, res, url, path);
     if (routeConsignes(path)) return handleConsignes(req, res, url, path);
+    if (routeModelesMetier(path)) return handleModelesMetier(req, res, url, path);
     if (routeArene(path)) return handleArene(req, res, url, path);
     if (routeSousAgentsCode(path)) return handleSousAgentsCode(req, res, url, path);
     if (routeConnaissances(path)) return handleConnaissances(req, res, url, path);

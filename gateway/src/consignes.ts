@@ -217,6 +217,16 @@ export function supprimer(id: string, qui: Qui): Promise<Resultat<null>> {
   });
 }
 
+/**
+ * Une consigne telle qu'elle est gardée, sans filtre : pour les outils métier
+ * (modelesMetier.ts), qui savent quelle consigne ils ont posée et vérifient
+ * qu'elle n'a pas changé avant de la retirer. Jamais rendue telle quelle à
+ * un poste.
+ */
+export async function consigneParId(id: string): Promise<Consigne | undefined> {
+  return (await charger()).find((c) => c.id === id);
+}
+
 /** Les consignes d'une personne, pour l'export de ses données. */
 export async function consignesDe(userId: string): Promise<Consigne[]> {
   return (await charger()).filter((c) => c.ownerId === userId);

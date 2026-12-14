@@ -170,6 +170,8 @@ const LIBELLES: Record<string, string> = {
   "consigne.creee": t("Consigne enregistrée"),
   "consigne.modifiee": t("Consigne modifiée"),
   "consigne.supprimee": t("Consigne supprimée"),
+  "modele_metier.installe": t("Outil métier installé"),
+  "modele_metier.desinstalle": t("Outil métier désinstallé"),
   "bibliotheque.dossier_cree": t("Dossier créé dans Fichiers"),
   "bibliotheque.importe": t("Document ajouté à Fichiers"),
   "bibliotheque.modifie": t("Document de Fichiers modifié"),

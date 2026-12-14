@@ -17,6 +17,7 @@ import { clesDe as clesApiDe } from "./clesApi.ts";
 import { consignesDe } from "./consignes.ts";
 import { votesDe } from "./arene.ts";
 import { sousAgentsDe } from "./sousAgentsCode.ts";
+import { modelesMetierDe } from "./modelesMetier.ts";
 import { lister as tachesProgrammeesDe } from "./tachesProgrammees.ts";
 
 /**
@@ -77,6 +78,8 @@ export interface ExportDonnees {
   arene: unknown[];
   /** Ses sous-agents personnalisés de Code (sousAgentsCode.ts) : nom, description, consigne, outils. */
   sousAgentsCode: unknown[];
+  /** Les outils métier qu'elle a installés (modelesMetier.ts) : lequel, pour qui, quand ; ce qu'ils ont posé est dans les rubriques ci-dessus. */
+  outilsMetier: unknown[];
   /** Groupes dont elle est membre, et si elle en est responsable. */
   groupes: { nom: string; description: string; responsable: boolean; membres: number }[];
   /** Ses dossiers et documents de la bibliothèque (le contenu se télécharge depuis l'écran). */
@@ -180,6 +183,7 @@ export async function exporterDonnees(qui: Demandeur): Promise<ExportDonnees> {
     consignes: await consignesDe(qui.userId),
     arene: await votesDe(qui.userId),
     sousAgentsCode: await sousAgentsDe(qui.userId),
+    outilsMetier: await modelesMetierDe(qui.userId),
     groupes,
     bibliotheque,
     reunions: (await reunionsDe(qui.userId)).map(({ reunion, segments }) => ({ ...reunion, transcription: segments })),

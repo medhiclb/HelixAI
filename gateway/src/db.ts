@@ -175,6 +175,13 @@ export const COLLECTIONS_INTERNES = [
    * auteur. Lus par la passerelle quand elle écrit la configuration d'OpenCode.
    */
   "sousAgentsCode",
+  /*
+   * Outils métier installés (modelesMetier.ts, 14/12/2026) : quel outil, pour
+   * qui, et les identifiants et empreintes de ce qu'il a posé. Interne : ce
+   * suivi ne sert qu'à l'instance, pour réinstaller sans doublon et ne retirer
+   * que ce qui n'a pas été modifié.
+   */
+  "modelesMetier",
 ] as const;
 
 export type StoredCollection = Collection | (typeof COLLECTIONS_INTERNES)[number];
