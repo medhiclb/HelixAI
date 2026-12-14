@@ -10886,8 +10886,13 @@ console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
     "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs"]) {
   try {
-    // 240 s : essai-sous-agents-code.mjs fait tourner le vrai OpenCode et le redémarre (150 s mesurées le 14/12/2026).
-    execFileSync(process.execPath, [join(RACINE, "scripts", script)], { cwd: RACINE, timeout: 240_000, stdio: "pipe" });
+    /*
+     * essai-sous-agents-code.mjs sans sa partie « vrai OpenCode » ici : au milieu de la batterie
+     * (machine chargée, 16 Go), le serveur OpenCode de l'essai se bloquait au premier tour et
+     * restait en mémoire (14/12/2026). Cette partie se lance seule : `node scripts/essai-sous-agents-code.mjs`.
+     */
+    const env = script === "essai-sous-agents-code.mjs" ? { ...process.env, HELIX_ESSAI_OPENCODE: join(RACINE, "absent", "opencode") } : process.env;
+    execFileSync(process.execPath, [join(RACINE, "scripts", script)], { cwd: RACINE, timeout: 240_000, stdio: "pipe", env });
     verifier(script, true, "");
   } catch (e) { verifier(script, false, String(e.stderr || e.stdout || e.message).slice(-2000)); }
 }
