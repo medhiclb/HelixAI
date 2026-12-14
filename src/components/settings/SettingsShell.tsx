@@ -23,6 +23,7 @@ import {
   Sparkles,
   ListPlus,
   BarChart3,
+  Scale,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { features } from "@/config/branding";
@@ -81,6 +82,8 @@ export const settingsGroups: NavGroup[] = [
       // Le moteur et les modèles de la machine : où ils sont, la place qu'il reste (28/09/2026).
       { label: t("Modèles locaux"), path: "/parametres/modeles-locaux", icon: HardDrive },
       { label: t("Modèles cloud"), path: "/parametres/modeles", icon: Cloud },
+      // Le classement tiré des votes de l'arène du Chat (14/12/2026).
+      { label: t("Arène des modèles"), path: "/parametres/arene", icon: Scale },
       { label: t("Entraîner un modèle"), path: "/parametres/entrainement", icon: GraduationCap },
     ],
   },

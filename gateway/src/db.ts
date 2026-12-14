@@ -163,6 +163,12 @@ export const COLLECTIONS_INTERNES = [
    * Des routes dédiées, filtrées pour qui demande ; jamais la synchronisation.
    */
   "consignes",
+  /*
+   * Votes de l'arène de modèles (arene.ts, 14/12/2026) : quels modèles, qui a
+   * gagné, quand ; jamais de contenu. Interne : l'agrégat de l'instance ne
+   * regarde que l'administrateur, et les votes d'un compte que lui.
+   */
+  "arene",
 ] as const;
 
 export type StoredCollection = Collection | (typeof COLLECTIONS_INTERNES)[number];

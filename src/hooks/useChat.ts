@@ -21,6 +21,7 @@ import {
 import { aleatoire } from "@/lib/store/storage";
 import { cibleAffichee } from "@/lib/libellesOutils";
 import { creerFiles, type Ajout, type IssueReponse } from "@/lib/fileAttente";
+import { deroulerArene, enregistrerVote, type Cote, type ResultatVote } from "@/lib/arene";
 
 /** Trace d'un outil utilisé par l'agent pendant sa réponse. */
 export interface ToolTrace {
@@ -140,7 +141,44 @@ export interface Message {
   competences?: string[];
   /** Durées mesurées de la réponse (réflexion, premier mot, réponse entière). */
   durees?: DureesReponse;
+  /**
+   * Arène de modèles (14/12/2026) : deux réponses à la même question. Tant que
+   * `choisie` manque, `content` reste vide : la réponse n'entre ni dans le
+   * Chat enregistré ni dans ce que le modèle relira. Une fois choisie, elle
+   * devient le texte de ce message, et l'autre reste consultable dessous.
+   */
+  arene?: AreneMessage;
   error?: string;
+}
+
+/** Une des deux réponses de l'arène. */
+export interface ReponseArene {
+  /** Identifiant du modèle (uid de la passerelle). */
+  modele: string;
+  content: string;
+  reasoning?: string;
+  streaming?: boolean;
+  /** Ce qui se passe avant sa réponse : chargement, ou « en attente de la réponse A ». */
+  statut?: string;
+  error?: string;
+  coupee?: string;
+  durees?: DureesReponse;
+}
+
+export interface AreneMessage {
+  a: ReponseArene;
+  b: ReponseArene;
+  /** Noms des modèles cachés jusqu'au vote (A et B tirés au sort). */
+  aveugle: boolean;
+  /** Les deux réponses se sont écrites en même temps (au moins un modèle distant). */
+  parallele: boolean;
+  /** La réponse gardée pour la suite du Chat : celle du vote, A en cas d'égalité. */
+  choisie?: Cote;
+  /** Absent quand une seule réponse est arrivée : on la garde sans vote. */
+  vote?: ResultatVote;
+  /** L'instance a enregistré le vote ; sinon `erreurVote` dit pourquoi. */
+  voteEnregistre?: boolean;
+  erreurVote?: string;
 }
 
 const newId = () => aleatoire(11);
@@ -165,6 +203,40 @@ function etapeGardee(trace: ToolTrace): NonNullable<StoredMessage["outils"]>[num
     ...(cible ? { cible: cible.slice(0, 300) } : {}),
     ok: !trace.running && trace.ok === true,
     ...(trace.duree !== undefined ? { duree: trace.duree } : {}),
+  };
+}
+
+/**
+ * Ce que le Chat garde d'une arène tranchée (14/12/2026) : les deux modèles,
+ * le vote, et le texte de l'autre réponse, pour qu'elle reste consultable
+ * quand on rouvre le Chat. La réponse gardée est déjà le texte du message.
+ */
+export function areneGardee(a: AreneMessage, choisie: Cote): NonNullable<StoredMessage["arene"]> {
+  const autre = choisie === "a" ? a.b : a.a;
+  return {
+    a: a.a.modele,
+    b: a.b.modele,
+    choisie,
+    ...(a.vote ? { vote: a.vote } : {}),
+    ...(a.aveugle ? { aveugle: true } : {}),
+    ...(autre.content.trim() ? { autre: autre.content } : {}),
+  };
+}
+
+/** L'arène relue d'un Chat enregistré : la réponse gardée est le texte du message. */
+export function areneRelue(m: StoredMessage): AreneMessage | undefined {
+  const g = m.arene;
+  if (!g || (g.choisie !== "a" && g.choisie !== "b") || typeof g.a !== "string" || typeof g.b !== "string") return undefined;
+  const gardee = m.content;
+  const autre = typeof g.autre === "string" ? g.autre : "";
+  return {
+    a: { modele: g.a, content: g.choisie === "a" ? gardee : autre },
+    b: { modele: g.b, content: g.choisie === "b" ? gardee : autre },
+    aveugle: g.aveugle === true,
+    parallele: false,
+    choisie: g.choisie,
+    // Si le vote a bien été enregistré n'est pas gardé : rouvert, le Chat n'en dit rien plutôt que d'affirmer.
+    ...(g.vote === "a" || g.vote === "b" || g.vote === "egalite" ? { vote: g.vote } : {}),
   };
 }
 
@@ -221,6 +293,18 @@ interface ReponseEnCours {
 }
 const reponsesEnCours = new Map<string, ReponseEnCours>();
 export const CHATS_EN_COURS = "helix:chats-en-cours";
+
+/**
+ * Une arène attend le choix de la personne (14/12/2026) : ses réponses sont
+ * finies, au moins une est utilisable, et aucune n'est encore gardée. Tant
+ * qu'elle attend, rien d'autre ne part dans ce Chat.
+ */
+export function areneEnAttente(messages: Message[]): boolean {
+  const m = messages.at(-1);
+  const a = m?.arene;
+  if (!m || !a || a.choisie || m.streaming) return false;
+  return [a.a, a.b].some((r) => !r.error && r.content.trim().length > 0);
+}
 
 /** Un Chat a-t-il une réponse en train de s'écrire (pour la barre latérale) ? */
 export const chatEnCours = (sessionId: string) => reponsesEnCours.has(sessionId);
@@ -334,6 +418,7 @@ function persisterDans(session: Session, history: Message[], model: string | und
        */
       ...(dureesGardees(m.durees) ? { durees: dureesGardees(m.durees) } : {}),
       ...(m.tools && m.tools.length > 0 ? { outils: m.tools.map(etapeGardee) } : {}),
+      ...(m.arene?.choisie ? { arene: areneGardee(m.arene, m.arene.choisie) } : {}),
       createdAt: new Date().toISOString(),
     }));
   updateSession(session.id, { messages: stored, modelUid: model });
@@ -402,32 +487,17 @@ function lancerEnvoi(session: Session, base: Message[], envoi: EnvoiEnFile) {
   else void repondre(session, base, envoi.texte, envoi.pieces, envoi.options);
 }
 
-/** Une question envoyée au modèle, et sa réponse écrite au fil du flux dans le Chat. */
-async function repondre(
-  session: Session,
-  base: Message[],
-  text: string,
-  pieces: Attachment[],
-  options: Options,
-  complement?: ComplementEnvoi,
-  /**
-   * « Régénérer » ou « Modifier » (14/12/2026) : la question reprise. Ses pièces
-   * jointes repartent avec elle (le contenu des documents tant que le Chat est
-   * resté ouvert ; rouvert, seuls leurs noms sont gardés, voir persisterDans).
-   */
-  depart?: Message,
-): Promise<void> {
-  const prompt = text.trim();
-
-  /*
-   * Le contenu des documents joints part avec la question, mais n'encombre
-   * pas la conversation affichée : on garde à l'écran ce que la personne a
-   * écrit, plus le nom des pièces.
-   */
+/**
+ * Le message de la personne pour une question (ou la question reprise par
+ * « Régénérer » et « Modifier »).
+ *
+ * Le contenu des documents joints part avec la question, mais n'encombre
+ * pas la conversation affichée : on garde à l'écran ce que la personne a
+ * écrit, plus le nom des pièces.
+ */
+function questionDe(prompt: string, pieces: Attachment[], depart?: Message): Message {
   const documents = documentsDe(pieces);
-  const vues = images(pieces);
-
-  const userMsg: Message = depart
+  return depart
     ? {
         id: newId(),
         role: "user",
@@ -445,9 +515,21 @@ async function repondre(
             : undefined,
         ...(documents.length > 0 ? { documents } : {}),
       };
-  const replyId = newId();
+}
 
-  // Historique envoyé : message système du profil + tours valides.
+/**
+ * Ce que le modèle reçoit : le message système du profil, puis les tours
+ * valides de la conversation, la question en dernier avec ses images.
+ * `pourLeModele` remplace le texte de cette question pour le modèle seulement
+ * (document ouvert à côté, `ComplementEnvoi`).
+ */
+function payloadPour(
+  base: Message[],
+  userMsg: Message,
+  vues: ReturnType<typeof images>,
+  systemPrompt: string | null | undefined,
+  pourLeModele?: string,
+): ChatTurn[] {
   const turns: ChatTurn[] = [...base, userMsg]
     .filter((m) => !m.error && m.content.trim().length > 0)
     /*
@@ -463,8 +545,8 @@ async function repondre(
     .map((m) => ({
       role: m.role,
       content:
-        m === userMsg && complement?.pourLeModele
-          ? contenuPourLeModele({ ...m, content: complement.pourLeModele })
+        m === userMsg && pourLeModele
+          ? contenuPourLeModele({ ...m, content: pourLeModele })
           : m.role === "user"
             ? contenuPourLeModele(m)
             : m.content,
@@ -486,9 +568,29 @@ async function repondre(
     };
   }
 
-  const payload: ChatTurn[] = options.systemPrompt
-    ? [{ role: "system", content: options.systemPrompt }, ...turns]
-    : turns;
+  return systemPrompt ? [{ role: "system", content: systemPrompt }, ...turns] : turns;
+}
+
+/** Une question envoyée au modèle, et sa réponse écrite au fil du flux dans le Chat. */
+async function repondre(
+  session: Session,
+  base: Message[],
+  text: string,
+  pieces: Attachment[],
+  options: Options,
+  complement?: ComplementEnvoi,
+  /**
+   * « Régénérer » ou « Modifier » (14/12/2026) : la question reprise. Ses pièces
+   * jointes repartent avec elle (le contenu des documents tant que le Chat est
+   * resté ouvert ; rouvert, seuls leurs noms sont gardés, voir persisterDans).
+   */
+  depart?: Message,
+): Promise<void> {
+  const prompt = text.trim();
+
+  const userMsg = questionDe(prompt, pieces, depart);
+  const replyId = newId();
+  const payload = payloadPour(base, userMsg, images(pieces), options.systemPrompt, complement?.pourLeModele);
 
   const { enCours, controller, ecrire, patch, persist } = ouvrirReponse(session, base, options.model);
   ecrire([...enCours.history, userMsg, { id: replyId, role: "assistant", content: "", streaming: true }]);
@@ -817,6 +919,154 @@ async function creer(
   }
 }
 
+/**
+ * Ce que la personne choisit pour une arène (14/12/2026) : les deux modèles,
+ * à l'aveugle ou non, et si les deux réponses s'écrivent ensemble (au moins un
+ * modèle distant) ou l'une après l'autre (deux modèles de la machine, voir
+ * lib/arene.ts, `enParallele`).
+ */
+export interface ChoixArene {
+  a: string;
+  b: string;
+  aveugle: boolean;
+  parallele: boolean;
+}
+
+/**
+ * Arène de modèles (14/12/2026) : la même question à deux modèles, les deux
+ * réponses dans un même message, côte à côte. Rien n'entre dans la suite du
+ * Chat avant le choix de la personne (`choisirArene`).
+ *
+ * Sans outils, sans recherche sur le web ni recherche approfondie : deux
+ * réponses ne doivent pas agir deux fois (un mail envoyé deux fois, un fichier
+ * écrit par l'un puis l'autre), et une comparaison se fait sur ce que chacun
+ * écrit. Les bases de connaissances, l'agent et les compétences restent : ils
+ * ne font que donner du contexte, le même aux deux.
+ *
+ * La file d'attente ne part pas à la fin d'une arène : le message suivant
+ * attend le choix, sinon il partirait sans savoir quelle réponse le précède.
+ */
+async function comparer(
+  session: Session,
+  base: Message[],
+  text: string,
+  pieces: Attachment[],
+  options: Options,
+  choix: ChoixArene,
+): Promise<void> {
+  const userMsg = questionDe(text.trim(), pieces);
+  const replyId = newId();
+  const payload = payloadPour(base, userMsg, images(pieces), options.systemPrompt);
+  /*
+   * À l'aveugle, A et B sont tirés au sort : la personne a choisi les deux
+   * modèles, elle saurait sinon lequel est à gauche. Le vote nomme ensuite
+   * les modèles dans l'ordre affiché, il reste donc juste.
+   */
+  const [ma, mb] = choix.aveugle && Math.random() < 0.5 ? [choix.b, choix.a] : [choix.a, choix.b];
+  const arene: AreneMessage = {
+    a: { modele: ma, content: "", streaming: true },
+    b: {
+      modele: mb,
+      content: "",
+      streaming: true,
+      ...(choix.parallele ? {} : { statut: t("En attente de la réponse A : deux modèles de cette machine ne tiennent pas toujours ensemble en mémoire.") }),
+    },
+    aveugle: choix.aveugle,
+    parallele: choix.parallele,
+  };
+  const { enCours, controller, ecrire, patch, persist } = ouvrirReponse(session, base, options.model);
+  ecrire([...enCours.history, userMsg, { id: replyId, role: "assistant", content: "", streaming: true, arene }]);
+  // La question est gardée dès l'envoi, comme pour une réponse ordinaire ; l'arène, elle, ne l'est qu'une fois choisie.
+  persist();
+  signalerEnCours();
+
+  const cote = (c: Cote, changes: Partial<ReponseArene> | ((actuel: ReponseArene) => Partial<ReponseArene>)) =>
+    patch(replyId, (m) => {
+      if (!m.arene) return {};
+      const actuel = m.arene[c];
+      return { arene: { ...m.arene, [c]: { ...actuel, ...(typeof changes === "function" ? changes(actuel) : changes) } } };
+    });
+
+  /** Une des deux réponses, du début à la fin ; ne lève jamais d'erreur. */
+  const lancer = async (c: Cote) => {
+    const modele = c === "a" ? ma : mb;
+    let content = "";
+    let reasoning = "";
+    const debut = Date.now();
+    const durees: DureesReponse = {};
+    cote(c, { statut: undefined, durees: {} });
+    try {
+      await streamChat(
+        {
+          messages: payload,
+          model: modele,
+          effort: options.effort,
+          tools: false,
+          connaissances: options.connaissances,
+          agent: options.agent,
+          web: false,
+          approfondie: false,
+          memoire: { chat: session.id, autresChats: loadProfile(currentUser().id).memoireAutresChats === true },
+          competences: options.competences === true,
+          signal: controller.signal,
+        },
+        {
+          onContent: (chunk) => {
+            content += chunk;
+            if (durees.premierMot === undefined && content.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "").trim()) {
+              durees.premierMot = Date.now() - debut;
+            }
+            cote(c, { content, statut: undefined, durees: { ...durees } });
+          },
+          onReasoning: (chunk) => {
+            reasoning += chunk;
+            cote(c, { reasoning });
+          },
+          onEvent: (event) => {
+            if (event.type === "statut") cote(c, { statut: event.message || undefined });
+            else if (event.type === "error") cote(c, { error: event.message });
+            else if (event.type === "coupee") cote(c, { coupee: event.message });
+          },
+        },
+      );
+      cote(c, (actuel) =>
+        !actuel.content.trim() && !actuel.error
+          ? { streaming: false, statut: undefined, error: t("Le modèle n'a rien répondu.") }
+          : { streaming: false, statut: undefined, durees: actuel.error ? { ...durees } : { ...durees, reponse: Date.now() - debut } },
+      );
+    } catch (err) {
+      cote(c, (actuel) => ({
+        streaming: false,
+        statut: undefined,
+        ...(controller.signal.aborted
+          ? !actuel.content.trim() && !actuel.error
+            ? { error: t("Réponse arrêtée à votre demande, avant d'avoir été écrite.") }
+            : {}
+          : { error: messageDErreur(err) }),
+      }));
+    }
+  };
+
+  try {
+    await deroulerArene(choix.parallele, lancer, controller.signal, (c) =>
+      cote(c, { streaming: false, statut: undefined, error: t("Arrêtée avant d'avoir commencé.") }),
+    );
+  } finally {
+    patch(replyId, (m) => {
+      const a = m.arene;
+      const utilisable = (r: ReponseArene | undefined) => Boolean(r && !r.error && r.content.trim());
+      return {
+        streaming: false,
+        ...(a && !utilisable(a.a) && !utilisable(a.b) ? { error: t("Aucun des deux modèles n'a répondu.") } : {}),
+      };
+    });
+    persist();
+    if (reponsesEnCours.get(session.id) === enCours) reponsesEnCours.delete(session.id);
+    if (!getSession(session.id)) filesDesChats.oublier(session.id);
+    signalerEnCours();
+  }
+}
+
 /** État d'une conversation branchée sur la passerelle, persistée en session. */
 export function useChat(options: Options) {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -915,6 +1165,8 @@ export function useChat(options: Options) {
     async (text: string, pieces: Attachment[] = [], complement?: ComplementEnvoi) => {
       const prompt = text.trim();
       if ((!prompt && pieces.length === 0) || busy) return;
+      // Une arène attend son choix : la suite partirait sans savoir quelle réponse la précède.
+      if (areneEnAttente(historyRef.current)) return;
       const session = sessionPour(prompt);
       const reponse = repondre(session, historyRef.current, text, pieces, { ...options }, complement);
       // La réponse est ouverte (partie synchrone de `repondre`) : l'écran la suit.
@@ -945,6 +1197,71 @@ export function useChat(options: Options) {
       await reponse;
     },
     [busy, options, attacher],
+  );
+
+  /** Arène de modèles (14/12/2026) : la question part aux deux modèles choisis. */
+  const comparerModeles = useCallback(
+    async (text: string, pieces: Attachment[], choix: ChoixArene) => {
+      const prompt = text.trim();
+      if ((!prompt && pieces.length === 0) || busy || !choix.a || !choix.b || choix.a === choix.b) return;
+      if (areneEnAttente(historyRef.current)) return;
+      const session = sessionPour(prompt);
+      const reponse = comparer(session, historyRef.current, text, pieces, { ...options }, choix);
+      attacher(session.id);
+      await reponse;
+    },
+    [busy, options, sessionPour, attacher],
+  );
+
+  /**
+   * Le choix de la personne dans l'arène : la réponse choisie (A en cas
+   * d'égalité) devient le texte du message, donc la suite du Chat ; le vote
+   * part à l'instance, sans aucun contenu. Sans `vote` : une seule réponse est
+   * arrivée, on la garde sans voter.
+   */
+  const choisirArene = useCallback(
+    async (idMessage: string, vote: ResultatVote | null) => {
+      const session = sessionRef.current;
+      if (!session || reponsesEnCours.has(session.id)) return;
+      const m = historyRef.current.find((x) => x.id === idMessage);
+      const a = m?.arene;
+      if (!m || !a || a.choisie) return;
+      const ok = (r: ReponseArene) => !r.error && r.content.trim().length > 0;
+      let choisie: Cote;
+      if (vote === null) {
+        if (ok(a.a) === ok(a.b)) return;
+        choisie = ok(a.a) ? "a" : "b";
+      } else {
+        if (!ok(a.a) || !ok(a.b)) return;
+        choisie = vote === "b" ? "b" : "a";
+      }
+      const gardee = a[choisie];
+      const tranchee: AreneMessage = { ...a, choisie, ...(vote ? { vote } : {}) };
+      const remplace = (arene: AreneMessage): Message => ({
+        ...m,
+        content: gardee.content,
+        reasoning: gardee.reasoning,
+        ...(gardee.durees ? { durees: gardee.durees } : {}),
+        ...(gardee.coupee ? { coupee: gardee.coupee } : {}),
+        error: undefined,
+        arene,
+      });
+      const suivant = historyRef.current.map((x) => (x.id === idMessage ? remplace(tranchee) : x));
+      commit(suivant);
+      persisterDans(session, suivant, options.model);
+      if (!vote) return;
+      // Le vote part ensuite : la suite du Chat ne dépend pas de l'instance, et un vote perdu se dit sous la réponse.
+      let issue: Partial<AreneMessage>;
+      try {
+        await enregistrerVote({ id: idMessage, modeleA: a.a.modele, modeleB: a.b.modele, resultat: vote, aveugle: a.aveugle });
+        issue = { voteEnregistre: true };
+      } catch (err) {
+        issue = { voteEnregistre: false, erreurVote: messageDErreur(err) };
+      }
+      const apres = historyRef.current.map((x) => (x.id === idMessage && x.arene ? { ...x, arene: { ...x.arene, ...issue } } : x));
+      if (sessionRef.current?.id === session.id) commit(apres);
+    },
+    [commit, options.model],
   );
 
   /** « Régénérer » : la dernière question repart, sa réponse est remplacée. */
@@ -983,6 +1300,7 @@ export function useChat(options: Options) {
           ...(m.memoire && m.memoire.extraits > 0 ? { memoire: { ...m.memoire } } : {}),
           ...(Array.isArray(m.competences) && m.competences.length > 0 ? { competences: [...m.competences] } : {}),
           ...(m.durees ? { durees: { ...m.durees } } : {}),
+          ...(areneRelue(m) ? { arene: areneRelue(m) } : {}),
           ...(m.outils && m.outils.length > 0
             ? {
                 tools: m.outils.map((o) => ({
@@ -1006,7 +1324,7 @@ export function useChat(options: Options) {
   const creerImage = useCallback(
     async (description: string, format: Format, video = false) => {
       const texte = description.trim();
-      if (!texte || busy) return;
+      if (!texte || busy || areneEnAttente(historyRef.current)) return;
       const session = sessionPour(texte);
       const creation = creer(session, historyRef.current, texte, format, video, { ...options });
       attacher(session.id);
@@ -1079,6 +1397,9 @@ export function useChat(options: Options) {
     send,
     reprendre,
     regenerer,
+    comparerModeles,
+    choisirArene,
+    areneEnAttente: areneEnAttente(messages),
     creerImage,
     stop,
     reset,
