@@ -10642,9 +10642,61 @@ console.log("\n54. Mot de passe oublié : administrateur, machine de l'instance,
   );
 }
 
+console.log("\n73. Mode « Rendu » du panneau Document : page HTML dans un cadre isolé, sans réseau (14/12/2026)");
+{
+  // SECURITE.md § 73. Contrôles statiques ; l'essai dans un vrai Electron est scripts/essai-apercu-html.mjs (plus bas).
+  const lire = (...p) => readFileSync(join(RACINE, ...p), "utf8");
+  const POLITIQUE_RENDU = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
+  // Sans les commentaires, qui nomment ce qui est écarté.
+  const panneau = lire("src", "components", "chat", "PanneauDocument.tsx").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const cadres = panneau.match(/<iframe\b[\s\S]*?\/>/g) ?? [];
+  verifier(
+    "rendu HTML : un seul cadre, avec exactement sandbox=\"allow-scripts\"",
+    cadres.length === 1 && (cadres[0].match(/\bsandbox=/g) ?? []).length === 1 && /\bsandbox="allow-scripts"\s/.test(cadres[0]),
+    cadres.join(" | ").slice(0, 300),
+  );
+  verifier(
+    "rendu HTML : ni allow-same-origin, ni allow-top-navigation, ni allow-popups, ni allow-forms, ni srcdoc dans l'interface",
+    !/allow-same-origin|allow-top-navigation|allow-popups|allow-forms|allow-modals|srcDoc|srcdoc=/.test(panneau) && !/src=\{[^}]*(blob:|data:)/.test(panneau),
+    "PanneauDocument.tsx",
+  );
+  const doc = lire("src", "lib", "documentCote.ts");
+  verifier(
+    "rendu HTML : la politique sans réseau est écrite en tête de la page rendue",
+    doc.includes(`export const POLITIQUE_APERCU_HTML =\n  "${POLITIQUE_RENDU}";`) &&
+      /const meta = `<meta http-equiv="Content-Security-Policy" content="\$\{POLITIQUE_APERCU_HTML\}">`;/.test(doc) &&
+      /return doctype \? `\$\{doctype\[0\]\}\$\{meta\}\$\{t\.slice\(doctype\[0\]\.length\)\}` : `\$\{meta\}\$\{t\}`;/.test(doc) &&
+      /const contenu = useMemo\(\(\) => pageApercuHtml\(html\), \[html\]\);/.test(panneau) && /html: contenu \}/.test(panneau),
+    "documentCote.ts, PanneauDocument.tsx",
+  );
+  const chargeur = lire("public", "apercu-html.html");
+  verifier(
+    "rendu HTML : la page de chargement porte la même politique, et n'écrit que ce que la fenêtre parente envoie",
+    chargeur.includes(`content="${POLITIQUE_RENDU}"`) && /if \(e\.source !== parent \|\|/.test(chargeur) && !/<script[^>]+src=/i.test(chargeur) && (chargeur.match(/<script\b/g) ?? []).length === 1,
+    "public/apercu-html.html",
+  );
+  const principal = lire("electron", "main.cjs");
+  const vite = lire("vite.config.ts");
+  verifier(
+    "rendu HTML : Electron sert la page de chargement avec cette politique (et frame-ancestors 'self'), l'application garde script-src 'self'",
+    principal.includes(`const POLITIQUE_APERCU_HTML =\n  "${POLITIQUE_RENDU}; frame-ancestors 'self'";`) &&
+      /cible === path\.join\(racine, PAGE_APERCU_HTML\.slice\(1\)\) \? POLITIQUE_APERCU_HTML : politiqueDeContenu\(\)/.test(principal) &&
+      /cheminDe\(details\.url\) === PAGE_APERCU_HTML\s*\? POLITIQUE_APERCU_HTML/.test(principal) &&
+      (principal.match(/"script-src 'self'"/g) ?? []).length === 2 && /"script-src 'self'",/.test(vite),
+    "electron/main.cjs, vite.config.ts",
+  );
+  verifier(
+    "rendu HTML : l'application n'accepte qu'un cadre, la page de chargement à son adresse exacte (ni 'self', ni *)",
+    /"frame-src helix:\/\/app\/apercu-html\.html",/.test(vite) &&
+      principal.includes("`frame-src ${ORIGINE_APP}${PAGE_APERCU_HTML}`") && principal.includes("`frame-src ${origineDe(details.url)}${PAGE_APERCU_HTML}`") &&
+      !/frame-src (?:'self'|\*|https?:|blob:|data:)/.test(principal + vite) && (vite.match(/frame-src/g) ?? []).length === 1,
+    "electron/main.cjs, vite.config.ts",
+  );
+}
+
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs"]) {
   try {
     execFileSync(process.execPath, [join(RACINE, "scripts", script)], { cwd: RACINE, timeout: 120_000, stdio: "pipe" });
     verifier(script, true, "");

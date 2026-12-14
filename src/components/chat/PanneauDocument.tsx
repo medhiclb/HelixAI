@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, Code2, Copy, FileText, Loader2, Redo2, TextSelect, Undo2, X } from "lucide-react";
 import { IconButton } from "@/components/ui/IconButton";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
@@ -7,7 +7,7 @@ import { TexteRiche } from "@/components/ui/TexteRiche";
 import { BoutonExport } from "./MessageList";
 import { exporterDocx, exporterPdf } from "@/lib/pdf";
 import { copierTexte } from "@/lib/pressePapiers";
-import { texteAExporter, type DocumentCote, type OrigineVersion } from "@/lib/documentCote";
+import { ADRESSE_APERCU_HTML, estPageHtml, pageApercuHtml, texteAExporter, type DocumentCote, type OrigineVersion } from "@/lib/documentCote";
 import type { DocumentCoteControle } from "@/hooks/useDocumentCote";
 import { cn } from "@/lib/cn";
 import { t, tf } from "@/lib/i18n";
@@ -24,6 +24,10 @@ import { t, tf } from "@/lib/i18n";
  * réponses (aucun HTML interprété), et le champ de modification est un
  * `<textarea>`, du texte brut. Le code n'a pas d'aperçu : il reste du texte,
  * de gauche à droite quelle que soit la langue de l'interface.
+ *
+ * Seule exception, demandée (14/12/2026) : le mode « Rendu » d'une page HTML
+ * ou SVG, qui l'affiche en vrai dans un cadre isolé et sans réseau
+ * (`RenduHtml` plus bas, SECURITE.md § 73).
  */
 
 const LIBELLE_ORIGINE: Record<OrigineVersion, () => string> = {
@@ -51,14 +55,16 @@ export function PanneauDocument({
   const document = doc.document && doc.document !== "illisible" ? (doc.document as DocumentCote) : null;
   const version = doc.version;
   const code = version?.genre === "code";
-  const [vue, setVue] = useState<"apercu" | "modifier">("apercu");
+  const page = version ? estPageHtml({ ...version, texte: doc.texte }) : false;
+  const [vue, setVue] = useState<"apercu" | "modifier" | "rendu">("apercu");
   const apercu = useRef<HTMLDivElement>(null);
   const champ = useRef<HTMLTextAreaElement>(null);
   const [copie, setCopie] = useState<"repos" | "fait" | "refus">("repos");
   const [erreurExport, setErreurExport] = useState<string | null>(null);
 
-  // Le code se modifie toujours dans le champ : il n'a pas d'aperçu.
-  const modifier = code || vue === "modifier";
+  // Le code se modifie dans le champ : il n'a pas d'aperçu. Une page HTML se montre aussi rendue.
+  const rendu = page && vue === "rendu";
+  const modifier = !rendu && (code || vue === "modifier");
 
   // Le passage choisi est effacé (révision faite, autre version) : la sélection du champ aussi.
   useEffect(() => {
@@ -119,10 +125,24 @@ export function PanneauDocument({
             label: `${tf("Version {0} sur {1}", i + 1, total)} · ${LIBELLE_ORIGINE[v.origine]()}`,
           }))}
         />
+        {page && (
+          <SegmentedTabs
+            size="sm"
+            value={rendu ? "rendu" : "modifier"}
+            onChange={(v) => {
+              if (v === "rendu") doc.validerSaisie();
+              setVue(v as "modifier" | "rendu");
+            }}
+            options={[
+              { id: "modifier", label: t("Modifier") },
+              { id: "rendu", label: t("Rendu") },
+            ]}
+          />
+        )}
         {!code && (
           <SegmentedTabs
             size="sm"
-            value={vue}
+            value={vue === "modifier" ? "modifier" : "apercu"}
             onChange={(v) => {
               if (v === "apercu") doc.validerSaisie();
               setVue(v as "apercu" | "modifier");
@@ -170,8 +190,10 @@ export function PanneauDocument({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {modifier ? (
+      <div className={cn("min-h-0 flex-1", rendu ? "overflow-hidden" : "overflow-y-auto")}>
+        {rendu ? (
+          <RenduHtml html={doc.texte} titre={doc.titre} />
+        ) : modifier ? (
           <textarea
             ref={champ}
             value={doc.texte}
@@ -211,6 +233,8 @@ export function PanneauDocument({
               {tf("Passage sélectionné ({0} caractères) : votre prochaine demande dans le Chat ne modifiera que lui.", doc.passage.texte.length)}
             </span>
           </p>
+        ) : rendu ? (
+          <p>{t("La page s'exécute dans un cadre isolé, sans accès au réseau ni à vos données. Pour la changer, passez en « Modifier » ou demandez une modification dans le Chat.")}</p>
         ) : (
           <p>
             {modifier
@@ -231,6 +255,63 @@ export function PanneauDocument({
       </footer>
     </section>
   );
+}
+
+/**
+ * Mode « Rendu » d'une page HTML ou SVG (14/12/2026, SECURITE.md § 73).
+ *
+ * Le cadre charge la page de chargement `public/apercu-html.html`, qui a sa
+ * propre politique sans réseau, puis reçoit la page par `postMessage` quand
+ * elle le demande. `sandbox="allow-scripts"` et rien d'autre : sans
+ * `allow-same-origin`, la page n'a ni stockage ni accès à l'application ;
+ * sans `allow-top-navigation`, `allow-popups` ni `allow-forms`, elle ne quitte
+ * pas son cadre. `srcdoc` n'est pas utilisé : le cadre hériterait de la
+ * politique de l'application, qui bloque les scripts en ligne
+ * (src/lib/documentCote.ts).
+ *
+ * Chaque nouveau texte recharge le cadre (`key`) : la page de chargement ne
+ * reçoit qu'une page, puis s'efface derrière elle.
+ */
+export function RenduHtml({ html, titre }: { html: string; titre: string }) {
+  const cadre = useRef<HTMLIFrameElement>(null);
+  const contenu = useMemo(() => pageApercuHtml(html), [html]);
+  const cle = useMemo(() => empreinte(contenu), [contenu]);
+
+  useEffect(() => {
+    const ecouter = (e: MessageEvent) => {
+      const fenetre = cadre.current?.contentWindow;
+      // Seul le cadre parle ici, et seule sa demande « prête » est entendue.
+      if (!fenetre || e.source !== fenetre) return;
+      const donnees: unknown = e.data;
+      if (!donnees || typeof donnees !== "object" || (donnees as { helixApercu?: unknown }).helixApercu !== "pret") return;
+      // Origine opaque (« null ») : `*` est la seule cible possible ; le destinataire est ce cadre précis.
+      fenetre.postMessage({ helixApercu: "page", html: contenu }, "*");
+    };
+    window.addEventListener("message", ecouter);
+    return () => window.removeEventListener("message", ecouter);
+  }, [contenu]);
+
+  return (
+    <iframe
+      key={cle}
+      ref={cadre}
+      src={ADRESSE_APERCU_HTML}
+      sandbox="allow-scripts"
+      referrerPolicy="no-referrer"
+      title={tf("Rendu de « {0} »", titre)}
+      className="block h-full w-full border-0 bg-white"
+    />
+  );
+}
+
+/** Empreinte courte d'un texte (FNV-1a), pour recharger le cadre quand la page change. */
+function empreinte(texte: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < texte.length; i++) {
+    h ^= texte.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${texte.length}-${(h >>> 0).toString(36)}`;
 }
 
 /**

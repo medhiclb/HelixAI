@@ -8715,6 +8715,27 @@ synchronisation) ; deux postes qui modifient le même document en même temps (l
 un autre agent travaillait sur le Mac).
 
 
+### 14/12/2026 : mode « Rendu » du panneau Document
+
+Demande : une réponse qui est une page HTML (petit outil HTML/JS, graphique SVG) s'affiche en
+vrai dans le panneau Document. Onglet « Rendu » à côté de « Modifier » pour une version de code
+`html`/`htm`/`xhtml`/`svg` (ou sans langage qui commence par `<!doctype html`, `<html`, `<svg`) ;
+le panneau s'ouvre toujours sur le code. Cadre `sandbox="allow-scripts"` seul, page de
+chargement `public/apercu-html.html` à politique sans réseau, la page reçue par `postMessage`
+avec la même politique écrite en tête (`RenduHtml`, `pageApercuHtml`). Pas de `srcdoc` : il
+hérite de `script-src 'self'` de l'application et aucun script n'y tournait (mesuré dans
+Electron 44.9.3). Seul changement de la politique de l'application : `frame-src 'none'`
+devient `frame-src helix://app/apercu-html.html` (vite.config.ts, electron/main.cjs, qui sert
+aussi la page de chargement avec sa propre politique). SECURITE.md § 73, aide « Ouvrir à
+côté » mise à jour (six langues).
+Vérifié : `npm run typecheck` ; i18n 100 % ; `node scripts/essai-apercu-html.mjs` (5 essais,
+dont le vrai composant monté dans Electron 44.9.3 : la page tourne, SVG compris, mais
+`parent`, `top`, stockage, cookies, fenêtre refusés, et un service de la boucle locale ne
+reçoit rien : fetch, WebSocket, image, balise, formulaire, redirection) ; les contrôles du § 73
+de la batterie lancés seuls ; `essai-document-cote.mjs` toujours vert.
+Pas essayé : l'application empaquetée, l'écran lui-même (onglets, hauteur du cadre, thème
+sombre), Windows et Linux, un vrai modèle, `npm run securite` complet.
+
 ### 10/12/2026 : recherche approfondie dans le Chat
 
 Demande : une « Recherche approfondie » dans le menu « + » du Chat, à côté de « Rechercher sur

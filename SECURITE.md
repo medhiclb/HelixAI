@@ -7437,7 +7437,9 @@ Demandé par Medhi : passer les outils ouverts du moment sur tout le dépôt, pu
 
 - **Rien n'est exécuté** : l'aperçu du panneau passe par `TexteRiche`, le même rendu que les
   réponses (nœuds texte, aucun HTML interprété, liens en texte) ; le champ de modification est un
-  `<textarea>` ; le code n'a pas d'aperçu. Contrôlé par `scripts/essai-document-cote.mjs` : un
+  `<textarea>` ; le code n'a pas d'aperçu. Seule exception depuis le 14/12/2026 : le mode
+  « Rendu » d'une page HTML ou SVG, choisi par la personne, dans un cadre isolé (§ 73).
+  Contrôlé par `scripts/essai-document-cote.mjs` : un
   document gardé avec `<script>` et `<img onerror>` sort en texte échappé, en aperçu comme dans
   le champ (rendu côté serveur du vrai composant).
 - **Exports** : PDF et Word passent par les routes existantes (`/helix/pdf`, `/helix/docx`) et
@@ -7488,3 +7490,54 @@ Le vrai DuckDuckGo sur une série de recherches (l'écart de 3 s et la pause de 
 choix, pas des mesures) ; un vrai modèle, grand ou petit ; l'écran dans l'application
 empaquetée ; `npm run securite` complet (seuls les essais des sections 17 et 17 bis ont été
 lancés, à part).
+
+## 73. Mode « Rendu » du panneau Document (14 décembre 2026)
+
+Une page HTML (un petit outil HTML/JS) ou un dessin SVG ouvert à côté du Chat peut s'afficher
+en vrai : onglet « Rendu » à côté de « Modifier », pour une version de code dont le langage est
+`html`, `htm`, `xhtml` ou `svg` (ou, sans langage, qui commence par `<!doctype html`, `<html`
+ou `<svg`) ; jamais pour du texte (`estPageHtml`, `src/lib/documentCote.ts`). Le panneau
+s'ouvre toujours sur le code : rien ne s'exécute avant que la personne choisisse « Rendu ».
+C'est la seule place de l'interface où du contenu écrit par un modèle s'exécute ; la page
+tourne à côté d'une application qui tient le jeton de séance et des données déchiffrées.
+
+### 73.1 Ce qui est tenu
+
+| Menace | Ce qui la ferme | Contrôle |
+|---|---|---|
+| La page lit l'application (jeton, données, DOM) | Cadre `sandbox="allow-scripts"` exactement, sans `allow-same-origin` : origine opaque ; `parent.document`, `top.location` refusés | essai Electron (`parent`, `top` : refus) ; § 73 de la batterie (attribut exact) |
+| La page lit le stockage ou les cookies de l'application | Origine opaque : `localStorage` et `document.cookie` lèvent une erreur | essai Electron (refus ; le stockage de l'application est intact) |
+| La page envoie quelque chose à l'instance ou ailleurs (fetch, WebSocket, image, balise) | Politique `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'`, trois fois : en-tête de la page de chargement (Electron), sa balise, et en tête de la page écrite. Une politique plus large que la page pose elle-même s'y ajoute sans rien élargir | essai Electron : un service de la boucle locale ne reçoit **aucune** requête |
+| La page quitte son cadre (redirection, formulaire, fenêtre, navigation du haut) | Ni `allow-top-navigation`, ni `allow-popups`, ni `allow-forms` ; `form-action 'none'` ; la politique de l'application n'accepte qu'un cadre, `frame-src helix://app/apercu-html.html` : une redirection du cadre vers un site est arrêtée | essai Electron (formulaire, `top.location`, `location.href`, `window.open` : rien reçu) |
+| L'application s'ouvre plus largement pour l'occasion | `script-src 'self'` inchangé ; seul `frame-src 'none'` devient l'adresse exacte de la page de chargement (ni `'self'`, ni `*`) ; la page de chargement a `frame-ancestors 'self'` | § 73 de la batterie (statique) |
+| Une autre fenêtre fait écrire une page dans le cadre | La page de chargement n'écrit que ce qui vient de `parent` (`e.source`), une seule fois (`document.open` efface l'écouteur) ; l'application ne répond qu'au cadre qu'elle a créé | § 73 de la batterie ; relecture |
+
+### 73.2 Pourquoi pas `srcdoc`
+
+Un cadre `srcdoc` (comme `blob:` et `data:`) hérite de la politique de la page qui le crée.
+Mesuré le 14/12/2026 dans Electron 44.9.3 avec la politique de l'application livrée :
+`script-src 'self'` y bloquait tout script en ligne, donc tout « petit outil HTML/JS ».
+Ouvrir `script-src` de l'application à `'unsafe-inline'` est exclu. La page est donc écrite
+dans une page de chargement servie par l'application (`public/apercu-html.html`, copiée telle
+quelle par Vite), qui a sa propre politique (ci-dessus) et reçoit la page par `postMessage`.
+
+### 73.3 Ce qui reste, dit comme tel
+
+- Une page peut consommer du processeur ou de la mémoire (boucle infinie) : elle tourne dans
+  le cadre, et le panneau se ferme ou passe en « Modifier ». Le cadre peut partager le
+  processus de rendu de l'application (pas mesuré) : une boucle peut alors la ralentir.
+- Une page peut afficher une fausse demande (« entrez votre mot de passe ») : sans réseau ni
+  formulaire, rien ne sortirait, mais la personne pourrait taper quelque chose dans le cadre.
+- `postMessage` vers la fenêtre de l'application reste possible : l'application n'écoute,
+  hors de `RenduHtml`, aucun message de fenêtre (`src/`, relu le 14/12/2026) ; un écouteur
+  ajouté plus tard devra vérifier `e.source`.
+- En développement (Vite), l'application n'a pas de politique : la page de chargement et la
+  page écrite gardent la leur (sans réseau), mais une redirection du cadre n'est plus arrêtée.
+
+### 73.4 Pas essayé
+
+L'application empaquetée (seul le vrai composant, monté dans Electron 44.9.3 avec la politique
+de `vite.config.ts` et les en-têtes de `electron/main.cjs` recopiés par l'essai, a été lancé) ;
+Windows et Linux (l'essai Electron ne tourne que sous macOS) ; `npm run securite` complet (seuls
+le § 73 et `scripts/essai-apercu-html.mjs` ont été lancés, à part) ; un vrai modèle qui écrit
+une page.
