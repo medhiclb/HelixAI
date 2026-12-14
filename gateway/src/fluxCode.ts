@@ -312,6 +312,17 @@ export function uneSessionAuTravail(): boolean {
   return false;
 }
 
+/**
+ * Les sessions qu'on croit au travail chez OpenCode (tour ouvert) sans que
+ * Helix y travaille, avec leur dossier : pour les confronter à ce qu'OpenCode
+ * dit lui-même avant de décider qu'il est occupé (14/12/2026, voir index.ts).
+ */
+export function toursOuvertsSansHelix(): { id: string; dossier: string }[] {
+  const liste: { id: string; dossier: string }[] = [];
+  for (const [id, suivi] of sessions) if (suivi.tourOuvert && !((travauxHelix.get(id) ?? 0) > 0)) liste.push({ id, dossier: suivi.dossier });
+  return liste;
+}
+
 /** Helix lui-même travaille pour cette session (sans compter OpenCode). */
 export const helixAuTravail = (sessionID: string): boolean => (travauxHelix.get(sessionID) ?? 0) > 0;
 

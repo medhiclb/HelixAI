@@ -5775,6 +5775,21 @@ console.log("\n18 quater. Avant l'arrêt de l'instance : le moteur présenté pa
   // Les barrières de l'emplacement des modèles (section 23) se vérifient à la section 3, tant que les séances d'essai sont valables.
 }
 
+// Installation serveur (14/12/2026, SECURITE.md § 76) : la partie vivante des contrôles de la section 76,
+// ici tant que l'instance jetable tourne (elle est arrêtée juste après).
+{
+  // Sur l'instance jetable, lancée sans HELIX_INTERFACE_DIR : la route n'existe pas, `/` reste le contrôle de présence.
+  const rattacher = await appel("/helix/web/rattacher", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "personne@exemple.fr", motDePasse: "x".repeat(12) }),
+  });
+  const texteRattacher = await rattacher.text();
+  verifier("instance sans interface servie : /helix/web/rattacher répond 404 et ne rend aucun jeton", rattacher.status === 404 && !texteRattacher.includes(JETON), rattacher.status);
+  const racine = await appel("/");
+  verifier("instance sans interface servie : / reste le contrôle de présence (JSON)", racine.status === 200 && /application\/json/.test(racine.headers.get("content-type") ?? ""), racine.status);
+}
+
 passerelle.kill();
 fauxModele.close();
 await attendre(500);
@@ -6367,7 +6382,8 @@ console.log("\n14. Chaîne d'approvisionnement : versions figées, empreintes é
     for (const f of readdirSync(join(RACINE, ...dossier)).filter((x) => /\.(ts|cjs|mjs)$/.test(x))) {
       const s = sansCommentaires(src(...dossier, f));
       for (const m of s.matchAll(/fetch\(\s*[`"']http:\/\/([^/`"'$:]+)/g)) if (!/^(127\.0\.0\.1|localhost|\[::1\])$/.test(m[1])) enClair.push(`${f} → ${m[1]}`);
-      if (/curl[^`"'\n]*\|\s*(ba)?sh/.test(s.replace(/t\("[^"]*"\)/g, ""))) enClair.push(`${f} : curl | sh`);
+      // catalogueRegles.ts (14/12/2026) porte le motif qui REFUSE `curl … | sh` dans une compétence : une expression régulière, rien d'exécuté.
+      if (/curl[^`"'\n]*\|\s*(ba)?sh/.test(s.replace(/t\("[^"]*"\)/g, "").replace(/^\s*\/\\b\(\?:curl\|[^\n]*$/gm, ""))) enClair.push(`${f} : curl | sh`);
     }
   }
   verifier("aucun téléchargement en HTTP clair vers une autre machine, aucun script téléchargé exécuté", enClair.length === 0, enClair.join(", "));
@@ -10870,9 +10886,10 @@ console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
     "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs"]) {
   try {
-    execFileSync(process.execPath, [join(RACINE, "scripts", script)], { cwd: RACINE, timeout: 120_000, stdio: "pipe" });
+    // 240 s : essai-sous-agents-code.mjs fait tourner le vrai OpenCode et le redémarre (150 s mesurées le 14/12/2026).
+    execFileSync(process.execPath, [join(RACINE, "scripts", script)], { cwd: RACINE, timeout: 240_000, stdio: "pipe" });
     verifier(script, true, "");
-  } catch (e) { verifier(script, false, String(e.stderr ?? e.message).slice(-2000)); }
+  } catch (e) { verifier(script, false, String(e.stderr || e.stdout || e.message).slice(-2000)); }
 }
 
 console.log("\n56. Consignes enregistrées (14/12/2026)");
@@ -11078,16 +11095,6 @@ console.log("\n76. Installation serveur : image Docker, interface servie, jeton 
     "debit.ts",
   );
 
-  // Sur l'instance jetable, lancée sans HELIX_INTERFACE_DIR : la route n'existe pas, `/` reste le contrôle de présence.
-  const rattacher = await appel("/helix/web/rattacher", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "personne@exemple.fr", motDePasse: "x".repeat(12) }),
-  });
-  const texteRattacher = await rattacher.text();
-  verifier("instance sans interface servie : /helix/web/rattacher répond 404 et ne rend aucun jeton", rattacher.status === 404 && !texteRattacher.includes(JETON), rattacher.status);
-  const racine = await appel("/");
-  verifier("instance sans interface servie : / reste le contrôle de présence (JSON)", racine.status === 200 && /application\/json/.test(racine.headers.get("content-type") ?? ""), racine.status);
 }
 
 console.log("\n57. Extension de navigateur (14/12/2026)");

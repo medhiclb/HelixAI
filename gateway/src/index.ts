@@ -259,6 +259,7 @@ import {
   auTravail as auTravailCode,
   helixAuTravail as helixAuTravailCode,
   uneSessionAuTravail as uneSessionCodeAuTravail,
+  toursOuvertsSansHelix as toursOuvertsSansHelixCode,
   type EvenementCode,
 } from "./fluxCode.ts";
 import {
@@ -3447,7 +3448,7 @@ async function handleCodeSession(
   const modele = reglage.modele;
 
   // Des sous-agents changés depuis le démarrage d'OpenCode : relus si aucune session ne travaille (opencode.ts).
-  await appliquerSousAgents(uneSessionCodeAuTravail).catch(() => "a-jour");
+  await appliquerSousAgentsAuRepos();
   // Un modèle apparu depuis le démarrage d'OpenCode : il faut le lui faire relire.
   if (!(await assurerModeleCode(modele))) {
     const etatMoteur = await codeStatus(qui.userId);
@@ -3786,7 +3787,7 @@ async function traiterCodePrompt(
    * relus maintenant si aucune session ne travaille, avant que celle-ci ne
    * compte comme au travail. L'écoute du dossier est reprise plus bas.
    */
-  await appliquerSousAgents(uneSessionCodeAuTravail).catch(() => "a-jour");
+  await appliquerSousAgentsAuRepos();
   // Dès ici, la session travaille : l'écran qui la quitte puis y revient la retrouve, message compris.
   const prise = prendre(body.sessionID, body.text);
   /*
@@ -5879,6 +5880,23 @@ async function handleArene(req: http.IncomingMessage, res: http.ServerResponse, 
     return send(res, 200, { effaces: await arene.oublierVotesDe(qui.userId) });
   }
   send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+}
+
+/**
+ * Avant de relire des sous-agents changés : un tour qu'on croit ouvert mais
+ * qu'OpenCode dit au repos a perdu sa fin (une sous-session refusée, par
+ * exemple). Sans cette confrontation, un seul tour perdu retenait les
+ * changements jusqu'à quinze minutes (batterie du 14/12/2026, machine chargée).
+ */
+async function appliquerSousAgentsAuRepos(): Promise<void> {
+  const ouverts = toursOuvertsSansHelixCode();
+  for (const dossier of new Set(ouverts.map((o) => o.dossier))) {
+    const etat = await codeApi(`/session/status?directory=${encodeURIComponent(dossier)}`).catch(() => undefined);
+    if (!etat?.ok) continue;
+    const statuts = (await etat.json().catch(() => ({}))) as Record<string, { type?: string } | undefined>;
+    for (const o of ouverts) if (o.dossier === dossier && !(statuts[o.id] && statuts[o.id]!.type !== "idle")) reposConfirmeCode(o.id);
+  }
+  await appliquerSousAgents(uneSessionCodeAuTravail).catch(() => "a-jour");
 }
 
 /* ------------------------------ sous-agents de Code ----------------------------- */

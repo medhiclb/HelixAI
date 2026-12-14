@@ -459,8 +459,20 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
     // Un sous-agent ajouté pendant qu'OpenCode tourne : relu à la demande suivante, faite au repos.
     assert.equal((await json(await appel("/helix/code/sous-agents", A, { ...relecteur, nom: "plus", consigne: "MARQUE-PLUS" }))).statut, 200);
     assert.equal((await json(await appel("/helix/code/sous-agents", A))).corps.enAttente, true, "l'écran dit que le changement attend");
-    await demander(A, sA, "DEMANDE-PLUS");
-    const vuP = LU.principal.find((x) => x.demande === "DEMANDE-PLUS");
+    /*
+     * La relecture n'a lieu qu'au repos : si la session précédente n'a pas encore fini de se
+     * refermer, cette demande part avec l'ancienne configuration et la suivante la relit (vu
+     * dans la batterie complète du 14/12/2026, machine chargée : trois essais à 3 s ne suffisaient pas).
+     * Six essais à 5 s.
+     */
+    let vuP;
+    for (let essai = 1; essai <= 6; essai++) {
+      const marque = `DEMANDE-PLUS${"ABCDEF"[essai - 1]}`;
+      await demander(A, sA, marque);
+      vuP = LU.principal.find((x) => x.demande === marque);
+      if (vuP?.description.includes(`${cle(a.account.id, "plus")}:`)) break;
+      await new Promise((r) => setTimeout(r, 5000));
+    }
     assert.ok(vuP.description.includes(`${cle(a.account.id, "plus")}:`), vuP.description.slice(0, 400));
     assert.equal((await json(await appel("/helix/code/sous-agents", A))).corps.enAttente, false);
     ok("vrai OpenCode : un sous-agent ajouté est relu au repos (redémarrage), l'écran le dit en attendant");
@@ -480,6 +492,21 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
   throw e;
 } finally {
   if (p) { const fin = new Promise((okp) => p.once("exit", okp)); try { process.kill(-p.pid, "SIGTERM"); } catch {} await Promise.race([fin, new Promise((okp) => setTimeout(okp, 5000))]); }
+  /*
+   * L'OpenCode lancé par la passerelle vit dans son propre groupe : arrêter la passerelle ne
+   * l'arrête pas toujours. Des serveurs restés bloqués (1,3 Go chacun) ont fait échouer les
+   * passages suivants le 14/12/2026 : on arrête ceux dont le dossier courant est dans `d`.
+   */
+  if (process.platform !== "win32") {
+    let pids = [];
+    try { pids = execFileSync("pgrep", ["-f", "opencode serve"], { encoding: "utf8" }).split("\n").filter(Boolean); } catch {}
+    for (const pid of pids) {
+      try {
+        const cwd = execFileSync("lsof", ["-a", "-p", pid, "-d", "cwd", "-Fn"], { encoding: "utf8" }).split("\n").find((l) => l.startsWith("n"))?.slice(1) ?? "";
+        if (cwd.startsWith(d) || cwd.startsWith(resolve("/private", d.replace(/^\//, "")))) process.kill(Number(pid), "SIGKILL");
+      } catch {}
+    }
+  }
   for (const s of serveurs) s.close();
   rmSync(d, { recursive: true, force: true });
 }
