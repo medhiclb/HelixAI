@@ -6407,8 +6407,8 @@ console.log("\n14. Chaîne d'approvisionnement : versions figées, empreintes é
     for (const f of readdirSync(join(RACINE, ...dossier)).filter((x) => /\.(ts|cjs|mjs)$/.test(x))) {
       const s = sansCommentaires(src(...dossier, f));
       for (const m of s.matchAll(/fetch\(\s*[`"']http:\/\/([^/`"'$:]+)/g)) if (!/^(127\.0\.0\.1|localhost|\[::1\])$/.test(m[1])) enClair.push(`${f} → ${m[1]}`);
-      // catalogueRegles.ts (14/12/2026) porte le motif qui REFUSE `curl … | sh` dans une compétence : une expression régulière, rien d'exécuté.
-      if (/curl[^`"'\n]*\|\s*(ba)?sh/.test(s.replace(/t\("[^"]*"\)/g, "").replace(/^\s*\/\\b\(\?:curl\|[^\n]*$/gm, ""))) enClair.push(`${f} : curl | sh`);
+      // catalogueRegles.ts et modelesMetierRegles.ts (14/12/2026) portent le motif qui REFUSE `curl … | sh` dans une compétence ou un outil métier : une expression régulière, rien d'exécuté.
+      if (/curl[^`"'\n]*\|\s*(ba)?sh/.test(s.replace(/t\("[^"]*"\)/g, "").replace(/^\s*\/\\b\(\?:curl\|[^\n]*$/gm, "").replace(/^\s*\[\/\\b\(sudo\|curl\|[^\n]*$/gm, ""))) enClair.push(`${f} : curl | sh`);
     }
   }
   verifier("aucun téléchargement en HTTP clair vers une autre machine, aucun script téléchargé exécuté", enClair.length === 0, enClair.join(", "));
