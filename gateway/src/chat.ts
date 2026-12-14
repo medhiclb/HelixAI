@@ -1128,6 +1128,12 @@ async function traiterDemandeChat(
      * d'autre : ni les droits, ni le journal.
      */
     compteUsage?: string;
+    /**
+     * Un sous-agent de Code sur un modèle de la machine dont la place vient
+     * d'être vérifiée (sousAgentsCode.ts, `placePourSousAgent`) : le charger à
+     * côté du modèle de la session, sans décharger celui-ci.
+     */
+    chargerACote?: boolean;
   } = {},
 ): Promise<void> {
   const nonFlux = options.parCleApi === true && options.nonFlux === true;
@@ -1424,7 +1430,7 @@ async function traiterDemandeChat(
     signaler({ type: "statut", message: tf("Chargement de {0} en mémoire...", model.id) });
     attente?.chargement(true);
     // LM Studio par `lms load`, le moteur ouvert (Mac Intel) par son routeur (`loadModel`, backends.ts).
-    const charge = await loadModel(model.id, { auto: !body.model });
+    const charge = await loadModel(model.id, { auto: !body.model, ...(options.chargerACote ? { aCote: true } : {}) });
     attente?.chargement(false);
     invalidate();
     if (!charge.ok) {

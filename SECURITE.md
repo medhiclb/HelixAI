@@ -8132,14 +8132,52 @@ Un changement est appliqué en redémarrant OpenCode, seulement quand aucune ses
 ne travaille ; sinon il attend, et l'écran le dit. Magasin illisible : aucun sous-agent écrit,
 rien n'est écrit par-dessus (règle des pertes du 20/09 et du 24/09).
 
-### 81.5 Mémoire : un autre modèle de la machine est refusé
+### 81.5 Mémoire : un autre modèle de la machine, seulement s'il tient (révisé le 14/12/2026)
 
-Modèle d'un sous-agent : celui de la session, ou un modèle **distant**. Un modèle local
-(LM Studio, llama.cpp, exo) est refusé par la route et absent de l'écran, avec la raison.
-L'agent principal attend son sous-agent : LM Studio chargerait le second modèle à côté du
-premier (`faireLaPlace` ne décharge jamais un modèle qui répond), et deux modèles de 8 B
-saturent un Mac de 16 Go. Une file aurait fait attendre l'agent principal sur son propre
-sous-agent. Les modèles distants tournent en parallèle.
+D'abord refusé dans tous les cas (deux modèles de 8 B saturent un Mac de 16 Go). Demande de
+Medhi le même jour : sur une machine plus grosse, l'agent principal sur un modèle local X et des
+sous-agents sur un modèle local Y, ensemble. `gateway/src/placeModeles.ts` porte la règle :
+
+- **Empreinte** d'un modèle : poids (taille des fichiers, `lms ls` `sizeBytes`, ou le GGUF)
+  × 1,1, plus 4,5 Go × (contexte visé / 32 768), contexte compté 32 768 au moins (`tailleVisee`).
+  4,5 Gio : le cache de 32 768 jetons mesuré pour Qwen3 4B (provision.ts, `tientSur`), même forme que
+  Qwen3 8B ; les 10 % de tampons sont une estimation. Taille inconnue (exo, service sans
+  `sizeBytes`) : **refus**, rien ne se calcule.
+- **Mémoire utilisable** (machine de la passerelle, `detectHardware`) : Mac à puce Apple, ou
+  machine sans carte dédiée connue, `min(3/4 de la mémoire, mémoire − 6 Go)` (16 → 10, 32 →
+  24, 64 → 48, 128 → 96 ; 6 Go pour le système, le navigateur, Helix et OpenCode ; les trois
+  quarts : ordre de grandeur de ce que Metal laisse à la carte graphique, publié par Apple, pas
+  mesuré ici). PC avec carte dédiée de 6 Go ou plus (`nvidia-smi`, pilote Radeon/Arc) : la
+  mémoire de la carte moins 10 % (1 Go au moins) ; la mémoire vive n'est **pas** ajoutée (un
+  modèle qui déborde répond lentement, même choix que `tientSur` pour un modèle dense). La
+  mémoire libre du moment n'est pas lue (`os.freemem()` d'un Mac ne dit rien d'utile) : les
+  marges en tiennent lieu.
+- **À l'enregistrement** (`lireModele`) et dans la liste de l'écran (`modelesProposes`) : Y + le
+  modèle de la session de Code la plus récente de la personne (à défaut, le modèle par défaut de
+  Code), s'il est local. Ne tient pas : 400 avec « N Go demandés, M Go disponibles » ; grisé
+  dans la liste avec la même raison.
+- **Au lancement** (`placePourSousAgent`, appelé par index.ts pour un appel d'une sous-session
+  dont le modèle est celui d'un sous-agent de la propriétaire écrit chez OpenCode) : X + Y +
+  tous les modèles de la machine que le moteur dit en mémoire + ceux réservés par les appels
+  de sous-agents en cours (calcul et réservation sans `await` entre eux : deux sous-agents
+  lancés ensemble ne prennent pas la même place). Ne tient pas : **repli** sur X pour toute la
+  sous-session, `helix.statut` `etat: "repli"` à la session parente (le suivi le dit, chiffré),
+  ligne au journal. Tient : Y est chargé **à côté** (`aCote` : `faireLaPlace` ne décharge pas
+  X, au repos pendant qu'il attend), la réservation est rendue à la fin du flux.
+- Pourquoi le repli plutôt qu'une file : l'agent principal attend son sous-agent ; si la place
+  est prise par son propre modèle ou par celui d'une autre personne, une file attendrait une
+  mémoire qui ne se libère pas, tour figé. X est déjà compté : le prendre ne coûte rien de plus.
+- Corrigé au passage : index.ts remplaçait le modèle de **tout** appel d'une session (issue 39)
+  par celui de la session, sous-sessions comprises ; le modèle choisi pour un sous-agent (distant
+  compris) n'arrivait donc jamais au fournisseur. Vérifié avec l'exception retirée : l'essai voit
+  le sous-agent appeler le modèle de la session. L'exception ne vaut que pour un modèle écrit
+  pour un sous-agent de la propriétaire de la session (`modeleDUnSousAgent`) ; les travaux
+  annexes gardent le modèle de la session.
+- Essai : `HELIX_ESSAI_MEMOIRE` (machine), `HELIX_ESSAI_TAILLES` (tailles), `HELIX_ESSAI_CHARGES`
+  (chemin absolu d'un fichier : modèles dits en mémoire) remplacent machine et moteur. Aucun vrai
+  modèle chargé.
+- Le filet existant reste : si LM Studio refuse Y faute de mémoire malgré le calcul,
+  `chargerModele` décharge les modèles au repos (X compris) et réessaie, sans figer la machine.
 
 ### 81.6 Stockage
 
@@ -8150,17 +8188,28 @@ consigne. Dans l'export (`sousAgentsCode`) et effacés avec le compte.
 
 ### 81.7 Contrôles
 
-`scripts/essai-sous-agents-code.mjs` (13 essais, section 55 de la batterie) : génération à
-partir de sous-agents d'essai ; écran ; routes contre une instance jetable (401 sans séance,
-bornes, noms, modèle local, chacun les siens, disque, journal, export, effacement) ; puis le
-vrai OpenCode 1.18.32 dans un dossier personnel jetable, sans modèle (un faux fournisseur joue
-le modèle et relève ce qu'OpenCode lui envoie). Dans `scripts/securite.mjs` : routes en
+`scripts/essai-sous-agents-code.mjs` (15 essais, section 55 de la batterie) : génération à
+partir de sous-agents d'essai ; règle de place sur des machines inventées (Mac 16 à 128 Go,
+cartes de 4 à 24 Go, taille inconnue) ; écran (mémoire utilisable, repli dit dans le suivi) ;
+routes contre une instance jetable sur un Mac de 64 Go simulé (401 sans séance, bornes, noms,
+modèle local qui tient accepté, trop gros refusé chiffré, chacun les siens, disque, journal,
+export, effacement) ; puis le vrai OpenCode 1.18.32 dans un dossier personnel jetable, sans
+modèle (un faux fournisseur joue le modèle et relève ce qu'OpenCode lui envoie), dont un
+sous-agent sur un autre modèle « de la machine » (faux exo) qui l'appelle bien, puis se replie
+sur celui de la session quand un troisième modèle est dit chargé. Dans `scripts/securite.mjs` : routes en
 sections 1 et 2, et section 78 (projet sans agents, aucun `allow`, outil décoché `deny`, noms
 réservés jamais écrits, agents principaux limités aux leurs, séance exigée, collection
-interne, export et effacement).
+interne, export et effacement), et section 81 (règle de place sur des machines inventées,
+enregistrement d'un modèle local seulement après le calcul, calcul au lancement sinon modèle de
+la session, chargement « à côté » seulement après une place vérifiée).
 
 ### 81.8 Ce qui reste, dit comme tel
 
+- Pas essayé : deux vrais modèles chargés ensemble dans LM Studio (la règle de place n'a été
+  confrontée à aucune mesure de mémoire au-delà de celles de `tientSur`), le chargement « à
+  côté » par `lms load`, une carte NVIDIA ou Radeon réelle, le moteur ouvert du Mac Intel
+  (llama.cpp, son routeur charge seul) ; l'affichage du repli dans le suivi de l'application
+  (seule la traduction de l'évènement est essayée).
 - Pas essayé : un vrai modèle (le faux fournisseur décide des appels), Claude Code et Codex
   (les sous-agents ne valent que pour OpenCode), l'écran dans l'application empaquetée,
   `npm run securite` complet (la section 78 a été lancée seule), Windows.

@@ -7,6 +7,10 @@ import { t } from "@/lib/i18n";
 export interface SelectOption {
   value: string;
   label: string;
+  /** Montrée mais pas choisissable (grisée), avec `detail` pour dire pourquoi. */
+  disabled?: boolean;
+  /** Une seconde ligne, plus discrète, sous le libellé. */
+  detail?: string;
 }
 
 interface SelectProps {
@@ -140,13 +144,22 @@ export function Select({
                 type="button"
                 role="option"
                 aria-selected={o.value === value}
+                aria-disabled={o.disabled || undefined}
+                disabled={o.disabled}
                 onClick={() => {
+                  if (o.disabled) return;
                   onChange(o.value);
                   setOpen(false);
                 }}
-                className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-start text-sm text-foreground transition-colors hover:bg-muted"
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-start text-sm text-foreground transition-colors",
+                  o.disabled ? "cursor-not-allowed opacity-50" : "hover:bg-muted",
+                )}
               >
-                <span className="flex-1">{o.label}</span>
+                <span className="flex-1">
+                  {o.label}
+                  {o.detail && <span className="block text-xs text-muted-foreground">{o.detail}</span>}
+                </span>
                 {o.value === value && <Check size={15} strokeWidth={2} className="text-foreground" />}
               </button>
             ))}

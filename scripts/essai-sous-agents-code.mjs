@@ -10,17 +10,24 @@
  *     de chacun limité à ses propres sous-agents.
  *  2. L'écran : nom du sous-agent retrouvé pour le suivi, exemples dans les bornes, éditeur
  *     qui se monte.
- *  3. Routes contre une instance jetable : 401 sans séance, création, modification, bornes,
- *     noms réservés, modèle local refusé, chacun les siens, chiffré sur le disque, export,
- *     effacement du compte.
+ *  2 bis. Place en mémoire (placeModeles.ts, 14/12/2026) : la règle et ses marges sur des
+ *     machines et des tailles inventées (Mac de 16 à 128 Go, PC à carte graphique, PC sans
+ *     carte), taille inconnue refusée, même modèle compté une fois.
+ *  3. Routes contre une instance jetable, avec une fausse machine (Mac de 64 Go) et de
+ *     fausses tailles (`HELIX_ESSAI_MEMOIRE`, `HELIX_ESSAI_TAILLES`, `HELIX_ESSAI_CHARGES`) :
+ *     401 sans séance, création, modification, bornes, noms réservés, modèle local qui tient
+ *     accepté, trop gros refusé avec la raison chiffrée, liste de l'écran avec les deux,
+ *     chacun les siens, chiffré sur le disque, export, effacement du compte.
  *  4. Avec le vrai OpenCode (`~/.opencode/bin/opencode`, ou `HELIX_ESSAI_OPENCODE`), dans
  *     un dossier personnel jetable et **sans modèle** : un faux fournisseur, servi ici, joue
  *     le modèle. Il lit ce qu'OpenCode lui envoie : la liste des sous-agents proposés à
  *     l'agent principal de chacun (ceux d'un autre n'y sont jamais, ni ceux qu'un projet
  *     cloné tenterait d'apporter), les outils proposés au sous-agent (seulement ceux
  *     cochés), une écriture hors `.md` refusée sans carte, une écriture `.md` soumise à la
- *     carte d'accord, un sous-agent ajouté relu au repos. Sans OpenCode sur le poste, cette
- *     partie est sautée et le script le dit.
+ *     carte d'accord, un sous-agent ajouté relu au repos ; un sous-agent sur un autre modèle
+ *     « de la machine » (servi par un faux exo, aucun vrai modèle chargé) appelle bien le sien,
+ *     puis, un troisième modèle dit chargé entre temps, travaille avec celui de la session et
+ *     le journal le dit. Sans OpenCode sur le poste, cette partie est sautée et le script le dit.
  *
  * Rien n'est installé sur le poste : tout vit dans un dossier temporaire, effacé à la fin.
  */
@@ -105,6 +112,35 @@ try {
   assert.equal(S.verdictModele({ backendKind: "openai" }), "distant");
   ok("configuration : noms propres à l'auteur, réservés jamais écrits, outils décochés refusés, aucun allow, .md seulement, agent principal limité aux siens");
 
+  /* ---- 2 bis. Place en mémoire ------------------------------------------ */
+  await build({ entryPoints: [join(root, "gateway/src/placeModeles.ts")], outfile: join(d, "place.cjs"), bundle: true, platform: "node", format: "cjs", external: ["pg-native"], logLevel: "error" });
+  const P = exiger(join(d, "place.cjs"));
+  const mac = (totalGo) => ({ totalGo, appleSilicon: true });
+  assert.deepEqual([16, 32, 64, 128].map((x) => P.memoireUtilisable(mac(x)).go), [10, 24, 48, 96], "Mac : min(3/4, mémoire moins 6 Go)");
+  assert.equal(P.memoireUtilisable(mac(16)).ou, "unifiee");
+  assert.deepEqual(P.memoireUtilisable({ totalGo: 64, appleSilicon: false, carteGo: 24 }), { go: 21.6, ou: "carte" }, "PC à carte de 24 Go : la carte moins 10 %, la mémoire vive n'est pas ajoutée");
+  assert.deepEqual(P.memoireUtilisable({ totalGo: 64, appleSilicon: false, carteGo: 8 }), { go: 7, ou: "carte" }, "carte de 8 Go : 1 Go au moins pour l'affichage");
+  assert.deepEqual(P.memoireUtilisable({ totalGo: 16, appleSilicon: false, carteGo: 4 }), { go: 10, ou: "vive" }, "carte de moins de 6 Go : la mémoire vive");
+  assert.deepEqual(P.memoireUtilisable({ totalGo: 8, appleSilicon: false }), { go: 2, ou: "vive" });
+  const G8 = 5e9; // Qwen3 8B en 4 bits, environ
+  assert.ok(Math.abs(P.empreinteGo(G8) - (G8 / 1024 ** 3) * 1.1 - 4.5) < 1e-9, "poids × 1,1 + 4,5 Go de cache");
+  assert.ok(Math.abs(P.empreinteGo(G8, 65_536) - P.empreinteGo(G8) - 4.5) < 1e-9, "64 K jetons : deux fois le cache");
+  assert.equal(P.empreinteGo(G8, 4096), P.empreinteGo(G8), "jamais moins que 32 768 jetons comptés");
+  const deux8 = [{ id: "qwen3-8b", octets: G8 }, { id: "autre-8b", octets: G8 }];
+  let v = P.tiennentEnsemble(mac(16), deux8);
+  assert.equal(v.tient, false, "Mac de 16 Go : deux modèles de 8 milliards refusés");
+  assert.deepEqual([v.raison, v.demandeGo, v.disponibleGo], ["memoire", 19.3, 10]);
+  assert.equal(P.tiennentEnsemble(mac(32), deux8).tient, true, "Mac de 32 Go : ils tiennent");
+  assert.equal(P.tiennentEnsemble({ totalGo: 32, appleSilicon: false, carteGo: 12 }, deux8).tient, false, "PC à carte de 12 Go : refusés (la carte seule compte)");
+  assert.equal(P.tiennentEnsemble({ totalGo: 32, appleSilicon: false, carteGo: 24 }, deux8).tient, true, "carte de 24 Go : ils tiennent");
+  assert.equal(P.tiennentEnsemble(mac(16), [{ id: "qwen3-8b", octets: G8 }]).tient, true, "Mac de 16 Go : un seul modèle de 8 milliards tient (comme tientSur)");
+  assert.equal(P.tiennentEnsemble(mac(16), [{ id: "qwen3-8b", octets: G8 }, { id: "qwen3-8b", octets: G8 }]).tient, true, "le même modèle n'est compté qu'une fois");
+  v = P.tiennentEnsemble(mac(128), [{ id: "qwen3-8b", octets: G8 }, { id: "sans-taille" }]);
+  assert.deepEqual([v.tient, v.raison, v.inconnu], [false, "taille", "sans-taille"], "taille inconnue : refusé, rien ne se calcule");
+  v = P.tiennentEnsemble(mac(128), [{ id: "gros", octets: 70e9 }, { id: "plus-gros", octets: 40e9 }]);
+  assert.equal(v.tient, false, "Mac de 128 Go : 70 + 40 Go de poids refusés");
+  ok("place en mémoire : Mac 16/32/64/128 Go, cartes de 4, 8, 12, 24 Go, taille inconnue refusée, même modèle compté une fois");
+
   /* ---- 2. L'écran ------------------------------------------------------- */
   writeFileSync(join(d, "globaux.cjs"), `
 const magasin = new Map();
@@ -126,7 +162,8 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
         const { EditeurSousAgent } = require("@/components/code/SousAgentsCode");
         exports.L = require("@/lib/sousAgentsCode");
         exports.actionOutil = require("@/lib/code").actionOutil;
-        exports.editeur = (initial) => renderToStaticMarkup(createElement(EditeurSousAgent, { sousAgent: null, initial, modeles: [{ uid: "nuage/nuage-essai", nom: "nuage-essai", fournisseur: "Nuage" }], noms: [], onFini() {}, onFermer() {} }));`,
+        exports.traduire = require("@/lib/code").translate;
+        exports.editeur = (initial, memoire) => renderToStaticMarkup(createElement(EditeurSousAgent, { sousAgent: null, initial, memoire, modeles: [{ uid: "nuage/nuage-essai", nom: "nuage-essai", fournisseur: "Nuage" }, { uid: "exo/local-gros", nom: "local-gros", fournisseur: "exo", local: true, tient: true }, { uid: "exo/local-enorme", nom: "local-enorme", fournisseur: "exo", local: true, tient: false, raison: "62,6 Go demandés, 48 Go disponibles" }], noms: [], onFini() {}, onFermer() {} }));`,
       resolveDir: root,
       loader: "tsx",
     },
@@ -157,7 +194,12 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
   assert.match(html, /Celui de la session/);
   assert.match(html, /Limiter l(?:&#x27;|')écriture/);
   assert.equal((html.match(/type="checkbox"[^>]*checked/g) ?? []).length, 3, "trois cases cochées pour le documentaliste");
-  ok("écran : nom du sous-agent dans le suivi, exemples relecteur, testeur, documentaliste dans les bornes, éditeur qui se monte");
+  assert.match(E.editeur(exemples[0], { disponibleGo: 48, ou: "unifiee", reference: "local-essai" }), /48 Go utilisables ici/);
+  const repli = E.traduire({ type: "helix.statut", data: { etat: "repli", sousTache: true, voulu: "local-gros", repli: "local-essai", demandeGo: 56.6, disponibleGo: 48 } });
+  assert.equal(repli?.kind, "statut");
+  assert.match(repli.text, /local-gros ne tient plus en mémoire .*56,6 Go demandés, 48 Go disponibles.*local-essai, le modèle de la session/);
+  assert.match(E.traduire({ type: "helix.statut", data: { etat: "repli", voulu: "x", repli: "y", inconnu: "x" } }).text, /taille de x est inconnue/);
+  ok("écran : nom du sous-agent dans le suivi, exemples relecteur, testeur, documentaliste dans les bornes, éditeur qui se monte, mémoire utilisable dite, repli dit dans le suivi");
 
   /* ---- 3 et 4. Instance jetable, faux fournisseur, vrai OpenCode ------- */
   const OPENCODE = process.env.HELIX_ESSAI_OPENCODE ?? join(homedir(), ".opencode", "bin", "opencode");
@@ -169,13 +211,13 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
    * et les travaux annexes (titre : sans outils). Il garde ce qu'il a lu.
    */
   const LU = { principal: [], sousAgents: [], resultats: [], fini: new Set() };
-  const fournisseur = (nom) =>
+  const fournisseur = (nom, autres = []) =>
     serveurHttp((req, res) => {
       let corps = "";
       req.on("data", (b) => (corps += b));
       req.on("end", () => {
         res.setHeader("Content-Type", "application/json");
-        if (req.url === "/v1/models") return res.end(JSON.stringify({ data: [{ id: nom }] }));
+        if (req.url === "/v1/models") return res.end(JSON.stringify({ data: [nom, ...autres].map((id) => ({ id })) }));
         if (req.url !== "/v1/chat/completions") { res.statusCode = 404; return res.end("{}"); }
         const q = JSON.parse(corps || "{}");
         const messages = q.messages ?? [];
@@ -197,7 +239,7 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
 
         if (systeme.includes("Instructions from the user for this sub-agent")) {
           const marque = /MARQUE-[A-Z]+/.exec(systeme)?.[0] ?? "?";
-          if (!outils.length) LU.sousAgents.push({ marque, outils: noms });
+          if (!outils.length) LU.sousAgents.push({ marque, outils: noms, modele: q.model });
           if (marque === "MARQUE-DOC") {
             if (outils.length === 0) return appelOutil("write", { filePath: "notes.txt", content: "hors de la documentation\n" });
             if (outils.length === 1) return appelOutil("write", { filePath: "guide.md", content: "# Guide\n" });
@@ -214,7 +256,7 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
         }
         const description = (q.tools ?? []).find((t) => t.function?.name === "task")?.function?.description ?? "";
         LU.principal.push({ demande, description, outils: noms });
-        const voulu = { "DEMANDE-RELIRE": "relecteur", "DEMANDE-DOC": "doc" }[demande];
+        const voulu = { "DEMANDE-RELIRE": "relecteur", "DEMANDE-DOC": "doc", "DEMANDE-LOURD": "lourd", "DEMANDE-LOURDB": "lourd" }[demande];
         const cible = voulu && new RegExp(`\\b(${voulu}-u[0-9a-f]{8})\\b`).exec(description)?.[1];
         if (!cible) {
           LU.fini.add(demande);
@@ -225,7 +267,7 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
     });
   const PORT_NUAGE = await portLibre();
   const PORT_LOCAL = await portLibre();
-  for (const [s, port] of [[fournisseur("nuage-essai"), PORT_NUAGE], [fournisseur("local-essai"), PORT_LOCAL]]) {
+  for (const [s, port] of [[fournisseur("nuage-essai"), PORT_NUAGE], [fournisseur("local-essai", ["local-gros", "local-enorme", "local-tiers"]), PORT_LOCAL]]) {
     serveurs.push(s);
     await new Promise((okp) => s.listen(port, "127.0.0.1", okp));
   }
@@ -263,6 +305,8 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
   );
   const PORT = await portLibre();
   const G = `http://127.0.0.1:${PORT}`;
+  /** Les modèles « en mémoire » de la fausse machine, relus à chaque calcul : aucun au départ. */
+  const CHARGES = join(d, "charges.json");
   p = spawn(process.execPath, [join(root, "gateway", "src", "index.ts")], {
     cwd: root,
     env: {
@@ -281,6 +325,10 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
       HELIX_CODE_DIR: PROJET,
       HELIX_LMSTUDIO_URL: "http://127.0.0.1:9/v1",
       HELIX_EXO_URL: `http://127.0.0.1:${PORT_LOCAL}/v1`,
+      // Une fausse machine et de fausses tailles : aucun vrai modèle n'est chargé (placeModeles.ts).
+      HELIX_ESSAI_MEMOIRE: JSON.stringify({ totalGo: 64, appleSilicon: true }),
+      HELIX_ESSAI_TAILLES: JSON.stringify({ "local-essai": 8e9, "local-gros": 14e9, "local-enorme": 50e9, "local-tiers": 20e9 }),
+      HELIX_ESSAI_CHARGES: CHARGES,
     },
     detached: true,
     stdio: ["ignore", "pipe", "pipe"],
@@ -342,13 +390,22 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
   ok("création ; noms réservés, invalides et en double refusés ; bornes (description 300, consigne 6 000, corps 64 Ko), outils et extensions vérifiés");
 
   const liste1 = (await json(await appel("/helix/code/sous-agents", A))).corps;
-  const local = liste1.modeles.find((m) => m.nom === "local-essai");
   const nuage = liste1.modeles.find((m) => m.nom === "nuage-essai");
-  assert.ok(!local, "un modèle de la machine n'est pas proposé");
-  assert.ok(nuage, JSON.stringify(liste1.modeles));
-  r = await json(await appel("/helix/code/sous-agents", A, { ...relecteur, nom: "local", modele: "local-essai" }));
-  assert.equal(r.statut, 400, "un autre modèle de la machine est refusé");
-  assert.match(r.corps.error.message, /mémoire/);
+  const gros = liste1.modeles.find((m) => m.nom === "local-gros");
+  const enorme = liste1.modeles.find((m) => m.nom === "local-enorme");
+  assert.ok(nuage && !nuage.local && nuage.tient === undefined, JSON.stringify(liste1.modeles));
+  assert.equal(liste1.memoire?.disponibleGo, 48, "Mac de 64 Go : 48 Go utilisables");
+  assert.equal(gros?.local, true);
+  assert.equal(gros.tient, true, `local-gros (14 Go de poids) tient à côté du modèle de la session : ${JSON.stringify(gros)}`);
+  assert.equal(enorme?.tient, false, "local-enorme (50 Go de poids) ne tient pas");
+  assert.match(enorme.raison, /^\d+(,\d)? Go demandés, 48 Go disponibles$/, enorme.raison);
+  r = await json(await appel("/helix/code/sous-agents", A, { ...relecteur, nom: "local", modele: enorme.uid }));
+  assert.equal(r.statut, 400, "un modèle de la machine trop gros est refusé");
+  assert.match(r.corps.error.message, /local-enorme ne tient pas en mémoire .*Go demandés, 48 Go disponibles/);
+  r = await json(await appel("/helix/code/sous-agents", A, { ...relecteur, nom: "local", modele: gros.uid }));
+  assert.equal(r.statut, 200, `un modèle de la machine qui tient est accepté : ${JSON.stringify(r.corps)}`);
+  assert.equal(r.corps.sousAgent.modele, gros.uid);
+  assert.equal((await json(await appel(`/helix/code/sous-agents/${r.corps.sousAgent.id}/supprimer`, A, {}))).statut, 200);
   r = await json(await appel("/helix/code/sous-agents", A, { ...relecteur, nom: "distant", modele: nuage.uid }));
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.equal(r.corps.sousAgent.modele, nuage.uid);
@@ -357,7 +414,7 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
   assert.equal(r.statut, 200);
   assert.equal(r.corps.sousAgent.modele, undefined, "revenu à « celui de la session »");
   assert.equal((await json(await appel(`/helix/code/sous-agents/${sagDistant.id}/supprimer`, A, {}))).statut, 200);
-  ok("modèle : un modèle distant accepté, un modèle local refusé avec la raison (mémoire), retour à celui de la session");
+  ok("modèle : un modèle distant accepté, un modèle de la machine qui tient accepté, un trop gros refusé avec la raison chiffrée (Mac de 64 Go simulé), retour à celui de la session");
 
   r = await json(await appel("/helix/code/sous-agents", B));
   assert.equal(r.statut, 200);
@@ -397,9 +454,9 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
   if (!avecOpencode) {
     console.log(`--  OpenCode introuvable (${OPENCODE}) : partie de bout en bout non faite sur ce poste.`);
   } else {
-    const ouvrir = async (entete) => (await json(await appel("/helix/code/session", entete, { model: "nuage-essai", dossier: PROJET }))).corps.data?.id;
-    const demander = async (entete, session, demande, { carte } = {}) => {
-      const envoi = appel("/helix/code/prompt", entete, { sessionID: session, text: `${demande} : à toi.`, model: "nuage-essai" }).then((x) => x.text());
+    const ouvrir = async (entete, model = "nuage-essai") => (await json(await appel("/helix/code/session", entete, { model, dossier: PROJET }))).corps.data?.id;
+    const demander = async (entete, session, demande, { carte, model = "nuage-essai" } = {}) => {
+      const envoi = appel("/helix/code/prompt", entete, { sessionID: session, text: `${demande} : à toi.`, model }).then((x) => x.text());
       let vue;
       for (let i = 0; i < 240 && !LU.fini.has(demande); i++) {
         if (carte && !vue) {
@@ -458,6 +515,9 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
 
     // Un sous-agent ajouté pendant qu'OpenCode tourne : relu à la demande suivante, faite au repos.
     assert.equal((await json(await appel("/helix/code/sous-agents", A, { ...relecteur, nom: "plus", consigne: "MARQUE-PLUS" }))).statut, 200);
+    // Et un sous-agent sur un autre modèle de la (fausse) machine, relu au même redémarrage.
+    r = await json(await appel("/helix/code/sous-agents", A, { ...relecteur, nom: "lourd", consigne: "MARQUE-LOURD", modele: "exo/local-gros" }));
+    assert.equal(r.statut, 200, JSON.stringify(r.corps));
     assert.equal((await json(await appel("/helix/code/sous-agents", A))).corps.enAttente, true, "l'écran dit que le changement attend");
     /*
      * La relecture n'a lieu qu'au repos : si la session précédente n'a pas encore fini de se
@@ -476,6 +536,25 @@ console.error = (...a) => { if (!String(a[0]).includes("useLayoutEffect does not
     assert.ok(vuP.description.includes(`${cle(a.account.id, "plus")}:`), vuP.description.slice(0, 400));
     assert.equal((await json(await appel("/helix/code/sous-agents", A))).corps.enAttente, false);
     ok("vrai OpenCode : un sous-agent ajouté est relu au repos (redémarrage), l'écran le dit en attendant");
+
+    // Session sur local-essai, sous-agent sur local-gros : 64 Go simulés, ils tiennent ensemble.
+    const config2 = JSON.parse(readFileSync(join(DONNEES, "opencode", "opencode.json"), "utf8"));
+    assert.equal(config2.agent[cle(a.account.id, "lourd")]?.model, "helix/local-gros", "le modèle de la machine est écrit pour le sous-agent");
+    const sL = await ouvrir(A, "local-essai");
+    assert.ok(sL, "session sur local-essai ouverte");
+    await demander(A, sL, "DEMANDE-LOURD", { model: "local-essai" });
+    const vusL = LU.sousAgents.filter((x) => x.marque === "MARQUE-LOURD");
+    assert.ok(vusL.length >= 1, "le sous-agent lourd a été lancé");
+    assert.equal(vusL.at(-1).modele, "local-gros", "il appelle son modèle, pas celui de la session");
+    // Un troisième modèle chargé entre temps (dit par le faux moteur) : 12,7 + 18,9 + 25 Go > 48.
+    writeFileSync(CHARGES, JSON.stringify(["local-tiers"]));
+    await demander(A, sL, "DEMANDE-LOURDB", { model: "local-essai" });
+    const vusB = LU.sousAgents.filter((x) => x.marque === "MARQUE-LOURD");
+    assert.ok(vusB.length > vusL.length, "le sous-agent lourd a été relancé");
+    assert.equal(vusB.at(-1).modele, "local-essai", "plus de place : il travaille avec le modèle de la session");
+    assert.match(journal, /sous-agent sur local-gros : [\d.]+ Go demandés, 48 Go disponibles, repli sur local-essai/, "le repli est dit");
+    writeFileSync(CHARGES, "[]");
+    ok("vrai OpenCode : sous-agent sur un autre modèle de la machine quand il tient, repli sur celui de la session quand un troisième modèle a pris la place");
   }
 
   /* ---- Effacement du compte -------------------------------------------- */

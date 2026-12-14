@@ -1007,7 +1007,15 @@ async function unloadOthers(lms: string, garder: string): Promise<number> {
  * Libère la mémoire avant de charger `modelKey`, si les deux ne tiennent pas
  * ensemble. Sert au chargement à la demande et à l'installation.
  */
-export async function faireLaPlace(lms: string, modelKey: string, enMemoire?: LmsModelEntry[]): Promise<void> {
+export async function faireLaPlace(lms: string, modelKey: string, enMemoire?: LmsModelEntry[], options: { aCote?: boolean } = {}): Promise<void> {
+  /*
+   * Un sous-agent de Code dont la place a été vérifiée juste avant
+   * (placeModeles.ts, avec tout ce qui est déjà en mémoire, 14/12/2026) : le
+   * modèle de la session reste. Le budget de 45 % ci-dessous le déchargerait
+   * (il est au repos pendant que son sous-agent travaille), et il faudrait le
+   * recharger au retour, à chaque sous-tâche.
+   */
+  if (options.aCote) return;
   let charges = enMemoire;
   if (!charges) {
     try {
@@ -1088,7 +1096,7 @@ export async function libererPourImage(octets: number): Promise<number> {
  * et la demande échoue en le disant ; en « Auto » (`auto`), la suivante va à
  * un autre modèle.
  */
-export async function loadModel(modelKey: string, options: { auto?: boolean } = {}): Promise<{ ok: boolean; message: string }> {
+export async function loadModel(modelKey: string, options: { auto?: boolean; aCote?: boolean } = {}): Promise<{ ok: boolean; message: string }> {
   if (rechargementContexte) return { ok: false, message: t("Un rechargement de modèle est déjà en cours.") };
   /*
    * Deux demandes simultanées pour le même modèle (deux Chats, deux collègues)
@@ -1111,10 +1119,10 @@ export async function loadModel(modelKey: string, options: { auto?: boolean } = 
 /** Les chargements en cours, par modèle : partagés entre les demandes qui arrivent pendant ce temps. */
 const chargementsEnCours = new Map<string, Promise<{ ok: boolean; message: string }>>();
 
-async function chargerUneFois(modelKey: string, options: { auto?: boolean }): Promise<{ ok: boolean; message: string }> {
+async function chargerUneFois(modelKey: string, options: { auto?: boolean; aCote?: boolean }): Promise<{ ok: boolean; message: string }> {
   if (moteurOuvert()) return chargerSurMoteurOuvert(modelKey, options);
   const essaye = aEssayer(modelKey) && !/embed|nomic|rerank|bge-|e5-/i.test(modelKey);
-  const r = await chargerModele(modelKey);
+  const r = await chargerModele(modelKey, options.aCote === true);
   if (!r.ok || !r.neuf || !essaye) return r;
   const verdict = await essayerModele(LMSTUDIO_URL, modelKey);
   noterEssai(modelKey, verdict);
@@ -1148,7 +1156,7 @@ async function chargerSurMoteurOuvert(modelKey: string, options: { auto?: boolea
   };
 }
 
-async function chargerModele(modelKey: string): Promise<{ ok: boolean; message: string; neuf?: boolean }> {
+async function chargerModele(modelKey: string, aCote = false): Promise<{ ok: boolean; message: string; neuf?: boolean }> {
   const lms = await findLms();
   if (!lms) return { ok: false, message: t("LM Studio (lms) introuvable sur cette machine.") };
 
@@ -1184,7 +1192,7 @@ async function chargerModele(modelKey: string): Promise<{ ok: boolean; message: 
   const charger = () =>
     exec(lms, ["load", modelKey, "--yes", "--ttl", delaiVeilleSecondes(), ...optionsDeChargement(modelKey)], { timeout: 300_000 });
 
-  await faireLaPlace(lms, modelKey, enMemoire);
+  await faireLaPlace(lms, modelKey, enMemoire, { aCote });
   // Sans ce dossier, llmster ne charge aucun modèle (engine.ts) : garanti avant chaque chargement, pas seulement au démarrage.
   preparerDossiersLlmster();
 
