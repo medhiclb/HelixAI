@@ -198,6 +198,7 @@
   "Adresse invalide : « {0} ».": "Invalid address: “{0}”.",
   "Adresse invalide : donnez l'adresse de l'API, par exemple https://exemple.fr/v1.": "Invalid address: give the API address, for example https://example.com/v1.",
   "Adresse invalide.": "Invalid address.",
+  "Adresse ou mot de passe incorrect.": "Incorrect email address or password.",
   "Adresse refusée : https est exigé, sauf pour un serveur de cette machine (http://127.0.0.1:port/…).": "Address refused: https is required, except for a server on this machine (http://127.0.0.1:port/…).",
   "Agenda": "Calendar",
   "Agenda connecté en lecture seule : {0} calendrier(s) accessible(s).": "Calendar connected in read-only mode: {0} calendar(s) reachable.",

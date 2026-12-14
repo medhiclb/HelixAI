@@ -198,6 +198,7 @@
   "Adresse invalide : « {0} ».": "地址无效：“{0}”。",
   "Adresse invalide : donnez l'adresse de l'API, par exemple https://exemple.fr/v1.": "地址无效：请填写 API 地址，例如 https://example.com/v1。",
   "Adresse invalide.": "地址无效。",
+  "Adresse ou mot de passe incorrect.": "邮箱地址或密码不正确。",
   "Adresse refusée : https est exigé, sauf pour un serveur de cette machine (http://127.0.0.1:port/…).": "地址被拒绝：必须使用 https，本机上的服务器除外（http://127.0.0.1:端口/…）。",
   "Agenda": "日历",
   "Agenda connecté en lecture seule : {0} calendrier(s) accessible(s).": "日历已以只读方式连接：可访问 {0} 个日历。",

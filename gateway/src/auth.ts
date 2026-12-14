@@ -49,6 +49,14 @@ const PUBLIC_PATHS = new Set([
    */
   "/helix/invitations/rejoindre",
   /*
+   * Navigateur sans jeton, sur l'interface servie par l'instance
+   * (interfaceWeb.ts, 14/12/2026) : il vient chercher le jeton en prouvant un
+   * compte, adresse et mot de passe. Mêmes freins que la connexion (blocage
+   * du compte après cinq échecs) et limite de débit (debit.ts). Sans
+   * interface servie, la route répond 404.
+   */
+  "/helix/web/rattacher",
+  /*
    * Notifications de WhatsApp (natifs/messageries.ts, 28/09/2026) : c'est Meta
    * qui appelle, sans jeton ni séance. Ce qui protège la route : la signature
    * HMAC de chaque notification, faite avec le secret de l'application et

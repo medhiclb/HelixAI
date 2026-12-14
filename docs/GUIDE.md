@@ -46,6 +46,82 @@ Lance Helix en application de bureau : elle compile puis démarre **sa propre
 passerelle**, crée son espace de travail au premier lancement, et s'arrête
 proprement à la fermeture. Aucun terminal à gérer.
 
+### Installer sur un serveur (Docker)
+
+Pour une équipe, sans installer l'application sur chaque poste : l'instance tourne sur
+un serveur de l'organisation, et chacun l'ouvre dans son navigateur. La passerelle y
+sert l'interface et l'API sur le même port.
+
+```bash
+docker build -t helixai https://github.com/medhiclb/HelixAI.git
+docker run -d --name helixai --restart unless-stopped -p 8787:8787 \
+  -v helixai-donnees:/data -v helixai-espace:/espace \
+  -e HELIX_MOTEUR_URL=http://host.docker.internal:11434/v1 \
+  --add-host host.docker.internal:host-gateway \
+  helixai
+```
+
+L'image ne contient **aucun modèle**. Les réponses viennent d'un moteur compatible
+OpenAI désigné par `HELIX_MOTEUR_URL` : Ollama (`:11434/v1`), LM Studio (`:1234/v1`),
+vLLM ou le serveur de llama.cpp, sur l'hôte (`host.docker.internal`) ou dans un autre
+conteneur. `HELIX_MOTEUR_CLE` passe une clé si le moteur en exige une, `HELIX_MOTEUR_NOM`
+change le nom affiché. Avec Docker Compose, [`docker-compose.yml`](../docker-compose.yml)
+construit l'image et propose un service Ollama, à lancer par
+`docker compose --profile ollama up -d` ; aucun modèle n'est téléchargé, on en pose un
+ensuite (`docker compose exec ollama ollama pull <modèle>`).
+
+**Premier démarrage.**
+
+1. Ouvrez `https://<serveur>:8787`. Le certificat est auto-signé : le navigateur demande
+   de l'accepter une fois (voir plus bas pour un certificat à vous).
+2. L'écran demande d'autoriser le navigateur. L'administrateur lit le jeton de
+   l'instance sur le serveur et le colle dans le champ :
+
+   ```bash
+   docker exec helixai cat /data/instance-token
+   ```
+
+3. Il crée ensuite le premier compte, qui administre l'instance.
+4. Les collègues sont invités depuis **Réglages → Profil → Inviter un collègue** : leur
+   code d'invitation autorise leur navigateur, puis ils choisissent leur mot de passe.
+   Une personne qui a déjà un compte et arrive d'un autre navigateur choisit « J'ai déjà
+   un compte sur cette instance » : son adresse et son mot de passe autorisent le
+   navigateur, puis elle se connecte comme d'habitude, second facteur compris.
+
+Le jeton n'est jamais écrit dans le journal du conteneur, et aucune page ne le montre à
+quelqu'un qui n'a ni compte, ni invitation, ni accès au serveur.
+
+**Ce qui est où.**
+
+| Emplacement | Contenu |
+|---|---|
+| volume `/data` | comptes, conversations, projets, journal d'audit, jeton d'instance, certificat, clé de chiffrement (`.cle`, à côté des données : sauvegardez ce volume comme un tout, et protégez l'accès à l'hôte) |
+| volume `/espace` | l'espace de travail des outils de fichiers et de l'écran Code |
+| `HELIX_CONFIG` | un profil de déploiement monté en lecture seule, par exemple `-v ./helix.config.json:/config/helix.config.json:ro -e HELIX_CONFIG=/config/helix.config.json` |
+
+Les données sont chiffrées au repos (AES-256-GCM), comme sur un poste. Le conteneur
+tourne sous un compte sans droits (`helix`, uid 10001), et les fichiers de l'application
+lui sont en lecture seule.
+
+**Certificat et reverse proxy.** Un certificat à vous se déclare dans le profil
+(`"tls": { "cert": "...", "key": "..." }`, fichiers montés dans le conteneur). Derrière
+un reverse proxy qui termine déjà le TLS (Caddy, Traefik, nginx), mettez `"tls": false`
+dans le profil et publiez le port sur la boucle locale de l'hôte seulement
+(`-p 127.0.0.1:8787:8787`). L'interface se sert à la racine d'un nom d'hôte, pas sous
+un sous-chemin.
+
+**Sur un serveur, l'instance ne fait pas tout ce que fait l'application de bureau.**
+L'installation automatique du moteur et des modèles est coupée : les modèles viennent du
+moteur désigné, ou d'une clé de fournisseur ajoutée dans Réglages. Ne sont pas proposés :
+le contrôle de l'écran (le serveur n'en a pas), Codex dans l'écran Code, LM Studio et
+llama.cpp posés par Helix, la mise à jour depuis l'application (on met à jour en
+reconstruisant l'image). Les mots de passe oubliés se règlent avec l'outil de
+récupération, dans le conteneur :
+
+```bash
+docker exec -it helixai node /app/dist-gateway/motdepasse.cjs
+```
+
 ### Produire l'installeur
 
 ```bash
@@ -440,6 +516,10 @@ auto-signé (`<données>/tls/instance-cert.pem`, à donner à `curl --cacert`). 
 | `HELIX_APPS_DIR` | Où installer l'application LM Studio (Mac Intel seulement : ailleurs, c'est llmster, dans `~/.lmstudio`) | `/Applications`, sinon `~/Applications` |
 | `HELIX_MOTEUR` | Moteur local : `llamacpp` (llama.cpp, d'office sur Mac Intel, sur demande ailleurs sur macOS) ou `lmstudio` | selon la machine |
 | `HELIX_LLAMACPP_PORT` | Port du serveur llama.cpp, sur 127.0.0.1 | `8795` |
+| `HELIX_SERVEUR` | `1` : installation serveur (image Docker). Pas d'installation automatique du moteur ni des modèles, LM Studio et exo sondés seulement si leur adresse est donnée | absente (posée à `1` dans l'image) |
+| `HELIX_INTERFACE_DIR` | Dossier de l'interface construite (`dist`) que la passerelle sert elle-même, sur le même port que l'API | absente (`/app/dist` dans l'image) |
+| `HELIX_MOTEUR_URL` | Moteur compatible OpenAI de l'instance (Ollama, vLLM, LM Studio d'une autre machine) | aucun |
+| `HELIX_MOTEUR_CLE`, `HELIX_MOTEUR_NOM` | Clé de ce moteur s'il en exige une, nom affiché | aucune, « Moteur » |
 | `HELIX_GATEWAY_URL` | Cible du proxy Vite en développement | `http://localhost:8787` |
 | `VITE_GATEWAY_URL` | Instance imposée à la construction de l'interface | aucune |
 

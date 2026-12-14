@@ -1,0 +1,58 @@
+# Exemple d'installation serveur (14/12/2026). Voir docs/GUIDE.md,
+# « Installer sur un serveur (Docker) ».
+#
+#   docker compose up -d                      # Helix seul, moteur ailleurs
+#   docker compose --profile ollama up -d     # Helix et un service Ollama
+#
+# L'image ne contient aucun modèle, et ce fichier n'en télécharge aucun. Avec
+# le service Ollama, un modèle se pose ensuite à la main, par exemple :
+#   docker compose exec ollama ollama pull <modèle>
+
+services:
+  helix:
+    # Construite depuis ce dépôt. L'adresse prévue de l'image publiée est
+    # ghcr.io/medhiclb/helixai : elle n'est pas encore publiée.
+    build: .
+    image: helixai:local
+    restart: unless-stopped
+    ports:
+      # Ouvert aux machines du réseau, en https (certificat auto-signé par défaut).
+      # « 127.0.0.1:8787:8787 » le réserve à l'hôte, derrière un reverse proxy.
+      - "8787:8787"
+    environment:
+      # Moteur compatible OpenAI. Par défaut, le service Ollama ci-dessous.
+      # Ollama ou LM Studio installés sur l'hôte : http://host.docker.internal:11434/v1
+      # (ou :1234/v1 pour LM Studio), avec extra_hosts plus bas sous Linux.
+      HELIX_MOTEUR_URL: "http://ollama:11434/v1"
+      # HELIX_MOTEUR_CLE: "..."        # si le moteur exige une clé (vLLM --api-key)
+      # HELIX_MOTEUR_NOM: "Ollama"     # nom affiché à côté des modèles
+      # HELIX_CONFIG: /config/helix.config.json
+    volumes:
+      - helix-donnees:/data
+      - helix-espace:/espace
+      # Profil de déploiement (helix.config.example.json), en lecture seule :
+      # - ./helix.config.json:/config/helix.config.json:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  ollama:
+    # Optionnel : seulement avec « --profile ollama ». Épinglez la version
+    # (et son empreinte) que vous avez choisie : ollama/ollama:<version>@sha256:...
+    image: ollama/ollama
+    profiles: ["ollama"]
+    restart: unless-stopped
+    volumes:
+      - ollama-modeles:/root/.ollama
+    # Carte NVIDIA (NVIDIA Container Toolkit installé sur l'hôte) :
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+volumes:
+  helix-donnees:
+  helix-espace:
+  ollama-modeles:

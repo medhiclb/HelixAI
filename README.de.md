@@ -159,6 +159,33 @@ unsignierte Anwendungen und bietet nicht an, sie trotzdem auszuführen.
 Unter Windows laufen die Befehle eines
 dauerhaft aktiven Agenten auf der Stufe „Frei“ über PowerShell.
 
+### Auf einem Server (Docker)
+
+Für ein Team, ohne die App auf jedem Rechner zu installieren: Die Instanz läuft auf einem
+Server der Organisation, und alle öffnen sie im Browser.
+
+```bash
+docker build -t helixai https://github.com/medhiclb/HelixAI.git
+docker run -d --name helixai --restart unless-stopped -p 8787:8787 \
+  -v helixai-donnees:/data -v helixai-espace:/espace \
+  -e HELIX_MOTEUR_URL=http://host.docker.internal:11434/v1 \
+  --add-host host.docker.internal:host-gateway \
+  helixai
+```
+
+Das Image enthält kein Modell: Die Antworten kommen von der OpenAI-kompatiblen Engine, die
+`HELIX_MOTEUR_URL` angibt (Ollama, LM Studio, vLLM, llama.cpp-Server). Öffnen Sie
+`https://<server>:8787` und akzeptieren Sie einmal das selbstsignierte Zertifikat. Beim ersten
+Start fügt die Administration das auf dem Server gelesene Token der Instanz ein und legt das
+erste Konto an:
+
+```bash
+docker exec helixai cat /data/instance-token
+```
+
+Kolleginnen und Kollegen treten danach mit ihrem Einladungscode bei. Details, Reverse Proxy
+und Docker Compose: [docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docker) (auf Französisch).
+
 ## Funktionen
 
 - **Chat** mit lokalen Modellen, **ausgewählt für jeden Rechner**: Helix AI installiert das am

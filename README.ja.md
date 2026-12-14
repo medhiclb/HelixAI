@@ -150,6 +150,27 @@ LM Studio が提供するバージョンで取得します。
 Windows では、「自由」レベルの常時稼働エージェントの
 コマンドは PowerShell で実行されます。
 
+### サーバーにインストール（Docker）
+
+チーム向けに、各パソコンにアプリを入れずに使う方法です。インスタンスは組織のサーバーで動き、各自がブラウザーで開きます。
+
+```bash
+docker build -t helixai https://github.com/medhiclb/HelixAI.git
+docker run -d --name helixai --restart unless-stopped -p 8787:8787 \
+  -v helixai-donnees:/data -v helixai-espace:/espace \
+  -e HELIX_MOTEUR_URL=http://host.docker.internal:11434/v1 \
+  --add-host host.docker.internal:host-gateway \
+  helixai
+```
+
+イメージにモデルは含まれません。回答は `HELIX_MOTEUR_URL` で指定した OpenAI 互換エンジン（Ollama、LM Studio、vLLM、llama.cpp サーバー）から返ります。`https://<サーバー>:8787` を開き、自己署名証明書を一度だけ受け入れます。初回起動時は、管理者がサーバーで読み取ったインスタンスのトークンを貼り付け、最初のアカウントを作成します。
+
+```bash
+docker exec helixai cat /data/instance-token
+```
+
+その後、同僚は招待コードで参加します。詳細、リバースプロキシ、Docker Compose：[docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docker)（フランス語）。
+
 ## 機能
 
 - **チャット**：**マシンごとに選ばれた**ローカルモデルで。Helix AI は、小さなノートパソコンから

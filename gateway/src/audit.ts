@@ -47,6 +47,11 @@ export type AuditAction =
    * code. Jamais le code lui-même, qui vaut rattachement d'un poste.
    */
   | "compte.invite"
+  /**
+   * Jeton d'instance remis à un navigateur qui a prouvé un compte (interface
+   * servie par l'instance, interfaceWeb.ts, 14/12/2026). Jamais le jeton.
+   */
+  | "navigateur.rattache"
   | "seance.ouverte"
   | "seance.fermee"
   | "donnees.ecrites"

@@ -198,6 +198,7 @@
   "Adresse invalide : « {0} ».": "عنوان غير صالح: «{0}».",
   "Adresse invalide : donnez l'adresse de l'API, par exemple https://exemple.fr/v1.": "عنوان غير صالح: أدخل عنوان الـ API، مثل https://exemple.fr/v1.",
   "Adresse invalide.": "عنوان غير صالح.",
+  "Adresse ou mot de passe incorrect.": "عنوان البريد الإلكتروني أو كلمة المرور غير صحيحة.",
   "Adresse refusée : https est exigé, sauf pour un serveur de cette machine (http://127.0.0.1:port/…).": "رُفض العنوان: يلزم https، إلا لخادم على هذا الجهاز (http://127.0.0.1:المنفذ/…).",
   "Agenda": "التقويم",
   "Agenda connecté en lecture seule : {0} calendrier(s) accessible(s).": "التقويم مربوط للقراءة فقط: {0} تقويم (تقاويم) يمكن الوصول إليها.",

@@ -1,0 +1,66 @@
+# Image Docker de l'installation serveur (14/12/2026) : construite à chaque envoi
+# sur main, pour qu'un changement qui la casse se voie aussitôt. Elle n'est PAS
+# publiée : la publication sur ghcr.io/medhiclb/helixai attend l'accord de Medhi.
+# Le jour venu : passer `PUBLIER` à 'oui' ci-dessous et donner `packages: write`
+# au travail (permissions). Rien d'autre à changer.
+#
+# Pas d'action tierce : `docker build` du runner suffit, et la seule action
+# utilisée (checkout) est épinglée par empreinte, comme dans les autres travaux.
+name: Image Docker
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+env:
+  IMAGE: ghcr.io/medhiclb/helixai
+  PUBLIER: 'non'
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Construire l'image
+        run: |
+          version=$(node -p "require('./package.json').version")
+          docker build \
+            --label org.opencontainers.image.source=https://github.com/medhiclb/HelixAI \
+            --label org.opencontainers.image.licenses=AGPL-3.0-only \
+            --label org.opencontainers.image.version="${version}" \
+            -t "${IMAGE}:${version}" -t "${IMAGE}:latest" .
+
+      - name: Démarrer l'image et interroger /health et l'interface
+        run: |
+          docker run -d --name helix-essai -p 127.0.0.1:8787:8787 "${IMAGE}:latest"
+          for i in $(seq 1 30); do
+            if curl -fsk https://127.0.0.1:8787/health >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsk https://127.0.0.1:8787/health
+          curl -fsk https://127.0.0.1:8787/ | grep -q '<div id="root">'
+          docker exec helix-essai id -u | grep -qx 10001
+          test "$(docker exec helix-essai stat -c '%a' /data/instance-token)" = "600"
+          docker logs helix-essai 2>&1 | tail -40
+          docker rm -f helix-essai
+
+      - name: Aucun modèle ni secret dans l'image
+        run: |
+          docker run --rm --entrypoint sh "${IMAGE}:latest" -c \
+            'test -z "$(find / -xdev \( -name "*.gguf" -o -name "*.safetensors" -o -name "instance-token" -o -name "*.pem" -o -name ".cle" \) -not -path "/proc/*" -not -path "/usr/*" -not -path "/etc/*" 2>/dev/null)"'
+          docker image ls "${IMAGE}"
+
+      # Publication : désactivée tant que Medhi ne l'a pas décidée (voir en tête).
+      - name: Publier sur ghcr.io (désactivé)
+        if: ${{ env.PUBLIER == 'oui' }}
+        env:
+          JETON: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "${JETON}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
+          version=$(node -p "require('./package.json').version")
+          docker push "${IMAGE}:${version}"
+          docker push "${IMAGE}:latest"

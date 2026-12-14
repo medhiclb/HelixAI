@@ -7668,3 +7668,124 @@ avec l'identifiant de l'autrice (`parAdministrateur`).
 L'écran dans l'application (menu « / », Tab d'une variable à l'autre, page « Consignes ») ;
 PostgreSQL ; `npm run securite` complet (seuls la section 56, lancée seule, et
 `scripts/essai-consignes.mjs` l'ont été ; la section 3 quinquies est écrite, pas lancée).
+
+## 76. Installation serveur en une commande : image Docker et interface servie par l'instance (14 décembre 2026)
+
+`Dockerfile`, `docker-compose.yml`, `.dockerignore`, `docker/sante.mjs`,
+`gateway/src/interfaceWeb.ts`, route `POST /helix/web/rattacher` (`index.ts`,
+`accounts.ts` `prouverCompte`), `src/pages/InstanceSetupPage.tsx` (PROJET.md entrée du
+14/12/2026). L'instance tourne dans un conteneur et l'équipe y vient avec un navigateur, sans
+application de bureau.
+
+### 76.1 Surface réseau
+
+Une seule écoute, `0.0.0.0:8787` **dans le conteneur** (`HELIX_GATEWAY_HOST`, posé par
+l'image et nulle part ailleurs) ; ce qui est joignable de l'extérieur est ce que
+l'administrateur publie (`-p`). L'instance se sait alors sur le réseau (`surLeReseau`) et
+chiffre : certificat auto-signé par défaut, le sien par le profil, `tls: false` seulement
+derrière un reverse proxy, publié alors sur la boucle locale de l'hôte (GUIDE). L'écoute
+interne en clair des employés (`demarrerEmployes`, index.ts) reste sur `127.0.0.1` du conteneur.
+
+Ce qui s'ajoute quand `HELIX_INTERFACE_DIR` est posé (jamais par l'application de bureau) :
+
+| Ajout | Ce qui le borne |
+|---|---|
+| Fichiers de l'interface, sans jeton | Seulement `GET`/`HEAD`, seulement sous le dossier (`..`, `\`, octet nul, segment caché refusés ; chemin réel vérifié sous la racine, liens symboliques compris) ; jamais un dossier ni une liste ; `/health`, `/helix/*`, `/v1/*` jamais servis comme fichiers. Ce sont les fichiers du dépôt public : aucun secret |
+| En-têtes de la page | CSP de l'application livrée avec `connect-src 'self'` et `frame-ancestors 'none'`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer`, COOP et CORP `same-origin` |
+| Préfixe `/api` | Retiré avant toute décision : `/api/helix/x` est `/helix/x`, mêmes jeton, séance, débit |
+| `<base href="/">` | Ajouté à la page servie pour qu'un rechargement sur `/parametres/...` trouve `/assets/...` ; `base-uri 'self'` |
+| `POST /helix/web/rattacher` | Voir 73.4 ; 404 sans interface servie |
+
+L'origine de la page est l'instance elle-même : `entetesOrigine` l'admettait déjà (cas « poste
+rattaché », `entetes.ts`), rien n'a été élargi.
+
+### 76.2 Image et volume
+
+- Image de base `node:24.24.0-bookworm-slim` épinglée par l'empreinte de son index
+  multi-architecture (`sha256:115c0283…`), aux deux étapes. Construction en deux étapes : la
+  seconde ne reçoit que `dist`, `dist-gateway`, `sante.mjs`, `LICENSE` et
+  `THIRD_PARTY_NOTICES.md`. `npm ci --ignore-scripts`, sans binaire Electron.
+- **Compte sans droits** `helix` (uid et gid 10001, shell `nologin`), `USER helix` ; les
+  fichiers de l'application appartiennent à root, en lecture seule pour lui : l'instance ne
+  réécrit pas son propre code. Yarn retiré ; npm reste parce que le serveur MCP « Fichiers »
+  se lance par `npx`.
+- **Aucun secret ni modèle dans l'image** : jeton, clé `.cle`, certificat et comptes naissent
+  au premier démarrage dans `/data` (0700, propriétaire `helix`), jeton et clé en 0600.
+  `.dockerignore` écarte `node_modules`, `release`, `.claude`, `agence`, `.git`, les données
+  (`.helix`, `data`, `instance-token`, bases), clés et certificats, `.env`, et les fichiers de
+  modèles (`*.gguf`, `*.safetensors`, `*.bin`, `*.onnx`). Le travail `image-docker.yml`
+  cherche aussi ces fichiers dans l'image construite.
+- **Chiffrement au repos actif** : hors macOS, la clé vit en fichier (`chiffrement` par défaut
+  `fichier`, `secret.ts`), donc **dans le même volume que les données**. Un volume copié avec
+  sa clé se lit ; c'est la limite de toute instance Linux (`secret.ts`), que le GUIDE
+  rappelle (sauvegarder le volume comme un tout, protéger l'hôte). Un profil peut poser
+  `chiffrement: false` ; l'image ne le fait pas.
+- `/espace` (espace de travail) est un second volume, hors de `/data` : les zones protégées
+  (`zonesProtegees.ts`) refusent aux outils le dossier des données.
+
+### 76.3 Mode serveur (`HELIX_SERVEUR=1`)
+
+Posé par l'image : pas d'installation automatique (moteur, modèles, OpenCode, RTK, Kokoro),
+LM Studio et exo sondés seulement si leur adresse est donnée (dans le conteneur, `localhost`
+est le conteneur), Codex absent (`HELIX_BUREAU` non posé), contrôle de l'écran désactivé par
+défaut comme partout. `HELIX_SANS_MISE_A_JOUR=1`. Le moteur désigné par `HELIX_MOTEUR_URL` est
+un backend de base, posé par l'administrateur du serveur comme un backend du profil : il ne
+passe pas par la garde réseau des clés ajoutées depuis l'écran (`sortieReseau.ts`), et ne doit pas : il vise
+d'ordinaire l'hôte ou un conteneur voisin, c'est-à-dire une adresse interne.
+
+### 76.4 Le jeton d'instance et le navigateur
+
+Le problème : l'interface servie par l'instance arrive dans un navigateur qui n'a pas le jeton
+d'instance, et rien ne doit le donner à qui n'a pas de compte. Trois voies, et aucune autre :
+
+1. **L'administrateur, à la première mise en route**, le lit sur le serveur
+   (`docker exec <conteneur> cat /data/instance-token`) et le colle. Qui peut lancer
+   `docker exec` est déjà maître du serveur. Le jeton n'est **pas** imprimé dans le journal
+   du conteneur (index.ts : seul le chemin y figure, vérifié au démarrage de l'image), parce
+   qu'un journal de conteneur est souvent collecté ailleurs.
+2. **Un collègue invité** colle son code d'invitation : `/helix/invitations/rejoindre` (`invitations.ts`),
+   inchangé.
+3. **Une personne qui a déjà un compte**, sur un autre navigateur : `POST /helix/web/rattacher`
+   avec son adresse et son mot de passe (`prouverCompte`).
+   - même dérivation PBKDF2 et **même blocage** que la connexion : cinq échecs bloquent le
+     compte, un échec ici compte à la connexion, un succès ne remet pas le compteur à zéro ;
+   - adresse inconnue et mot de passe faux : même réponse (403, « Adresse ou mot de passe
+     incorrect. »), après le même calcul PBKDF2, pour ne pas dire qui a un compte ;
+   - 10 appels par minute et par appelant (`debit.ts`), comme le rattachement par code ;
+   - **aucune séance n'est ouverte** : la connexion suit, second facteur compris ; un compte
+     à double authentification obtient le jeton avec son seul mot de passe : ce jeton ne lui
+     ouvre que ce qu'il ouvre déjà à tout poste rattaché, les données de chacun restant
+     derrière une séance (§ 1) ;
+   - trace `navigateur.rattache` au journal d'audit ; les échecs en `connexion.refusee` avec
+     `etape: "navigateur rattaché"` ;
+   - 404 quand la passerelle ne sert pas l'interface : l'application de bureau n'expose pas
+     cette route.
+
+Pourquoi pas « le premier venu crée le premier compte », comme d'autres outils servis par
+Docker : entre le démarrage et la venue de l'administrateur, quiconque atteint le port aurait
+pris l'instance. Ici, le premier compte exige toujours le jeton (§ 1), que seul l'accès au
+serveur donne.
+
+Ce qui reste : dans un navigateur, le jeton et la séance vivent dans le stockage local de la
+page (pas de trousseau, `lib/coffre.ts`), comme pour tout poste rattaché ouvert dans un
+navigateur. Derrière la redirection de port de Docker, l'appelant vu par le limiteur de débit
+peut être le même pour tous (adresse de la passerelle Docker) : la limite par appelant devient
+alors une limite commune, plus stricte, et le blocage par compte reste entier.
+
+### 76.5 Contrôles
+
+`npm run securite`, section 73 : `USER` non root et différent de 0, base épinglée par
+`sha256` aux deux étapes, aucun `COPY` de données, de clé ni de modèle, `.dockerignore`
+complet, travail de publication désactivé, route publique bornée (404 sans interface, débit,
+`prouverCompte`), `servirInterface` qui refuse `..` et ne sert jamais `/helix/*`.
+
+Essayé le 14/12/2026 sur le Mac (Docker Desktop, image arm64) : construction, démarrage,
+`/health`, page d'entrée et ressources servies avec leurs en-têtes, rechargement sur
+`/parametres/profil`, `..` et `%2e%2e` qui ne sortent pas du dossier, 401 sans jeton sur
+`/api/helix/data` et `/helix/data`, jeton en 0600 et uid 10001, données chiffrées sur le
+volume, premier compte créé par l'écran avec le jeton, navigateur vidé puis réautorisé par
+adresse et mot de passe, mauvais mot de passe refusé, blocage après cinq échecs, contrôle de
+santé « healthy ». **Pas essayé** : une conversation avec un vrai moteur (Ollama ou autre)
+derrière `HELIX_MOTEUR_URL` ; l'image amd64 et un serveur Linux réel ; un reverse proxy ;
+l'outil `motdepasse.cjs` dans le conteneur ; la construction depuis l'adresse git du dépôt ;
+`npm run securite` complet (non lancé : mémoire du poste occupée par d'autres travaux).

@@ -150,6 +150,32 @@ apps and does not offer to run them anyway.
 On Windows, the commands of an always-on agent
 at the "Free" level go through PowerShell.
 
+### On a server (Docker)
+
+For a team, without installing the app on every computer: the instance runs on one of
+your organisation's servers and everyone opens it in their browser.
+
+```bash
+docker build -t helixai https://github.com/medhiclb/HelixAI.git
+docker run -d --name helixai --restart unless-stopped -p 8787:8787 \
+  -v helixai-donnees:/data -v helixai-espace:/espace \
+  -e HELIX_MOTEUR_URL=http://host.docker.internal:11434/v1 \
+  --add-host host.docker.internal:host-gateway \
+  helixai
+```
+
+The image contains no model: answers come from the OpenAI-compatible engine named by
+`HELIX_MOTEUR_URL` (Ollama, LM Studio, vLLM, llama.cpp server). Open `https://<server>:8787`
+and accept the self-signed certificate once. At first start, the administrator pastes the
+instance token, read on the server, then creates the first account:
+
+```bash
+docker exec helixai cat /data/instance-token
+```
+
+Colleagues then join with their invitation code. Details, reverse proxy and Docker Compose:
+[docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docker).
+
 ## Features
 
 - **Chat** with local models **picked for each machine**: Helix AI installs the best-rated open

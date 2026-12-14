@@ -8,13 +8,15 @@ import {
   TriangleAlert,
   Loader2,
   ArrowRight,
+  KeyRound,
+  UserRound,
 } from "lucide-react";
 import { LogoMark } from "@/components/ui/Logo";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { InfoBox } from "@/components/ui/InfoBox";
 import { branding } from "@/config/branding";
-import { setInstance, normaliseUrl, probeInstance } from "@/lib/instance";
+import { setInstance, normaliseUrl, probeInstance, servieParLInstance, jetonParCompte } from "@/lib/instance";
 import { secretsEcrits } from "@/lib/coffre";
 import {
   estCodeInvitation,
@@ -44,9 +46,20 @@ export function InstanceSetupPage({
   /** Présent seulement quand ce poste est déjà rattaché : de quoi renoncer. */
   onAnnuler?: () => void;
 }) {
-  const [mode, setMode] = useState<"choix" | "rejoindre">(invitation ? "rejoindre" : "choix");
-  const [url, setUrl] = useState(invitation?.adresse ?? "");
+  /*
+   * Interface servie par l'instance (installation serveur, 14/12/2026) :
+   * l'adresse est celle de la page, et il n'y a pas de poste autonome à
+   * proposer. Reste à recevoir le jeton : par code d'invitation, par le jeton
+   * lui-même (l'administrateur, à la première mise en route), ou en prouvant
+   * son compte (`parCompte`).
+   */
+  const web = servieParLInstance();
+  const [mode, setMode] = useState<"choix" | "rejoindre">(invitation || web ? "rejoindre" : "choix");
+  const [url, setUrl] = useState(invitation?.adresse ?? (web ? window.location.origin : ""));
   const [token, setToken] = useState(invitation?.code ?? "");
+  const [parCompte, setParCompte] = useState(false);
+  const [email, setEmail] = useState("");
+  const [motDePasse, setMotDePasse] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
 
@@ -66,15 +79,23 @@ export function InstanceSetupPage({
    * d'instance**. Le code est la voie normale depuis la 0.23.0 : l'instance
    * remet elle-même le jeton, que le collègue n'a donc jamais à recopier.
    */
-  const rejoindre = useCallback(async (adresseSaisie: string, codeSaisi: string) => {
+  const rejoindre = useCallback(async (adresseSaisie: string, codeSaisi: string, compte?: { email: string; motDePasse: string }) => {
     const address = normaliseUrl(adresseSaisie);
     const saisi = codeSaisi.trim();
-    if (!address || !saisi) return;
+    if (!address || (!saisi && !compte)) return;
     setBusy(true);
     setError(undefined);
 
     let jeton = saisi;
-    if (estCodeInvitation(saisi)) {
+    if (compte) {
+      const remis = await jetonParCompte(compte.email, compte.motDePasse);
+      if (!remis.ok) {
+        setBusy(false);
+        setError(remis.message);
+        return;
+      }
+      jeton = remis.jeton;
+    } else if (estCodeInvitation(saisi)) {
       const accueil = await rejoindreAvecCode(address, saisi);
       if (!accueil.ok) {
         setBusy(false);
@@ -104,6 +125,7 @@ export function InstanceSetupPage({
   }, [onReady]);
 
   const join = () => void rejoindre(url, token);
+  const joinParCompte = () => void rejoindre(url, "", { email, motDePasse });
 
   /*
    * Lien cliqué : les deux champs arrivent remplis. On s'arrête là.
@@ -162,7 +184,9 @@ export function InstanceSetupPage({
               ? t("Comment souhaitez-vous utiliser ce poste ?")
               : invitation
                 ? t("Vérifiez l'adresse, puis rejoignez.")
-                : t("Indiquez l'adresse de l'instance de votre entreprise.")}
+                : web
+                  ? t("Avant de vous connecter, ce navigateur doit être autorisé sur l'instance.")
+                  : t("Indiquez l'adresse de l'instance de votre entreprise.")}
           </p>
         </div>
 
@@ -221,6 +245,12 @@ export function InstanceSetupPage({
                 {t("Ce poste est déjà en service. Le rattacher à cette instance fera venir d'elle vos projets et vos chats. Vos données actuelles restent sur cette machine : vous les retrouverez en revenant au poste autonome dans Réglages.")}
               </InfoBox>
             )}
+            {web && !invitation ? (
+              <p className="text-center text-sm text-muted-foreground">
+                {t("Instance :")}{" "}
+                <strong className="font-medium text-foreground">{url.replace(/^https?:\/\//, "")}</strong>
+              </p>
+            ) : (
             <Field
               label={t("Adresse de l'instance")}
               hint={t("Collez ici le lien reçu par mail, il remplira les deux champs. Ou saisissez l'adresse : helix.mon-entreprise.fr")}
@@ -235,13 +265,52 @@ export function InstanceSetupPage({
                 }}
               />
             </Field>
+            )}
 
+            {parCompte ? (
+              <>
+                <Field label={t("Adresse email")}>
+                  <Input
+                    type="email"
+                    autoComplete="username"
+                    autoFocus
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </Field>
+                <Field
+                  label={t("Mot de passe")}
+                  hint={t("Il sert seulement à autoriser ce navigateur. Vous vous connecterez juste après, avec le code de double authentification s'il est actif.")}
+                >
+                  <Input
+                    type="password"
+                    autoComplete="current-password"
+                    value={motDePasse}
+                    onChange={(e) => setMotDePasse(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && email.trim() && motDePasse) joinParCompte();
+                    }}
+                  />
+                </Field>
+                <Button
+                  icon={busy ? Loader2 : Check}
+                  block
+                  disabled={busy || !email.trim() || !motDePasse}
+                  onClick={joinParCompte}
+                >
+                  {busy ? t("Vérification...") : t("Continuer")}
+                </Button>
+              </>
+            ) : (
+            <>
             <Field
               label={t("Code d'invitation, ou jeton d'instance")}
               hint={
                 estCodeInvitation(token)
                   ? t("Code d'invitation reconnu. Vous choisirez votre mot de passe juste après.")
-                  : t("Le code vous a été envoyé par mail (quatre groupes de quatre). À défaut, votre administrateur vous a donné le jeton de l'instance.")
+                  : web
+                    ? t("Le code vous a été envoyé par mail (quatre groupes de quatre). À la première mise en route, l'administrateur colle ici le jeton de l'instance, lu dans le fichier instance-token du dossier des données du serveur.")
+                    : t("Le code vous a été envoyé par mail (quatre groupes de quatre). À défaut, votre administrateur vous a donné le jeton de l'instance.")
               }
             >
               <Input
@@ -271,6 +340,29 @@ export function InstanceSetupPage({
             >
               {busy ? t("Vérification...") : t("Rejoindre")}
             </Button>
+            </>
+            )}
+
+            {web && !invitation && (
+              <button
+                type="button"
+                onClick={() => {
+                  setParCompte((v) => !v);
+                  setError(undefined);
+                }}
+                className="flex w-full items-center justify-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {parCompte ? (
+                  <>
+                    <KeyRound size={14} strokeWidth={1.75} /> {t("J'ai un code d'invitation ou le jeton de l'instance")}
+                  </>
+                ) : (
+                  <>
+                    <UserRound size={14} strokeWidth={1.75} /> {t("J'ai déjà un compte sur cette instance")}
+                  </>
+                )}
+              </button>
+            )}
 
             {error && (
               <InfoBox tone="warning" leading={<TriangleAlert size={15} strokeWidth={1.75} />}>
@@ -278,6 +370,7 @@ export function InstanceSetupPage({
               </InfoBox>
             )}
 
+            {(!web || onAnnuler) && (
             <button
               type="button"
               onClick={() => {
@@ -290,12 +383,15 @@ export function InstanceSetupPage({
               <ArrowLeft size={14} strokeWidth={1.75} />{" "}
               {onAnnuler ? t("Rester sur ce poste") : t("Retour")}
             </button>
+            )}
           </div>
         )}
 
+        {!web && (
         <p className="mt-8 text-center text-xs leading-relaxed text-muted-foreground">
           {t("Ce choix est modifiable plus tard dans Réglages. Dans les deux cas, vos documents et vos conversations ne sortent jamais de chez vous : rien n'est envoyé à un service d'intelligence artificielle, tout est calculé sur vos machines. Seule l'installation télécharge le moteur et le modèle auprès de leurs éditeurs.")}
         </p>
+        )}
       </div>
     </div>
   );
