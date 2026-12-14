@@ -17,8 +17,9 @@ import { fileURLToPath } from "node:url";
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ECRIRE = process.argv.includes("--ecrire");
-// L'espagnol, l'allemand et l'arabe depuis le 30/09/2026 : six catalogues, le français étant la source.
-const LANGUES = ["en", "zh", "ja", "es", "de", "ar"];
+// L'espagnol, l'allemand et l'arabe depuis le 30/09/2026, le russe et le hindi depuis le 14/12/2026 : huit
+// catalogues, le français étant la source.
+const LANGUES = ["en", "zh", "ja", "es", "de", "ar", "ru", "hi"];
 
 const fichiers = execSync(`find "${RACINE}/gateway/src" -name '*.ts'`, { encoding: "utf8" })
   .trim()

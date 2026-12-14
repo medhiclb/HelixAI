@@ -21,14 +21,16 @@
   <strong>Deutsch</strong> ·
   <a href="README.ar.md">العربية</a> ·
   <a href="README.zh.md">中文</a> ·
-  <a href="README.ja.md">日本語</a>
+  <a href="README.ja.md">日本語</a> ·
+  <a href="README.ru.md">Русский</a> ·
+  <a href="README.hi.md">हिन्दी</a>
 </p>
 
 <p align="center">
   <a href="LICENSE"><img alt="Lizenz: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue" /></a>
   <a href="https://github.com/medhiclb/HelixAI/releases/latest"><img alt="Neueste Version" src="https://img.shields.io/github/v/release/medhiclb/HelixAI?label=release" /></a>
   <img alt="Plattformen: macOS, Windows, Linux" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" />
-  <img alt="Oberfläche: Englisch, Französisch, Chinesisch, Japanisch, Spanisch, Deutsch, Arabisch" src="https://img.shields.io/badge/interface-EN%20%C2%B7%20FR%20%C2%B7%20ZH%20%C2%B7%20JA%20%C2%B7%20ES%20%C2%B7%20DE%20%C2%B7%20AR-success" />
+  <img alt="Oberfläche: Englisch, Französisch, Chinesisch, Japanisch, Spanisch, Deutsch, Arabisch, Russisch, Hindi" src="https://img.shields.io/badge/interface-EN%20%C2%B7%20FR%20%C2%B7%20ZH%20%C2%B7%20JA%20%C2%B7%20ES%20%C2%B7%20DE%20%C2%B7%20AR%20%C2%B7%20RU%20%C2%B7%20HI-success" />
   <a href="https://github.com/medhiclb/HelixAI/discussions"><img alt="Diskussionen" src="https://img.shields.io/badge/discussions-welcome-8a63d2" /></a>
 </p>
 
@@ -71,7 +73,7 @@
 - **Open Source, nichts zu kaufen.** AGPL-3.0, kein Konto bei uns, keine Telemetrie. Jede
   Organisation installiert und betreibt ihre eigene Instanz.
 - **macOS, Windows und Linux.** Eine Anwendung für die drei Systeme, auf Englisch, Französisch,
-  Chinesisch, Japanisch, Spanisch, Deutsch und Arabisch.
+  Chinesisch, Japanisch, Spanisch, Deutsch, Arabisch, Russisch und Hindi.
 - **Agenten, die weiterarbeiten.** Agenten mit eigenen Wissensdatenbanken und geplanten
   Missionen laufen bei geschlossenem Fenster und hinterlassen zu jedem Lauf einen Bericht;
   alles, was etwas verändert, wartet auf die Freigabe durch einen Menschen, sofern Sie es nicht

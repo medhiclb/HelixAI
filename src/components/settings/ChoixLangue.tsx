@@ -11,7 +11,7 @@ import { LANGUES, changerLangue, langue, t } from "@/lib/i18n";
  * le français doit pouvoir trouver la sienne. « English », « 中文 »,
  * « 日本語 », « Español », « Deutsch » et « العربية » se reconnaissent sans
  * traduction ; « Anglais » et « Chinois » ne servent qu'à celui qui lit déjà
- * le français. Sept langues depuis le 30/09/2026 : quatre par rangée sur un
+ * le français. Sept langues depuis le 30/09/2026, neuf le 14/12/2026 (russe, hindi) : quatre par rangée sur un
  * écran large, deux à 375 px. Choisir l'arabe retourne tout l'écran, de droite
  * à gauche (`dir` posé par `src/lib/i18n.ts`).
  *

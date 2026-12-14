@@ -61,8 +61,9 @@ let actives = 0;
  * Langues admises. Liste fermée : la valeur finit en argument d'un processus.
  * Chinois, japonais et arabe ajoutés le 08/12/2026 pour le mode voix du Chat,
  * qui transcrit dans la langue de l'interface (Whisper multilingue les connaît).
+ * Russe et hindi le 14/12/2026, avec les langues de l'interface.
  */
-const LANGUES = new Set(["fr", "en", "de", "es", "it", "nl", "pt", "zh", "ja", "ar"]);
+const LANGUES = new Set(["fr", "en", "de", "es", "it", "nl", "pt", "zh", "ja", "ar", "ru", "hi"]);
 
 /** Fils de calcul : 8 au plus, mesuré comme le meilleur réglage sur un M4. */
 const FILS = Math.max(1, Math.min(8, availableParallelism()));

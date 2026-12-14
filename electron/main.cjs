@@ -140,8 +140,8 @@ let quitterVraiment = false;
 /** Langue de l'écran, que l'interface donne au démarrage : pour les quelques textes de ce processus. */
 // Relue une fois l'application prête (sous Windows, `getLocale` n'est fiable qu'ensuite), puis donnée par l'interface.
 let langueEcran = "en";
-// Les langues de l'interface (src/lib/i18n.ts) ; l'espagnol, l'allemand et l'arabe depuis le 30/09/2026.
-const LANGUES = ["fr", "en", "zh", "ja", "es", "de", "ar"];
+// Les langues de l'interface (src/lib/i18n.ts) ; l'espagnol, l'allemand et l'arabe depuis le 30/09/2026, le russe et le hindi depuis le 14/12/2026.
+const LANGUES = ["fr", "en", "zh", "ja", "es", "de", "ar", "ru", "hi"];
 /*
  * Le nom affiché : `app.getName()` vaut « helix-plateforme » sous Windows et
  * Linux (le nom du paquet npm ; sur macOS, celui du paquet de l'application).

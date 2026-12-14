@@ -2,7 +2,7 @@
  * Extension de navigateur (14/12/2026), sans navigateur ni modèle :
  *  - manifeste : Manifest V3, permissions exactes, hôtes limités à cet
  *    ordinateur, politique de contenu stricte, fichiers présents ;
- *  - langues : les sept catalogues ont toutes les clés, chaque clé citée par
+ *  - langues : les neuf catalogues ont toutes les clés, chaque clé citée par
  *    le code existe, mêmes substitutions partout, aucun tiret cadratin ;
  *  - construction : deux paquets (Chrome, Firefox), relus entrée par entrée
  *    (CRC compris), identiques d'une construction à l'autre ;

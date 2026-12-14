@@ -29,7 +29,7 @@ import {
 
 /** @param {string} cle @param {...string} substitutions */
 const m = (cle, ...substitutions) => chrome.i18n.getMessage(cle, substitutions) || cle;
-const LANGUES = ["fr", "en", "zh", "ja", "es", "de", "ar"];
+const LANGUES = ["fr", "en", "zh", "ja", "es", "de", "ar", "ru", "hi"];
 const langue = (() => {
   const l = chrome.i18n.getUILanguage().slice(0, 2).toLowerCase();
   return LANGUES.includes(l) ? l : "en";

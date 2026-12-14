@@ -21,7 +21,7 @@ Each rule fixes a defect that has already happened in this repository.
   it contains a value. The French sentence is the translation key (`src/lib/i18n.ts`,
   `gateway/src/langue.ts`). `node scripts/i18n.mjs --ecrire` and
   `node scripts/i18n-passerelle.mjs --ecrire` prepare the new keys; then fill in
-  `src/i18n/{en,zh,ja,es,de,ar}.json` and `gateway/i18n/{en,zh,ja,es,de,ar}.json`. Every catalogue stays at 100 %.
+  `src/i18n/{en,zh,ja,es,de,ar,ru,hi}.json` and `gateway/i18n/{en,zh,ja,es,de,ar,ru,hi}.json`. Every catalogue stays at 100 %.
 - **Layout classes are logical, not physical**: `ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`,
   `text-start`, `text-end`, `border-s`, `border-e`, `rounded-ee`, never `ml-`, `pr-`, `left-`,
   `text-right`, `border-l`. The interface also reads right to left (Arabic), and a physical class

@@ -38,7 +38,7 @@ const TAILLE_NOTE_MAX = 12 * 1024;
 /** Versions sautées montrées au plus ; au-delà, un lien vers toutes les publications. */
 const VERSIONS_MAX = 8;
 /** Les langues de l'interface ; l'anglais est celui des notes GitHub. */
-const LANGUES = ["fr", "en", "zh", "ja", "es", "de", "ar"];
+const LANGUES = ["fr", "en", "zh", "ja", "es", "de", "ar", "ru", "hi"];
 
 const VERSION = /^v?(\d+)\.(\d+)\.(\d+)$/;
 

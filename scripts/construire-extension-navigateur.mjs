@@ -16,7 +16,7 @@
  *
  * Rien n'est publié : ni sur le Chrome Web Store, ni sur addons.mozilla.org.
  * Avant d'écrire, le script vérifie que chaque fichier nommé par le manifeste
- * existe et que les sept catalogues de langue ont toutes les clés du
+ * existe et que les neuf catalogues de langue ont toutes les clés du
  * français : un paquet incomplet ne sort pas.
  */
 import { deflateRawSync } from "node:zlib";
@@ -26,7 +26,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const RACINE = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const SOURCE = join(RACINE, "extensions", "navigateur");
-export const LANGUES = ["fr", "en", "zh", "ja", "es", "de", "ar"];
+export const LANGUES = ["fr", "en", "zh", "ja", "es", "de", "ar", "ru", "hi"];
 
 /* ------------------------------------------------------------------ */
 /* Zip                                                                  */

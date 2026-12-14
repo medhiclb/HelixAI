@@ -5,6 +5,8 @@ import ja from "../i18n/ja.json" with { type: "json" };
 import es from "../i18n/es.json" with { type: "json" };
 import de from "../i18n/de.json" with { type: "json" };
 import ar from "../i18n/ar.json" with { type: "json" };
+import ru from "../i18n/ru.json" with { type: "json" };
+import hi from "../i18n/hi.json" with { type: "json" };
 
 /**
  * Traduction des messages écrits par la passerelle.
@@ -19,7 +21,7 @@ import ar from "../i18n/ar.json" with { type: "json" };
  *
  * ── Le choix : la langue voyage avec la requête ─────────────────────────────
  *
- * La passerelle sert plusieurs postes à la fois, qui peuvent lire dans sept
+ * La passerelle sert plusieurs postes à la fois, qui peuvent lire dans neuf
  * langues différentes. Une langue « de l'instance » serait donc fausse pour
  * quelqu'un. Chaque requête porte la sienne (`X-Helix-Langue`, posé par
  * `authHeaders()` côté écran), et `AsyncLocalStorage` la rend lisible depuis
@@ -35,8 +37,9 @@ import ar from "../i18n/ar.json" with { type: "json" };
  * pire cas est une phrase non traduite, jamais une phrase absente.
  */
 
-// Le japonais depuis le 28/09/2026, l'espagnol, l'allemand et l'arabe depuis le 30/09/2026, demandés par Medhi.
-export const LANGUES = ["fr", "en", "zh", "ja", "es", "de", "ar"] as const;
+// Le japonais depuis le 28/09/2026, l'espagnol, l'allemand et l'arabe depuis le 30/09/2026, le russe et le hindi
+// depuis le 14/12/2026, demandés par Medhi.
+export const LANGUES = ["fr", "en", "zh", "ja", "es", "de", "ar", "ru", "hi"] as const;
 export type Langue = (typeof LANGUES)[number];
 
 /**
@@ -44,7 +47,7 @@ export type Langue = (typeof LANGUES)[number];
  * dans ses phrases. L'arabe garde les chiffres occidentaux (`nu-latn`), comme
  * l'écran (`src/lib/i18n.ts`).
  */
-const LOCALES: Record<Langue, string> = { fr: "fr-FR", en: "en-US", zh: "zh-CN", ja: "ja-JP", es: "es-ES", de: "de-DE", ar: "ar-u-nu-latn" };
+const LOCALES: Record<Langue, string> = { fr: "fr-FR", en: "en-US", zh: "zh-CN", ja: "ja-JP", es: "es-ES", de: "de-DE", ar: "ar-u-nu-latn", ru: "ru-RU", hi: "hi-IN-u-nu-latn" };
 export const locale = (): string => LOCALES[langue()];
 
 const CATALOGUES: Record<Exclude<Langue, "fr">, Record<string, string>> = {
@@ -54,6 +57,8 @@ const CATALOGUES: Record<Exclude<Langue, "fr">, Record<string, string>> = {
   es: es as Record<string, string>,
   de: de as Record<string, string>,
   ar: ar as Record<string, string>,
+  ru: ru as Record<string, string>,
+  hi: hi as Record<string, string>,
 };
 
 const contexte = new AsyncLocalStorage<Langue>();
@@ -113,7 +118,8 @@ export function langue(): Langue {
 export function t(fr: string): string {
   const courante = langue();
   if (courante === "fr") return fr;
-  return CATALOGUES[courante][fr] ?? fr;
+  // `||` : une valeur vide est une clé pas encore traduite (voir `src/lib/i18n.ts`), elle reste en français.
+  return CATALOGUES[courante][fr] || fr;
 }
 
 /**
@@ -132,14 +138,14 @@ export function tf(modele: string, ...valeurs: unknown[]): string {
 
 /**
  * Une liste de noms dans une phrase que la personne lit : « Slack, Teams » en
- * français, en anglais, en espagnol et en allemand, « Slack، Teams » en arabe,
+ * français, en anglais, en espagnol, en allemand, en russe et en hindi, « Slack، Teams » en arabe,
  * « Slack、Teams » en chinois et en japonais. La même règle que `lister` côté
  * écran (`src/lib/i18n.ts`, 30/09/2026) : la virgule latine restait dans ces
  * trois langues au milieu d'une phrase traduite. Les noms vides sont écartés.
  *
  * En arabe, chaque nom est isolé (U+2068 et U+2069) et garde son propre sens :
  * sans cela, un nom latin suivi d'un chiffre part à l'autre bout de la ligne.
- * Rien n'est ajouté dans les six autres langues.
+ * Rien n'est ajouté dans les autres langues.
  *
  * La langue est celle de la requête en cours, lue comme le font `t` et `tf`.
  * Pas pour ce que lit un modèle (consignes, résultats d'outils), ni pour un

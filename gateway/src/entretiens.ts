@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { db } from "./db.ts";
 import { completer } from "./completion.ts";
-import { t } from "./langue.ts";
+import { t, LANGUES } from "./langue.ts";
 
 export interface TourEntretien { id:string; question:string;explication?:string;correction?:string; reponse?:string; secondes?:number }
 export interface BilanEntretien { clarte:number; exemples:number; pertinence:number; forces:string[]; progres:string[]; exercice:string }
@@ -21,7 +21,7 @@ export async function creerEntretien(qui:string,b:Record<string,unknown>){
  const brut=b.profil as Record<string,unknown>|undefined;
  const profil:ProfilProf|undefined=cours?{style:['patient','socratique','pratique','personnalise'].includes(String(brut?.style))?brut!.style as ProfilProf['style']:'patient',niveau:texte(brut?.niveau,500),objectif:texte(brut?.objectif,1000),preferences:texte(brut?.preferences,1000),difficultes:texte(brut?.difficultes,1000)}:undefined;
  const poste=texte(b.poste,8000),cv=texte(b.cv,cours?100000:12000),nom=texte(b.nom,120)||poste.slice(0,80);
- if(!poste||!['fr','en','zh','ja','es','de','ar'].includes(String(b.langue))||!['bienveillant','realiste','exigeant'].includes(String(b.difficulte))||![3,5,8].includes(Number(b.nombre)))throw Error(t("Vérifiez le poste et les réglages de la simulation."));
+ if(!poste||!(LANGUES as readonly string[]).includes(String(b.langue))||!['bienveillant','realiste','exigeant'].includes(String(b.difficulte))||![3,5,8].includes(Number(b.nombre)))throw Error(t("Vérifiez le poste et les réglages de la simulation."));
  return serialiser(async()=>{const liste=await charger();if(liste.filter(p=>p.pour===qui).length>=50)throw Error(t("La limite d'entraînements est atteinte. Retirez-en de la corbeille pour en créer d'autres."));const parent=typeof b.parent==='string'?liste.find(x=>x.id===b.parent&&x.pour===qui&&x.mode==='cours'&&!x.supprimeLe):undefined;if(b.parent&&!parent)throw Error(t("Entraînement introuvable."));const precedent=parent?.bilan?JSON.stringify(parent.bilan).slice(0,4000):undefined;const date=new Date().toISOString();const p:Entretien={mode:cours?'cours':'entretien',profil,precedent,id:id(),pour:qui,nom,poste,cv,langue:String(b.langue),difficulte:b.difficulte as Entretien['difficulte'],nombre:Number(b.nombre),tours:[],cree:date,maj:date};liste.push(p);await db().write(collection,liste);return p});
 }
 /** Extraits pertinents du support, sans envoyer tout un livre à un petit modèle local. */
