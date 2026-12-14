@@ -195,6 +195,11 @@ toujours actif au palier « Libre » passent par PowerShell.
   « Install from VSIX… ») et dans le terminal avec la **commande `helix`**. Sur macOS et
   Linux, avec un modèle cloud, la sortie de ses commandes passe d'abord par [RTK](https://github.com/rtk-ai/rtk), pour
   consommer moins de jetons ; la carte d'accord montre toujours la commande telle qu'écrite.
+- **Extension de navigateur** (Chrome, Edge, Brave) : un panneau latéral qui résume la page ouverte,
+  répond à une question sur elle ou explique un passage sélectionné (clic droit, « Demander à Helix »),
+  avec les modèles de votre instance et une clé d'API révocable. La page n'est lue que sur un clic, et ne
+  part que vers votre instance ([`extensions/navigateur`](extensions/navigateur), à charger par « Charger
+  l'extension non empaquetée »).
 - **Connecteurs** : courrier, Google Agenda (lecture et écriture), Google Drive, Slack, Notion et
   serveurs MCP, derrière une **barrière d'approbation** : rien qui modifie quelque chose ne se
   fait sans votre accord. LinkedIn branche un profil et, par une seconde application LinkedIn,

@@ -183,6 +183,10 @@ at the "Free" level go through PowerShell.
   terminal with the **`helix` command line**. On macOS and Linux, with a cloud model, the output of its
   commands goes through [RTK](https://github.com/rtk-ai/rtk) first, to spend fewer tokens; the approval card
   still shows the command as written.
+- **Browser extension** (Chrome, Edge, Brave): a side panel that summarizes the open page, answers a
+  question about it, or explains a selected passage (right-click, "Ask Helix"), with the models of your
+  instance and a revocable API key. The page is only read when you click, and goes to your instance only
+  ([`extensions/navigateur`](extensions/navigateur), load it with "Load unpacked").
 - **Connectors**: mail, Google Calendar (read and write), Google Drive, Slack, Notion and MCP
   servers, behind an **approval gate**: nothing that changes something happens without your
   go-ahead. LinkedIn connects a profile and, through a second LinkedIn app, a company Page;

@@ -281,6 +281,46 @@ récente s'installe de la même façon, par-dessus. Le paquet se refait avec `vs
 Essai automatique : `npm run essai:vscode` (faux module `vscode`, vraie extension, instance
 jetable ; ajouter `-- --modele` avec LM Studio).
 
+### Extension de navigateur
+
+`extensions/navigateur/` (version 0.1.0, Manifest V3, sans dépendance) : un panneau latéral
+dans Chrome, Edge ou Brave pour résumer la page ouverte, lui poser une question, ou
+interroger un passage sélectionné (clic droit, « Demander à Helix »). La réponse arrive en
+flux depuis l'instance de la personne, et d'elle seule.
+
+- **Connexion** : une clé d'API créée dans Helix (Réglages, API développeur, voir § 23 de
+  `SECURITE.md`), collée dans le panneau avec l'adresse de l'instance (défaut
+  `http://127.0.0.1:8787` ; ailleurs, `https` exigé). La clé n'ouvre que `/v1/models` et
+  `/v1/chat/completions` : ni Chats, ni fichiers, ni outils de l'instance. Elle est gardée
+  dans `chrome.storage.local`, jamais dans `storage.sync`.
+- **Permissions** : `activeTab`, `contextMenus`, `scripting`, `sidePanel`, `storage` ; hôtes
+  `http://127.0.0.1/*` et `http://localhost/*` seulement. L'adresse d'une instance distante
+  est demandée au moment de l'enregistrer (`optional_host_permissions`), pour cet hôte seul,
+  et rendue quand on l'oublie ou qu'on en change. La passerelle n'a pas changé : l'extension
+  la joint par ses permissions d'hôte, sans CORS.
+- **Lecture de la page** : seulement sur un geste (icône, bouton du panneau, menu
+  contextuel), par `chrome.scripting.executeScript` dans l'onglet actif : texte rendu
+  (`innerText`), titre, adresse sans paramètres ni ancre, 30 000 caractères au plus (le
+  modèle est prévenu quand la page est coupée), sélection 12 000.
+- **Rendu** : Markdown simple (titres, listes, gras, italique, code, citations) construit
+  nœud par nœud avec `textContent` ; aucun `innerHTML`, les liens restent du texte.
+- **Enregistrer dans un Chat** : pas fait. Écrire un Chat passe par
+  `/helix/data/sessions`, qui exige une séance ; une clé d'API y reçoit 403. Le faire
+  demanderait d'élargir la portée des clés, ce qui n'a pas été décidé.
+- **Langues** : `_locales/{fr,en,zh,ja,es,de,ar}/messages.json` (français par défaut), la
+  langue du navigateur décide ; les consignes données au modèle sont traduites aussi.
+
+**Paquets** : `npm run extension:navigateur` (ou `node scripts/construire-extension-navigateur.mjs`)
+écrit dans `dist-extension/` (ignoré par git) `helix-navigateur-chrome-<version>.zip` et
+`helix-navigateur-firefox-<version>.zip` (même code ; barre latérale `sidebar_action` et
+service de fond en script pour Firefox). Rien n'est publié sur les boutiques d'extensions.
+**Installation** depuis le dépôt : Chrome, Edge ou Brave, page des extensions, « Mode
+développeur », « Charger l'extension non empaquetée », dossier `extensions/navigateur`.
+
+Essai automatique : `npm run essai:navigateur` (manifeste, langues, paquets, logique, puis
+instance jetable et faux moteur) ; `-- --chrome` charge en plus la vraie extension dans un
+Chrome jetable (profil temporaire, protocole de débogage) et la fait parler à l'instance.
+
 ### Passerelle modèles
 
 `gateway/` est le seul point de contact avec l'inférence (cf.
@@ -1039,6 +1079,7 @@ npm run motdepasse        # redéfinit le mot de passe d'un compte, depuis le po
 npm run securite          # la batterie de sécurité, contre une instance jetable
 npm run essai:cli         # la ligne de commande (-- --modele : avec LM Studio)
 npm run essai:vscode      # l'extension VS Code, avec un faux module vscode (-- --modele : avec LM Studio)
+npm run essai:navigateur  # l'extension de navigateur, instance jetable (-- --chrome : dans un Chrome jetable)
 npm run essai:palmier     # le connecteur Palmier Pro, contre un faux Palmier Pro
 npm run essai:roblox-blender  # Roblox Studio et Blender, contre des faux serveurs stdio et un faux module de Blender
 npm run essai:unreal-perso    # Blender muet, Unreal Editor (faux éditeur) et serveurs MCP ajoutés par l'administrateur
@@ -1224,6 +1265,9 @@ l'agent d'orchestration par défaut. Aucun tiret cadratin dans les textes affich
 - Extension VS Code (`extensions/vscode/`, 0.2.6) : Chat, Helix Code sur le dossier
   ouvert, expliquer ou améliorer une sélection ; paquet `.vsix` joint à chaque version
   GitHub (voir « Extension VS Code » plus haut) ;
+- Extension de navigateur (`extensions/navigateur/`, 0.1.0) : résumer la page ouverte, lui
+  poser une question, interroger une sélection, avec une clé d'API de l'instance (voir
+  « Extension de navigateur » plus haut) ;
 - **Bases de connaissances** (RAG, 25/09/2026) : dans Fichiers, onglet « Bases de
   connaissances », on rassemble des documents que l'instance indexe sur la machine
   (modèle d'embeddings de LM Studio, index chiffrés). Un Chat qui a des bases (celles

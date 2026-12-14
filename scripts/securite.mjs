@@ -10788,7 +10788,7 @@ console.log("\n73. Mode « Rendu » du panneau Document : page HTML dans un cadr
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-extension-navigateur.mjs"]) {
   try {
     execFileSync(process.execPath, [join(RACINE, "scripts", script)], { cwd: RACINE, timeout: 120_000, stdio: "pipe" });
     verifier(script, true, "");
@@ -10823,6 +10823,67 @@ console.log("\n56. Consignes enregistrées (14/12/2026)");
   );
   const effacement = lire("gateway", "src", "effacement.ts");
   verifier("consignes : effacées avec le compte, et dans l'export de ses données", /await oublierConsignesDe\(userId\)/.test(effacement) && /consignes: await consignesDe\(qui\.userId\)/.test(lire("gateway", "src", "export.ts")), "effacement.ts, export.ts");
+}
+
+console.log("\n57. Extension de navigateur (14/12/2026)");
+{
+  /*
+   * SECURITE.md § 76. Contrôles statiques de extensions/navigateur ; le
+   * reste (paquets, logique, instance jetable avec une vraie clé d'API) est
+   * dans essai-extension-navigateur.mjs, lancé en section 55.
+   */
+  const dossier = join(RACINE, "extensions", "navigateur");
+  const lire = (f) => readFileSync(join(dossier, f), "utf8");
+  const sansCommentaires = (x) => x.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const man = JSON.parse(lire("manifest.json"));
+  verifier(
+    "extension : Manifest V3, cinq permissions exactement (activeTab, contextMenus, scripting, sidePanel, storage)",
+    man.manifest_version === 3 && JSON.stringify([...man.permissions].sort()) === JSON.stringify(["activeTab", "contextMenus", "scripting", "sidePanel", "storage"]),
+    JSON.stringify(man.permissions),
+  );
+  verifier(
+    "extension : hôtes de cet ordinateur seulement ; une instance distante est demandée à part, en https",
+    JSON.stringify(man.host_permissions) === JSON.stringify(["http://127.0.0.1/*", "http://localhost/*"]) && JSON.stringify(man.optional_host_permissions) === JSON.stringify(["https://*/*"]),
+    JSON.stringify([man.host_permissions, man.optional_host_permissions]),
+  );
+  verifier(
+    "extension : aucun script posé d'office dans les pages, aucune ressource offerte au web, aucune connexion externe",
+    man.content_scripts === undefined && man.web_accessible_resources === undefined && man.externally_connectable === undefined && man.optional_permissions === undefined,
+    Object.keys(man).join(","),
+  );
+  const csp = String(man.content_security_policy?.extension_pages ?? "");
+  verifier(
+    "extension : politique de contenu stricte (default-src 'none', script-src 'self', object-src 'none', ni unsafe, ni hôte joker)",
+    /(^|; )default-src 'none'(;|$)/.test(csp) && /(^|; )script-src 'self'(;|$)/.test(csp) && /(^|; )object-src 'none'(;|$)/.test(csp) &&
+      /(^|; )connect-src http:\/\/127\.0\.0\.1:\* http:\/\/localhost:\* https:(;|$)/.test(csp) && !/unsafe|(^|\s)\*(\s|;|$)|\/\/\*|data:|blob:/.test(csp),
+    csp,
+  );
+  const code = ["panneau.js", "fond.js", "logique.js"].map((f) => sansCommentaires(lire(f))).join("\n");
+  verifier(
+    "extension : aucun HTML construit depuis un texte (ni innerHTML, ni insertAdjacentHTML, ni document.write, ni eval)",
+    !/innerHTML|outerHTML|insertAdjacentHTML|document\.write|createContextualFragment|DOMParser|\beval\(|new Function/.test(code) && !/<script(?![^>]*src="panneau\.js")|\son[a-z]+=/i.test(lire("panneau.html")),
+    "panneau.js, fond.js, logique.js, panneau.html",
+  );
+  const adresses = [...code.matchAll(/https?:\/\/[^\s"'`)]+/g)].map((m) => m[0]).filter((a) => !/^http:\/\/127\.0\.0\.1:8787$/.test(a));
+  const logique = sansCommentaires(lire("logique.js"));
+  const appels = [...logique.matchAll(/\bf\(`([^`]*)`/g)].map((m) => m[1]);
+  verifier(
+    "extension : aucune autre adresse que l'instance réglée ; chaque appel la vise, sans redirection suivie ni cookie",
+    adresses.length === 0 && appels.length === 2 && appels.every((a) => /^\$\{(reglages\.)?adresse\}\/v1\//.test(a)) &&
+      (logique.match(/redirect: "error"/g) ?? []).length === 2 && (logique.match(/credentials: "omit"/g) ?? []).length === 2 && !/\bfetch\(/.test(sansCommentaires(lire("panneau.js")) + sansCommentaires(lire("fond.js"))),
+    JSON.stringify([adresses, appels]),
+  );
+  verifier(
+    "extension : la clé dans storage.local, jamais storage.sync ; elle ne voyage que dans Authorization",
+    /chrome\.storage\.local\.set\(/.test(code) && !/storage\.sync/.test(code) && /Authorization: `Bearer \$\{cle\}`/.test(logique) && !/[?&](cle|key|token)=/.test(code),
+    "storage",
+  );
+  const entetes = readFileSync(join(RACINE, "gateway", "src", "entetes.ts"), "utf8");
+  verifier(
+    "extension : la passerelle n'admet aucune origine d'extension (l'extension passe par ses permissions d'hôte, pas par CORS)",
+    !/chrome-extension|moz-extension|extension:/.test(entetes),
+    "entetes.ts",
+  );
 }
 
 console.log(`\n${reussis} vérification(s) réussie(s), ${echecs.length} échec(s).`);

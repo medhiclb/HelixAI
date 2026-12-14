@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_nomExtension__",
+  "short_name": "Helix",
+  "description": "__MSG_descriptionExtension__",
+  "version": "0.1.0",
+  "default_locale": "fr",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icones/helix-16.png",
+    "32": "icones/helix-32.png",
+    "48": "icones/helix-48.png",
+    "128": "icones/helix-128.png"
+  },
+  "action": {
+    "default_title": "__MSG_titreAction__",
+    "default_icon": {
+      "16": "icones/helix-16.png",
+      "32": "icones/helix-32.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "panneau.html"
+  },
+  "background": {
+    "service_worker": "fond.js"
+  },
+  "permissions": ["activeTab", "contextMenus", "scripting", "sidePanel", "storage"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "optional_host_permissions": ["https://*/*"],
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src http://127.0.0.1:* http://localhost:* https:; object-src 'none'; base-uri 'none'; form-action 'none'"
+  }
+}

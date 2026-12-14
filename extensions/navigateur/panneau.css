@@ -1,0 +1,134 @@
+/*
+ * Panneau de l'extension (14/12/2026). Couleurs système du navigateur
+ * (Canvas, CanvasText, AccentColor…) plutôt que la palette de l'application :
+ * le panneau suit le thème clair ou sombre du navigateur sans une seule
+ * couleur écrite ici, et la règle « aucune couleur hors de tokens.css » tient.
+ */
+:root {
+  color-scheme: light dark;
+  font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+body {
+  margin: 0;
+  padding: 12px;
+  background: Canvas;
+  color: CanvasText;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+header h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+}
+h2 {
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin: 10px 0 4px;
+}
+input,
+select,
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid GrayText;
+  border-radius: 6px;
+  background: Field;
+  color: FieldText;
+}
+textarea {
+  resize: vertical;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+button {
+  font: inherit;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid GrayText;
+  background: ButtonFace;
+  color: ButtonText;
+  cursor: pointer;
+}
+button.principal {
+  background: AccentColor;
+  color: AccentColorText;
+  border-color: AccentColor;
+}
+button.discret {
+  border-color: transparent;
+  background: transparent;
+  color: CanvasText;
+  text-decoration: underline;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.aide {
+  margin: 4px 0;
+  opacity: 0.75;
+  font-size: 12px;
+}
+.etat {
+  margin: 8px 0;
+  min-height: 1em;
+}
+.etat.erreur {
+  font-weight: 600;
+}
+blockquote {
+  margin: 4px 0;
+  padding: 4px 8px;
+  border-inline-start: 3px solid GrayText;
+  max-height: 8em;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+#reponse {
+  border-top: 1px solid GrayText;
+  padding-top: 8px;
+  overflow-wrap: anywhere;
+}
+#reponse p,
+#reponse ul,
+#reponse ol {
+  margin: 0 0 8px;
+}
+#reponse h1,
+#reponse h2,
+#reponse h3,
+#reponse h4,
+#reponse h5,
+#reponse h6 {
+  font-size: 14px;
+  margin: 10px 0 4px;
+}
+#reponse pre {
+  overflow: auto;
+  padding: 6px 8px;
+  border: 1px solid GrayText;
+  border-radius: 6px;
+  white-space: pre;
+}
+#reponse code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+#reponse p {
+  white-space: pre-wrap;
+}

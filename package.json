@@ -31,6 +31,8 @@
     "securite": "node scripts/securite.mjs",
     "essai:cli": "node scripts/essai-cli.mjs",
     "essai:vscode": "node scripts/essai-vscode.mjs",
+    "essai:navigateur": "node scripts/essai-extension-navigateur.mjs",
+    "extension:navigateur": "node scripts/construire-extension-navigateur.mjs",
     "essai:palmier": "node scripts/essai-palmier.mjs",
     "essai:roblox-blender": "node scripts/essai-roblox-blender.mjs",
     "essai:unreal-perso": "node scripts/essai-unreal-perso.mjs",

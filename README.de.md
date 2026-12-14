@@ -201,6 +201,11 @@ dauerhaft aktiven Agenten auf der Stufe „Frei“ über PowerShell.
   die Ausgabe seiner Befehle zuerst durch [RTK](https://github.com/rtk-ai/rtk), um weniger
   Tokens zu verbrauchen; die Freigabekarte zeigt den Befehl weiterhin so, wie er geschrieben
   wurde.
+- **Browser-Erweiterung** (Chrome, Edge, Brave): ein Seitenfeld, das die geöffnete Seite zusammenfasst,
+  eine Frage zu ihr beantwortet oder eine markierte Passage erklärt (Rechtsklick, „Helix fragen“), mit den
+  Modellen Ihrer Instanz und einem widerrufbaren API-Schlüssel. Die Seite wird nur auf einen Klick gelesen
+  und geht nur an Ihre Instanz ([`extensions/navigateur`](extensions/navigateur), mit „Entpackte
+  Erweiterung laden“ laden).
 - **Konnektoren**: E-Mail, Google Calendar (Lesen und Schreiben), Google Drive, Slack, Notion
   und MCP-Server, hinter einer **Freigabeschranke**: Nichts, was etwas verändert, geschieht ohne
   Ihre Zustimmung. LinkedIn verbindet ein Profil und, über eine zweite LinkedIn-App, eine

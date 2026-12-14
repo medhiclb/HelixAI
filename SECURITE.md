@@ -7668,3 +7668,79 @@ avec l'identifiant de l'autrice (`parAdministrateur`).
 L'écran dans l'application (menu « / », Tab d'une variable à l'autre, page « Consignes ») ;
 PostgreSQL ; `npm run securite` complet (seuls la section 56, lancée seule, et
 `scripts/essai-consignes.mjs` l'ont été ; la section 3 quinquies est écrite, pas lancée).
+
+## 76. Extension de navigateur (14 décembre 2026)
+
+`extensions/navigateur/` : un panneau latéral (Chrome, Edge, Brave ; paquet Firefox produit
+par le même script) qui lit la page ouverte, ou un passage sélectionné, et l'envoie à
+l'instance Helix de la personne pour un résumé ou une réponse. Code : `manifest.json`,
+`fond.js` (service de fond), `panneau.html`, `panneau.js`, `logique.js` (sans écran, importé
+tel quel par l'essai). Construction : `scripts/construire-extension-navigateur.mjs`.
+
+### 76.1 Le chemin d'accès choisi, et pourquoi
+
+L'extension VS Code se contente du jeton d'instance (commun à tout le parc, il ne nomme
+personne) et, pour Helix Code, d'une séance gardée dans le coffre de VS Code. Un navigateur
+n'a ni ce fichier ni ce coffre, et une extension de navigateur vit au milieu des pages du web
+: elle porte donc la **clé d'API personnelle** (§ 23), créée par la personne dans Réglages,
+API développeur, avec son mot de passe. Pourquoi elle plutôt qu'une séance ou le jeton :
+
+- elle n'ouvre que `GET /v1/models` et `POST /v1/chat/completions` (`ROUTES_CLE`) : ni Chats,
+  ni fichiers, ni réglages, ni Code ; présentée ailleurs, 403 sans même être vérifiée ;
+- `tools: true` est refusé (403) : une page piégée qui convaincrait le modèle ne fait rien
+  exécuter à l'instance, au pire la réponse est fausse ;
+- elle nomme sa titulaire (journal `api.appel`, consommation), se révoque d'un clic, expire si
+  on l'a voulu, et est freinée à 60 requêtes par minute ;
+- elle ne voyage que dans `Authorization: Bearer` ; l'instance refuse une clé posée dans
+  l'adresse (§ 23.2).
+
+Aucune route ni portée nouvelle côté passerelle : **la passerelle n'a pas changé**.
+
+### 76.2 Ce qui est tenu
+
+| Menace | Ce qui la ferme | Contrôle |
+|---|---|---|
+| Lire des pages sans que la personne le demande | Aucun `content_scripts`, aucune permission d'hôte sur le web ; la page n'est lue que par `chrome.scripting.executeScript` dans l'onglet actif, au clic (icône, bouton du panneau, menu contextuel), grâce à `activeTab`, accordé par le geste et pour cet onglet seulement. L'icône ouvre le panneau par `action.onClicked` (pas `openPanelOnActionClick`) pour que le clic accorde bien `activeTab` | batterie § 57 ; `essai-extension-navigateur.mjs` |
+| Envoyer la page ailleurs qu'à l'instance | Une seule adresse appelée, celle réglée par la personne ; `host_permissions` limitées à `http://127.0.0.1/*` et `http://localhost/*` ; une instance distante n'est joignable qu'après accord du navigateur pour cet hôte (`optional_host_permissions: https://*/*`, demandé à l'enregistrement, rendu quand on l'oublie ou qu'on en change) ; aucune autre adresse dans le code ; `redirect: "error"` (la clé et la page ne suivent pas une redirection) ; `credentials: "omit"` | § 57 ; essai |
+| Clé ou page en clair sur le réseau | `http` admis seulement pour 127.0.0.1 et localhost ; ailleurs `https` exigé (`lireAdresse`) ; une adresse avec chemin, paramètres ou identifiants est refusée plutôt que retaillée | essai |
+| Clé recopiée dans le compte du navigateur | `chrome.storage.local`, jamais `storage.sync` ; le champ ne réaffiche pas la clé (seulement ses quatre derniers caractères) ; « Oublier la clé » l'efface et rend la permission d'hôte distante | § 57 ; essai `--chrome` (stockage relu) |
+| Contenu du modèle ou de la page exécuté dans le panneau | Réponse découpée en blocs (`blocsMarkdown`) puis construite nœud par nœud avec `textContent` ; aucun `innerHTML`, `insertAdjacentHTML`, `document.write`, `eval` ; les liens restent du texte ; aucun script en ligne dans `panneau.html` | § 57 ; essai (`<script>` et `<img onerror>` restent du texte, y compris dans un vrai Chrome) |
+| Politique de contenu affaiblie | `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src http://127.0.0.1:* http://localhost:* https:; object-src 'none'; base-uri 'none'; form-action 'none'` : ni `unsafe-*`, ni hôte joker (le port de cet ordinateur est libre, l'application en choisit un autre si 8787 est pris) | § 57 ; essai |
+| Une page du web qui parle à l'extension | Ni `externally_connectable`, ni `web_accessible_resources`, ni écoute de messages venus des pages ; le service de fond n'appelle aucune adresse | § 57 |
+| Données sensibles de la page | `innerText` : le texte rendu, sans le caché ni la valeur des champs (mots de passe compris) ; adresse envoyée sans paramètres, ancre ni identifiants ; texte borné à 30 000 caractères (le modèle est prévenu de la coupe), sélection à 12 000 | essai (faux document, et vraie page dans Chrome : texte caché et champ de mot de passe absents) |
+| Demande ancienne rejouée | La sélection du menu contextuel passe par `storage.session` (en mémoire) ; le panneau la consomme et ignore une demande de plus de 30 secondes | lecture du code |
+| Ouvrir CORS à toutes les extensions | Rien d'ajouté : l'extension joint l'instance par ses permissions d'hôte, qui la dispensent de CORS ; `entetes.ts` n'admet aucune origine `chrome-extension://` ni `moz-extension://` | § 57 ; essai (aucun `Access-Control-Allow-Origin` pour ces origines, préparation comprise) ; essai `--chrome` (le panneau joint l'instance quand même) |
+
+### 76.3 Ce qui n'est pas fait, et ce qui reste
+
+- **« Enregistrer dans un Chat » n'est pas fait.** Écrire un Chat passe par
+  `PUT /helix/data/sessions/<id>`, qui exige une séance ; la clé y reçoit 403 (vérifié par
+  l'essai). Le permettre demanderait d'élargir la portée des clés (ou d'en créer une
+  seconde), ce qui n'a pas été décidé.
+- Une page peut contenir des instructions adressées au modèle. La consigne système dit que le
+  texte entre `<<<` et `>>>` est une donnée ; ce n'est pas une garantie. La conséquence est
+  bornée : pas d'outil, pas d'action, une réponse.
+- Une clé fuitée (poste compromis, profil de navigateur copié) reste utilisable jusqu'à sa
+  révocation, comme toute clé (§ 23.4) ; elle est lisible en clair par qui lit le profil du
+  navigateur, comme toute donnée d'extension.
+- Une instance en `https` à certificat auto-signé (§ 1.5) n'est joignable que si le navigateur
+  fait confiance à ce certificat ; le panneau le dit dans son message d'échec.
+- Le nom « Helix » est écrit dans les messages de l'extension (comme dans l'extension VS
+  Code) : une marque blanche doit les changer.
+
+### 76.4 Vérifié, et pas essayé
+
+Vérifié le 14/12/2026 : `node scripts/essai-extension-navigateur.mjs` (13 essais : manifeste,
+60 clés dans les 7 catalogues, paquets relus et reproductibles, logique, puis instance jetable
+avec faux moteur : clé créée avec séance et mot de passe, modèles, question en flux, 401,
+403 sur les Chats et sur `tools: true`, aucune origine d'extension admise) ; avec `--chrome`
+(18 essais) : la vraie extension chargée dans un Chrome 158 jetable, sans interface, par le
+protocole de débogage (`Extensions.loadUnpacked`), service de fond démarré, panneau traduit,
+clé vérifiée et enregistrée depuis le panneau, page servie par 127.0.0.1 lue par injection,
+réponse en flux, sélection déposée comme le fait le menu contextuel puis expliquée et rendue
+en nœuds. Section 57 de la batterie lancée seule (8 contrôles).
+
+Pas essayé : le panneau latéral ouvert par un vrai clic sur l'icône, le menu contextuel et la
+permission `activeTab` donnée par ces gestes (un navigateur piloté ne fait pas de vrais
+gestes) ; une instance distante en `https` (demande de permission d'hôte) ; Edge, Brave ;
+Firefox (le paquet est produit, jamais chargé) ; un vrai modèle ; `npm run securite` complet.
