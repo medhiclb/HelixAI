@@ -24,7 +24,8 @@ export function nomDeFichier(titre: string, extension: string): string {
 
 export const nomDeFichierPdf = (titre: string): string => nomDeFichier(titre, ".pdf");
 
-function telecharger(blob: Blob, nom: string): void {
+/** Exportée pour l'export d'un Chat entier (exportChat.ts, 14/12/2026). */
+export function telecharger(blob: Blob, nom: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

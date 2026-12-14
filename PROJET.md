@@ -1528,6 +1528,15 @@ partager à une personne (par son adresse) ou à un **groupe** (0.16.0). L'insta
 vérifie : un membre retiré d'un groupe ne voit plus ce qui lui était partagé, dès la
 synchronisation suivante (la révision des conversations suit celle des groupes).
 
+**Un Chat partagé se lit sans s'écrire** (décidé par Medhi le 14/12/2026). La personne
+invitée voit toute la conversation et sa suite ; elle n'y écrit pas, ne la renomme pas, n'en
+change ni l'agent ni les bases. Elle accepte son invitation, archive pour elle-même, exporte,
+et ouvre un nouveau Chat pour poursuivre. Imposé par l'instance (`lectureSeule`,
+gateway/src/authz.ts), pas seulement par l'écran ; avant, l'invitée pouvait écrire dans le
+Chat de la propriétaire, sous son nom. La fenêtre de partage donne un lien `helix://chat`
+qui ouvre le Chat chez un collègue de la même instance, sans donner aucun droit ; et chaque
+Chat s'exporte en entier (Markdown, PDF, Word). Détail et limites : SECURITE.md § 74.
+
 La règle d'autrefois, « une conversation sur un modèle local ne se partage pas », ne
 vaut plus : les conversations vivent dans l'instance, qui les sert à tous ses postes,
 quel que soit le modèle. Son code (`setVisibility`, jamais appelé) a été retiré.

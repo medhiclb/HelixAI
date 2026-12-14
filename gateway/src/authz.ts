@@ -139,53 +139,95 @@ const voitTache = (tache: Record<string, unknown>, qui: Demandeur) =>
  * responsabilité de celui qui l'a ouverte.
  */
 const modifieProjet = voitProjet; // membre d'un projet : il y travaille
-const modifieConversation = (s: Record<string, unknown>, qui: Demandeur) =>
-  s.ownerId === qui.userId ||
-  partageeAuGroupe(s, qui) ||
-  (Array.isArray(s.sharedWith) &&
-    s.sharedWith.some(
-      (p) =>
-        (p as { userId?: string }).userId === qui.userId ||
-        memeEmail((p as { email?: string }).email, qui.email),
-    ));
+/*
+ * Un Chat se modifie par qui le voit, mais seul son propriétaire en change le
+ * contenu : les autres n'y rangent que ce qui est à eux (`lectureSeule`
+ * ci-dessous). Jusqu'au 14/12/2026, une personne à qui l'on avait partagé un
+ * Chat pouvait y écrire, et ses messages paraissaient sous le nom de la
+ * propriétaire ; Medhi veut qu'un Chat partagé se lise sans s'écrire.
+ */
+const modifieConversation = voitConversation;
 const estProprietaire = (item: Record<string, unknown>, qui: Demandeur) =>
   item.ownerId === qui.userId;
 
+/** Une forme stable d'un enregistrement, clés triées : deux copies égales s'écrivent pareil, d'où qu'elles viennent. */
+function forme(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(forme).join(",")}]`;
+  if (estEnregistrement(v)) {
+    return `{${Object.keys(v)
+      .filter((k) => v[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${forme(v[k])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(v) ?? "null";
+}
+
+/** Ce qu'une personne qui n'est pas propriétaire a le droit de changer à un Chat qu'elle voit. */
+const CHAMPS_PERSONNELS = ["sharedWith", "archivedBy", "modifieLe"] as const;
+
 /**
- * Ce qu'une personne à qui l'on a partagé une conversation peut y changer :
- * son contenu, pas la liste de ceux qui la voient. Sans cette règle, un
- * invité pouvait l'ouvrir à un autre groupe, ou en retirer les autres
- * invités. Une seule exception : sa **propre** invitation, qu'il accepte en
- * s'y rattachant (`claimSessionShares`, côté poste).
+ * Un Chat d'autrui, en lecture seule (14/12/2026).
+ *
+ * La personne à qui un Chat est partagé (nommément, par un groupe, ou parce
+ * qu'il est ouvert à l'organisation) le lit ; elle n'y écrit pas. Ce que son
+ * poste renvoie n'est retenu que pour ce qui lui appartient à elle :
+ *  - **sa propre invitation**, qu'elle accepte en s'y rattachant
+ *    (`claimSessionShares`, côté poste) : son identifiant et son statut, rien
+ *    de plus. Les autres invités, les groupes et la visibilité restent ceux de
+ *    la propriétaire (revue du 26/09/2026 : un invité pouvait ouvrir le Chat à
+ *    un autre groupe, ou en retirer les autres) ;
+ *  - **ses archives** (`archivedBy`) : elle s'y ajoute ou s'en retire, sans
+ *    toucher à celles des autres ;
+ *  - la date de ces rangements (`modifieLe`), pour la synchronisation.
+ *
+ * Tout le reste (messages, titre, agent, bases, projet, document) reste celui
+ * de la propriétaire. Un envoi qui y change quoi que ce soit est un refus :
+ * compté par l'écriture de collection, 403 sans rien écrire par celle d'un
+ * seul Chat (`handleChatWrite`).
  */
-function partageDuProprietaire(
+function lectureSeule(
   avant: Record<string, unknown>,
   envoye: Record<string, unknown>,
   qui: Demandeur,
-): Record<string, unknown> {
+): { valeur: Record<string, unknown>; refuse: boolean } {
+  const sauf = (c: Record<string, unknown>) => {
+    const copie = { ...c };
+    for (const k of CHAMPS_PERSONNELS) delete copie[k];
+    return copie;
+  };
+  const refuse = forme(sauf(avant)) !== forme(sauf(envoye));
+
   const concerne = (p: unknown) =>
     (p as { userId?: string }).userId === qui.userId || memeEmail((p as { email?: string }).email, qui.email);
   const anciens = Array.isArray(avant.sharedWith) ? avant.sharedWith : [];
   const nouveaux = Array.isArray(envoye.sharedWith) ? envoye.sharedWith : [];
-  const aMoi = anciens.some(concerne);
-  const monEntree = nouveaux.find(
-    (p) => concerne(p) && estEnregistrement(p) && memeEmail(p.email, String((anciens.find(concerne) as { email?: string } | undefined)?.email ?? "")),
+  const monAncienne = anciens.find(concerne) as Record<string, unknown> | undefined;
+  const maNouvelle = nouveaux.find(
+    (p) => concerne(p) && estEnregistrement(p) && memeEmail(p.email, String(monAncienne?.email ?? "")),
+  ) as Record<string, unknown> | undefined;
+  const partages = anciens.map((p) =>
+    monAncienne && p === monAncienne && maNouvelle
+      ? { ...monAncienne, status: maNouvelle.status === "actif" ? "actif" : monAncienne.status, userId: qui.userId }
+      : p,
   );
-  const partages = anciens.map((p) => (concerne(p) && aMoi && monEntree ? { ...(monEntree as object), userId: qui.userId } : p));
-  /*
-   * Les bases de connaissances et le classement restent ceux de la
-   * propriétaire (revue du 26/09/2026) : un invité qui y mettait l'identifiant
-   * d'une base qu'elle seule voit faisait entrer ses passages dans la
-   * conversation partagée, dès qu'elle y écrivait de nouveau.
-   */
-  const { sharedWith: _s, sharedGroupIds: _g, visibility: _v, connaissances: _k, projectId: _p, ...reste } = envoye;
+
+  const autres = (Array.isArray(avant.archivedBy) ? avant.archivedBy : []).filter((u) => u !== qui.userId);
+  const archivee = Array.isArray(envoye.archivedBy) && envoye.archivedBy.includes(qui.userId);
+  const archives = archivee ? [...autres, qui.userId] : autres;
+
+  const { archivedBy: _a, modifieLe: _m, ...reste } = avant;
+  const personnelChange =
+    forme(partages) !== forme(anciens) || forme(archives) !== forme(Array.isArray(avant.archivedBy) ? avant.archivedBy : []);
+  const modifieLe = personnelChange && typeof envoye.modifieLe === "string" ? envoye.modifieLe : avant.modifieLe;
   return {
-    ...reste,
-    ...(avant.sharedWith !== undefined ? { sharedWith: partages } : {}),
-    ...(avant.sharedGroupIds !== undefined ? { sharedGroupIds: avant.sharedGroupIds } : {}),
-    ...(avant.visibility !== undefined ? { visibility: avant.visibility } : {}),
-    ...(avant.connaissances !== undefined ? { connaissances: avant.connaissances } : {}),
-    ...(avant.projectId !== undefined ? { projectId: avant.projectId } : {}),
+    valeur: {
+      ...reste,
+      ...(avant.sharedWith !== undefined ? { sharedWith: partages } : {}),
+      ...(archives.length > 0 || avant.archivedBy !== undefined ? { archivedBy: archives } : {}),
+      ...(modifieLe !== undefined ? { modifieLe } : {}),
+    },
+    refuse,
   };
 }
 
@@ -370,12 +412,13 @@ export function fusionner(
       resultat.push(collection === "agents" ? groupesDeLAgent(item, envoye, qui) : envoye);
       continue;
     }
-    const retouche =
-      collection === "sessions"
-        ? partageDuProprietaire(item, envoye, qui)
-        : collection === "projects"
-          ? projetDuProprietaire(item, envoye, qui)
-          : envoye;
+    if (collection === "sessions") {
+      const lu = lectureSeule(item, envoye, qui);
+      if (lu.refuse) refuses += 1;
+      resultat.push({ ...lu.valeur, ownerId: item.ownerId });
+      continue;
+    }
+    const retouche = collection === "projects" ? projetDuProprietaire(item, envoye, qui) : envoye;
     resultat.push({ ...retouche, ownerId: item.ownerId });
   }
 

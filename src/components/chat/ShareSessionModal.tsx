@@ -1,5 +1,8 @@
-import { useState } from "react";
-import { Mail, Check, Clock, Trash2, TriangleAlert, Users, Users2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Mail, Check, Clock, Link2, Trash2, TriangleAlert, Users, Users2 } from "lucide-react";
+import { ACopier } from "@/components/ui/ACopier";
+import { adressePourLeLien, composerLienChat } from "@/lib/lienChat";
+import { branding } from "@/config/branding";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
@@ -23,6 +26,12 @@ import { t, tf } from "@/lib/i18n";
  * Partage d'une conversation, à la manière d'un lien de conversation partagée :
  * on invite une personne par son adresse, elle retrouve la conversation dans sa
  * propre barre latérale.
+ *
+ * Depuis le 14/12/2026 : la personne invitée **lit** le Chat sans pouvoir y
+ * écrire (l'instance l'impose, authz.ts `lectureSeule`), et la fenêtre donne
+ * un lien `helix://chat` qui ouvre ce Chat dans l'application d'un collègue
+ * rattaché à la même instance (`LienVersLeChat`). Le lien ne donne aucun
+ * droit : seuls les comptes à qui le Chat est partagé le voient.
  */
 export function ShareSessionModal({
   sessionId,
@@ -149,9 +158,12 @@ export function ShareSessionModal({
         </div>
       ) : (
         <InfoBox tone="muted" className="mt-5">
-          {t("Cette conversation vous a été partagée. Seul son propriétaire peut inviter d'autres personnes.")}
+          {t("Cette conversation vous a été partagée. Seul son propriétaire peut inviter d'autres personnes.")}{" "}
+          {t("Vous la lisez sans pouvoir y écrire.")}
         </InfoBox>
       )}
+
+      <LienVersLeChat sessionId={sessionId} />
 
       {groupesPartages.length > 0 && (
         <ul className="mt-5 space-y-1.5">
@@ -246,3 +258,40 @@ export function ShareSessionModal({
 }
 
 export default ShareSessionModal;
+
+/**
+ * « Copier le lien » (14/12/2026) : un lien `helix://chat` qui ouvre ce Chat
+ * dans l'application d'un collègue rattaché à la même instance
+ * (lib/lienChat.ts). Rien d'anonyme ni de public : le lien ne porte que
+ * l'adresse de l'instance et l'identifiant du Chat ; l'instance ne montre le
+ * Chat qu'aux comptes à qui il est partagé, en lecture seule.
+ */
+function LienVersLeChat({ sessionId }: { sessionId: string }) {
+  const [cible, setCible] = useState<{ adresse: string; ouverte: boolean } | null>(null);
+  useEffect(() => {
+    let vivant = true;
+    void adressePourLeLien().then((c) => {
+      if (vivant) setCible(c);
+    });
+    return () => {
+      vivant = false;
+    };
+  }, []);
+  if (!cible) return null;
+  return (
+    <div className="mt-5">
+      <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <Link2 size={15} strokeWidth={1.75} />{" "}{t("Lien vers ce Chat")}
+      </p>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        {tf("Ce lien ouvre le Chat dans {0}, chez un collègue connecté à la même instance. Seules les personnes à qui le Chat est partagé le voient, et elles le lisent sans pouvoir y écrire. Le lien seul ne donne accès à rien.", branding.name)}
+      </p>
+      <ACopier className="mt-2" valeur={composerLienChat(cible.adresse, sessionId)} libelle={t("le lien")} />
+      {!cible.ouverte && (
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          {t("Cette instance ne répond qu'à cette machine : le lien ne sert qu'aux autres comptes de ce poste, tant qu'elle n'est pas ouverte à vos collègues (Réglages, Profil).")}
+        </p>
+      )}
+    </div>
+  );
+}

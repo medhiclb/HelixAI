@@ -18,6 +18,7 @@ import { LoginPage } from "@/pages/LoginPage";
 import { InstanceSetupPage } from "@/pages/InstanceSetupPage";
 import { isConfigured } from "@/lib/instance";
 import { surInvitation, type InvitationRecue } from "@/lib/invitations";
+import { retenirLienChat, surLienChat } from "@/lib/lienChat";
 import { useApparence } from "@/hooks/useApparence";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { HomePage } from "@/pages/HomePage";
@@ -158,6 +159,20 @@ export default function App() {
    */
   const [invitation, setInvitation] = useState<InvitationRecue | null>(null);
   useEffect(() => surInvitation(setInvitation), []);
+  /*
+   * Lien `helix://chat` vers un Chat partagé (14/12/2026, lib/lienChat.ts) :
+   * l'application va au Chat. Le routeur existe avant la connexion : une
+   * personne pas encore connectée arrive au Chat juste après. Ce que le Chat
+   * montre, ou s'il n'est pas là, c'est l'instance qui en décide (HomePage).
+   */
+  useEffect(
+    () =>
+      surLienChat((lien) => {
+        retenirLienChat(lien);
+        void router.navigate(`/?c=${encodeURIComponent(lien.chat)}`);
+      }),
+    [],
+  );
 
   /*
    * Monté ici, au-dessus de tout : l'écran de configuration et celui de

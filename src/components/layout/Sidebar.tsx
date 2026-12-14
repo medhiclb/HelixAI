@@ -3,6 +3,8 @@ import { ENREGISTREMENT_CHANGE, enregistrementCourant } from "@/lib/reunions";
 import { NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { SessionsCodeListe } from "@/components/code/SessionsCode";
 import { ShareSessionModal } from "@/components/chat/ShareSessionModal";
+import { ExporterChatModal } from "@/components/chat/ExporterChatModal";
+import { currentUser } from "@/lib/store/identity";
 import {
   PanelLeft,
   Plus,
@@ -21,6 +23,7 @@ import {
   Loader2,
   Eraser,
   Check,
+  Download,
 } from "lucide-react";
 import { effacerMemoireDuChat } from "@/lib/memoireConversation";
 import { CHATS_EN_COURS, arreterReponse, chatEnCours } from "@/hooks/useChat";
@@ -49,6 +52,7 @@ function LigneSession({
   archivee,
   onOuvrir,
   onPartager,
+  onExporter,
   onArchiver,
   onSupprimer,
   onRenommer,
@@ -61,6 +65,8 @@ function LigneSession({
   archivee: boolean;
   onOuvrir: () => void;
   onPartager: () => void;
+  /** « Exporter le Chat » en Markdown, PDF ou Word (14/12/2026). */
+  onExporter: () => void;
   onArchiver: () => void;
   onSupprimer: () => void;
   onRenommer: (titre: string) => void;
@@ -93,6 +99,13 @@ function LigneSession({
     if (edition !== null && edition.trim() && edition.trim() !== session.title) onRenommer(edition);
     setEdition(null);
   };
+  /*
+   * Le Chat d'une collègue se lit sans s'écrire (14/12/2026, authz.ts
+   * `lectureSeule`) : son titre aussi. L'instance refuserait le nouveau nom ;
+   * on n'offre pas de le taper.
+   */
+  const aMoi = session.ownerId === currentUser().id;
+  const renommer = aMoi ? () => setEdition(session.title) : undefined;
 
   if (edition !== null) {
     return (
@@ -126,7 +139,7 @@ function LigneSession({
         type="button"
         title={session.title}
         onClick={onOuvrir}
-        onDoubleClick={() => setEdition(session.title)}
+        onDoubleClick={renommer}
         className={cn(
           "flex w-full items-center gap-2 rounded-lg py-2 ps-2.5 pe-7 text-start text-sm transition-colors",
           actif
@@ -153,15 +166,17 @@ function LigneSession({
         )}
       </button>
       <span className="absolute end-1 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-md bg-muted group-hover:flex">
-        <button
-          type="button"
-          aria-label={tf("Renommer {0}", session.title)}
-          title={t("Renommer")}
-          onClick={() => setEdition(session.title)}
-          className="rounded p-1 text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <Pencil size={13} strokeWidth={1.75} />
-        </button>
+        {renommer && (
+          <button
+            type="button"
+            aria-label={tf("Renommer {0}", session.title)}
+            title={t("Renommer")}
+            onClick={renommer}
+            className="rounded p-1 text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Pencil size={13} strokeWidth={1.75} />
+          </button>
+        )}
         {!archivee && (
           <button
             type="button"
@@ -173,6 +188,15 @@ function LigneSession({
             <Users2 size={13} strokeWidth={1.75} />
           </button>
         )}
+        <button
+          type="button"
+          aria-label={tf("Exporter {0}", session.title)}
+          title={t("Exporter le Chat")}
+          onClick={onExporter}
+          className="rounded p-1 text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <Download size={13} strokeWidth={1.75} />
+        </button>
         <button
           type="button"
           aria-label={archivee ? tf("Désarchiver {0}", session.title) : tf("Archiver {0}", session.title)}
@@ -231,6 +255,7 @@ function SessionList({ recherche = "", surface = "chat" }: { recherche?: string;
   const [params] = useSearchParams();
   const activeId = params.get("c");
   const [sharing, setSharing] = useState<string | null>(null);
+  const [exportant, setExportant] = useState<string | null>(null);
   const [archivesOuvertes, setArchivesOuvertes] = useState(false);
 
   // Le champ de recherche de la barre latérale ne servait à rien : il filtre
@@ -305,6 +330,7 @@ function SessionList({ recherche = "", surface = "chat" }: { recherche?: string;
             onOuvrir={() => navigate(`${base}?c=${s.id}`)}
             libelleNom={cowork ? t("Nom de la session") : undefined}
             onPartager={() => setSharing(s.id)}
+            onExporter={() => setExportant(s.id)}
             onArchiver={() => archiver(s.id, true)}
             onSupprimer={() => supprimer(s)}
             onRenommer={(titre) => renommer(s.id, titre)}
@@ -346,6 +372,7 @@ function SessionList({ recherche = "", surface = "chat" }: { recherche?: string;
                   onOuvrir={() => navigate(`${base}?c=${s.id}`)}
                   libelleNom={cowork ? t("Nom de la session") : undefined}
                   onPartager={() => setSharing(s.id)}
+                  onExporter={() => setExportant(s.id)}
                   onArchiver={() => archiver(s.id, false)}
                   onSupprimer={() => supprimer(s)}
                   onRenommer={(titre) => renommer(s.id, titre)}
@@ -363,6 +390,7 @@ function SessionList({ recherche = "", surface = "chat" }: { recherche?: string;
           onChanged={refresh}
         />
       )}
+      {exportant && <ExporterChatModal sessionId={exportant} onClose={() => setExportant(null)} />}
     </div>
   );
 }

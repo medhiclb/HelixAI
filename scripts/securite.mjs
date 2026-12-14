@@ -1524,6 +1524,55 @@ console.log("\n7. Images d'un Chat partagé : qui voit le Chat, et personne d'au
 }
 
 /* ------------------------------------------------------------------------- */
+console.log("\n7 (suite). Chat partagé : lu par qui y a droit, sans s'écrire (14/12/2026)");
+{
+  /*
+   * Le lien « Copier le lien » (helix://chat) ne donne aucun droit : ce qui
+   * compte est ce que l'instance montre et accepte. Le parcours complet
+   * (invitation acceptée, archives, Chat de l'organisation, trois comptes)
+   * est dans scripts/essai-export-partage.mjs, lancé en section 55.
+   */
+  const A = compte.account.id;
+  const B = compteB.id;
+  const quand = new Date().toISOString();
+  const lu = (id) => ({
+    id, title: id, ownerId: A, visibility: "prive", sharedGroupIds: [], organisationId: "org", origin: "local",
+    sharedWith: [{ email: "collegue@example.test", userId: B, status: "actif", sharedAt: quand }],
+    messages: [{ id: `${id}-m`, role: "user", content: "question de A", createdAt: quand }], createdAt: quand, updatedAt: quand,
+  });
+  const lus = (await (await appel("/helix/data/sessions", { headers: avecSeance })).json()).value;
+  await appel("/helix/data/sessions", { method: "PUT", headers: avecSeance, body: JSON.stringify({ value: [...lus, lu("chat-lecture-seule")] }) });
+  const vuB = (await (await appel("/helix/data/sessions", { headers: avecSeanceB })).json()).value.find((c) => c.id === "chat-lecture-seule");
+  verifier("le destinataire voit le Chat partagé", Boolean(vuB), "absent");
+  const ecrit = { ...(vuB ?? lu("chat-lecture-seule")), messages: [...(vuB?.messages ?? []), { id: "m-b", role: "user", content: "écrit par B", createdAt: quand }] };
+  const r1 = await appel("/helix/data/sessions/chat-lecture-seule", { method: "PUT", headers: avecSeanceB, body: JSON.stringify({ value: ecrit }) });
+  const c1 = await r1.json().catch(() => ({}));
+  verifier("le destinataire ne peut pas y écrire un message (403 « lecture-seule »)", r1.status === 403 && c1.error?.code === "lecture-seule", `${r1.status} ${JSON.stringify(c1).slice(0, 80)}`);
+  const r2 = await appel("/helix/data/sessions/chat-lecture-seule", { method: "PUT", headers: avecSeanceB, body: JSON.stringify({ value: { ...(vuB ?? {}), title: "renommé par B" } }) });
+  verifier("ni le renommer (403)", r2.status === 403, r2.status);
+  const lusB = (await (await appel("/helix/data/sessions", { headers: avecSeanceB })).json()).value;
+  const r3 = await appel("/helix/data/sessions", { method: "PUT", headers: avecSeanceB, body: JSON.stringify({ value: lusB.map((c) => (c.id === "chat-lecture-seule" ? ecrit : c)) }) });
+  const c3 = await r3.json().catch(() => ({}));
+  verifier("par l'écriture de collection, l'envoi est compté comme refus", r3.status === 200 && c3.refuses >= 1, `${r3.status} ${JSON.stringify(c3)}`);
+  const vuA = (await (await appel("/helix/data/sessions", { headers: avecSeance })).json()).value.find((c) => c.id === "chat-lecture-seule");
+  verifier("le Chat de la propriétaire est intact", vuA?.messages?.length === 1 && vuA.title === "chat-lecture-seule", JSON.stringify(vuA?.messages?.map((m) => m.content)));
+  const r4 = await appel("/helix/data/sessions/chat-lecture-seule", { method: "PUT", headers: avecJeton, body: JSON.stringify({ value: ecrit }) });
+  verifier("sans séance : écriture refusée (401)", r4.status === 401, r4.status);
+  const r5 = await appel("/helix/data/sessions", { headers: avecJeton });
+  verifier("sans séance : lecture refusée (401)", r5.status === 401, r5.status);
+  const r6 = await appel("/helix/data/sessions/chat-lecture-seule", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: ecrit }) });
+  verifier("sans jeton d'instance : refusé (401)", r6.status === 401, r6.status);
+  const r7 = await appel("/helix/data/sessions/chat-lecture-seule", { method: "PUT", headers: avecSeance, body: JSON.stringify({ value: { ...vuA, messages: [...(vuA?.messages ?? []), { id: "m-a", role: "assistant", content: "réponse", createdAt: quand }] } }) });
+  verifier("la propriétaire y écrit toujours", r7.status === 200, r7.status);
+  const ecran = readFileSync(join(RACINE, "src", "pages", "HomePage.tsx"), "utf8");
+  verifier(
+    "l'écran du Chat retire la saisie dans le Chat d'une autre personne",
+    /const lectureSeule = Boolean\(enCours && enCours\.ownerId !== currentUser\(\)\.id\)/.test(ecran) && /lectureSeule && enCours \? \(\s*<ChatEnLectureSeule/.test(ecran),
+    "HomePage.tsx",
+  );
+}
+
+/* ------------------------------------------------------------------------- */
 console.log("\n7 bis. Entraînement : un projet ne se désigne que par son identifiant");
 {
   for (const id of ["../../accounts", "..%2F..%2Faccounts", "0123456789abcdef01234567"]) {
@@ -10704,7 +10753,7 @@ console.log("\n73. Mode « Rendu » du panneau Document : page HTML dans un cadr
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs"]) {
   try {
     execFileSync(process.execPath, [join(RACINE, "scripts", script)], { cwd: RACINE, timeout: 120_000, stdio: "pipe" });
     verifier(script, true, "");

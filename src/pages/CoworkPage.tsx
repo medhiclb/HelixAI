@@ -5,6 +5,7 @@ import { LogoMark } from "@/components/ui/Logo";
 import { IconButton } from "@/components/ui/IconButton";
 import { Composer } from "@/components/chat/Composer";
 import { InfoBox } from "@/components/ui/InfoBox";
+import { ChatEnLectureSeule } from "@/components/chat/ChatEnLectureSeule";
 import { MessageList } from "@/components/chat/MessageList";
 import { FileAttente } from "@/components/chat/FileAttente";
 import { ApprovalSelector } from "@/components/chat/CoworkSelectors";
@@ -483,6 +484,8 @@ export function CoworkPage() {
    * collègue désigne un dossier de son poste à elle.
    */
   const sessionAffichee = idEnCours ? (sessionsCowork.find((x) => x.id === idEnCours) ?? null) : null;
+  // La session d'une autre personne se lit sans s'écrire, comme un Chat partagé (14/12/2026, authz.ts `lectureSeule`).
+  const lectureSeule = Boolean(sessionAffichee && sessionAffichee.ownerId !== currentUser().id);
   const dossierActuel = toutLePoste ? "poste" : workspace;
   const dossierDeLaSession =
     sessionAffichee?.dossier &&
@@ -698,13 +701,19 @@ export function CoworkPage() {
           <>
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto w-full max-w-[720px] px-6 py-8">
-                <MessageList messages={chat.messages} onContinuer={chat.busy ? undefined : () => void chat.send(t("Continue ta réponse."))} />
+                <MessageList messages={chat.messages} onContinuer={chat.busy || lectureSeule ? undefined : () => void chat.send(t("Continue ta réponse."))} />
               </div>
             </div>
             <div className="shrink-0 px-6 pb-5">
               <div className="mx-auto w-full max-w-[720px]">
-                {composer}
-                {avertissements}
+                {lectureSeule && sessionAffichee ? (
+                  <ChatEnLectureSeule session={sessionAffichee} />
+                ) : (
+                  <>
+                    {composer}
+                    {avertissements}
+                  </>
+                )}
               </div>
             </div>
           </>
