@@ -925,6 +925,49 @@ export async function verifyAccount(
   return { ok: true, account: toPublic(account) };
 }
 
+/**
+ * Une personne prouve-t-elle qu'elle a un compte ici ? (14/12/2026)
+ *
+ * Sert à remettre le jeton d'instance à un navigateur qui ne l'a pas encore,
+ * quand la passerelle sert elle-même l'interface (interfaceWeb.ts,
+ * SECURITE.md § 73) : quelqu'un qui revient sur un autre ordinateur, ou dont
+ * le navigateur a été vidé. Ce n'est **pas** une connexion : aucune séance
+ * n'est ouverte, le second facteur sera demandé ensuite à l'écran de
+ * connexion, comme d'habitude.
+ *
+ * Mêmes freins que la connexion : le blocage après cinq échecs vaut ici, et
+ * un échec ici compte là-bas. Un succès ne remet pas le compteur à zéro :
+ * seule une vraie connexion le fait. Adresse inconnue et mot de passe faux
+ * rendent la même réponse, après le même calcul : on ne dit pas qui a un
+ * compte.
+ */
+export async function prouverCompte(emailBrut: unknown, motDePasse: unknown): Promise<{ ok: true; accountId: string } | { ok: false; reason: string }> {
+  const refus = { ok: false as const, reason: t("Adresse ou mot de passe incorrect.") };
+  const email = typeof emailBrut === "string" ? normalise(emailBrut) : "";
+  const donne = typeof motDePasse === "string" ? motDePasse : "";
+  if (!email || !donne || donne.length > MOT_DE_PASSE_MAX) return refus;
+  const compte = (await load()).find((a) => normalise(a.email) === email);
+  if (!compte || !compte.passwordHash || !compte.salt) {
+    // Le même temps de calcul qu'un vrai compte : la durée ne dit pas si l'adresse existe.
+    await derive(donne, "0".repeat(32));
+    return refus;
+  }
+  const attente = blocageRestant(compte.id);
+  if (attente > 0) {
+    const secondes = Math.ceil(attente / 1000);
+    return {
+      ok: false,
+      reason: secondes > 1 ? tf("Trop de tentatives. Réessayez dans {0} secondes.", secondes) : t("Trop de tentatives. Réessayez dans une seconde."),
+    };
+  }
+  if (!(await motDePasseJuste(compte, donne))) {
+    noterEchec(compte.id);
+    journaliser("connexion.refusee", compte.id, { motif: "mot de passe incorrect", etape: "navigateur rattaché" });
+    return refus;
+  }
+  return { ok: true, accountId: compte.id };
+}
+
 /** L'instance impose-t-elle le second facteur à tous ? */
 export const deuxFacteursObligatoire = (): boolean => deployment().deuxFacteursObligatoire === true;
 

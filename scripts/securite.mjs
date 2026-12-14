@@ -10651,6 +10651,125 @@ for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
   } catch (e) { verifier(script, false, String(e.stderr ?? e.message).slice(-2000)); }
 }
 
+/*
+ * Installation serveur (14/12/2026, SECURITE.md § 73) : image Docker et interface servie par
+ * l'instance. Contrôles statiques sur le Dockerfile, le .dockerignore et le travail GitHub,
+ * puis la route publique qui remet le jeton, sur l'instance jetable (qui ne sert pas
+ * l'interface : la route doit y être absente).
+ */
+console.log("\n73. Installation serveur : image Docker, interface servie, jeton remis au navigateur");
+{
+  const lireR = (...p) => readFileSync(join(RACINE, ...p), "utf8");
+  const dockerfile = lireR("Dockerfile");
+  const instructions = dockerfile.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+  const froms = [...instructions.matchAll(/^FROM\s+(\S+)/gm)].map((m) => m[1]);
+  verifier(
+    "Dockerfile : chaque image de base est épinglée par empreinte sha256",
+    froms.length >= 2 && froms.every((f) => /@sha256:[0-9a-f]{64}$/.test(f)),
+    froms.join(", "),
+  );
+  const users = [...instructions.matchAll(/^USER\s+(\S+)/gm)].map((m) => m[1]);
+  const dernierUser = users.at(-1) ?? "";
+  verifier(
+    "Dockerfile : l'image s'exécute sous un compte non root (dernier USER ni root ni 0)",
+    dernierUser !== "" && !/^(root|0)(:|$)/.test(dernierUser) && instructions.lastIndexOf("USER ") > instructions.lastIndexOf("FROM "),
+    dernierUser || "aucun USER",
+  );
+  verifier(
+    "Dockerfile : le compte de l'instance est créé sans droits (uid système, shell nologin)",
+    /useradd --system --uid 10001 [^\n]*--shell \/usr\/sbin\/nologin helix/.test(instructions),
+    "useradd",
+  );
+  const copies = [...instructions.matchAll(/^(?:COPY|ADD)\s+(.+)$/gm)].map((m) => m[1]);
+  const etapeFinale = instructions.slice(instructions.lastIndexOf("FROM "));
+  const copiesFinales = [...etapeFinale.matchAll(/^(?:COPY|ADD)\s+(.+)$/gm)].map((m) => m[1]);
+  verifier(
+    "Dockerfile : l'étape finale ne reçoit que l'interface et la passerelle construites, le contrôle de santé et les licences",
+    copiesFinales.length > 0 && copiesFinales.every((c) => /^--from=construction \/src\/(dist|dist-gateway) /.test(c) || /^docker\/sante\.mjs /.test(c) || /^LICENSE THIRD_PARTY_NOTICES\.md /.test(c)),
+    copiesFinales.join(" | "),
+  );
+  verifier(
+    "Dockerfile : aucun ADD distant, aucun COPY de données, de clé, de profil ou de modèle",
+    !/^ADD\s/m.test(instructions) && !copies.some((c) => /\.helix|instance-token|\.cle\b|\.pem|\.key\b|\.env|helix\.config\.json|\.gguf|\.safetensors|\.onnx/.test(c)),
+    copies.join(" | "),
+  );
+  verifier(
+    "Dockerfile : aucun secret ni jeton posé par ENV ou ARG (le jeton naît dans le volume au premier démarrage)",
+    !/^(ENV|ARG)\b[^\n]*(HELIX_TOKEN|HELIX_MOTEUR_CLE|apiKey|PASSWORD|SECRET)/im.test(instructions),
+    "ENV/ARG",
+  );
+  verifier(
+    "Dockerfile : données dans /data, chiffrement non coupé, mode serveur et interface servie",
+    /HELIX_DATA_DIR=\/data/.test(instructions) && /VOLUME \["\/data", "\/espace"\]/.test(instructions) && !/chiffrement/i.test(instructions.replace(/^#.*$/gm, "")) && /HELIX_SERVEUR=1/.test(instructions) && /HELIX_INTERFACE_DIR=\/app\/dist/.test(instructions),
+    "ENV",
+  );
+  verifier(
+    "Dockerfile : npm ci sans scripts d'installation et sans binaire Electron",
+    /npm ci --ignore-scripts/.test(instructions) && /ELECTRON_SKIP_BINARY_DOWNLOAD=1/.test(instructions),
+    "npm ci",
+  );
+  const ignore = lireR(".dockerignore").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+  const attendus = ["node_modules", "release", ".claude", "agence", ".git", "data", ".helix", "**/instance-token", "**/.env", "**/*.pem", "**/*.key", "**/*.gguf", "**/*.safetensors", "dist", "dist-gateway", "helix.config.json"];
+  const manquants = attendus.filter((a) => !ignore.includes(a));
+  verifier(".dockerignore : dépendances, paquets, réglages d'agent, agence, données, clés et modèles exclus", manquants.length === 0, manquants.join(", "));
+  verifier(".dockerignore : src/data (du code) n'est pas exclu par un motif trop large", !ignore.includes("**/data") && !ignore.includes("src/data"), "data");
+
+  // Sans les commentaires : l'en-tête explique comment ouvrir la publication le jour venu.
+  const travail = lireR(".github", "workflows", "image-docker.yml").split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+  verifier(
+    "image-docker.yml : construit sans publier (publication derrière PUBLIER: 'non', pas de packages: write)",
+    /PUBLIER: 'non'/.test(travail) && /if: \$\{\{ env\.PUBLIER == 'oui' \}\}/.test(travail) && !/packages:\s*write/.test(travail) && /contents: read/.test(travail),
+    "PUBLIER",
+  );
+  verifier(
+    "image-docker.yml : actions épinglées par empreinte",
+    [...travail.matchAll(/uses:\s*(\S+)/g)].every((m) => /@[0-9a-f]{40}$/.test(m[1])),
+    [...travail.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]).join(", "),
+  );
+
+  const web = lireR("gateway", "src", "interfaceWeb.ts");
+  verifier(
+    "interfaceWeb.ts : chemins d'API jamais servis comme fichiers, `..`, octet nul et segments cachés refusés, chemin réel sous la racine",
+    /path === "\/health" \|\| path === "\/helix" \|\| path\.startsWith\("\/helix\/"\) \|\| path === "\/v1" \|\| path\.startsWith\("\/v1\/"\)/.test(web) &&
+      /decode\.includes\("\\0"\)/.test(web) && /s === "\.\."/.test(web) && /s\.startsWith\("\."\)/.test(web) && /reel !== racine && !reel\.startsWith\(racine \+ sep\)/.test(web),
+    "interfaceWeb.ts",
+  );
+  verifier(
+    "interfaceWeb.ts : seulement GET et HEAD, avec frame-ancestors 'none' et connect-src 'self'",
+    /req\.method !== "GET" && req\.method !== "HEAD"/.test(web) && /"frame-ancestors 'none'"/.test(web) && /"connect-src 'self' blob: data:"/.test(web),
+    "interfaceWeb.ts",
+  );
+  const comptesSource = lireR("gateway", "src", "accounts.ts");
+  const preuve = comptesSource.slice(comptesSource.indexOf("export async function prouverCompte"), comptesSource.indexOf("/** L'instance impose-t-elle le second facteur à tous ? */"));
+  verifier(
+    "prouverCompte : blocage du compte respecté, échec compté, même calcul pour une adresse inconnue, aucune séance ouverte",
+    /blocageRestant\(compte\.id\)/.test(preuve) && /noterEchec\(compte\.id\)/.test(preuve) && /await derive\(donne, "0"\.repeat\(32\)\)/.test(preuve) && !/openSession|echecs\.delete/.test(preuve),
+    preuve.slice(0, 120),
+  );
+  const indexSource = lireR("gateway", "src", "index.ts");
+  verifier(
+    "index.ts : /helix/web/rattacher n'existe que si l'interface est servie, et ne fait que prouver le compte",
+    /if \(!interfaceServie\(\)\) return send\(res, 404/.test(indexSource) && /const preuve = await prouverCompte\(body\.email, body\.motDePasse\);/.test(indexSource),
+    "handleRattacherNavigateur",
+  );
+  verifier(
+    "debit.ts : /helix/web/rattacher limité comme le rattachement par code",
+    /chemin: "\/helix\/web\/rattacher", regle: \{ max: 10, fenetreMs: 60_000 \}/.test(lireR("gateway", "src", "debit.ts")),
+    "debit.ts",
+  );
+
+  // Sur l'instance jetable, lancée sans HELIX_INTERFACE_DIR : la route n'existe pas, `/` reste le contrôle de présence.
+  const rattacher = await appel("/helix/web/rattacher", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "personne@exemple.fr", motDePasse: "x".repeat(12) }),
+  });
+  const texteRattacher = await rattacher.text();
+  verifier("instance sans interface servie : /helix/web/rattacher répond 404 et ne rend aucun jeton", rattacher.status === 404 && !texteRattacher.includes(JETON), rattacher.status);
+  const racine = await appel("/");
+  verifier("instance sans interface servie : / reste le contrôle de présence (JSON)", racine.status === 200 && /application\/json/.test(racine.headers.get("content-type") ?? ""), racine.status);
+}
+
 console.log(`\n${reussis} vérification(s) réussie(s), ${echecs.length} échec(s).`);
 if (echecs.length) {
   console.log("Échecs :");

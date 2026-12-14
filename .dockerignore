@@ -1,0 +1,56 @@
+# Ce que la construction de l'image ne doit jamais voir (Dockerfile, 14/12/2026).
+# Contrôlé par scripts/securite.mjs (§ 73).
+
+# Dépendances et produits de construction : refaits dans l'image.
+node_modules
+dist
+dist-ssr
+dist-gateway
+release
+*.vsix
+
+# Outils et réglages de poste, documents de l'agence.
+.git
+.github
+.claude
+.vscode
+.idea
+agence
+screenshots
+extensions
+AGENTS.md
+CLAUDE.md
+
+# Données d'une instance : jamais dans une image. (`data` seul ne vise que la
+# racine : src/data, qui est du code, reste.)
+.helix
+**/.helix
+data
+donnees
+helix.config.json
+**/instance-token
+**/*.sqlite
+**/*.db
+
+# Secrets et clés.
+**/.env
+**/.env.*
+**/*.pem
+**/*.p12
+**/*.p8
+**/*.key
+.helix-editeur
+**/.npmrc
+
+# Modèles : l'image n'en contient aucun.
+**/*.gguf
+**/*.safetensors
+**/*.bin
+**/*.onnx
+**/*.mlx
+models
+modeles
+
+# Divers.
+**/.DS_Store
+**/*.log

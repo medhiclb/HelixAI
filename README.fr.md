@@ -158,6 +158,32 @@ quand même.
 Sous Windows, les commandes d'un agent
 toujours actif au palier « Libre » passent par PowerShell.
 
+### Sur un serveur (Docker)
+
+Pour une équipe, sans installer l'application sur chaque poste : l'instance tourne sur un
+serveur de l'organisation, et chacun l'ouvre dans son navigateur.
+
+```bash
+docker build -t helixai https://github.com/medhiclb/HelixAI.git
+docker run -d --name helixai --restart unless-stopped -p 8787:8787 \
+  -v helixai-donnees:/data -v helixai-espace:/espace \
+  -e HELIX_MOTEUR_URL=http://host.docker.internal:11434/v1 \
+  --add-host host.docker.internal:host-gateway \
+  helixai
+```
+
+L'image ne contient aucun modèle : les réponses viennent du moteur compatible OpenAI désigné
+par `HELIX_MOTEUR_URL` (Ollama, LM Studio, vLLM, serveur llama.cpp). Ouvrez
+`https://<serveur>:8787` et acceptez une fois le certificat auto-signé. Au premier démarrage,
+l'administrateur colle le jeton de l'instance, lu sur le serveur, puis crée le premier compte :
+
+```bash
+docker exec helixai cat /data/instance-token
+```
+
+Les collègues rejoignent ensuite avec leur code d'invitation. Détails, reverse proxy et
+Docker Compose : [docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docker).
+
 ## Fonctions
 
 - **Chat** avec des modèles locaux **choisis pour chaque machine** : Helix AI installe le modèle

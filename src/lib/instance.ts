@@ -16,7 +16,7 @@
 
 import { branding } from "@/config/branding";
 import { ecrireSecret, lireSecret } from "./coffre";
-import { t, tf } from "@/lib/i18n";
+import { langue, t, tf } from "@/lib/i18n";
 
 const KEY = "helix:instance";
 const LOCAL = "http://localhost:8787";
@@ -112,6 +112,48 @@ export function isDesktopApp(): boolean {
     document.documentElement.dataset.desktop === "1" ||
     new URLSearchParams(window.location.search).has("desktop")
   );
+}
+
+/**
+ * L'interface est-elle servie par l'instance elle-même ? (installation
+ * serveur, gateway/src/interfaceWeb.ts, 14/12/2026)
+ *
+ * Construite (pas le serveur de développement) et chargée en http(s) : seule
+ * une passerelle qui sert `HELIX_INTERFACE_DIR` la livre ainsi. L'instance
+ * est alors l'origine de la page : pas d'adresse à saisir, pas de « poste
+ * autonome » à proposer, puisque rien ne tourne dans le navigateur.
+ */
+export function servieParLInstance(): boolean {
+  if (typeof window === "undefined" || import.meta.env.DEV) return false;
+  if (import.meta.env.VITE_GATEWAY_URL) return false;
+  return /^https?:$/.test(window.location.protocol);
+}
+
+/**
+ * Demande le jeton d'instance en prouvant son compte (adresse et mot de
+ * passe), sur l'interface servie par l'instance. Aucune séance n'est ouverte :
+ * l'écran de connexion suit, second facteur compris (SECURITE.md § 73).
+ */
+export async function jetonParCompte(
+  email: string,
+  motDePasse: string,
+): Promise<{ ok: true; jeton: string } | { ok: false; message: string }> {
+  try {
+    const res = await fetch(`${window.location.origin}/helix/web/rattacher`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Helix-Langue": langue() },
+      body: JSON.stringify({ email: email.trim(), motDePasse }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    const corps = (await res.json().catch(() => ({}))) as { jeton?: unknown; error?: { message?: unknown } };
+    if (res.ok && typeof corps.jeton === "string") return { ok: true, jeton: corps.jeton };
+    return {
+      ok: false,
+      message: typeof corps.error?.message === "string" ? corps.error.message : tf("L'instance a répondu {0}.", res.status),
+    };
+  } catch {
+    return { ok: false, message: tf("Aucune instance {0} ne répond à cette adresse.", branding.name) };
+  }
 }
 
 export function isConfigured(): boolean {

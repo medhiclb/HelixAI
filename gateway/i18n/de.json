@@ -198,6 +198,7 @@
   "Adresse invalide : « {0} ».": "Ungültige Adresse: „{0}“.",
   "Adresse invalide : donnez l'adresse de l'API, par exemple https://exemple.fr/v1.": "Ungültige Adresse: Geben Sie die Adresse der API an, zum Beispiel https://beispiel.de/v1.",
   "Adresse invalide.": "Ungültige Adresse.",
+  "Adresse ou mot de passe incorrect.": "E-Mail-Adresse oder Passwort falsch.",
   "Adresse refusée : https est exigé, sauf pour un serveur de cette machine (http://127.0.0.1:port/…).": "Adresse abgelehnt: https ist erforderlich, außer für einen Server auf diesem Rechner (http://127.0.0.1:Port/…).",
   "Agenda": "Kalender",
   "Agenda connecté en lecture seule : {0} calendrier(s) accessible(s).": "Kalender schreibgeschützt verbunden: {0} Kalender zugänglich.",

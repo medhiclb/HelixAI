@@ -198,6 +198,7 @@
   "Adresse invalide : « {0} ».": "アドレスが無効です：「{0}」。",
   "Adresse invalide : donnez l'adresse de l'API, par exemple https://exemple.fr/v1.": "アドレスが無効です。API のアドレスを指定してください（例：https://exemple.fr/v1）。",
   "Adresse invalide.": "アドレスが無効です。",
+  "Adresse ou mot de passe incorrect.": "メールアドレスまたはパスワードが正しくありません。",
   "Adresse refusée : https est exigé, sauf pour un serveur de cette machine (http://127.0.0.1:port/…).": "アドレスを拒否しました。https が必要です。ただしこのマシン上のサーバーは除きます（http://127.0.0.1:ポート/…）。",
   "Agenda": "カレンダー",
   "Agenda connecté en lecture seule : {0} calendrier(s) accessible(s).": "カレンダーを読み取り専用で接続しました。アクセスできるカレンダーは {0} 件です。",

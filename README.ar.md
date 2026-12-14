@@ -156,6 +156,27 @@ curl -fsSL https://raw.githubusercontent.com/medhiclb/HelixAI/main/scripts/insta
 على Windows، تمرّ أوامر الوكيل الدائم العمل في
 المستوى «حر» عبر PowerShell.
 
+### على خادم (Docker)
+
+لفريق عمل، دون تثبيت التطبيق على كل حاسوب: يعمل المثيل على خادم تابع للمؤسسة، ويفتحه كل شخص في متصفحه.
+
+```bash
+docker build -t helixai https://github.com/medhiclb/HelixAI.git
+docker run -d --name helixai --restart unless-stopped -p 8787:8787 \
+  -v helixai-donnees:/data -v helixai-espace:/espace \
+  -e HELIX_MOTEUR_URL=http://host.docker.internal:11434/v1 \
+  --add-host host.docker.internal:host-gateway \
+  helixai
+```
+
+لا تحتوي الصورة على أي نموذج: تأتي الإجابات من المحرك المتوافق مع OpenAI المحدد في `HELIX_MOTEUR_URL` (Ollama أو LM Studio أو vLLM أو خادم llama.cpp). افتح `https://<الخادم>:8787` واقبل الشهادة الموقعة ذاتيًا مرة واحدة. عند التشغيل الأول، يلصق المسؤول رمز المثيل المقروء على الخادم، ثم ينشئ الحساب الأول:
+
+```bash
+docker exec helixai cat /data/instance-token
+```
+
+بعد ذلك ينضم الزملاء برمز الدعوة. التفاصيل والوكيل العكسي وDocker Compose: [docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docker) (بالفرنسية).
+
 ## الميزات
 
 - **Chat** مع نماذج محلية **تُختار لكل جهاز**: يثبّت Helix AI أفضل نموذج مفتوح تقييمًا

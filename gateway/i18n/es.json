@@ -198,6 +198,7 @@
   "Adresse invalide : « {0} ».": "Dirección no válida: «{0}».",
   "Adresse invalide : donnez l'adresse de l'API, par exemple https://exemple.fr/v1.": "Dirección no válida: indica la dirección de la API, por ejemplo https://ejemplo.es/v1.",
   "Adresse invalide.": "Dirección no válida.",
+  "Adresse ou mot de passe incorrect.": "Dirección de correo o contraseña incorrecta.",
   "Adresse refusée : https est exigé, sauf pour un serveur de cette machine (http://127.0.0.1:port/…).": "Dirección rechazada: se exige https, salvo para un servidor de esta máquina (http://127.0.0.1:puerto/…).",
   "Agenda": "Calendario",
   "Agenda connecté en lecture seule : {0} calendrier(s) accessible(s).": "Calendario conectado en solo lectura: {0} calendario(s) accesible(s).",

@@ -176,8 +176,20 @@ export interface DeploymentProfile {
   rechercheWeb?: boolean;
 }
 
+/**
+ * Installation serveur (image Docker, 14/12/2026) : `HELIX_SERVEUR=1`.
+ *
+ * Un serveur n'est le poste de personne : pas d'écran, pas de trousseau, pas
+ * de LM Studio à installer, et des modèles servis par un moteur désigné
+ * (`HELIX_MOTEUR_URL`, config.ts). L'installation automatique y est donc
+ * coupée par défaut : sans cela, la mise en route essaierait de poser LM
+ * Studio et un modèle de plusieurs gigaoctets dans le conteneur. Un profil
+ * qui écrit `autoProvision` garde le dernier mot.
+ */
+export const modeServeur = (): boolean => process.env.HELIX_SERVEUR === "1";
+
 const DEFAULT_PROFILE: DeploymentProfile = {
-  autoProvision: true,
+  autoProvision: !modeServeur(),
   computerUse: { mode: "desactive", requireApproval: true },
 };
 

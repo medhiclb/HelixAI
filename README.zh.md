@@ -124,6 +124,27 @@ curl -fsSL https://raw.githubusercontent.com/medhiclb/HelixAI/main/scripts/insta
 
 在 Windows 上，“自由”级别的全天候智能体的命令通过 PowerShell 执行。
 
+### 在服务器上安装（Docker）
+
+面向团队，无需在每台电脑上安装应用：实例运行在组织的一台服务器上，每个人用浏览器打开即可。
+
+```bash
+docker build -t helixai https://github.com/medhiclb/HelixAI.git
+docker run -d --name helixai --restart unless-stopped -p 8787:8787 \
+  -v helixai-donnees:/data -v helixai-espace:/espace \
+  -e HELIX_MOTEUR_URL=http://host.docker.internal:11434/v1 \
+  --add-host host.docker.internal:host-gateway \
+  helixai
+```
+
+镜像中不包含任何模型：回答来自 `HELIX_MOTEUR_URL` 指定的 OpenAI 兼容引擎（Ollama、LM Studio、vLLM、llama.cpp 服务器）。打开 `https://<服务器>:8787`，并接受一次自签名证书。首次启动时，管理员粘贴在服务器上读取的实例令牌，然后创建第一个账户：
+
+```bash
+docker exec helixai cat /data/instance-token
+```
+
+之后同事凭邀请码加入。详细说明、反向代理与 Docker Compose：[docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docker)（法语）。
+
 ## 功能
 
 - **Chat**：使用**按每台机器挑选**的本地模型：Helix AI 会安装能装入该机器内存、评分最高的开源模型（Apache 2.0 或 MIT），从小型笔记本到工作站都适用，并推荐该机器能运行的其他模型。模型目录涵盖 Qwen、Mistral（Magistral、Ministral）、OpenAI gpt-oss、Z.ai GLM、IBM Granite、Ai2 OLMo、Meta 和 DeepSeek。云端模型可用您自己的 API 密钥。支持附件、语音输入（Whisper，本机运行）、图像生成（Z-Image Turbo、FLUX.2 klein）以及短视频生成（Wan 2.1 和 2.2），同样在本机运行。在回答生成过程中发送的消息会排队等候，而不会打断当前回答。

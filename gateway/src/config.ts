@@ -1,4 +1,4 @@
-import { deployment } from "./deployment.ts";
+import { deployment, modeServeur } from "./deployment.ts";
 import { ouverteDepuisLEcran } from "./reseau.ts";
 import { cleLlamaCpp, moteurOuvert, urlLlamaCpp } from "./llamaCppBase.ts";
 import type { BackendConfig, Role } from "./types.ts";
@@ -44,14 +44,40 @@ export const HOST =
 export const surLeReseau = (): boolean =>
   !["127.0.0.1", "::1", "localhost", ""].includes(HOST.trim().toLowerCase());
 
+/*
+ * Moteur compatible OpenAI désigné par l'administrateur d'un serveur
+ * (installation Docker, 14/12/2026) : Ollama, vLLM, LM Studio d'une autre
+ * machine, llama.cpp serveur. Une adresse et, s'il en faut une, une clé. Il
+ * compte comme un moteur de l'instance (`origine: "local"`), pas comme un
+ * fournisseur payant : c'est le moteur de l'organisation.
+ */
+const moteurDesigne = process.env.HELIX_MOTEUR_URL?.trim().replace(/\/+$/, "");
+
 const BASE_BACKENDS: BackendConfig[] = [
+  ...(moteurDesigne
+    ? [
+        {
+          id: "moteur",
+          label: process.env.HELIX_MOTEUR_NOM?.trim() || "Moteur",
+          baseUrl: moteurDesigne,
+          kind: "openai-compatible" as const,
+          priority: 4,
+          ...(process.env.HELIX_MOTEUR_CLE?.trim() ? { apiKey: process.env.HELIX_MOTEUR_CLE.trim() } : {}),
+          enabled: true,
+        },
+      ]
+    : []),
   {
     id: "exo",
     label: "Cluster exo",
     baseUrl: process.env.HELIX_EXO_URL ?? "http://localhost:52415/v1",
     kind: "exo",
     priority: 5,
-    enabled: true,
+    /*
+     * Sur un serveur, `localhost` est le conteneur lui-même : ni exo ni LM
+     * Studio n'y tournent. Ils ne sont sondés que si leur adresse est donnée.
+     */
+    enabled: !modeServeur() || Boolean(process.env.HELIX_EXO_URL),
   },
   {
     id: "lmstudio",
@@ -60,7 +86,7 @@ const BASE_BACKENDS: BackendConfig[] = [
     kind: "lmstudio",
     priority: 10,
     // Coupé là où sert le moteur ouvert (Mac Intel) : un seul moteur local à la fois (llamaCppBase.ts).
-    enabled: !moteurOuvert(),
+    enabled: !moteurOuvert() && (!modeServeur() || Boolean(process.env.HELIX_LMSTUDIO_URL)),
   },
   /*
    * Le moteur ouvert, llama.cpp (MIT), posé et démarré par Helix

@@ -8757,3 +8757,91 @@ Pas essayé : le vrai DuckDuckGo sur 6 à 20 recherches d'affilée (l'écart de 
 30 s ne sont pas mesurés) ; un vrai modèle, grand ou petit (qualité du plan et du rapport,
 tenue dans un contexte de 8 000 jetons) ; l'écran dans l'application (menu, puce, étapes,
 sources, PDF et Word du rapport) ; `npm run securite` en entier (pas lancé) ; `npm run build`.
+
+### 14/12/2026 : installation serveur en une commande (Docker)
+
+Demande de Medhi : une installation comme Open WebUI, `docker run` sur un serveur, l'équipe
+y vient avec un navigateur. Branche `serveur-docker`, non poussée.
+
+**Ce qui est fait.** `Dockerfile` en deux étapes (base `node:24.24.0-bookworm-slim` épinglée
+par l'empreinte de son index multi-architecture ; `npm ci --ignore-scripts` sans Electron ;
+`vite build` puis `build:gateway` ; l'image finale ne reçoit que `dist`, `dist-gateway`, le
+contrôle de santé `docker/sante.mjs` et les licences ; compte `helix` uid 10001 ; volumes
+`/data` et `/espace`), `.dockerignore`, `docker-compose.yml` d'exemple (construit l'image ;
+service Ollama optionnel sous `--profile ollama`, sans aucun modèle téléchargé), travail
+`.github/workflows/image-docker.yml` (construit, démarre, interroge `/health` et la page,
+cherche modèles et secrets dans l'image ; **publication désactivée** : `PUBLIER: 'non'`, à
+passer à `'oui'` avec `packages: write` le jour où Medhi le décide ; adresse prévue
+`ghcr.io/medhiclb/helixai`, rien n'y est publié). En attendant, les README et le GUIDE
+construisent l'image depuis l'adresse git du dépôt (`docker build -t helixai
+https://github.com/medhiclb/HelixAI.git`) : une commande qui marche sans image publiée.
+Le jour de la publication, remplacer cette ligne par `docker run ... ghcr.io/medhiclb/helixai`
+dans les sept README et le GUIDE, et `build: .` par l'image dans `docker-compose.yml`.
+
+Côté code :
+
+- `gateway/src/interfaceWeb.ts` : la passerelle sert l'interface construite quand
+  `HELIX_INTERFACE_DIR` est posé (jamais par l'application de bureau, où `/` reste le contrôle
+  de présence) ; `/api/...` y est l'API, préfixe retiré ; `<base href="/">` ajouté à la page
+  pour qu'un rechargement sur une adresse profonde trouve ses fichiers.
+- `HELIX_SERVEUR=1` (`deployment.ts`, `config.ts`) : `autoProvision` faux par défaut (un profil
+  qui l'écrit garde la main), LM Studio et exo sondés seulement si leur adresse est donnée.
+- `HELIX_MOTEUR_URL` (+ `HELIX_MOTEUR_CLE`, `HELIX_MOTEUR_NOM`) : un moteur compatible OpenAI
+  de base, priorité 4, `origine: "local"`. `usage.ts` le compte comme distant (il ne connaît
+  que `lmstudio`, `llamacpp`, `exo` comme locaux) : Mon usage ne lui prête pas de coût sans
+  tarif, mais ne le range pas parmi les modèles locaux. À reprendre si gênant.
+- Le jeton dans le navigateur (SECURITE.md § 73) : écran de mise en route propre à l'interface
+  servie (`servieParLInstance`, pas de « poste autonome », adresse = la page) ; trois voies :
+  jeton collé par l'administrateur (`docker exec ... cat /data/instance-token`), code
+  d'invitation, ou « J'ai déjà un compte » (`POST /helix/web/rattacher`, adresse et mot de
+  passe, mêmes freins que la connexion, aucune séance ouverte). Décision prise : pas de
+  « premier venu = administrateur », le premier compte exige le jeton.
+- Contrôles statiques et dynamiques : `npm run securite`, section 73 (19 contrôles, passés à
+  part ; la batterie complète n'a pas été lancée).
+
+**Ce qui ne marche pas, ou pas pareil, dans le conteneur** (interne ; le GUIDE ne dit que ce
+qui marche) :
+
+- pas de LM Studio ni de llama.cpp posés par Helix, pas de téléchargement de modèle depuis
+  l'écran : la page Modèles affiche encore ses boutons « Installer » ; d'après le code (`index.ts`), la
+  passerelle les refuse (403, « modèles préparés par l'intégrateur »), pas cliqué. Un écran qui cache ces boutons quand
+  l'installation automatique est coupée serait plus juste ;
+- Réglages, Modèles locaux : « pas de moteur de modèles local à régler », puis des réglages
+  propres à LM Studio sans effet (contexte, chargement optimisé) ;
+- contrôle de l'écran : verrouillé désactivé ; mode `sandbox` impossible (pas de Docker dans
+  le conteneur, et on ne monte pas la socket Docker de l'hôte : ce serait root sur l'hôte) ;
+- Codex : absent (`HELIX_BUREAU` non posé) ; trousseau : aucun, clé des données en fichier
+  dans le volume ; mises à jour depuis l'application : aucune (`HELIX_SANS_MISE_A_JOUR=1`),
+  on reconstruit l'image ;
+- installations à la demande qui téléchargent dans `/data` (Node privé et OpenClaw des
+  employés, Python privé de l'atelier Cowork et de l'entraînement, dictée, Kokoro, Visual C++
+  sans objet) : non essayées dans le conteneur. L'entraînement suppose une carte graphique,
+  absente par défaut d'un conteneur ;
+- la dictée et la voix passent par le navigateur et le micro du poste : non essayées servies
+  par l'instance (un micro n'est accessible qu'en https, ce qui est le cas par défaut) ;
+- fenêtre de mise à jour, coffre `safeStorage`, lien `helix://` : propres à Electron, absents ;
+  jeton et séance vivent dans le stockage local du navigateur ;
+- le limiteur de débit voit souvent la passerelle Docker comme seul appelant (port publié par
+  `docker-proxy`) : limite par appelant devenue commune.
+
+**Licence de l'image de base.** L'image contient Debian (paquets sous GPL, LGPL et autres
+licences libres) et Node (MIT). Ce n'est pas une dépendance que Helix télécharge sur une
+machine, mais c'est une base qu'il redistribue s'il publie l'image : **à décider par Medhi**
+avant la publication sur ghcr.io (même question pour l'image `ollama/ollama`, MIT, seulement
+nommée dans le compose, non épinglée : à épingler par empreinte le jour où on la recommande).
+
+**Essayé le 14/12/2026 sur le Mac** (Docker Desktop 29.2.1, image arm64, construite une fois
+puis supprimée avec son cache, `docker builder prune -f`) : construction (383 Mo sur disque, 90 Mo compressés),
+démarrage, `/health`, page et ressources avec leurs en-têtes, adresse profonde rechargée,
+`..` et `%2e%2e` refusés, 401 sans jeton, jeton 0600 et uid 10001, données chiffrées sur le
+volume, contrôle de santé « healthy », et dans le navigateur (variante `tls: false` sur
+127.0.0.1, le panneau refusant le certificat auto-signé) : écran d'autorisation, jeton collé,
+premier compte, accueil, Réglages, navigateur vidé puis réautorisé par compte, mauvais mot de
+passe refusé, blocage après cinq échecs. La passerelle de bureau, lancée sans
+`HELIX_INTERFACE_DIR`, garde `/` en JSON, 404 sur `/helix/web/rattacher`, et ne retire pas
+`/api`.
+**Pas essayé** : une conversation avec un vrai moteur derrière `HELIX_MOTEUR_URL` (aucun
+Ollama sur le Mac, et rien n'a été téléchargé) ; le service Ollama du compose ; l'image amd64
+et un vrai serveur Linux ; le travail GitHub `image-docker.yml` (il tournera au premier envoi
+sur main) ; la construction depuis l'adresse git ; un reverse proxy ; `motdepasse.cjs` dans le
+conteneur ; un certificat fourni ; `npm run securite` complet ; `npm run build`.

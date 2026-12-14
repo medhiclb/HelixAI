@@ -17,6 +17,7 @@ import { avecLangueDe, langue, t, tf } from "./langue.ts";
 import * as telechargement from "./telechargement.ts";
 import https from "node:https";
 import { tlsMaterial } from "./tls.ts";
+import { interfaceServie, retirerPrefixeApi, servirInterface } from "./interfaceWeb.ts";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import * as debit from "./debit.ts";
 import * as clesApi from "./clesApi.ts";
@@ -144,6 +145,7 @@ import {
   etatRecuperation,
   creerCodesRecuperation,
   recupererParCode,
+  prouverCompte,
 } from "./accounts.ts";
 import {
   openSession,
@@ -4621,6 +4623,26 @@ async function handleRejoindre(
   });
 }
 
+/**
+ * Navigateur qui arrive sur l'interface servie par l'instance, sans jeton
+ * (14/12/2026, interfaceWeb.ts, SECURITE.md § 73) : la personne prouve son
+ * compte (adresse et mot de passe), l'instance lui remet son jeton. Aucune
+ * séance n'est ouverte ici : l'écran de connexion suit, second facteur
+ * compris. Route absente (404) quand la passerelle ne sert pas l'interface :
+ * l'application de bureau et les postes rattachés n'en ont pas l'usage.
+ */
+async function handleRattacherNavigateur(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+): Promise<void> {
+  if (!interfaceServie()) return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, "/helix/web/rattacher") } });
+  const body = (await readJson(req).catch(() => ({}))) as { email?: unknown; motDePasse?: unknown };
+  const preuve = await prouverCompte(body.email, body.motDePasse);
+  if (!preuve.ok) return send(res, 403, { error: { message: preuve.reason } });
+  journaliser("navigateur.rattache", preuve.accountId, {});
+  send(res, 200, { jeton: instanceToken(), produit: nomProduit() });
+}
+
 /** Lance l'autorisation d'un service distant, ou le branche s'il l'est déjà. */
 async function handleConnecteurConnecter(
   req: http.IncomingMessage,
@@ -6182,7 +6204,22 @@ const handler: http.RequestListener = (req, res) => {
     res.end(JSON.stringify({ error: { message: t("Requête illisible.") } }));
     return;
   }
-  const path = url.pathname.replace(/\/+$/, "") || "/";
+  let path = url.pathname.replace(/\/+$/, "") || "/";
+
+  /*
+   * Interface servie par la passerelle (installation serveur, interfaceWeb.ts,
+   * 14/12/2026). Ses fichiers passent avant le jeton : ce sont ceux du dépôt
+   * public. `/api/…` est l'API elle-même, préfixe retiré, comme derrière Vite.
+   */
+  if (interfaceServie()) {
+    const sansPrefixe = retirerPrefixeApi(path);
+    if (sansPrefixe !== null) {
+      path = sansPrefixe;
+      url.pathname = url.pathname.replace(/^\/api(?=\/|$)/, "") || "/";
+    } else if (servirInterface(req, res, path)) {
+      return;
+    }
+  }
 
   // La langue de l'auteur de la requête, lisible partout en dessous (langue.ts).
   return avecLangueDe(req.headers, url, () => traiter(req, res, url, path));
@@ -6753,6 +6790,8 @@ const traiter = (
       return handleInvitations(req, res, url);
     if (req.method === "POST" && path === "/helix/invitations/rejoindre")
       return handleRejoindre(req, res);
+    if (req.method === "POST" && path === "/helix/web/rattacher")
+      return handleRattacherNavigateur(req, res);
 
     if (req.method === "POST" && path === "/helix/connecteurs/connecter")
       return handleConnecteurConnecter(req, res, url);
