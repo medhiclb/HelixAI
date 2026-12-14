@@ -111,6 +111,7 @@ import * as groupes from "./groupes.ts";
 import * as bibliotheque from "./bibliotheque.ts";
 import * as consignes from "./consignes.ts";
 import * as arene from "./arene.ts";
+import * as sousAgentsCode from "./sousAgentsCode.ts";
 import * as connaissances from "./connaissances.ts";
 import * as reunions from "./reunions.ts";
 import { etat as etatAgenda } from "./agenda.ts";
@@ -239,6 +240,8 @@ import {
   refModele,
   idMessage as idMessageCode,
   cleRelaisValide,
+  appliquerSousAgents,
+  sousAgentsEnAttente,
 } from "./opencode.ts";
 import {
   suivreSession as suivreSessionCode,
@@ -255,6 +258,7 @@ import {
   reposConfirme as reposConfirmeCode,
   auTravail as auTravailCode,
   helixAuTravail as helixAuTravailCode,
+  uneSessionAuTravail as uneSessionCodeAuTravail,
   type EvenementCode,
 } from "./fluxCode.ts";
 import {
@@ -2340,6 +2344,8 @@ const routeConsignes = (chemin: string) => chemin === "/helix/consignes" || chem
 
 // Arène de modèles (14/12/2026) : les votes de qui demande, et l'agrégat pour l'administrateur.
 const routeArene = (chemin: string) => chemin === "/helix/arene" || chemin.startsWith("/helix/arene/");
+// Sous-agents personnalisés de Code (14/12/2026) : chacun ne lit et ne change que les siens.
+const routeSousAgentsCode = (chemin: string) => chemin === "/helix/code/sous-agents" || chemin.startsWith("/helix/code/sous-agents/");
 
 // Bases de connaissances : comme la Bibliothèque dont elles lisent les documents.
 const routeConnaissances = (chemin: string) => chemin === "/helix/connaissances" || chemin.startsWith("/helix/connaissances/");
@@ -2372,6 +2378,7 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeBibliotheque(chemin) ||
   routeConsignes(chemin) ||
   routeArene(chemin) ||
+  routeSousAgentsCode(chemin) ||
   routeConnaissances(chemin) ||
   routeReunion(chemin);
 
@@ -3439,6 +3446,8 @@ async function handleCodeSession(
   if ("erreur" in reglage) return send(res, 503, { error: { message: reglage.erreur } });
   const modele = reglage.modele;
 
+  // Des sous-agents changés depuis le démarrage d'OpenCode : relus si aucune session ne travaille (opencode.ts).
+  await appliquerSousAgents(uneSessionCodeAuTravail).catch(() => "a-jour");
   // Un modèle apparu depuis le démarrage d'OpenCode : il faut le lui faire relire.
   if (!(await assurerModeleCode(modele))) {
     const etatMoteur = await codeStatus(qui.userId);
@@ -3687,7 +3696,7 @@ surFinDeTourCode(async (sessionID, dossier) => {
         const reponse = await codeApi(`/session/${sessionID}/prompt_async?directory=${encodeURIComponent(reglage.dossier)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ messageID, ...refModele(reglage.modele, reglage.variante), parts: [{ type: "text", text: texte }] }),
+          body: JSON.stringify({ messageID, ...refModele(reglage.modele, reglage.variante, cible.userId), parts: [{ type: "text", text: texte }] }),
         });
         await reponse.text().catch(() => "");
         if (reponse.ok) ouvrirTourCode(sessionID);
@@ -3772,6 +3781,12 @@ async function traiterCodePrompt(
   const acces = await refusSessionCode(body.sessionID, envoyeur?.userId);
   if ("statut" in acces) return send(res, acces.statut, { error: { message: acces.message } });
   const notee = acces.session;
+  /*
+   * Des sous-agents changés depuis le démarrage d'OpenCode (sousAgentsCode.ts) :
+   * relus maintenant si aucune session ne travaille, avant que celle-ci ne
+   * compte comme au travail. L'écoute du dossier est reprise plus bas.
+   */
+  await appliquerSousAgents(uneSessionCodeAuTravail).catch(() => "a-jour");
   // Dès ici, la session travaille : l'écran qui la quitte puis y revient la retrouve, message compris.
   const prise = prendre(body.sessionID, body.text);
   /*
@@ -3954,7 +3969,7 @@ async function traiterCodePrompt(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messageID,
-          ...refModele(reglage.modele, reglage.variante),
+          ...refModele(reglage.modele, reglage.variante, notee.userId),
           parts: [{ type: "text", text: texteEnvoye }],
         }),
       },
@@ -5866,6 +5881,55 @@ async function handleArene(req: http.IncomingMessage, res: http.ServerResponse, 
   send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
 }
 
+/* ------------------------------ sous-agents de Code ----------------------------- */
+
+/**
+ * Sous-agents personnalisés de Code (sousAgentsCode.ts) : chacun ne lit, ne
+ * crée, ne modifie et ne supprime que les siens. Le corps est borné (64 Ko,
+ * de quoi porter une consigne de 6 000 caractères même tout en emoji).
+ * `enAttente` : l'OpenCode en marche n'a pas encore relu les changements (il
+ * les relit à la prochaine demande faite quand aucune session ne travaille).
+ */
+async function handleSousAgentsCode(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const [id, action, ...reste] = path.split("/").slice(4);
+  const corps = async (): Promise<Record<string, unknown> | "trop" | null> => {
+    const b = await readJson(req, 64 * 1024).catch((err: Error) => (/volumineux/.test(err.message) ? "trop" : null));
+    if (b === "trop") return b;
+    return b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : null;
+  };
+  const refuse = (b: "trop" | null) =>
+    b === "trop"
+      ? send(res, 413, { error: { message: tf("La consigne dépasse {0} caractères.", sousAgentsCode.BORNES.consigne) } })
+      : send(res, 400, { error: { message: t("Demande illisible.") } });
+  const repondre = <T,>(r: { ok: true; valeur: T } | { ok: false; statut: number; message: string }, succes: (v: T) => unknown) =>
+    r.ok ? send(res, 200, succes(r.valeur)) : send(res, r.statut, { error: { message: r.message } });
+
+  if (reste.length === 0 && !id && req.method === "GET") {
+    const [liste, modeles, enAttente] = await Promise.all([
+      sousAgentsCode.lister(qui.userId),
+      sousAgentsCode.modelesProposes(qui.userId).catch(() => []),
+      sousAgentsEnAttente().catch(() => false),
+    ]);
+    return send(res, 200, { sousAgents: liste, modeles, enAttente, bornes: sousAgentsCode.BORNES });
+  }
+  if (reste.length === 0 && !id && req.method === "POST") {
+    const b = await corps();
+    if (!b || b === "trop") return refuse(b);
+    return repondre(await sousAgentsCode.creer(b, qui.userId), (s) => ({ sousAgent: s }));
+  }
+  if (reste.length === 0 && id && !action && req.method === "POST") {
+    const b = await corps();
+    if (!b || b === "trop") return refuse(b);
+    return repondre(await sousAgentsCode.modifier(id, b, qui.userId), (s) => ({ sousAgent: s }));
+  }
+  if (reste.length === 0 && id && action === "supprimer" && req.method === "POST") {
+    return repondre(await sousAgentsCode.supprimer(id, qui.userId), () => ({ ok: true }));
+  }
+  send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+}
+
 /* --------------------------------- bibliothèque -------------------------------- */
 
 async function handleBibliotheque(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
@@ -7014,6 +7078,7 @@ const traiter = (
     if (routeBibliotheque(path)) return handleBibliotheque(req, res, url, path);
     if (routeConsignes(path)) return handleConsignes(req, res, url, path);
     if (routeArene(path)) return handleArene(req, res, url, path);
+    if (routeSousAgentsCode(path)) return handleSousAgentsCode(req, res, url, path);
     if (routeConnaissances(path)) return handleConnaissances(req, res, url, path);
     if (routeReunion(path)) return handleReunions(req, res, url, path);
     if (req.method === "GET" && path === "/helix/espace") {

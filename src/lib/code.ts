@@ -8,6 +8,7 @@ import { apiFetch } from "@/lib/endpoint";
 import { lister, locale, t, tf } from "@/lib/i18n";
 import { libelleOutil } from "@/lib/libellesOutils";
 import { dureeCourte } from "@/lib/durees";
+import { nomSousAgent } from "@/lib/sousAgentsCode";
 
 export interface CodeStatus {
   available: boolean;
@@ -526,7 +527,9 @@ export function actionOutil(tool: string, input: Record<string, unknown> = {}, d
     }
     case "task": {
       const description = texte("description");
-      return description ? { libelle: tf("Sous-tâche : {0}", description) } : { libelle: t("Sous-tâche") };
+      // Un sous-agent personnalisé (14/12/2026) : son nom, sans le suffixe qui désigne son auteur (sousAgentsCode.ts).
+      const sousAgent = nomSousAgent(input.subagent_type);
+      return { libelle: description ? tf("Sous-tâche : {0}", description) : t("Sous-tâche"), ...(sousAgent ? { cible: sousAgent } : {}) };
     }
     case "todowrite":
       return { libelle: t("Liste de tâches mise à jour") };

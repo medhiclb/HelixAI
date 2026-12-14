@@ -169,6 +169,12 @@ export const COLLECTIONS_INTERNES = [
    * regarde que l'administrateur, et les votes d'un compte que lui.
    */
   "arene",
+  /*
+   * Sous-agents personnalisés de Code (sousAgentsCode.ts, 14/12/2026) : leur
+   * consigne peut nommer un client ou un projet, et chacun ne regarde que son
+   * auteur. Lus par la passerelle quand elle écrit la configuration d'OpenCode.
+   */
+  "sousAgentsCode",
 ] as const;
 
 export type StoredCollection = Collection | (typeof COLLECTIONS_INTERNES)[number];

@@ -398,6 +398,8 @@ const ROUTES = [
   ["GET", "/helix/consignes"], ["POST", "/helix/consignes"],
   // Ajoutées le 14/12/2026 : votes de l'arène de modèles (arene.ts).
   ["GET", "/helix/arene"], ["POST", "/helix/arene/votes"],
+  // Sous-agents de Code (14/12/2026, SECURITE.md § 81).
+  ["GET", "/helix/code/sous-agents"], ["POST", "/helix/code/sous-agents"],
   // Ajoutées le 26/09/2026 : mises à jour des postes servies par l'instance (telechargement.ts).
   ["GET", "/helix/mises-a-jour/latest-mac.yml"], ["GET", "/helix/mises-a-jour/Helix-0.27.0-mac-arm64.zip"],
   // Ajoutées le 26/09/2026 : application Google de l'instance et Google Agenda (clientGoogle.ts, agendaGoogle.ts).
@@ -460,6 +462,8 @@ const SEANCE_REQUISE = [
   ["GET", "/helix/consignes"], ["POST", "/helix/consignes"], ["POST", "/helix/consignes/csg_x"], ["POST", "/helix/consignes/csg_x/supprimer"],
   // Ajoutés le 14/12/2026 : votes de l'arène de modèles (arene.ts).
   ["GET", "/helix/arene"], ["POST", "/helix/arene/votes"], ["POST", "/helix/arene/effacer"],
+  // Ajoutés le 14/12/2026 : sous-agents de Code (sousAgentsCode.ts, SECURITE.md § 81).
+  ["GET", "/helix/code/sous-agents"], ["POST", "/helix/code/sous-agents"], ["POST", "/helix/code/sous-agents/sag_x"], ["POST", "/helix/code/sous-agents/sag_x/supprimer"],
   // Ajoutés le 27/09/2026 : Codex (codex.ts).
   ["GET", "/helix/codex"], ["POST", "/helix/codex/connexion"], ["POST", "/helix/codex/connexion/annuler"], ["POST", "/helix/codex/tache"], ["POST", "/helix/codex/arreter"],
   // Ajoutés le 28/09/2026 : Sheets, Slides, YouTube et réseaux sociaux (oauthNatif.ts).
@@ -10864,7 +10868,7 @@ console.log("\n73. Mode « Rendu » du panneau Document : page HTML dans un cadr
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs"]) {
   try {
     execFileSync(process.execPath, [join(RACINE, "scripts", script)], { cwd: RACINE, timeout: 120_000, stdio: "pipe" });
     verifier(script, true, "");
@@ -10899,6 +10903,72 @@ console.log("\n56. Consignes enregistrées (14/12/2026)");
   );
   const effacement = lire("gateway", "src", "effacement.ts");
   verifier("consignes : effacées avec le compte, et dans l'export de ses données", /await oublierConsignesDe\(userId\)/.test(effacement) && /consignes: await consignesDe\(qui\.userId\)/.test(lire("gateway", "src", "export.ts")), "effacement.ts, export.ts");
+}
+
+/*
+ * Sous-agents de Code (14/12/2026, SECURITE.md § 81). Contrôles sur le code et sur la
+ * configuration produite par le vrai module ; la route et le vrai OpenCode sont dans
+ * scripts/essai-sous-agents-code.mjs (section 55).
+ */
+console.log("\n81. Sous-agents de Code : définis dans Helix, jamais par le projet, jamais plus larges que l'agent principal");
+{
+  const lireS = (...p) => readFileSync(join(RACINE, ...p), "utf8");
+  const ocSrc = lireS("gateway", "src", "opencode.ts");
+  verifier(
+    "sous-agents : OpenCode ne lit toujours pas les réglages du projet (un dépôt cloné n'apporte aucun agent)",
+    /OPENCODE_DISABLE_PROJECT_CONFIG: "true"/.test(ocSrc),
+    "opencode.ts",
+  );
+  verifier(
+    "sous-agents : les agents écrits sont ceux de Helix, les livrés écrasant toujours un nom réutilisé",
+    /agent: \{\s*\.\.\.personnels\.agent,\s*build:/.test(ocSrc),
+    "opencode.ts",
+  );
+  const { build: construire } = await import("esbuild");
+  const { mkdtempSync: dossierJetable, rmSync: effacer } = await import("node:fs");
+  const { tmpdir: temporaire } = await import("node:os");
+  const { createRequire: exiger } = await import("node:module");
+  const dossierSa = dossierJetable(join(temporaire(), "helix-securite-sa-"));
+  try {
+    await construire({ entryPoints: [join(RACINE, "gateway", "src", "sousAgentsCode.ts")], outfile: join(dossierSa, "sa.cjs"), bundle: true, platform: "node", format: "cjs", external: ["pg-native"], logLevel: "silent" });
+    const S = exiger(import.meta.url)(join(dossierSa, "sa.cjs"));
+    const tout = { id: "x", ownerId: "u1", nom: "tout", description: "d", consigne: "c", outils: [...S.OUTILS_SOUS_AGENT], extensions: [], createdAt: "", updatedAt: "" };
+    const essais = [tout, { ...tout, id: "y", nom: "rien", outils: [] }, { ...tout, id: "z", nom: "doc", outils: ["modifier"], extensions: ["md"] }];
+    const g = S.construireAgents(essais, () => undefined);
+    const plat = (o) => (typeof o === "string" ? [o] : Object.values(o ?? {}).flatMap(plat));
+    const sous = Object.values(g.agent).filter((a) => a.mode === "subagent");
+    verifier(
+      "sous-agents : aucun droit `allow` dans un sous-agent personnalisé (bash, edit, write compris), et jamais de sous-agent lancé par un sous-agent",
+      sous.length === 3 && sous.every((a) => !plat(a.permission).includes("allow") && a.permission.task === "deny"),
+      JSON.stringify(sous.map((a) => a.permission)).slice(0, 300),
+    );
+    const rien = g.agent[S.cleOpenCode(essais[1])].permission;
+    verifier("sous-agents : outil décoché = deny (bash, edit, write, apply_patch, web, connecteurs)", ["bash", "edit", "write", "apply_patch", "webfetch", "helix_*"].every((o) => rien[o] === "deny"), JSON.stringify(rien).slice(0, 200));
+    const reserves = ["build", "plan", "general", "explore", "compaction", "title", "summary", "helix-petit", "helix-code"];
+    const avecReserves = S.construireAgents(reserves.map((nom, i) => ({ ...tout, id: String(i), nom })), () => undefined);
+    verifier(
+      "sous-agents : un nom réservé (build, general, explore, plan, petit modèle, helix…) n'est jamais écrit",
+      reserves.every((r) => !(r in avecReserves.agent)) && Object.values(avecReserves.agent).every((a) => a.mode !== "subagent"),
+      Object.keys(avecReserves.agent).join(","),
+    );
+    verifier(
+      "sous-agents : l'agent principal livré ne lance que general et explore, celui de chacun seulement les siens",
+      JSON.stringify(S.tachesPermises()) === JSON.stringify({ "*": "deny", general: "allow", explore: "allow" }) &&
+        Object.values(g.agent).filter((a) => a.mode === "primary").every((a) => a.permission.task["*"] === "deny" && Object.keys(a.permission.task).every((k) => k === "*" || k === "general" || k === "explore" || k.endsWith(`-u${S.empreinteCompte("u1")}`))),
+      JSON.stringify(g.agent).slice(0, 200),
+    );
+  } finally {
+    effacer(dossierSa, { recursive: true, force: true });
+  }
+  const indexSa = lireS("gateway", "src", "index.ts");
+  verifier(
+    "sous-agents : tout le préfixe /helix/code/sous-agents exige une séance, et la route vérifie le demandeur",
+    /routeSousAgentsCode\(chemin\) \|\|/.test(indexSa) && /async function handleSousAgentsCode[\s\S]{0,300}if \(!qui\) return send\(res, 401, sansSeance\(\)\);/.test(indexSa),
+    "index.ts",
+  );
+  const dbSa = lireS("gateway", "src", "db.ts");
+  const internesSa = dbSa.slice(dbSa.indexOf("COLLECTIONS_INTERNES"), dbSa.indexOf("] as const;", dbSa.indexOf("COLLECTIONS_INTERNES")));
+  verifier("sous-agents : collection interne chiffrée, effacée avec le compte, dans l'export", /"sousAgentsCode"/.test(internesSa) && /await oublierSousAgentsDe\(userId\)/.test(lireS("gateway", "src", "effacement.ts")) && /sousAgentsCode: await sousAgentsDe\(qui\.userId\)/.test(lireS("gateway", "src", "export.ts")), "db.ts, effacement.ts, export.ts");
 }
 
 /*

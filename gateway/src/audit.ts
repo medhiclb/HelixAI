@@ -153,6 +153,10 @@ export type AuditAction =
    */
   | "code.codex_connexion"
   | "code.codex_tache"
+  /** Sous-agents personnalisés de Code (sousAgentsCode.ts, 14/12/2026) : le nom et les outils permis, jamais la consigne. */
+  | "code.sous_agent_cree"
+  | "code.sous_agent_modifie"
+  | "code.sous_agent_supprime"
   | "dictee.transcrite"
   /*
    * Tarif d'un modèle distant. C'est lui qui transforme des jetons en euros sur

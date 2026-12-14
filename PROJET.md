@@ -9042,3 +9042,32 @@ remonte, lien vers un exécutable, index illisible, 404, serveur éteint, compé
 intacte). Pas essayé : l'écran dans l'application, GitHub réel (l'index n'y sera qu'à la
 prochaine publication, tag `v<version>`), le workflow sur GitHub, `npm run securite` complet,
 `npm run build`.
+
+### 14/12/2026 : sous-agents personnalisés dans Code
+
+Demande de Medhi : définir ses propres sous-agents pour l'agent de code, **dans Helix** (la
+lecture des réglages du projet reste coupée, décision du test d'intrusion du 27/09/2026, à ne
+pas refaire à l'envers). Bouton « Sous-agents » dans la barre de Code (OpenCode seulement) :
+créer, modifier, dupliquer, supprimer ; nom, description, consigne, outils permis (lire,
+chercher, modifier, commandes, web, connecteurs), modèle ; trois exemples (relecteur, testeur,
+documentaliste limité aux `.md`). Article d'aide « Code : vos sous-agents ». Détail et
+contrôles : SECURITE.md § 81.
+
+**Décisions.** Un outil décoché est refusé ; un outil coché garde la règle de la session
+(carte d'accord), jamais `allow`. Les noms écrits chez OpenCode portent l'empreinte de leur
+auteur et chacun a son agent principal (`helix-code-u…`) qui ne lance que les siens : un seul
+OpenCode sert toute l'instance. **Mémoire** : un sous-agent prend le modèle de la session ou
+un modèle distant, jamais un autre modèle de la machine (refus à l'écran avec la raison) ;
+une file aurait fait attendre l'agent principal sur son propre sous-agent, et deux modèles
+locaux saturent un Mac de 16 Go. Une modification redémarre OpenCode au repos seulement.
+
+**Essayé le 14/12/2026** : `node scripts/essai-sous-agents-code.mjs` (13 essais, dont le vrai
+OpenCode 1.18.32 dans un dossier personnel jetable avec un faux fournisseur : liste des
+sous-agents propre à chaque compte, outils proposés au relecteur, `notes.txt` refusé et
+`guide.md` soumis à la carte, agents d'un dépôt cloné ignorés, sous-agent ajouté relu au
+repos), section 78 de la batterie lancée seule, typecheck, i18n.
+**Pas essayé** : un vrai modèle, l'écran dans l'application empaquetée, `npm run securite`
+complet, Windows.
+
+Au passage : `scripts/securite.mjs` sur `ajouts` ne se compilait plus (bloc de la section 56
+« Consignes » jamais fermé, reste d'une fusion) ; refermé.

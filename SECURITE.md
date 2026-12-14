@@ -8074,3 +8074,97 @@ L'écran dans l'application (Réglages, Compétences, lecture, choix de la langu
 la lecture réelle sur raw.githubusercontent.com (le tag n'existera qu'à la prochaine
 publication) ; le workflow `catalogue.yml` sur GitHub ; `npm run securite` complet (la section 80
 est écrite, pas lancée ; `scripts/essai-catalogue.mjs` l'a été).
+
+## 81. Sous-agents personnalisés de Code (14 décembre 2026)
+
+Demande de Medhi : que chacun décrive, dans Helix, ses propres sous-agents pour l'agent de
+code. `gateway/src/sousAgentsCode.ts` (règles, stockage, génération), `gateway/src/opencode.ts`
+(`writeConfig`, `refModele`, `appliquerSousAgents`), `gateway/src/index.ts`
+(`handleSousAgentsCode`), `src/components/code/SousAgentsCode.tsx` (bouton « Sous-agents » de
+la barre de Code, avec OpenCode).
+
+### 81.1 Ce qui ne change pas
+
+`OPENCODE_DISABLE_PROJECT_CONFIG` et le dossier de réglages privé restent (test d'intrusion du
+27/09/2026, § 35) : un dépôt cloné n'apporte ni agent, ni greffon, ni droit. Les sous-agents
+passent par la seule configuration qu'écrit la passerelle. Essayé avec le vrai OpenCode
+1.18.32 : un `.opencode/agent/intrus.md` et un `opencode.json` posés dans le projet, avec
+`bash: allow`, n'apparaissent ni dans la configuration ni dans la liste que lit le modèle.
+
+### 81.2 Ce qu'OpenCode fait de `agent.<nom>`, lu dans son code (1.18.32)
+
+- Champs lus : `mode`, `description`, `prompt`, `model`, `variant`, `temperature`, `top_p`,
+  `steps`, `hidden`, `permission`, `disable`. Un agent inconnu part de `"*": "allow"`, puis
+  reçoit les droits de la configuration globale, puis les siens ; la **dernière** règle qui
+  correspond l'emporte.
+- `task` demande la permission `task` (motif : nom du sous-agent) aux droits de l'agent
+  appelant ; la description de `task` ne liste que les sous-agents que cet agent peut lancer.
+- `edit`, `write`, `apply_patch` demandent la permission `edit` sur le chemin relatif ; un outil
+  dont la dernière règle est `deny` sur `*` n'est pas proposé au modèle. `*` couvre les « / ».
+
+### 81.3 La barrière d'approbation reste entière
+
+- Outil décoché : `deny` (lire → `read`, `list` ; chercher → `glob`, `grep`, `lsp` ; modifier →
+  `edit`, `write`, `apply_patch` ; commandes → `bash` ; web → `webfetch`, `websearch`,
+  `codesearch` ; connecteurs → `helix_*`).
+- Outil coché : **aucune règle ajoutée**, la règle globale (`ask`, tranchée par la barrière de
+  Helix) s'applique. Aucun `allow` n'est jamais écrit pour un sous-agent personnalisé.
+- Écriture limitée à des extensions : `{"*": "deny", "*.md": "ask"}`. Essayé : `notes.txt`
+  refusé sans carte, `guide.md` soumis à la carte d'accord puis écrit.
+- Un sous-agent ne lance pas de sous-agent (`task: deny`), ni `todowrite`/`todoread`.
+- Avec un petit modèle, l'agent `helix-petit` garde `task: deny` : pas de sous-agents.
+
+### 81.4 Chacun les siens, sur un serveur commun
+
+Un seul OpenCode sert l'instance et ne lit sa configuration qu'au démarrage. Les sous-agents
+de tous y sont écrits sous un nom propre à leur auteur (`<nom>-u<8 hex>`, empreinte sha256 de
+l'identifiant du compte) ; chacun parle à un agent principal à lui (`helix-code-u<8 hex>`, mêmes
+consignes que `build`), dont `task` est `{"*": "deny", general, explore, ses sous-agents}`.
+`build` ne lance que `general` et `explore`. Essayé : l'agent d'Alice ne lit ni le nom ni la
+description des sous-agents de Bob, et inversement, même quand les deux ont un « relecteur ».
+
+Noms : `a-z0-9-`, 40 caractères ; refusés : `build`, `plan`, `general`, `explore`,
+`compaction`, `title`, `summary`, `helix-petit`, et tout nom qui commence par `helix`. Le
+suffixe empêche de toute façon d'écraser un agent livré, et les agents livrés sont écrits
+**après** ceux des personnes dans la configuration.
+
+Un changement est appliqué en redémarrant OpenCode, seulement quand aucune session de Code
+ne travaille ; sinon il attend, et l'écran le dit. Magasin illisible : aucun sous-agent écrit,
+rien n'est écrit par-dessus (règle des pertes du 20/09 et du 24/09).
+
+### 81.5 Mémoire : un autre modèle de la machine est refusé
+
+Modèle d'un sous-agent : celui de la session, ou un modèle **distant**. Un modèle local
+(LM Studio, llama.cpp, exo) est refusé par la route et absent de l'écran, avec la raison.
+L'agent principal attend son sous-agent : LM Studio chargerait le second modèle à côté du
+premier (`faireLaPlace` ne décharge jamais un modèle qui répond), et deux modèles de 8 B
+saturent un Mac de 16 Go. Une file aurait fait attendre l'agent principal sur son propre
+sous-agent. Les modèles distants tournent en parallèle.
+
+### 81.6 Stockage
+
+Collection interne `sousAgentsCode` (chiffrée comme les autres, jamais distribuée aux postes),
+20 par compte, description 300, consigne 6 000 caractères, corps 64 Ko (413), 10 extensions.
+404 sur le sous-agent d'un autre. Journal : `code.sous_agent_cree|modifie|supprime`, sans la
+consigne. Dans l'export (`sousAgentsCode`) et effacés avec le compte.
+
+### 81.7 Contrôles
+
+`scripts/essai-sous-agents-code.mjs` (13 essais, section 55 de la batterie) : génération à
+partir de sous-agents d'essai ; écran ; routes contre une instance jetable (401 sans séance,
+bornes, noms, modèle local, chacun les siens, disque, journal, export, effacement) ; puis le
+vrai OpenCode 1.18.32 dans un dossier personnel jetable, sans modèle (un faux fournisseur joue
+le modèle et relève ce qu'OpenCode lui envoie). Dans `scripts/securite.mjs` : routes en
+sections 1 et 2, et section 78 (projet sans agents, aucun `allow`, outil décoché `deny`, noms
+réservés jamais écrits, agents principaux limités aux leurs, séance exigée, collection
+interne, export et effacement).
+
+### 81.8 Ce qui reste, dit comme tel
+
+- Pas essayé : un vrai modèle (le faux fournisseur décide des appels), Claude Code et Codex
+  (les sous-agents ne valent que pour OpenCode), l'écran dans l'application empaquetée,
+  `npm run securite` complet (la section 78 a été lancée seule), Windows.
+- Un sous-agent sur un modèle distant envoie au fournisseur les fichiers qu'il lit, comme une
+  session sur ce modèle ; l'écran ne le redit pas à côté du choix du modèle.
+- Le redémarrage d'OpenCode attend la fin des travaux en cours ; une session ouverte et
+  inactive ne le retient pas.

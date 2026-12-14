@@ -17,6 +17,7 @@ import { useCode } from "@/hooks/useCode";
 import { useCodex } from "@/hooks/useCodex";
 import { AvisCodex, MoteurCode } from "@/components/code/MoteurCode";
 import { EconomiesRtk, ReglageRtkCode } from "@/components/code/ReglageRtk";
+import { SousAgentsCodeChip } from "@/components/code/SousAgentsCode";
 import { moteurRetenu, retenirMoteur, type MoteurCode as Moteur } from "@/lib/codex";
 import { useProfile } from "@/hooks/useProfile";
 import { useAttachments } from "@/hooks/useAttachments";
@@ -229,6 +230,8 @@ export function CodePage() {
           {moteur === "opencode" && (
             <ReglageRtkCode valeur={profile.rtkCode ?? "cloud"} onChange={(v) => update({ rtkCode: v })} sessionId={sessionId} />
           )}
+          {/* Sous-agents personnalisés (14/12/2026) : ceux d'OpenCode seulement, Codex n'en a pas. */}
+          {moteur === "opencode" && <SousAgentsCodeChip />}
         </>
       }
     />
