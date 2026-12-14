@@ -161,6 +161,17 @@ contextBridge.exposeInMainWorld("helix", {
     ipcRenderer.send("helix:invitation-prete");
     return () => ipcRenderer.removeListener("helix:invitation", ecouteur);
   },
+  /**
+   * Lien `helix://chat` vers un Chat partagé (14/12/2026) : l'application va
+   * au Chat, que l'instance montre ou non. Le processus principal garde le
+   * lien jusqu'à ce que la page soit prête.
+   */
+  surLienChat: (rappel) => {
+    const ecouteur = (_evenement, lien) => rappel(lien);
+    ipcRenderer.on("helix:lien-chat", ecouteur);
+    ipcRenderer.send("helix:lien-chat-pret");
+    return () => ipcRenderer.removeListener("helix:lien-chat", ecouteur);
+  },
   bot: {
     envoyer: (demande) => ipcRenderer.invoke("helix:bot-envoyer", demande),
     arreter: (reunionId) => ipcRenderer.invoke("helix:bot-arreter", reunionId),

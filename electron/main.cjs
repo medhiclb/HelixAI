@@ -576,17 +576,59 @@ function transmettreInvitation() {
   invitationEnAttente = null;
 }
 
+/**
+ * Lien vers un Chat partagé (14/12/2026) : `helix://chat#a=<adresse de
+ * l'instance>&c=<identifiant du Chat>`, copié dans la fenêtre de partage.
+ *
+ * Il ne fait qu'**ouvrir un écran** : l'application va au Chat désigné, que
+ * l'instance montre ou non selon ses propres règles (`voitConversation`,
+ * gateway/src/authz.ts). Il ne change pas l'instance du poste, ne connecte
+ * personne et ne porte aucun secret ; l'adresse ne sert qu'à dire d'où vient
+ * le lien quand le Chat n'est pas sur l'instance de ce poste. Mêmes
+ * précautions que l'invitation : hôte `chat` seulement, adresse en
+ * `http`/`https`, identifiant à la forme de ceux de l'instance (`ID_CHAT`,
+ * gateway/src/index.ts), paramètres dans le fragment.
+ */
+function lireLienChat(lien) {
+  try {
+    const url = new URL(lien);
+    if (url.protocol !== `${SCHEMA}:` || url.host !== "chat") return null;
+    const champs = new URLSearchParams(url.hash.replace(/^#/, ""));
+    const adresse = (champs.get("a") ?? "").trim();
+    const chat = (champs.get("c") ?? "").trim();
+    if (!adresse || !/^[A-Za-z0-9._:-]{1,200}$/.test(chat)) return null;
+    const cible = new URL(adresse);
+    if (cible.protocol !== "http:" && cible.protocol !== "https:") return null;
+    return { adresse: cible.origin, chat };
+  } catch {
+    return null;
+  }
+}
+
+let chatEnAttente = null;
+let interfacePretePourChat = false;
+
+function transmettreChat() {
+  if (!chatEnAttente || !interfacePretePourChat) return;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send("helix:lien-chat", chatEnAttente);
+  chatEnAttente = null;
+}
+
 /** Point d'entrée unique : un lien arrive, d'où qu'il vienne. */
 function recevoirLien(lien) {
   const invitation = lireLienInvitation(lien);
-  if (!invitation) return;
-  invitationEnAttente = invitation;
+  const chat = invitation ? null : lireLienChat(lien);
+  if (!invitation && !chat) return;
+  if (invitation) invitationEnAttente = invitation;
+  if (chat) chatEnAttente = chat;
   if (mainWindow && !mainWindow.isDestroyed()) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.show();
     mainWindow.focus();
   }
   transmettreInvitation();
+  transmettreChat();
 }
 
 /** La page s'abonne : on lui remet ce qui attendait. */
@@ -594,6 +636,13 @@ ipcMain.on("helix:invitation-prete", (event) => {
   if (!depuisLaFenetre(event)) return;
   interfacePrete = true;
   transmettreInvitation();
+});
+
+/** Son propre signal : chaque abonnement reçoit ce qui l'attendait, sans dépendre de l'ordre des deux. */
+ipcMain.on("helix:lien-chat-pret", (event) => {
+  if (!depuisLaFenetre(event)) return;
+  interfacePretePourChat = true;
+  transmettreChat();
 });
 
 /** macOS : le lien arrive par le système, l'application étant déjà lancée ou non. */

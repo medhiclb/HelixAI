@@ -2563,7 +2563,11 @@ async function handleChatWrite(
   }
   if (issue === "refuse") {
     journaliser("donnees.ecrites", qui.userId, { collection: "sessions", chat: id, refuses: 1 });
-    return send(res, 403, { error: { message: t("Ce Chat ne vous appartient pas, ou ne vous est pas partagé : rien n'a été écrit.") } });
+    /*
+     * Depuis le 14/12/2026, un Chat partagé se lit sans s'écrire
+     * (authz.ts, `lectureSeule`) : le refus le dit, avec un code pour l'écran.
+     */
+    return send(res, 403, { error: { message: t("Ce Chat ne vous appartient pas : rien n'a été écrit. Un Chat partagé se lit sans s'écrire."), code: "lecture-seule" } });
   }
   images.oublierChatsDesImages();
   journaliser("donnees.ecrites", qui.userId, { collection: "sessions", chat: id, refuses: 0 });

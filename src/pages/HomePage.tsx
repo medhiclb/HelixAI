@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { TriangleAlert } from "lucide-react";
 import { LogoMark } from "@/components/ui/Logo";
@@ -13,6 +13,7 @@ import { RechercheApprofondieChip } from "@/components/chat/RechercheApprofondie
 import { etatRechercheWeb, type EtatRechercheWeb } from "@/lib/rechercheWeb";
 import type { Format } from "@/lib/images";
 import { InfoBox } from "@/components/ui/InfoBox";
+import { ChatEnLectureSeule, ChatIntrouvable } from "@/components/chat/ChatEnLectureSeule";
 import { SuggestionList } from "@/components/chat/SuggestionList";
 import { MessageList } from "@/components/chat/MessageList";
 import { FileAttente } from "@/components/chat/FileAttente";
@@ -165,6 +166,12 @@ export function HomePage() {
    * ranger, on retient donc le choix et on l'applique dès la création.
    */
   const [projetNeuf, setProjetNeuf] = useState<string | null>(projetDemande);
+  /*
+   * Chat demandé par l'adresse mais pas encore là (14/12/2026) : un lien
+   * `helix://chat` ouvert juste après la connexion arrive avant que la
+   * synchronisation ait relu les Chats. On l'ouvre dès qu'il apparaît.
+   */
+  const attenduParLAdresse = useRef<string | null>(null);
 
   useEffect(() => {
     // Ouvrir ou recommencer une conversation efface le choix en attente :
@@ -197,6 +204,9 @@ export function HomePage() {
        */
       setAgentId(session.agentId ?? DEFAULT_AGENT.id);
       setBasesChoisies(session.connaissances ?? []);
+      attenduParLAdresse.current = null;
+    } else {
+      attenduParLAdresse.current = sessionId;
     }
   }, [sessionId, projetDemande, location.key, open, reset, navigate]);
 
@@ -206,6 +216,30 @@ export function HomePage() {
   const enCours = idEnCours
     ? (sessions.find((s) => s.id === idEnCours) ?? getSession(idEnCours) ?? null)
     : null;
+
+  // Le Chat attendu vient d'arriver de l'instance : il s'ouvre, comme s'il avait été là dès le départ.
+  useEffect(() => {
+    const id = attenduParLAdresse.current;
+    if (!id || id !== sessionId) return;
+    const session = getSession(id);
+    if (!session) return;
+    attenduParLAdresse.current = null;
+    if (estCowork(session) && features.cowork) {
+      navigate(`/cowork?c=${encodeURIComponent(session.id)}`, { replace: true });
+      return;
+    }
+    open(session);
+    setAgentId(session.agentId ?? DEFAULT_AGENT.id);
+    setBasesChoisies(session.connaissances ?? []);
+  }, [sessions, sessionId, open, navigate]);
+
+  /*
+   * Le Chat d'une autre personne, partagé : il se lit sans s'écrire
+   * (14/12/2026). L'instance refuse toute écriture (authz.ts `lectureSeule`) ;
+   * l'écran retire la zone de saisie, « Continuer » et « Ouvrir à côté »,
+   * plutôt que de laisser taper une question dont la réponse serait perdue.
+   */
+  const lectureSeule = Boolean(enCours && enCours.ownerId !== currentUser().id);
 
   /*
    * Le chat affiché vient d'être supprimé (depuis la barre latérale) : l'écran
@@ -571,22 +605,29 @@ export function HomePage() {
             <div className="mx-auto w-full max-w-[760px] px-6 py-8">
               <MessageList
                 messages={chat.messages}
-                onContinuer={chat.busy ? undefined : () => void chat.send(t("Continue ta réponse."))}
-                onOuvrirACote={idEnCours ? ouvrirACote : undefined}
+                onContinuer={chat.busy || lectureSeule ? undefined : () => void chat.send(t("Continue ta réponse."))}
+                onOuvrirACote={idEnCours && !lectureSeule ? ouvrirACote : undefined}
               />
             </div>
           </div>
           <div className="shrink-0 px-6 pb-5">
             <div className="mx-auto w-full max-w-[760px]">
-              {documentCote.ouvert && (
-                <BandeauDocument doc={documentCote} onAfficher={() => setDocumentVisible(true)} erreur={erreurDocument} />
+              {lectureSeule && enCours ? (
+                <ChatEnLectureSeule session={enCours} />
+              ) : (
+                <>
+                  {documentCote.ouvert && (
+                    <BandeauDocument doc={documentCote} onAfficher={() => setDocumentVisible(true)} erreur={erreurDocument} />
+                  )}
+                  {composer}
+                  {avertissements}
+                </>
               )}
-              {composer}
-              {avertissements}
             </div>
           </div>
         </div>
-        {documentCote.ouvert && (
+        {/* Le panneau modifie le document du Chat : pas dans le Chat d'une autre personne, qui se lit sans s'écrire. */}
+        {documentCote.ouvert && !lectureSeule && (
           <PanneauDocument doc={documentCote} visibleEtroit={documentVisible} onRevenirAuChat={() => setDocumentVisible(false)} />
         )}
       </div>
@@ -604,6 +645,7 @@ export function HomePage() {
           </h1>
         </div>
 
+        {sessionId && !enCours && <ChatIntrouvable chat={sessionId} />}
         {composer}
         {avertissements}
 

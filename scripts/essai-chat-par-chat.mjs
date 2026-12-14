@@ -90,11 +90,12 @@ try {
   assert.equal((await put("/helix/data/sessions/faux", A, { value: chat("faux", idB, "inventé") })).status, 403);
   assert.ok(!(await lire(B)).value.some((c) => c.id === "faux"));
 
-  // Le Chat partagé : son contenu se modifie, pas son partage ni son propriétaire.
+  // Le Chat partagé se lit sans s'écrire (14/12/2026) : ni son contenu, ni son partage, ni son propriétaire.
   const r2 = await put("/helix/data/sessions/b2", A, { value: chat("b2", idA, "réponse d'Alice", { sharedWith: [], visibility: "organisation" }) });
-  assert.equal(r2.status, 200, await r2.clone().text());
+  assert.equal(r2.status, 403, await r2.clone().text());
+  assert.equal((await r2.json()).error.code, "lecture-seule");
   const b2 = (await lire(B)).value.find((c) => c.id === "b2");
-  assert.equal(b2.messages[0].content, "réponse d'Alice");
+  assert.equal(b2.messages[0].content, "partagé");
   assert.equal(b2.ownerId, idB);
   assert.equal(b2.visibility, "prive");
   assert.equal(b2.sharedWith.length, 1);

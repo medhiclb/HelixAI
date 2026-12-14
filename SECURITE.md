@@ -7316,8 +7316,9 @@ Contrôles, les mêmes que ceux de l'écriture de collection, parce que c'est el
 - **Droits** : la liste que la personne voit (`filtrer`), où ce Chat est remplacé ou ajouté,
   passe par `fusionner` (authz.ts). Le Chat d'un autre qu'elle ne peut pas modifier, ou un Chat
   nouveau au nom de quelqu'un d'autre, est refusé : **403, rien n'est écrit** (l'écriture de
-  collection l'écarte et compte un refus). Une invitée modifie le contenu d'un Chat partagé,
-  jamais son partage ni son propriétaire (`partageDuProprietaire`).
+  collection l'écarte et compte un refus). Une invitée modifiait le contenu d'un Chat partagé,
+  jamais son partage ni son propriétaire (`partageDuProprietaire`) ; depuis le 14/12/2026 elle
+  ne le modifie plus du tout, hors son invitation et ses archives (§ 73, `lectureSeule`).
 - **Rien ne s'efface** : tous les Chats que la personne possède sont dans la liste fusionnée ;
   ceux des autres sont gardés par `fusionner`. Les Chats d'un compte disparu sont retirés et
   leur mémoire oubliée comme à l'écriture complète (`sansComptesDisparus`,
@@ -7488,3 +7489,83 @@ Le vrai DuckDuckGo sur une série de recherches (l'écart de 3 s et la pause de 
 choix, pas des mesures) ; un vrai modèle, grand ou petit ; l'écran dans l'application
 empaquetée ; `npm run securite` complet (seuls les essais des sections 17 et 17 bis ont été
 lancés, à part).
+
+## 73. Export d'un Chat entier, et Chat partagé en lecture seule (14 décembre 2026)
+
+Deux demandes de Medhi : enregistrer un Chat entier (jusqu'ici, une réponse à la fois), et
+donner un lien vers un Chat à un collègue de la même instance, qui le **lit sans pouvoir y
+écrire**. `src/lib/exportChat.ts`, `src/components/chat/ExporterChatModal.tsx`,
+`src/lib/lienChat.ts`, `src/components/chat/ShareSessionModal.tsx`, `gateway/src/authz.ts`
+(`lectureSeule`), `electron/main.cjs` (`lireLienChat`).
+
+### 73.1 Ce qui a changé dans les droits
+
+Avant le 14/12/2026, une personne à qui un Chat était partagé (nommément ou par un groupe)
+pouvait en réécrire le contenu : ses questions s'ajoutaient au Chat de la propriétaire, sous le
+nom de celle-ci, et `partageDuProprietaire` ne protégeait que la liste des destinataires, les
+bases et le projet. Désormais, `fusionner` (authz.ts) ne garde d'un envoi qui n'est pas de la
+propriétaire que ce qui appartient à la personne :
+
+- **sa propre invitation** (identifiant et statut « actif »), comme avant ;
+- **ses archives** : elle s'ajoute à `archivedBy` ou s'en retire, sans toucher aux autres ;
+- `modifieLe`, seulement quand l'une des deux a changé.
+
+Tout autre écart (messages, titre, agent, bases, projet, document, visibilité, propriétaire) est
+un refus : l'écriture d'un seul Chat (`PUT /helix/data/sessions/<id>`) répond **403**, code
+`lecture-seule`, et n'écrit rien ; l'écriture de collection le compte dans `refuses` et garde le
+Chat tel quel. La comparaison se fait sur une forme stable (clés triées) : un écho fidèle du
+Chat lu n'est pas pris pour une modification. La règle « qui peut modifier » des Chats devient
+`voitConversation` : une personne qui voit un Chat ouvert à l'organisation peut aussi l'archiver
+pour elle seule, rien d'autre. L'écran retire la saisie, « Continuer », « Ouvrir à côté », le
+panneau Document et « Renommer » dans le Chat d'une autre personne (HomePage, CoworkPage,
+Sidebar) ; la barrière reste l'instance.
+
+### 73.2 Le lien
+
+`helix://chat#a=<adresse de l'instance>&c=<identifiant du Chat>`. L'instance ne sert pas
+l'interface à un navigateur (`GET /` répond l'état de santé) : le lien est ouvert par
+l'application du collègue, qui va au Chat (`/?c=<id>`). Il ne porte ni jeton, ni code, ni
+secret ; il ne rattache le poste à aucune instance et ne connecte personne. Ce que le collègue
+voit est ce que l'instance lui envoie, séance ouverte : le Chat s'il lui est partagé, sinon rien
+(l'écran dit « pas dans votre liste », sans distinguer supprimé et jamais partagé). Aucun accès
+anonyme : sans séance, la lecture et l'écriture des Chats répondent 401. Aucun lien public :
+l'adresse est celle de l'instance (réseau local ou privé, `etatReseau`), jamais un service
+extérieur.
+
+Comme l'invitation (§ 19), le lien vient de l'extérieur : le processus principal n'accepte que
+l'hôte `chat`, une adresse `http`/`https` et un identifiant de la forme `ID_CHAT`
+(`[A-Za-z0-9._:-]{1,200}`), paramètres dans le fragment. Mesuré comme refusé :
+`javascript:`, `file:`, `helix://rejoindre`, `helix://app/…`, paramètres en requête, identifiant
+`../../accounts` ou vide.
+
+### 73.3 L'export
+
+Markdown écrit sur le poste ; PDF et Word par les routes existantes (`/helix/pdf`,
+`/helix/docx`, séance exigée). Chaque message porte son auteur (« Vous », ou le nom de la
+propriétaire pour une invitée ; l'agent ou le modèle). Ne partent **pas** : la réflexion du
+modèle (champ `reasoning`, bloc `<think>`), les lignes de contrôle de la passerelle, le
+contenu des pièces jointes (seulement leur nom). Borne : la même que l'instance
+(1 000 000 caractères) ; au-delà, PDF et Word sont refusés avant tout envoi, avec le conseil
+du Markdown, qui n'a pas de borne. Une invitée peut exporter ce qu'elle lit déjà.
+
+### 73.4 Contrôles
+
+`scripts/essai-export-partage.mjs` (12 essais, instance jetable, trois comptes), branché en
+section 55 de la batterie ; section « 7 (suite) » de `scripts/securite.mjs` (écriture refusée
+par un destinataire, refus compté, 401 sans séance et sans jeton, propriétaire qui écrit
+toujours) ; `essai-chat-par-chat.mjs` mis à jour (le Chat partagé n'est plus modifiable par
+l'invitée).
+
+### 73.5 Ce qui reste, dit comme tel
+
+- Un Chat partagé avant cette version et déjà complété par une invitée garde ses messages ; ils
+  restent sous le nom de la propriétaire, comme avant.
+- La comparaison de l'adresse du lien avec celle du poste (pour dire « le lien vient d'une autre
+  instance ») est textuelle : un nom mDNS et une adresse IP de la même instance diffèrent. Le
+  message n'apparaît que si le Chat est introuvable, et n'ouvre ni ne refuse rien.
+- Une invitée qui supprime le Chat de sa liste le voit revenir (suppression réservée à la
+  propriétaire), comme avant.
+- Pas essayé : le lien cliqué dans l'application empaquetée (macOS `open-url`, Windows et Linux
+  `second-instance`), l'écran en lecture seule vu dans l'application, le PDF d'un Chat entier
+  mis en page par l'application (seul le document Word a été produit, par la passerelle
+  jetable), `npm run securite` complet (la section « 7 (suite) » n'a pas été lancée seule).

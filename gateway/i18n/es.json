@@ -323,7 +323,7 @@
   "Ce bot envoie déjà ses messages à un webhook, posé par un autre logiciel : Telegram ne les donne qu'à un seul lecteur. Créez un bot à part pour ce connecteur. Rien n'a été enregistré.": "Este bot ya envía sus mensajes a un webhook, configurado por otro software: Telegram solo se los da a un único lector. Crea un bot aparte para este conector. No se ha guardado nada.",
   "Ce Chat est long : les {0} premiers messages n'ont pas été relus par {1}, faute de place (conversation de {2} jetons).": "Este Chat es largo: {1} no ha releído los {0} primeros mensajes, por falta de espacio (conversación de {2} tokens).",
   "Ce Chat n'existe pas.": "Este Chat no existe.",
-  "Ce Chat ne vous appartient pas, ou ne vous est pas partagé : rien n'a été écrit.": "Este Chat no le pertenece o no se ha compartido con usted: no se ha escrito nada.",
+  "Ce Chat ne vous appartient pas : rien n'a été écrit. Un Chat partagé se lit sans s'écrire.": "Este Chat no te pertenece: no se ha escrito nada. Un Chat compartido se lee sin poder escribir en él.",
   "Ce chemin mène à un fichier, pas à un dossier.": "Esta ruta lleva a un archivo, no a una carpeta.",
   "Ce chemin n'est pas un dossier.": "Esta ruta no es una carpeta.",
   "Ce chemin n'est pas valable.": "Esta ruta no es válida.",
