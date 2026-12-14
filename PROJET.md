@@ -9002,3 +9002,43 @@ seule ; `essai-document-cote.mjs` et `essai-export-partage.mjs` toujours verts.
 Pas essayé : l'écran dans l'application, deux vrais modèles dans LM Studio sur le Mac de 16 Go,
 PostgreSQL, la section 3 sexies (écrite, pas lancée), `npm run securite` complet,
 `npm run build`.
+
+### 14/12/2026 : catalogue de compétences de la communauté
+
+Demandé par Medhi : un catalogue de compétences partagé par la communauté, **sans nouveau dépôt
+ni service**. Il vit dans `catalogue/competences/<id>/` (`meta.json` : nom et description par
+langue, auteur GitHub, licence MIT ou Apache-2.0, langues, version ; `SKILL.md` dans la
+première langue, `SKILL.<langue>.md` pour les autres ; au plus trois fichiers joints `.md` /
+`.txt`), avec un index généré, `catalogue/competences/index.json` (taille et SHA-256 de chaque
+fichier). `scripts/catalogue-index.mjs` génère l'index, `--verifier` le relit ;
+`.github/workflows/catalogue.yml` le lance sur chaque pull request, avec les règles de la
+branche de base, sans rien publier. Contribuer : `catalogue/CONTRIBUTING.md` (anglais et
+français), une ligne dans chaque README.
+
+**Choix** : le catalogue n'accepte que la partie texte. Une compétence importée d'un fichier
+peut garder un script comme texte à lire ; le catalogue, proposé au nom du projet, le refuse, et
+refuse aussi un lien vers un exécutable, une commande « télécharger puis lancer » et tout champ
+d'en-tête autre que `name` et `description`. Règles uniques : `gateway/src/catalogueRegles.ts`,
+importé tel quel par le script (Node 24 efface les types).
+
+**Instance** (`gateway/src/catalogueCompetences.ts`) : lit l'index et les fichiers sur
+raw.githubusercontent.com, dépôt `depotMisesAJour` et tag `v<version>` du package.json livré
+(le même dépôt que les mises à jour), par `lireLienPublic` ; chaque fichier comparé à sa taille et
+à son empreinte avant d'être rendu ; n'écrit rien. Une compétence n'apparaît donc qu'avec la
+version qui la publie. Routes sous séance.
+
+**Écran** : Réglages, Compétences, « Catalogue de la communauté » ; rien n'est demandé avant
+« Parcourir le catalogue » ; « Lire » montre auteur, licence, version, source, texte complet et
+fichiers joints, langue au choix ; « Installer pour moi » crée une compétence personnelle
+ordinaire (`origine: "catalogue"`). Aide intégrée : article « catalogue-competences ».
+Amorce : cinq compétences de medhiclb, MIT, français et anglais (relecture d'un contrat simple,
+compte rendu de réunion, courriel clair, plan de cours, revue de code). SECURITE.md § 80.
+
+Vérifié : `npm run typecheck` ; i18n 100 % (interface et passerelle, six langues) ;
+`node scripts/catalogue-index.mjs --verifier` ; `node scripts/essai-catalogue.mjs` (9 essais :
+refus du script de l'index, ce que l'écran installe, et une instance jetable face à un faux
+serveur d'index local : 401, épinglage du chemin, empreinte fausse, tailles, script, chemin qui
+remonte, lien vers un exécutable, index illisible, 404, serveur éteint, compétence installée
+intacte). Pas essayé : l'écran dans l'application, GitHub réel (l'index n'y sera qu'à la
+prochaine publication, tag `v<version>`), le workflow sur GitHub, `npm run securite` complet,
+`npm run build`.

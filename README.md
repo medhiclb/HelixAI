@@ -293,6 +293,8 @@ Contributions are welcome, from a typo to a new connector.
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md), and sign the [CLA](CLA.md) before your first pull
   request.
+- Skills: share your way of working (meeting minutes, contract review, lesson plan...) in the
+  community catalogue, by pull request: see [catalogue/CONTRIBUTING.md](catalogue/CONTRIBUTING.md).
 - Questions and ideas: [Discussions](https://github.com/medhiclb/HelixAI/discussions).
 - Bugs and feature requests: [Issues](https://github.com/medhiclb/HelixAI/issues), or from the
   app: Settings › Report a problem, which prepares an issue or an email that you review and send

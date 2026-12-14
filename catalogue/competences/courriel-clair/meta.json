@@ -1,0 +1,17 @@
+{
+  "nom": {
+    "fr": "Rédaction d'un courriel clair",
+    "en": "Writing a clear email"
+  },
+  "description": {
+    "fr": "Quand on me demande d'écrire, de reformuler ou de raccourcir un courriel professionnel",
+    "en": "When I am asked to write, rephrase or shorten a work email"
+  },
+  "auteur": "medhiclb",
+  "licence": "MIT",
+  "langues": [
+    "fr",
+    "en"
+  ],
+  "version": "1.0.0"
+}

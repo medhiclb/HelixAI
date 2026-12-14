@@ -1,0 +1,17 @@
+{
+  "nom": {
+    "fr": "Revue de code",
+    "en": "Code review"
+  },
+  "description": {
+    "fr": "Quand on me demande de relire du code, une modification ou une demande de fusion pour y trouver des erreurs et proposer des améliorations",
+    "en": "When I am asked to review code, a change or a pull request to find mistakes and suggest improvements"
+  },
+  "auteur": "medhiclb",
+  "licence": "MIT",
+  "langues": [
+    "fr",
+    "en"
+  ],
+  "version": "1.0.0"
+}

@@ -304,6 +304,7 @@ helix code               # وكيل الشيفرة على المجلد الحا�
 
 - اقرأ [CONTRIBUTING.md](CONTRIBUTING.md)، ووقّع [CLA](CLA.md) قبل أول طلب سحب (pull request)
   لك.
+- المهارات: شارك طرق عملك (محاضر الاجتماعات، مراجعة العقود، خطة الدرس...) في كتالوج المجتمع عبر طلب سحب (pull request)، راجع [catalogue/CONTRIBUTING.md](catalogue/CONTRIBUTING.md).
 - الأسئلة والأفكار: [Discussions](https://github.com/medhiclb/HelixAI/discussions).
 - الأخطاء وطلبات الميزات: [Issues](https://github.com/medhiclb/HelixAI/issues)، أو من داخل
   التطبيق: الإعدادات › الإبلاغ عن مشكلة، وهو يجهّز بلاغًا (issue) أو رسالة بريد تراجعها وترسلها

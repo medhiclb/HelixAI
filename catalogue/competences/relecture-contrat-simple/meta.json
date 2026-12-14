@@ -1,0 +1,17 @@
+{
+  "nom": {
+    "fr": "Relecture d'un contrat simple",
+    "en": "Reviewing a simple contract"
+  },
+  "description": {
+    "fr": "Quand on me demande de relire un contrat courant (prestation, location, travail ponctuel, conditions générales) pour en repérer les points à vérifier",
+    "en": "When I am asked to review an everyday contract (services, rental, short assignment, terms and conditions) to spot the points to check"
+  },
+  "auteur": "medhiclb",
+  "licence": "MIT",
+  "langues": [
+    "fr",
+    "en"
+  ],
+  "version": "1.0.0"
+}

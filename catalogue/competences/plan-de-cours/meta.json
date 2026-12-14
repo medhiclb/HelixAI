@@ -1,0 +1,17 @@
+{
+  "nom": {
+    "fr": "Plan de cours",
+    "en": "Lesson plan"
+  },
+  "description": {
+    "fr": "Quand on me demande de préparer un plan de cours, une séance de formation ou un atelier pédagogique",
+    "en": "When I am asked to prepare a lesson plan, a training session or a teaching workshop"
+  },
+  "auteur": "medhiclb",
+  "licence": "MIT",
+  "langues": [
+    "fr",
+    "en"
+  ],
+  "version": "1.0.0"
+}

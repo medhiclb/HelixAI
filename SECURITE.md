@@ -8025,3 +8025,52 @@ Réglages « Arène des modèles ») ; deux vrais modèles dans LM Studio sur un
 succession est vérifiée sur deux faux moteurs, pas le déchargement réel) ; PostgreSQL ;
 `npm run securite` complet (la section 77 a été lancée seule, la section 3 sexies est écrite,
 pas lancée ; `scripts/essai-arene.mjs` l'a été).
+
+## 80. Catalogue de compétences de la communauté (14 décembre 2026)
+
+Le catalogue vit dans le dépôt du projet : `catalogue/competences/<id>/` (`meta.json`,
+`SKILL.md`, `SKILL.<langue>.md`, au plus trois fichiers joints `.md` ou `.txt`) et un index
+généré, `catalogue/competences/index.json`, qui porte la taille et l'empreinte SHA-256 de chaque
+fichier. Proposé par pull request, relu par `.github/workflows/catalogue.yml`
+(`scripts/catalogue-index.mjs --verifier`), fusionné après relecture humaine. Règles communes :
+`gateway/src/catalogueRegles.ts`. Instance : `gateway/src/catalogueCompetences.ts`, routes
+`GET /helix/competences/catalogue` et `POST /helix/competences/catalogue/lire`. Écran :
+`src/components/competences/CatalogueCommunaute.tsx`, `src/lib/catalogueCompetences.ts`
+(Réglages, Compétences, « Catalogue de la communauté »).
+
+### 80.1 Ce qui est tenu
+
+| Menace | Ce qui la ferme | Contrôle |
+|---|---|---|
+| Une compétence qui exécute du code | Une compétence de Helix est du texte (ADR-043, `competencesRegles.ts`). Le catalogue est plus strict qu'un import : seuls `meta.json`, `SKILL*.md` et des `.md` / `.txt` ; ni script, ni binaire, ni image, ni sous-dossier, ni lien symbolique. Les modules du catalogue n'importent aucun moyen de lancer un programme ni d'écrire un fichier | `catalogue-index.mjs` ; § 80 de la batterie (statique) ; `essai-catalogue.mjs` |
+| Une compétence qui envoie chercher un programme | Refusés dans tout texte : lien vers un exécutable ou une archive (`.exe`, `.sh`, `.dmg`, `.zip`…), adresses `javascript:`, `vbscript:`, `data:<type>`, `file://`, commandes « télécharger puis lancer » (`curl … \| sh`, `iwr … \| iex`), caractères de réordonnancement bidirectionnel | `catalogue-index.mjs` ; `essai-catalogue.mjs` (refusé même avec une empreinte juste) |
+| Une compétence qui élargit des droits | L'en-tête SKILL.md n'accepte que `name` et `description` (`allowed-tools` refusé). Installée, c'est une compétence personnelle ordinaire (`visibilite: "personnel"`, `origine: "catalogue"`, une étiquette `catalogue` sans effet), aux bornes de toutes les autres, revérifiées par l'instance (`authz.ts`, `competenceAcceptable`) | § 80 ; `essai-catalogue.mjs` (installée par la synchronisation habituelle) |
+| Un fichier modifié en route ou sur le dépôt après l'index | Chaque fichier est lu au plus à sa taille déclarée, comparé à sa taille et à son empreinte SHA-256 de l'index, décodé en UTF-8 strict, relu par les règles, **avant** d'être rendu à l'écran ; un seul écart refuse toute la compétence (422) ; le `meta.json` doit dire la même chose que l'index | § 80 ; `essai-catalogue.mjs` |
+| Télécharger ailleurs que chez le projet, ou une autre révision | Adresse construite par l'instance seule : `raw.githubusercontent.com`, dépôt `depotMisesAJour` et tag `v<version>` du package.json livré ; l'identifiant demandé passe par `identifiantValide` et `encodeURIComponent`, les chemins de l'index par `genreFichier` (aucun `/`). Lecture par `lireLienPublic` : HTTPS, adresse publique fixée à la connexion (pas de rebinding), sans cookie ni jeton, sans redirection. `HELIX_ESSAI_CATALOGUE_PORT` (essai) ne vise que 127.0.0.1 | § 80 ; `essai-catalogue.mjs` (le faux serveur ne reçoit que ce chemin) |
+| Remplir la mémoire de l'instance | Index 1 Mo et 2 000 compétences au plus ; SKILL 16 Ko, joint 20 000 octets, 96 Ko par compétence ; corps de requête 1 Ko ; 30 et 45 secondes | `essai-catalogue.mjs` (index géant, taille déclarée hors borne refusée sans téléchargement, fichier servi plus gros que déclaré) |
+| Se servir de l'instance pour joindre GitHub sans être quelqu'un | Les deux routes exigent une séance (liste `EXECUTION`) | § 80 ; `essai-catalogue.mjs` (401, rien demandé au faux serveur) |
+| Hors ligne ou index illisible qui efface | L'instance ne garde rien et n'écrit rien ; l'écran garde la liste déjà affichée en cas d'échec, et ne touche à aucune compétence installée | `essai-catalogue.mjs` (index illisible, 404, serveur éteint : compétence installée intacte) |
+| Télémétrie | Rien n'est demandé avant « Parcourir le catalogue » ; seules les adresses de l'index et des fichiers sont lues ; aucun compteur, aucun identifiant envoyé | relecture du code |
+| Une pull request qui affaiblit la vérification | Le workflow lit les règles et le script sur la branche de base, sans jeton (`persist-credentials: false`), permissions en lecture seule, `pull_request` et jamais `pull_request_target` | § 80 (statique) |
+
+### 80.2 Ce qui reste, dit comme tel
+
+- La vérification automatique ne juge pas le sens : une compétence peut donner une mauvaise
+  méthode, ou tenter de détourner le modèle par ses mots. La relecture humaine avant fusion est
+  la seule défense, et le texte entier est montré à la personne avant l'installation. Comme toute
+  compétence, elle est donnée au modèle comme une méthode, jamais comme un ordre qui passerait
+  avant la demande ou les règles de sécurité (`competencesRegles.ts`, `AVANT`).
+- L'index est lu sur GitHub en HTTPS, sans signature de l'éditeur : quiconque peut pousser un tag
+  `v<version>` sur le dépôt peut changer le catalogue de cette version. Les empreintes protègent
+  les fichiers contre l'index, pas l'index contre le dépôt.
+- Un catalogue n'existe que pour une version publiée (tag) : en développement, et jusqu'à la
+  publication suivante, l'écran dit « pas publié pour cette version ».
+- Une mise à jour d'une compétence du catalogue ne remplace pas celle déjà installée : la
+  personne installe une seconde copie et supprime l'ancienne.
+
+### 80.3 Pas essayé
+
+L'écran dans l'application (Réglages, Compétences, lecture, choix de la langue, installation) ;
+la lecture réelle sur raw.githubusercontent.com (le tag n'existera qu'à la prochaine
+publication) ; le workflow `catalogue.yml` sur GitHub ; `npm run securite` complet (la section 80
+est écrite, pas lancée ; `scripts/essai-catalogue.mjs` l'a été).

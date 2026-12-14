@@ -210,6 +210,7 @@ helix code               # 在当前文件夹上运行代码智能体
 欢迎任何贡献，从修正错别字到新的连接器。
 
 - 请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)，并在首次提交 pull request 前签署 [CLA](CLA.md)。
+- 技能：通过 pull request 将您的工作方法（会议纪要、合同审阅、课程计划……）分享到社区目录，参见 [catalogue/CONTRIBUTING.md](catalogue/CONTRIBUTING.md)。
 - 问题和想法：[Discussions](https://github.com/medhiclb/HelixAI/discussions)。
 - 缺陷和功能请求：[Issues](https://github.com/medhiclb/HelixAI/issues)，或在应用中：设置 › 报告问题，会生成一个预填好的 issue 或邮件，由您检查后自行发送。
 - 安全漏洞：请私下报告，参见 [SECURITY.md](SECURITY.md)。

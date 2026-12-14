@@ -308,6 +308,9 @@ Las contribuciones son bienvenidas, desde una errata hasta un conector nuevo.
 
 - Lee [CONTRIBUTING.md](CONTRIBUTING.md) y firma el [CLA](CLA.md) antes de tu primera pull
   request.
+- Habilidades: comparte tu forma de trabajar (actas de reunión, revisión de contratos, plan de
+  clase...) en el catálogo de la comunidad, mediante pull request: consulta
+  [catalogue/CONTRIBUTING.md](catalogue/CONTRIBUTING.md).
 - Preguntas e ideas: [Discussions](https://github.com/medhiclb/HelixAI/discussions).
 - Errores y peticiones de funciones: [Issues](https://github.com/medhiclb/HelixAI/issues), o
   desde la aplicación: Ajustes › Informar de un problema, que prepara una issue o un correo que
