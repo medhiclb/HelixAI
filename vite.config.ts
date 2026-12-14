@@ -37,7 +37,14 @@ const POLITIQUE = [
   "connect-src 'self' https: http://localhost:* http://127.0.0.1:* blob: data:",
   "worker-src 'self' blob:",
   "object-src 'none'",
-  "frame-src 'none'",
+  /*
+   * Un seul cadre : la page de chargement du mode « Rendu » du panneau
+   * Document (14/12/2026, SECURITE.md § 73), à son adresse exacte dans
+   * l'application livrée (`helix://app`, electron/main.cjs). Ni 'self' ni
+   * autre chose : aucune autre page ne s'encadre, et une page rendue qui se
+   * redirige vers un site est arrêtée.
+   */
+  "frame-src helix://app/apercu-html.html",
   /*
    * Pas de `frame-ancestors` ici : le navigateur l'ignore dans une balise
    * `meta` et écrit un avertissement dans la console à chaque ouverture. Il

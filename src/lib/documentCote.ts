@@ -195,6 +195,60 @@ export function texteAExporter(v: Pick<VersionDocument, "texte" | "genre" | "lan
 }
 
 /* ------------------------------------------------------------------------ */
+/* Rendu d'une page HTML (14/12/2026)                                        */
+/* ------------------------------------------------------------------------ */
+
+/*
+ * Une réponse qui est une page HTML (un petit outil HTML/JS, un graphique
+ * SVG) s'affiche en vrai dans le mode « Rendu » du panneau. Elle s'exécute,
+ * donc elle est enfermée trois fois (SECURITE.md § 73) :
+ *  - un cadre `sandbox="allow-scripts"`, sans `allow-same-origin` : origine
+ *    opaque, ni stockage, ni cookies, ni accès à la page de l'application
+ *    (où vivent le jeton de séance et les données déchiffrées) ;
+ *  - la page de chargement `public/apercu-html.html`, servie avec la politique
+ *    ci-dessous (balise et, dans l'application, en-tête posé par
+ *    electron/main.cjs) : aucun accès réseau, rien ne sort, rien ne revient
+ *    vers l'instance ;
+ *  - la même politique écrite en tête de la page elle-même.
+ *
+ * Pourquoi une page de chargement plutôt que `srcdoc` : un cadre `srcdoc` (ou
+ * `blob:`, ou `data:`) hérite de la politique de l'application, dont
+ * `script-src 'self'` bloque tout script en ligne. Mesuré le 14/12/2026 dans
+ * Electron 44.9.3 : avec `srcdoc`, aucun script de la page ne tournait dans
+ * l'application livrée. La page de chargement a sa propre politique et
+ * reçoit la page par `postMessage`.
+ */
+
+/** Politique de la page rendue : aucun réseau, scripts et styles en ligne seulement. */
+export const POLITIQUE_APERCU_HTML =
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'";
+
+/** Adresse de la page de chargement, depuis la racine de l'interface (`helix://app` dans l'application). */
+export const ADRESSE_APERCU_HTML = "/apercu-html.html";
+
+const LANGAGES_PAGE: readonly string[] = ["html", "htm", "xhtml", "svg"];
+
+/** La version se rend comme une page : du code HTML ou SVG (langage du bloc, ou début du texte faute de langage). */
+export function estPageHtml(v: Pick<VersionDocument, "texte" | "genre" | "langage">): boolean {
+  if (v.genre !== "code") return false;
+  if (v.langage) return LANGAGES_PAGE.includes(v.langage.toLowerCase());
+  return /^\s*(<!doctype html|<html[\s>]|<svg[\s>])/i.test(v.texte);
+}
+
+/**
+ * La page telle qu'elle part au cadre : la politique écrite avant tout le
+ * reste (juste après `<!doctype>`, qui doit rester en tête). Une politique que
+ * la page porterait déjà ne peut que s'ajouter à celle-ci : les politiques se
+ * cumulent, aucune n'en élargit une autre.
+ */
+export function pageApercuHtml(texte: string): string {
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${POLITIQUE_APERCU_HTML}">`;
+  const t = texte.replace(/^﻿/, "");
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(t);
+  return doctype ? `${doctype[0]}${meta}${t.slice(doctype[0].length)}` : `${meta}${t}`;
+}
+
+/* ------------------------------------------------------------------------ */
 /* Demander une révision au modèle                                           */
 /* ------------------------------------------------------------------------ */
 

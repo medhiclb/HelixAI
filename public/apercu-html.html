@@ -1,0 +1,35 @@
+<!doctype html>
+<!--
+  Page de chargement du mode « Rendu » du panneau Document (14/12/2026,
+  src/lib/documentCote.ts, SECURITE.md § 73).
+
+  Ouverte dans un cadre `sandbox="allow-scripts"` (origine opaque) ; reçoit la
+  page à rendre de la fenêtre parente, une seule fois, et la met à sa place.
+  Sa politique (balise ci-dessous et, dans l'application, en-tête posé par
+  electron/main.cjs) reste celle de la page écrite : aucun accès réseau.
+  Elle doit rester identique à POLITIQUE_APERCU_HTML (contrôlé par
+  scripts/securite.mjs).
+
+  Copiée telle quelle par Vite (dossier public) : la politique de
+  l'application, posée sur index.html à la construction, ne s'y ajoute pas.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'" />
+    <meta name="referrer" content="no-referrer" />
+  </head>
+  <body>
+    <script>
+      // `document.open` efface cet écouteur : la page n'est écrite qu'une fois,
+      // et seule la fenêtre parente peut l'envoyer.
+      addEventListener("message", function (e) {
+        if (e.source !== parent || !e.data || e.data.helixApercu !== "page" || typeof e.data.html !== "string") return;
+        document.open();
+        document.write(e.data.html);
+        document.close();
+      });
+      parent.postMessage({ helixApercu: "pret" }, "*");
+    </script>
+  </body>
+</html>

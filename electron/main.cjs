@@ -774,11 +774,43 @@ function politiqueDeContenu() {
     `connect-src ${connexions}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
-    "frame-src 'none'",
+    // Un seul cadre possible : la page de chargement du mode « Rendu » du
+    // panneau Document (14/12/2026, SECURITE.md § 73). Adresse exacte, pas
+    // 'self' : aucune autre page de l'interface ne peut être encadrée, et le
+    // cadre ne peut pas partir ailleurs (une page rendue qui se redirige vers
+    // un site est arrêtée ici).
+    `frame-src ${ORIGINE_APP}${PAGE_APERCU_HTML}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'none'",
   ].join("; ");
+}
+
+/*
+ * Page de chargement du mode « Rendu » (public/apercu-html.html) : elle a sa
+ * propre politique, celle de src/lib/documentCote.ts (POLITIQUE_APERCU_HTML).
+ * Celle de l'application (`script-src 'self'`) y bloquerait les scripts de la
+ * page rendue, qui tournent, eux, dans un cadre sans origine et sans réseau.
+ * `frame-ancestors 'self'` : seule l'interface peut l'encadrer.
+ */
+const PAGE_APERCU_HTML = "/apercu-html.html";
+const POLITIQUE_APERCU_HTML =
+  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
+/** Chemin et origine d'une adresse de réponse (`helix://app` compris, que `URL.origin` dit « null »). */
+function cheminDe(adresse) {
+  try {
+    return new URL(adresse).pathname;
+  } catch {
+    return "";
+  }
+}
+function origineDe(adresse) {
+  try {
+    const u = new URL(adresse);
+    return `${u.protocol}//${u.host}`;
+  } catch {
+    return ORIGINE_APP;
+  }
 }
 
 /**
@@ -814,7 +846,9 @@ function servirInterface() {
     entetes.set("Referrer-Policy", "no-referrer");
     // Seule la page porte la politique ; l'imposer aux images et aux scripts
     // n'apporte rien et brouille le diagnostic.
-    if (cible.endsWith(".html")) entetes.set("Content-Security-Policy", politiqueDeContenu());
+    if (cible.endsWith(".html")) {
+      entetes.set("Content-Security-Policy", cible === path.join(racine, PAGE_APERCU_HTML.slice(1)) ? POLITIQUE_APERCU_HTML : politiqueDeContenu());
+    }
     return new Response(reponse.body, { status: reponse.status, headers: entetes });
   });
 }
@@ -979,24 +1013,27 @@ function createWindow() {
      */
     const politique = isDev
       ? null
-      : [
-          "default-src 'self'",
-          "script-src 'self'",
-          // Les styles compilés sont injectés dans la page par le bundle.
-          "style-src 'self' 'unsafe-inline'",
-          "img-src 'self' data: blob:",
-          "font-src 'self' data:",
-          "media-src 'self' blob: data:",
-          // L'adresse de l'instance n'est pas connue d'avance : c'est celle du
-          // serveur de l'entreprise, saisie à la mise en route.
-          "connect-src 'self' https: http://localhost:* http://127.0.0.1:* blob: data:",
-          "worker-src 'self' blob:",
-          "object-src 'none'",
-          "frame-src 'none'",
-          "frame-ancestors 'none'",
-          "base-uri 'self'",
-          "form-action 'none'",
-        ].join("; ");
+      : cheminDe(details.url) === PAGE_APERCU_HTML
+        ? POLITIQUE_APERCU_HTML
+        : [
+            "default-src 'self'",
+            "script-src 'self'",
+            // Les styles compilés sont injectés dans la page par le bundle.
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data: blob:",
+            "font-src 'self' data:",
+            "media-src 'self' blob: data:",
+            // L'adresse de l'instance n'est pas connue d'avance : c'est celle du
+            // serveur de l'entreprise, saisie à la mise en route.
+            "connect-src 'self' https: http://localhost:* http://127.0.0.1:* blob: data:",
+            "worker-src 'self' blob:",
+            "object-src 'none'",
+            // Seule la page de chargement du mode « Rendu », à la même origine (voir politiqueDeContenu).
+            `frame-src ${origineDe(details.url)}${PAGE_APERCU_HTML}`,
+            "frame-ancestors 'none'",
+            "base-uri 'self'",
+            "form-action 'none'",
+          ].join("; ");
 
     callback({
       responseHeaders: {
