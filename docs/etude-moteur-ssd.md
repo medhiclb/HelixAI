@@ -24,6 +24,10 @@ mieux ».
   catalogue de Helix, sur un Mac de 16 Go) n'a pas été fait ; ensuite, pas de moteur
   supplémentaire : monter la version épinglée de llama.cpp et ajouter un réglage au moteur
   ouvert. Plan en fin de document.
+- **Suite, le même jour** : intégré sur demande de Medhi (section 6) ; l'essai décisif a été
+  fait avec gpt-oss 20B (12,1 Go) à la place de Qwen3 30B A3B (18,6 Go, la place manquait) :
+  2,6 à 2,8 jetons/s sur le Mac de 16 Go, là où le modèle entier en mémoire ne se chargeait
+  pas. Loin des 8 à 10 jetons/s espérés.
 
 Rappel : seul ce qui sert surtout dans un modèle MoE se prête à la lecture depuis le SSD. Pour
 un modèle dense, chaque jeton relit tous les poids qui ne tiennent pas en mémoire : 30 Go lus
@@ -123,7 +127,7 @@ Limites, à dire honnêtement :
 - Comparaison avec LM Studio non faite (consigne : n'y charger aucun modèle) ; A est le même
   moteur que celui de LM Studio, en mmap.
 
-## 4. L'essai décisif, à faire sur ce Mac quand la place le permet
+## 4. L'essai décisif, tel que prévu (fait autrement : section 6)
 
 Il demande environ 20 Go de disque libre (ici 10 à 12) :
 
@@ -141,7 +145,7 @@ Il demande environ 20 Go de disque libre (ici 10 à 12) :
 
 Si l'on retrouve l'ordre de grandeur annoncé (8 à 10 jetons/s), l'intégration se justifie.
 
-## 5. Si l'essai est concluant : l'intégration proposée
+## 5. L'intégration proposée (faite, avec les écarts de la section 6)
 
 Pas de nouveau moteur : le moteur ouvert existe, avec sa clé, son port, son empreinte, son
 mode routeur (`modeles.ini`). Il suffit :
@@ -166,3 +170,36 @@ mode routeur (`modeles.ini`). Il suffit :
 
 À surveiller avant de figer une version : l'état de `--moe-cache-mib auto` (PR 34056) et la
 mise à jour de `docs/moe-cache.md` pour macOS.
+
+## 6. Fait le 14/12/2026 : intégration et essai décisif
+
+Medhi a demandé l'intégration sans attendre (« Utilise le meilleur »). Mesures complètes,
+conditions et décisions : PROJET.md, « 14/12/2026 : lire un modèle plus gros que la
+mémoire » ; sécurité : SECURITE.md § 82.
+
+**Écarts avec le plan de la section 5 :**
+- **Versions** : b13267 sur puce Apple, b13171 sur Mac Intel (pas de b13267 pour macOS x64 :
+  ggml-org a retiré cette archive, PR 34402). b13171 n'a pas la lecture directe sous macOS,
+  qui ne sert de toute façon qu'au réglage, proposé seulement sur puce Apple.
+- **Cohabitation** (point 3) : tranchée ainsi. LM Studio reste le moteur des modèles qui
+  tiennent ; le réglage ajoute une source « llama.cpp » à part (identifiants `disque/…`), un
+  seul `llama-server` sans mode routeur, sur le port et avec la clé du moteur ouvert. Un seul
+  gros modèle local à la fois : chaque côté vide l'autre avant de charger.
+- **Modèles** : pas seulement ceux du catalogue. Tout GGUF à experts déjà sur la machine
+  (dossier de LM Studio ou de Helix), plus gros que la mémoire, lu dans ses en-têtes.
+- **Taille du cache** : réglée par l'essai. Compter la mémoire disponible comme llama.cpp
+  (pages libres, de fichiers, purgeables) ou comme `vm_stat` (libres et inactives) la
+  sous-estimait de moitié ou plus ; c'est le pourcentage de `memory_pressure`
+  (`kern.memorystatus_level`) qui est retenu, moins 35 % de réserve. 15 % de réserve faisait
+  échanger 1,8 Gio sur le disque sans rien gagner.
+
+**Essai (gpt-oss 20B MXFP4, Mac M4 16 Go, b13267)** : tout en mémoire, la mémoire libre est
+tombée à 7 % pendant le chargement (arrêté) ; experts sans cache 1,6 jeton/s une fois les pages
+du fichier chassées ; cache de 3 Gio avec lecture directe 2,7 jetons/s, sans lecture directe
+1,0 ; par le chemin de Helix 2,6 à 2,8 jetons/s, 40 % de mémoire libre au plus bas, rien
+d'échangé. Même texte à température 0 partout où le modèle a répondu.
+
+**Reste ouvert** : Qwen3 30B A3B (le cas de la section 4) ; un vrai Mac Intel ; des Mac de
+24 Go et plus, où la réserve de 35 % est sans doute trop prudente ; `--moe-cache-mib auto`
+(PR 34056), qui pourrait remplacer le calcul de Helix quand il sera fusionné et décrit pour
+macOS.

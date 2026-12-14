@@ -63,6 +63,7 @@ import {
   type Plan,
 } from "./plan.ts";
 import { moteurDeLaMachine, type BackendConfig, type ChatRequest, type ModelInfo } from "./types.ts";
+import { BACKEND_DISQUE } from "./llamaCppBase.ts";
 import { t, tf } from "./langue.ts";
 import { gardesDeFlux, type Degenerescence } from "./gardeBoucle.ts";
 import { SeparateurReflexion, type MorceauSepare } from "./reflexionEnLigne.ts";
@@ -660,7 +661,8 @@ function basePayload(
    * réflexion, Qwen conseille une autre température et un autre top_p (fiche
    * de Qwen/Qwen3-4B-GGUF). Ce que l'appelant a fixé lui-même est gardé.
    */
-  if (model.backendKind === "llamacpp" && !(model.reasoning ? niveauEffort(effort).raisonner : true)) {
+  // Pas pour un modèle lu depuis le disque (14/12/2026) : ce n'est pas forcément Qwen3, il garde ses réglages.
+  if (model.backendKind === "llamacpp" && model.backendId !== BACKEND_DISQUE && !(model.reasoning ? niveauEffort(effort).raisonner : true)) {
     if (payload.temperature === undefined) payload.temperature = 0.7;
     if (payload.top_p === undefined) payload.top_p = 0.8;
   }

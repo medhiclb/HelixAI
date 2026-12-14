@@ -26,6 +26,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+// La construction de llama.cpp épinglée pour ce Mac (gateway/src/llamaCpp.ts, 14/12/2026 : b13171 sur Intel, b13267 sur puce Apple).
+const VERSION_LLAMA = process.arch === "x64" ? "b13171" : "b13267";
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), "..");
 let reussis = 0;
@@ -150,7 +152,7 @@ try {
   verifier("rien n'est sorti ailleurs que vers le dépôt de llama.cpp", existsSync(SORTIES) && readFileSync(SORTIES, "utf8").trim().split("\n").every((l) => l.startsWith("https://github.com/ggml-org/llama.cpp/")), existsSync(SORTIES) ? readFileSync(SORTIES, "utf8") : "aucune");
 
   // Le moteur posé autrement : un exécutable à la place de llama-server (il n'est pas lancé : aucun modèle).
-  const dossierMoteur = join(DONNEES, "llamacpp", "b11146");
+  const dossierMoteur = join(DONNEES, "llamacpp", VERSION_LLAMA);
   mkdirSync(dossierMoteur, { recursive: true });
   writeFileSync(join(dossierMoteur, "llama-server"), "#!/bin/sh\nexit 0\n");
   chmodSync(join(dossierMoteur, "llama-server"), 0o755);

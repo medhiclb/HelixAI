@@ -29,6 +29,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+// La construction de llama.cpp épinglée pour ce Mac (gateway/src/llamaCpp.ts, 14/12/2026 : b13171 sur Intel, b13267 sur puce Apple).
+const VERSION_LLAMA = process.arch === "x64" ? "b13171" : "b13267";
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), "..");
 if (process.platform !== "darwin") {
@@ -94,7 +96,7 @@ function serveursDeLEssai() {
   try {
     return execFileSync("/bin/ps", ["-axo", "pid=,command="], { encoding: "utf8" })
       .split("\n")
-      .filter((l) => l.includes(join(LLAMA, "b11146", "llama-server")))
+      .filter((l) => l.includes(join(LLAMA, VERSION_LLAMA, "llama-server")))
       .map((l) => Number(l.trim().split(/\s+/)[0]));
   } catch {
     return [];
@@ -165,7 +167,7 @@ try {
   console.log("\nÉcran de mise en route");
   const statut = await json("/helix/provision");
   verifier("le moteur présenté est llama.cpp", statut.moteur === "llamacpp", statut.moteur);
-  verifier("rien d'installé au départ (sauf données gardées)", statut.moteurInstalle === existsSync(join(LLAMA, "b11146", "llama-server")), statut.moteurInstalle);
+  verifier("rien d'installé au départ (sauf données gardées)", statut.moteurInstalle === existsSync(join(LLAMA, VERSION_LLAMA, "llama-server")), statut.moteurInstalle);
   verifier("poste non piloté par l'intégrateur : l'installation est proposée", statut.managed === false, statut.managed);
   verifier(
     "catalogue réduit aux modèles GGUF épinglés (Qwen3 1.7B, 4B, 8B, 30B A3B)",
@@ -182,9 +184,9 @@ try {
   verifier("installation acceptée sans `conditionsAcceptees`", lance.status === 202, lance.status);
   // Le moteur (11 Mo), puis le téléchargement du modèle conseillé commence.
   const enCours = await suivreProvision((e) => (e.phase === "downloading" && e.model) || e.phase === "error" || e.phase === "ready", 5 * 60_000);
-  verifier("moteur posé à la version épinglée", existsSync(join(LLAMA, "b11146", "llama-server")), readdirSync(LLAMA).join(","));
+  verifier("moteur posé à la version épinglée", existsSync(join(LLAMA, VERSION_LLAMA, "llama-server")), readdirSync(LLAMA).join(","));
   verifier("le modèle conseillé se télécharge ensuite", enCours.model === conseil || enCours.phase === "ready", JSON.stringify(enCours));
-  const version = execFileSync(join(LLAMA, "b11146", "llama-server"), ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).toString();
+  const version = execFileSync(join(LLAMA, VERSION_LLAMA, "llama-server"), ["--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).toString();
   verifier("llama-server démarre (--version)", true, version);
   const audit = readdirSync(join(DONNEES, "audit")).map((n) => readFileSync(join(DONNEES, "audit", n), "utf8")).join("");
   verifier("installation inscrite au journal", audit.includes("moteur.llamacpp_installation"), audit.slice(-300));

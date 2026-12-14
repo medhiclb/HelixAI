@@ -141,3 +141,58 @@ export function ecrireEmplacementLlama(dossier: string | null): void {
   writeFileSync(provisoire, `${JSON.stringify({ dossier, depuis: new Date().toISOString() })}\n`, { mode: 0o600 });
   renameSync(provisoire, fichierEmplacementLlama());
 }
+
+/* ── Lire un modèle en partie depuis le disque (14/12/2026) ────────────── */
+
+/*
+ * Le choix de l'administrateur, désactivé par défaut (demande de Medhi :
+ * « un choix, désactivé par défaut »). Sur un Mac à puce Apple, LM Studio
+ * reste le moteur des modèles qui tiennent en mémoire ; llama.cpp ne sert
+ * qu'aux modèles à experts plus gros que la mémoire, lus en partie depuis le
+ * disque (moteurDisque.ts, llamaCpp.ts). Choix d'architecture validé par
+ * Medhi le 14/12/2026 (« utilise le meilleur ou un mix »).
+ *
+ * Ici, comme le reste du fichier, sans import : config.ts le lit pour
+ * déclarer la source de modèles.
+ */
+
+/** Le fichier qui retient le choix, dans les données de l'instance (zone protégée). */
+export const fichierMoteurDisque = (): string => join(racineLlamaCpp(), "disque.json");
+
+/**
+ * Le réglage peut-il servir ici ? Un Mac à puce Apple (le cache des experts
+ * vit en mémoire graphique, et la lecture directe de macOS date de b13267),
+ * hors moteur ouvert (qui sert déjà tous les modèles par llama.cpp).
+ */
+export function moteurDisquePossible(): boolean {
+  return process.platform === "darwin" && process.arch === "arm64" && !moteurOuvert();
+}
+
+let disqueLu: boolean | null = null;
+
+/** Le réglage est-il activé ? Lu une fois, puis gardé (réécrit par `ecrireMoteurDisque`). */
+export function moteurDisqueActif(): boolean {
+  if (!moteurDisquePossible()) return false;
+  if (disqueLu === null) {
+    try {
+      const { actif } = JSON.parse(readFileSync(fichierMoteurDisque(), "utf8")) as { actif?: unknown };
+      disqueLu = actif === true;
+    } catch {
+      // Pas de fichier, ou illisible : désactivé.
+      disqueLu = false;
+    }
+  }
+  return disqueLu;
+}
+
+/** Retient le choix. Écrit à côté puis renommé, comme l'emplacement. */
+export function ecrireMoteurDisque(actif: boolean): void {
+  mkdirSync(racineLlamaCpp(), { recursive: true, mode: 0o700 });
+  const provisoire = `${fichierMoteurDisque()}.${process.pid}.tmp`;
+  writeFileSync(provisoire, `${JSON.stringify({ actif, depuis: new Date().toISOString() })}\n`, { mode: 0o600 });
+  renameSync(provisoire, fichierMoteurDisque());
+  disqueLu = actif;
+}
+
+/** L'identifiant de la source de modèles lus depuis le disque (config.ts, backends.ts). */
+export const BACKEND_DISQUE = "llamacpp-disque";

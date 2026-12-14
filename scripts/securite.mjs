@@ -400,6 +400,8 @@ const ROUTES = [
   ["GET", "/helix/arene"], ["POST", "/helix/arene/votes"],
   // Sous-agents de Code (14/12/2026, SECURITE.md § 81).
   ["GET", "/helix/code/sous-agents"], ["POST", "/helix/code/sous-agents"],
+  // Lire un modèle en partie depuis le disque (14/12/2026, SECURITE.md § 82).
+  ["GET", "/helix/moteur-disque"], ["POST", "/helix/moteur-disque"],
   // Ajoutées le 26/09/2026 : mises à jour des postes servies par l'instance (telechargement.ts).
   ["GET", "/helix/mises-a-jour/latest-mac.yml"], ["GET", "/helix/mises-a-jour/Helix-0.27.0-mac-arm64.zip"],
   // Ajoutées le 26/09/2026 : application Google de l'instance et Google Agenda (clientGoogle.ts, agendaGoogle.ts).
@@ -464,6 +466,8 @@ const SEANCE_REQUISE = [
   ["GET", "/helix/arene"], ["POST", "/helix/arene/votes"], ["POST", "/helix/arene/effacer"],
   // Ajoutés le 14/12/2026 : sous-agents de Code (sousAgentsCode.ts, SECURITE.md § 81).
   ["GET", "/helix/code/sous-agents"], ["POST", "/helix/code/sous-agents"], ["POST", "/helix/code/sous-agents/sag_x"], ["POST", "/helix/code/sous-agents/sag_x/supprimer"],
+  // Ajoutés le 14/12/2026 : lire un modèle en partie depuis le disque (moteurDisque.ts, SECURITE.md § 82).
+  ["GET", "/helix/moteur-disque"], ["POST", "/helix/moteur-disque"],
   // Ajoutés le 27/09/2026 : Codex (codex.ts).
   ["GET", "/helix/codex"], ["POST", "/helix/codex/connexion"], ["POST", "/helix/codex/connexion/annuler"], ["POST", "/helix/codex/tache"], ["POST", "/helix/codex/arreter"],
   // Ajoutés le 28/09/2026 : Sheets, Slides, YouTube et réseaux sociaux (oauthNatif.ts).
@@ -565,6 +569,23 @@ verifier("le nouveau mot de passe doit différer du provisoire, et le provisoire
   verifier("emplacement des modèles : LM Studio coupé par le profil, aucun emplacement à régler, rien de lancé", etatE.moteur === null && etatE.changement === "aucun", JSON.stringify(etatE).slice(0, 160));
   const choixAdmin = await appel("/helix/emplacement-modeles", { method: "POST", headers: avecSeance, body: JSON.stringify({ dossier: join(tmpdir(), "helix-emplacement-admin") }) });
   verifier("emplacement des modèles : sans moteur local, même l'administratrice n'écrit rien (409)", choixAdmin.status === 409 && !existsSync(join(tmpdir(), "helix-emplacement-admin")), choixAdmin.status);
+}
+/*
+ * Lire un modèle en partie depuis le disque (14/12/2026, SECURITE.md § 82) :
+ * désactivé par défaut, l'administratrice seule le change. Jamais activé ici :
+ * l'activer poserait llama.cpp (17,5 Mo) dans les données de la batterie.
+ */
+{
+  const etatD = await appel("/helix/moteur-disque", { headers: avecSeance });
+  const jD = await etatD.json().catch(() => ({}));
+  verifier("lecture depuis le disque : désactivée par défaut, aucun modèle servi", etatD.status === 200 && jD.actif === false && Array.isArray(jD.modeles) && jD.modeles.every((m) => m.charge === false), `${etatD.status} ${JSON.stringify(jD).slice(0, 160)}`);
+  verifier("lecture depuis le disque : les fichiers par leur nom seul, jamais leur chemin", !JSON.stringify(jD.modeles ?? []).includes("/"), JSON.stringify(jD.modeles ?? []).slice(0, 160));
+  const parBD = await appel("/helix/moteur-disque", { method: "POST", headers: avecSeanceB, body: JSON.stringify({ actif: true }) });
+  verifier("lecture depuis le disque : une collègue (non administratrice) ne l'active pas → 403", parBD.status === 403, parBD.status);
+  const malForme = await appel("/helix/moteur-disque", { method: "POST", headers: avecSeance, body: JSON.stringify({ actif: "oui" }) });
+  verifier("lecture depuis le disque : un choix qui n'est pas vrai ou faux est refusé (400), rien d'écrit", malForme.status === 400, malForme.status);
+  const relu = await (await appel("/helix/moteur-disque", { headers: avecSeance })).json().catch(() => ({}));
+  verifier("lecture depuis le disque : toujours désactivée après ces refus", relu.actif === false, JSON.stringify(relu).slice(0, 120));
 }
 {
   // Un membre qui n'administre pas ne crée pas de compte : il invite (la personne choisit alors elle-même son mot de passe).
@@ -10907,7 +10928,7 @@ console.log("\n73. Mode « Rendu » du panneau Document : page HTML dans un cadr
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs", "essai-moteur-disque.mjs"]) {
   try {
     /*
      * essai-sous-agents-code.mjs sans sa partie « vrai OpenCode » ici : au milieu de la batterie
@@ -11330,6 +11351,81 @@ console.log("\n80. Catalogue de compétences de la communauté (14/12/2026)");
   } catch (e) {
     verifier("catalogue : l'index du dépôt est à jour et chaque compétence passe les règles", false, String(e.stderr ?? e.message).slice(-1000));
   }
+}
+
+/*
+ * Lire un modèle en partie depuis le disque (14/12/2026, SECURITE.md § 82).
+ * Contrôles sur le code ; les routes sont essayées en section 3 (séances
+ * fraîches), le calcul et les arguments par scripts/essai-moteur-disque.mjs
+ * (section 55), sans gros modèle.
+ */
+console.log("\n82. Lire un modèle en partie depuis le disque : désactivé par défaut, mêmes barrières que le moteur ouvert");
+{
+  const lire = (...p) => readFileSync(join(RACINE, ...p), "utf8");
+  const llama = lire("gateway", "src", "llamaCpp.ts");
+  const base = lire("gateway", "src", "llamaCppBase.ts");
+  const disque = lire("gateway", "src", "moteurDisque.ts");
+  const config = lire("gateway", "src", "config.ts");
+  const backends = lire("gateway", "src", "backends.ts");
+  const indexSrc = lire("gateway", "src", "index.ts");
+  verifier(
+    "llama.cpp épinglé à b13267 (Mac à puce Apple) et b13171 (Mac Intel), plus de b11146, empreintes des archives de GitHub",
+    /"darwin-arm64": \{ version: "b13267", fichier: "llama-b13267-bin-macos-arm64\.tar\.gz", sha256: "8823f4d9c70b8e69e51c86d361a7050bfa9a2b04d5ea2565f43e1757c8833a47", octets: 17_542_556 \}/.test(llama) &&
+      /"darwin-x64": \{ version: "b13171", fichier: "llama-b13171-bin-macos-x64\.tar\.gz", sha256: "bae9cd399cb4d676a85c736edbc7c0ef4e186a5be615efd0b8d17bdaaff04b86", octets: 12_864_698 \}/.test(llama) &&
+      !/const VERSION = "b11146"/.test(llama) && !/llama-b11146-bin/.test(llama),
+    "llamaCpp.ts",
+  );
+  verifier(
+    "désactivé par défaut : seul `actif: true` écrit par l'administrateur l'active, un fichier absent ou illisible le laisse coupé",
+    /disqueLu = actif === true;/.test(base) && /\} catch \{\s*\/\/ Pas de fichier, ou illisible : désactivé\.\s*disqueLu = false;/.test(base),
+    "llamaCppBase.ts",
+  );
+  verifier(
+    "seulement sur un Mac à puce Apple, jamais à côté du moteur ouvert (même port, même clé)",
+    /return process\.platform === "darwin" && process\.arch === "arm64" && !moteurOuvert\(\);/.test(base) && /if \(!moteurDisquePossible\(\)\) return false;/.test(base),
+    "llamaCppBase.ts",
+  );
+  verifier(
+    "la source de modèles n'existe que réglage activé",
+    /function backendDisque\(\): BackendConfig\[\] \{\s*if \(!moteurDisqueActif\(\)\) return \[\];/.test(config),
+    "config.ts",
+  );
+  verifier(
+    "le serveur d'un modèle lu depuis le disque : 127.0.0.1, clé lue dans le fichier 0600, ni interface web ni réseau",
+    /"--host", "127\.0\.0\.1",/.test(disque) && /"--api-key-file", o\.fichierCle,/.test(disque) && /"--no-webui",/.test(disque) && /"--offline",/.test(disque) &&
+      !/"--api-key",/.test(disque) && !/0\.0\.0\.0/.test(disque) && /fichierCle: fichierCleLlamaCpp\(\)/.test(llama),
+    "moteurDisque.ts, llamaCpp.ts",
+  );
+  verifier(
+    "le serveur est lancé par le même chemin que le moteur ouvert (binaire épinglé, environnement réduit, journal 0600)",
+    /function demarrer\(args: string\[\]\): ChildProcess \{[\s\S]{0,400}spawn\(serveurLlamaCpp\(\), args, \{ cwd: racineLlamaCpp\(\), env: envServeur\(\)/.test(llama) &&
+      (llama.match(/spawn\(/g) ?? []).length === 1,
+    "llamaCpp.ts",
+  );
+  verifier(
+    "jamais deux gros modèles locaux ensemble : LM Studio vidé avant un modèle lu depuis le disque, et l'inverse",
+    /await faireLaPlace\(\);\s*\/\/ Un autre modèle lu depuis le disque/.test(llama) && /if \(lms\) await unloadOthers\(lms, ""\);/.test(backends) &&
+      /if \(!\/embed\|nomic\|rerank\|bge-\|e5-\/i\.test\(modelKey\)\) await arreterModeleDisque\(\);\s*await faireLaPlace\(lms, modelKey, enMemoire\);/.test(backends),
+    "llamaCpp.ts, backends.ts",
+  );
+  verifier(
+    "en-tête GGUF lu avec des bornes (taille d'en-tête, nombre de clés et de tenseurs, chaînes, tableaux, imbrication)",
+    /const MAX_ENTETE = 128 \* Mio;/.test(disque) && /if \(nTenseurs > MAX_TENSEURS \|\| nCles > MAX_CLES\)/.test(disque) && /if \(n > MAX_CHAINE\)/.test(disque) &&
+      /if \(n > MAX_TABLEAU\)/.test(disque) && /if \(profondeur > 2\)/.test(disque),
+    "moteurDisque.ts",
+  );
+  verifier(
+    "les routes : séance exigée, choix réservé à l'administrateur et journalisé",
+    /\{ methode: "GET", chemin: "\/helix\/moteur-disque" \}/.test(indexSrc) && /\{ methode: "POST", chemin: "\/helix\/moteur-disque" \}/.test(indexSrc) &&
+      /async function handleMoteurDisqueChoix[\s\S]{0,300}reserveeALAdministration/.test(indexSrc) && /journaliser\("moteur\.disque", qui\.userId, \{ actif: body\.actif \}\);/.test(indexSrc),
+    "index.ts",
+  );
+  verifier(
+    "le ménage n'efface que les anciennes constructions `b<numéro>` de `<données>/llamacpp`, une fois personne à l'écoute",
+    /noms = readdirSync\(racineLlamaCpp\(\)\)\.filter\(\(n\) => \/\^b\\d\{1,6\}\$\/\.test\(n\) && n !== VERSION\);/.test(llama) &&
+      /if \(serveur === null && orphelinSurLePort\(\) === null\) \{\s*for \(const v of versionsPosees\(\)\.slice\(1\)\)/.test(llama),
+    "llamaCpp.ts",
+  );
 }
 
 console.log(`\n${reussis} vérification(s) réussie(s), ${echecs.length} échec(s).`);

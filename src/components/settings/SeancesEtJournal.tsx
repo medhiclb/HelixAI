@@ -79,6 +79,7 @@ const LIBELLES: Record<string, string> = {
   "moteur.conditions_acceptees": t("Conditions de LM Studio acceptées"),
   "moteur.llamacpp_installation": t("Installation du moteur llama.cpp"),
   "moteur.emplacement": t("Emplacement des modèles changé"),
+  "moteur.disque": t("Lecture des modèles depuis le disque réglée"),
   "moteur.choix_lmstudio": t("Moteur des modèles locaux choisi"),
   "moteur.optimisation": t("Réglages du moteur modifiés"),
   "moteur.contexte": t("Taille du contexte modifiée"),

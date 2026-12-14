@@ -21,6 +21,8 @@ import { createServer as serveurTcp } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+// La construction de llama.cpp épinglée pour ce Mac (gateway/src/llamaCpp.ts, 14/12/2026 : b13171 sur Intel, b13267 sur puce Apple).
+const VERSION_LLAMA = process.arch === "x64" ? "b13171" : "b13267";
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const portLibre = () =>
@@ -177,11 +179,11 @@ try {
   console.log("C. Moteur ouvert : un autre programme sur son port");
   if (process.platform === "darwin") {
     const preparer = (donnees, binaire) => {
-      mkdirSync(join(donnees, "llamacpp", "b11146"), { recursive: true });
+      mkdirSync(join(donnees, "llamacpp", VERSION_LLAMA), { recursive: true });
       mkdirSync(join(donnees, "llamacpp", "modeles"), { recursive: true });
-      if (binaire) copyFileSync(binaire, join(donnees, "llamacpp", "b11146", "llama-server"));
-      else writeFileSync(join(donnees, "llamacpp", "b11146", "llama-server"), "#!/bin/sh\nexit 1\n");
-      chmodSync(join(donnees, "llamacpp", "b11146", "llama-server"), 0o755);
+      if (binaire) copyFileSync(binaire, join(donnees, "llamacpp", VERSION_LLAMA, "llama-server"));
+      else writeFileSync(join(donnees, "llamacpp", VERSION_LLAMA, "llama-server"), "#!/bin/sh\nexit 1\n");
+      chmodSync(join(donnees, "llamacpp", VERSION_LLAMA, "llama-server"), 0o755);
       // Un fichier au nom du modèle : le moteur « a de quoi servir » (son contenu n'est jamais lu ici).
       writeFileSync(join(donnees, "llamacpp", "modeles", "Qwen3-1.7B-Q8_0.gguf"), "");
     };
@@ -211,7 +213,7 @@ try {
     preparer(d2, process.execPath);
     const portReste = await portLibre();
     const script = `require("http").createServer((q, r) => { r.setHeader("content-type", "application/json"); r.end(${JSON.stringify(reponse).replace(/[<>/\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)}); }).listen(${Number(portReste)}, "127.0.0.1");`;
-    const reste = spawn(join(d2, "llamacpp", "b11146", "llama-server"), ["-e", script], { stdio: "ignore" });
+    const reste = spawn(join(d2, "llamacpp", VERSION_LLAMA, "llama-server"), ["-e", script], { stdio: "ignore" });
     intrus.push(() => reste.kill());
     // Qu'il écoute vraiment avant la passerelle (une copie de 100 Mo démarre lentement sur une machine chargée).
     for (let i = 0; i < 100; i++) {
@@ -237,7 +239,7 @@ try {
        require("http").createServer((q, r) => { if (q.url !== "/" && q.headers.authorization !== "Bearer " + cle) { r.statusCode = 401; return r.end("{}"); } r.setHeader("content-type", "application/json"); r.end(${JSON.stringify(reponse)}); }).listen(port, "127.0.0.1");`,
     );
     // `exec` : le shell laisse la place à Node sous le même numéro, comme le vrai llama-server est lui-même le processus lancé.
-    writeFileSync(join(d3, "llamacpp", "b11146", "llama-server"), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(serveurJs)} "$@"\n`);
+    writeFileSync(join(d3, "llamacpp", VERSION_LLAMA, "llama-server"), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(serveurJs)} "$@"\n`);
     await demarrer(d3, { HELIX_MOTEUR: "llamacpp" });
     const m3 = await fetch(`${G}/v1/models`, { headers: { Authorization: `Bearer ${JETON}` } }).then((r) => r.json()).catch(() => ({}));
     verifier("le serveur lancé par la passerelle est reconnu (son numéro) et ses modèles servis", (m3.data ?? []).some((m) => m.id === "llamacpp/qwen3-1.7b"), JSON.stringify(m3).slice(0, 200));

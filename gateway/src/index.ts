@@ -78,8 +78,9 @@ import {
   refusTropLourd,
 } from "./provision.ts";
 import { choisirEmplacement, etatEmplacement, moteurLocal, placeNecessaire, verifierEmplacement, type MoteurLocal } from "./emplacementModeles.ts";
-import { moteurOuvert } from "./llamaCppBase.ts";
-import { arreterLlama, installerLlamaCpp, llamaCppInstalle, menageLlama } from "./llamaCpp.ts";
+import { ecrireMoteurDisque, moteurDisqueActif, moteurDisquePossible, moteurOuvert } from "./llamaCppBase.ts";
+import { arreterLlama, arreterModeleDisque, installerLlamaCpp, llamaCppInstalle, menageLlama, modeleDisqueServi, modelesDisqueCandidats, planPour } from "./llamaCpp.ts";
+import { memoireDisponible } from "./moteurDisque.ts";
 import { estDefaillant, etatSurCetteMachine } from "./santeModeles.ts";
 import { deployment, autoProvisionEnabled } from "./deployment.ts";
 import { etat as etatRechercheWeb } from "./rechercheWeb.ts";
@@ -90,8 +91,8 @@ import * as competences from "./competences.ts";
 import { chargerReglagesEcran, configEcran, definirModeEcran, modeModifiable } from "./reglagesEcran.ts";
 import { applicationEnAttenteDeChoix, chargerChoixMoteur, definirChoixMoteur, etatChoixMoteur } from "./reglagesMoteur.ts";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
-import { join as joindre } from "node:path";
-import { homedir as dossierPersonnel } from "node:os";
+import { basename, join as joindre } from "node:path";
+import { homedir as dossierPersonnel, totalmem } from "node:os";
 import * as images from "./images.ts";
 import * as optimisation from "./optimisationLocale.ts";
 import { contenuLogiciel, logicielsTrouves, pageLogiciel } from "./importLocal.ts";
@@ -1069,6 +1070,66 @@ async function handleEmplacementVerifier(req: http.IncomingMessage, res: http.Se
   const body = (await readJson(req).catch(() => ({}))) as { dossier?: unknown };
   const issue = verifierEmplacement(moteurDeLEmplacement(), body.dossier);
   send(res, issue.statut, issue.corps);
+}
+
+/* ------------- lire un modèle en partie depuis le disque (14/12/2026) ------------- */
+
+/**
+ * Le réglage « Lire le modèle en partie depuis le disque » (moteurDisque.ts) :
+ * possible ici ou non, activé ou non, et les modèles de la machine qui s'y
+ * prêtent (à experts, plus gros que la mémoire), avec la taille du cache que
+ * la mémoire libre de cet instant permettrait et son calcul. Une séance
+ * suffit à lire ; les noms de fichiers seuls, pas leurs chemins.
+ */
+async function handleMoteurDisqueEtat(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const possible = moteurDisquePossible();
+  const enMemoire = modeleDisqueServi();
+  const modeles = possible
+    ? modelesDisqueCandidats().map((m) => {
+        const plan = planPour(m);
+        return {
+          id: m.id,
+          fichier: basename(m.chemin),
+          octets: m.info.octets,
+          experts: m.info.experts,
+          expertsUtilises: m.info.expertsUtilises,
+          octetsExperts: m.info.octetsExperts,
+          charge: m.id === enMemoire,
+          ...(plan ? { plan: { ok: plan.ok, cacheMio: plan.cacheMio, contexte: plan.contexte, detail: plan.detail } } : {}),
+        };
+      })
+    : [];
+  send(res, 200, {
+    possible,
+    actif: moteurDisqueActif(),
+    memoire: totalmem(),
+    disponible: memoireDisponible(),
+    moteurPose: llamaCppInstalle(),
+    modeles,
+    admin: await estAdministrateur(qui.userId),
+  });
+}
+
+/** Activer ou couper le réglage (`{ actif }`). L'administrateur seul, au journal. Coupé : le modèle lu depuis le disque est arrêté. */
+async function handleMoteurDisqueChoix(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  if (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance peut modifier ce réglage."))) return;
+  const body = (await readJson(req, 1024).catch(() => ({}))) as { actif?: unknown };
+  if (typeof body.actif !== "boolean") return send(res, 400, { error: { message: t("Choix inconnu.") } });
+  if (!moteurDisquePossible()) return send(res, 409, { error: { message: t("Ce réglage ne sert que sur un Mac à puce Apple.") } });
+  ecrireMoteurDisque(body.actif);
+  journaliser("moteur.disque", qui.userId, { actif: body.actif });
+  if (body.actif) {
+    // Le moteur (17,5 Mo, empreinte vérifiée) est posé tout de suite : le premier chargement n'aura pas à l'attendre.
+    void installerLlamaCpp(() => {}).catch((err: unknown) => console.warn(`[helix] llama.cpp n'a pas pu être posé : ${err instanceof Error ? err.message : String(err)}`));
+  } else {
+    await arreterModeleDisque();
+  }
+  invalidate();
+  send(res, 200, { actif: moteurDisqueActif() });
 }
 
 /* --------------- le moteur de LM Studio que Helix démarre (23/10/2026) --------------- */
@@ -2137,6 +2198,9 @@ const EXECUTION: { methode: string; chemin: string }[] = [
   { methode: "GET", chemin: "/helix/emplacement-modeles" },
   { methode: "POST", chemin: "/helix/emplacement-modeles" },
   { methode: "POST", chemin: "/helix/emplacement-modeles/verifier" },
+  // Lire un modèle en partie depuis le disque (14/12/2026) : les modèles de la machine, et le choix de l'administrateur.
+  { methode: "GET", chemin: "/helix/moteur-disque" },
+  { methode: "POST", chemin: "/helix/moteur-disque" },
   // Le moteur de LM Studio que Helix peut démarrer (23/10/2026) : l'état de la machine, et le choix de l'administrateur.
   { methode: "GET", chemin: "/helix/optimisation-locale" },
   { methode: "POST", chemin: "/helix/optimisation-locale" },
@@ -6664,6 +6728,8 @@ const traiter = (
     if (req.method === "GET" && path === "/helix/emplacement-modeles") return handleEmplacementEtat(req, res, url);
     if (req.method === "POST" && path === "/helix/emplacement-modeles") return handleEmplacementChoix(req, res, url);
     if (req.method === "POST" && path === "/helix/emplacement-modeles/verifier") return handleEmplacementVerifier(req, res, url);
+    if (req.method === "GET" && path === "/helix/moteur-disque") return handleMoteurDisqueEtat(req, res, url);
+    if (req.method === "POST" && path === "/helix/moteur-disque") return handleMoteurDisqueChoix(req, res, url);
     if (path === "/helix/optimisation-locale" || path === "/helix/optimisation-locale/conseil") {
       const qui = await demandeur(req, url);
       if (!qui) return send(res, 401, sansSeance());
@@ -7239,7 +7305,7 @@ function arreterProprement(): void {
   // Un entraînement orphelin garderait plusieurs Go de mémoire graphique.
   entrainement.arreterEnPartant();
   stopLmStudioIfStarted();
-  // Le moteur ouvert (Mac Intel) s'arrête avec la passerelle qui l'a lancé : il garderait le modèle en mémoire.
+  // Le moteur ouvert (Mac Intel), ou le modèle lu depuis le disque, s'arrête avec la passerelle qui l'a lancé : il garderait le modèle en mémoire.
   arreterLlama();
   employes.arreterEmployes();
   // Les serveurs MCP locaux, et ce qu'ils ont lancé (mcp.ts, 28/09/2026).
@@ -7490,8 +7556,8 @@ void preparerMagasin().then(() => server.listen(PORT, HOST, () => {
   setTimeout(() => {
     void verifierModeleEnPlace().catch((err: unknown) => console.error("[helix] essai du modèle en place", err));
   }, 15_000).unref();
-  // Mac Intel : les fichiers laissés par un modèle retiré du catalogue du moteur ouvert (llamaCpp.ts).
-  if (moteurOuvert()) menageLlama();
+  // Mac Intel : les fichiers laissés par un modèle retiré du catalogue du moteur ouvert (llamaCpp.ts) ; sur un Mac à puce Apple, les anciennes constructions (14/12/2026).
+  if (moteurOuvert() || moteurDisquePossible()) menageLlama();
 
   /*
    * Les connecteurs branchés se redéclarent **avant** le démarrage automatique :

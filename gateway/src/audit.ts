@@ -142,6 +142,8 @@ export type AuditAction =
   | "moteur.llamacpp_installation"
   /** Emplacement du moteur et des modèles choisi par l'administrateur (emplacementModeles.ts, 28/09/2026) : le dossier, l'ancien, un déplacement. */
   | "moteur.emplacement"
+  /** Le réglage « lire le modèle en partie depuis le disque » activé ou coupé par l'administrateur (moteurDisque.ts, 14/12/2026). */
+  | "moteur.disque"
   | "moteur.choix_lmstudio"
   | "moteur.optimisation"
   | "moteur.contexte"
