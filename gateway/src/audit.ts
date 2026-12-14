@@ -232,6 +232,10 @@ export type AuditAction =
   | "groupe.modifie"
   | "groupe.quitte"
   | "groupe.supprime"
+  /** Consignes enregistrées (consignes.ts) : leur identifiant et leur partage, jamais leur texte. */
+  | "consigne.creee"
+  | "consigne.modifiee"
+  | "consigne.supprimee"
   /** Bibliothèque : ce qui entre, change de visibilité, part, et qui consulte le document d'un autre. */
   | "bibliotheque.dossier_cree"
   | "bibliotheque.importe"

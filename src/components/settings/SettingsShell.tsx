@@ -21,6 +21,7 @@ import {
   GraduationCap,
   Bug,
   Sparkles,
+  ListPlus,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { features } from "@/config/branding";
@@ -67,6 +68,8 @@ export const settingsGroups: NavGroup[] = [
       { label: t("Personnalisation de l'IA"), path: "/parametres/personnalisation", icon: Brain },
       // Les manières de faire, qui valent partout (23/10/2026) : jusque-là, seulement dans le panneau de Cowork.
       { label: t("Compétences"), path: "/parametres/competences", icon: Sparkles },
+      // Les demandes qu'on refait souvent, rappelées par « / » dans le Chat (14/12/2026).
+      { label: t("Consignes"), path: "/parametres/consignes", icon: ListPlus },
       // Le moteur et les modèles de la machine : où ils sont, la place qu'il reste (28/09/2026).
       { label: t("Modèles locaux"), path: "/parametres/modeles-locaux", icon: HardDrive },
       { label: t("Modèles cloud"), path: "/parametres/modeles", icon: Cloud },

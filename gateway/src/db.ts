@@ -157,6 +157,12 @@ export const COLLECTIONS_INTERNES = [
    * liste dit qui interroge l'instance par programme.
    */
   "clesApi",
+  /*
+   * Consignes enregistrées (consignes.ts, 14/12/2026) : leur visibilité se
+   * décide par l'instance, et une consigne privée ne regarde que son autrice.
+   * Des routes dédiées, filtrées pour qui demande ; jamais la synchronisation.
+   */
+  "consignes",
 ] as const;
 
 export type StoredCollection = Collection | (typeof COLLECTIONS_INTERNES)[number];

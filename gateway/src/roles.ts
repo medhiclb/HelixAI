@@ -43,6 +43,16 @@ import { publicAccounts, type PublicAccount } from "./accounts.ts";
  * la connexion suivante. Jamais sur son propre compte, jamais sur celui d'un
  * autre administrateur. La personne qui tient la machine de l'instance
  * pouvait déjà en faire autant avec `npm run motdepasse`.
+ *
+ * ── Extension du 14/12/2026 : corriger ou retirer une consigne partagée ─────
+ *
+ * Une consigne partagée à un groupe ou à toute l'équipe (consignes.ts) peut
+ * être fausse, périmée, ou mal venue, et son autrice absente. L'administrateur
+ * peut en changer le titre et le texte, ou la supprimer ; pas son partage
+ * (c'est le choix de l'autrice), et jamais une consigne privée, qu'il ne voit
+ * pas plus qu'un autre. Rien de personnel ne s'ouvre : il ne touche qu'à ce
+ * que l'équipe lit déjà. Chaque geste est journalisé à son nom, avec
+ * l'identifiant de l'autrice.
  */
 
 const normalise = (adresse: unknown): string =>

@@ -107,6 +107,7 @@ import * as employes from "./employes.ts";
 import * as fournisseurs from "./fournisseurs.ts";
 import * as groupes from "./groupes.ts";
 import * as bibliotheque from "./bibliotheque.ts";
+import * as consignes from "./consignes.ts";
 import * as connaissances from "./connaissances.ts";
 import * as reunions from "./reunions.ts";
 import { etat as etatAgenda } from "./agenda.ts";
@@ -2298,6 +2299,9 @@ const routeGroupe = (chemin: string) => chemin === "/helix/groupes" || chemin.st
 // Bibliothèque : chaque lecture est filtrée pour qui la demande, chaque écriture a un auteur.
 const routeBibliotheque = (chemin: string) => chemin === "/helix/bibliotheque" || chemin.startsWith("/helix/bibliotheque/");
 
+// Consignes enregistrées (14/12/2026) : chaque lecture filtrée pour qui la demande, chaque écriture a un auteur.
+const routeConsignes = (chemin: string) => chemin === "/helix/consignes" || chemin.startsWith("/helix/consignes/");
+
 // Bases de connaissances : comme la Bibliothèque dont elles lisent les documents.
 const routeConnaissances = (chemin: string) => chemin === "/helix/connaissances" || chemin.startsWith("/helix/connaissances/");
 
@@ -2327,6 +2331,7 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeEspace(chemin) ||
   routeGroupe(chemin) ||
   routeBibliotheque(chemin) ||
+  routeConsignes(chemin) ||
   routeConnaissances(chemin) ||
   routeReunion(chemin);
 
@@ -5664,6 +5669,51 @@ async function handleGroupes(req: http.IncomingMessage, res: http.ServerResponse
   send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
 }
 
+/* ---------------------------------- consignes ---------------------------------- */
+
+/**
+ * Consignes enregistrées (consignes.ts) : la liste est filtrée pour qui la
+ * demande, et chaque écriture vérifie qui a le droit. Le corps est borné ici
+ * (64 Ko, de quoi porter 8 000 caractères même tout en emoji) avant même
+ * d'être lu en entier.
+ */
+async function handleConsignes(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const moi = { userId: qui.userId, groupes: qui.groupes ?? [], admin: await estAdministrateur(qui.userId) };
+  const [id, action, ...reste] = path.split("/").slice(3);
+  // Un corps trop gros est refusé comme tel (413), pas lu comme un corps vide.
+  const corps = async (): Promise<Record<string, unknown> | "trop" | null> => {
+    const b = await readJson(req, 64 * 1024).catch((err: Error) => (/volumineux/.test(err.message) ? "trop" : null));
+    if (b === "trop") return b;
+    return b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : null;
+  };
+  const refuse = (b: "trop" | null) =>
+    b === "trop"
+      ? send(res, 413, { error: { message: tf("La consigne dépasse {0} caractères.", consignes.BORNES.texte) } })
+      : send(res, 400, { error: { message: t("Demande illisible.") } });
+  const repondre = <T,>(r: { ok: true; valeur: T } | { ok: false; statut: number; message: string }, succes: (v: T) => unknown) =>
+    r.ok ? send(res, 200, succes(r.valeur)) : send(res, r.statut, { error: { message: r.message } });
+
+  if (reste.length === 0 && !id && req.method === "GET") {
+    return send(res, 200, { consignes: await consignes.lister(moi), bornes: consignes.BORNES });
+  }
+  if (reste.length === 0 && !id && req.method === "POST") {
+    const b = await corps();
+    if (!b || b === "trop") return refuse(b);
+    return repondre(await consignes.creer(b, moi), (c) => ({ consigne: consignes.vue(c, moi) }));
+  }
+  if (reste.length === 0 && id && !action && req.method === "POST") {
+    const b = await corps();
+    if (!b || b === "trop") return refuse(b);
+    return repondre(await consignes.modifier(id, b, moi), (c) => ({ consigne: consignes.vue(c, moi) }));
+  }
+  if (reste.length === 0 && id && action === "supprimer" && req.method === "POST") {
+    return repondre(await consignes.supprimer(id, moi), () => ({ ok: true }));
+  }
+  send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+}
+
 /* --------------------------------- bibliothèque -------------------------------- */
 
 async function handleBibliotheque(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
@@ -6773,6 +6823,7 @@ const traiter = (
     if (routeClesApi(path)) return handleClesApi(req, res, url, path);
     if (routeGroupe(path)) return handleGroupes(req, res, url, path);
     if (routeBibliotheque(path)) return handleBibliotheque(req, res, url, path);
+    if (routeConsignes(path)) return handleConsignes(req, res, url, path);
     if (routeConnaissances(path)) return handleConnaissances(req, res, url, path);
     if (routeReunion(path)) return handleReunions(req, res, url, path);
     if (req.method === "GET" && path === "/helix/espace") {

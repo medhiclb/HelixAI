@@ -394,6 +394,8 @@ const ROUTES = [
   ["GET", "/helix/connaissances"], ["POST", "/helix/connaissances/chercher"],
   ["GET", "/helix/entrainement"], ["POST", "/helix/entrainement/lancer"],
   ["GET", "/helix/cles-api"], ["POST", "/helix/cles-api"],
+  // Ajoutées le 14/12/2026 : consignes enregistrées (consignes.ts).
+  ["GET", "/helix/consignes"], ["POST", "/helix/consignes"],
   // Ajoutées le 26/09/2026 : mises à jour des postes servies par l'instance (telechargement.ts).
   ["GET", "/helix/mises-a-jour/latest-mac.yml"], ["GET", "/helix/mises-a-jour/Helix-0.27.0-mac-arm64.zip"],
   // Ajoutées le 26/09/2026 : application Google de l'instance et Google Agenda (clientGoogle.ts, agendaGoogle.ts).
@@ -448,6 +450,8 @@ const SEANCE_REQUISE = [
   ["POST", "/helix/entrainement/lancer"], ["POST", "/helix/entrainement/publier"], ["POST", "/helix/entrainement/supprimer"],
   // Ajoutés le 26/09/2026 : clés d'API personnelles (clesApi.ts).
   ["GET", "/helix/cles-api"], ["POST", "/helix/cles-api"], ["POST", "/helix/cles-api/cle_x"], ["POST", "/helix/cles-api/cle_x/revoquer"],
+  // Ajoutés le 14/12/2026 : consignes enregistrées (consignes.ts).
+  ["GET", "/helix/consignes"], ["POST", "/helix/consignes"], ["POST", "/helix/consignes/csg_x"], ["POST", "/helix/consignes/csg_x/supprimer"],
   // Ajoutés le 27/09/2026 : Codex (codex.ts).
   ["GET", "/helix/codex"], ["POST", "/helix/codex/connexion"], ["POST", "/helix/codex/connexion/annuler"], ["POST", "/helix/codex/tache"], ["POST", "/helix/codex/arreter"],
   // Ajoutés le 28/09/2026 : Sheets, Slides, YouTube et réseaux sociaux (oauthNatif.ts).
@@ -826,6 +830,37 @@ console.log("\n3 quater. Revue du 26/09/2026 : réglages de l'instance, données
   const fichiers = readdirSync(DONNEES).filter((f) => f.endsWith(".json"));
   const fuite = fichiers.find((f) => readFileSync(join(DONNEES, f), "utf8").includes(SEANCE));
   verifier("le jeton de séance n'est stocké nulle part en clair", !fuite, fuite);
+}
+
+/* ------------------------------------------------------------------------- */
+console.log("\n3 quinquies. Consignes enregistrées : chacun les siennes, l'autrice seule les modifie (14/12/2026)");
+{
+  // SECURITE.md § 75. Ici, tant que les séances de la batterie sont ouvertes ; le reste dans scripts/essai-consignes.mjs (section 55).
+  const poster = (chemin, entete, corps) => appel(chemin, { method: "POST", headers: entete, body: typeof corps === "string" ? corps : JSON.stringify(corps) });
+  const liste = async (entete) => (await (await appel("/helix/consignes", { headers: entete })).json()).consignes ?? [];
+  const privee = (await (await poster("/helix/consignes", avecSeance, { titre: "Privée-Essai", texte: "Code MANGOUSTAN-4412 pour {{client}}.", visibilite: "prive" })).json()).consigne;
+  verifier("consignes : l'autrice crée une consigne privée", Boolean(privee?.id && privee.estAuteur), JSON.stringify(privee).slice(0, 120));
+  const chezB = await liste(avecSeanceB);
+  verifier("consignes : une consigne privée est absente de la liste d'un autre compte", !JSON.stringify(chezB).includes("MANGOUSTAN"), JSON.stringify(chezB).slice(0, 160));
+  const viseePrivee = await poster(`/helix/consignes/${privee?.id}`, avecSeanceB, { texte: "piratée" });
+  verifier("consignes : modifier la consigne privée d'un autre → 404 (son existence ne se devine pas)", viseePrivee.status === 404, viseePrivee.status);
+  const partagee = (await (await poster("/helix/consignes", avecSeanceB, { titre: "Partagée-Essai", texte: "Réponds sur un ton {{ton}}.", visibilite: "organisation" })).json()).consigne;
+  const vueC = (await liste(avecSeanceC)).find((c) => c.id === partagee?.id);
+  verifier("consignes : partagée à l'organisation, un autre compte la lit sans pouvoir la modifier", Boolean(vueC && vueC.modifiable === false && vueC.estAuteur === false), JSON.stringify(vueC));
+  const parC = await poster(`/helix/consignes/${partagee?.id}`, avecSeanceC, { texte: "Réponds n'importe comment." });
+  const suppC = await poster(`/helix/consignes/${partagee?.id}/supprimer`, avecSeanceC, {});
+  verifier("consignes : modification et suppression refusées à qui n'en est pas l'autrice (403)", parC.status === 403 && suppC.status === 403, `${parC.status} ${suppC.status}`);
+  const partageParAdmin = await poster(`/helix/consignes/${partagee?.id}`, avecSeance, { visibilite: "prive" });
+  verifier("consignes : l'administrateur ne change pas le partage d'une consigne d'autrui (403)", partageParAdmin.status === 403, partageParAdmin.status);
+  const long = await poster("/helix/consignes", avecSeanceB, { titre: "Longue", texte: "x".repeat(8001) });
+  const titreLong = await poster("/helix/consignes", avecSeanceB, { titre: "t".repeat(81), texte: "x" });
+  const enorme = await poster("/helix/consignes", avecSeanceB, JSON.stringify({ titre: "Énorme", texte: "x".repeat(70 * 1024) }));
+  verifier("consignes : bornes de taille (texte 8 000, titre 80, corps 64 Ko) → 413", long.status === 413 && titreLong.status === 413 && enorme.status === 413, `${long.status} ${titreLong.status} ${enorme.status}`);
+  const brut = readFileSync(join(DONNEES, "consignes.json"), "utf8");
+  verifier("consignes : ni titre ni texte en clair sur le disque", !brut.includes("MANGOUSTAN") && !brut.includes("Privée-Essai"), "trouvé en clair");
+  // Rangées : la batterie ne laisse pas ses consignes dans les listes des sections suivantes.
+  await poster(`/helix/consignes/${privee?.id}/supprimer`, avecSeance, {});
+  await poster(`/helix/consignes/${partagee?.id}/supprimer`, avecSeanceB, {});
 }
 
 /* ------------------------------------------------------------------------- */
@@ -10753,11 +10788,41 @@ console.log("\n73. Mode « Rendu » du panneau Document : page HTML dans un cadr
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs"]) {
   try {
     execFileSync(process.execPath, [join(RACINE, "scripts", script)], { cwd: RACINE, timeout: 120_000, stdio: "pipe" });
     verifier(script, true, "");
   } catch (e) { verifier(script, false, String(e.stderr ?? e.message).slice(-2000)); }
+}
+
+console.log("\n56. Consignes enregistrées (14/12/2026)");
+{
+  // SECURITE.md § 75. Contrôles statiques ; les essais contre l'instance sont en section 3 quinquies et dans essai-consignes.mjs (section 55).
+  const lire = (...p) => readFileSync(join(RACINE, ...p), "utf8");
+  const dbSrc = lire("gateway", "src", "db.ts");
+  const internes = dbSrc.slice(dbSrc.indexOf("COLLECTIONS_INTERNES"), dbSrc.indexOf("] as const;", dbSrc.indexOf("COLLECTIONS_INTERNES")));
+  const synchronisees = dbSrc.slice(dbSrc.indexOf("export const COLLECTIONS ="), dbSrc.indexOf("] as const;"));
+  verifier("consignes : collection interne, jamais distribuée par la synchronisation", /"consignes"/.test(internes) && !/"consignes"/.test(synchronisees), "db.ts");
+  const indexSrc = lire("gateway", "src", "index.ts");
+  verifier(
+    "consignes : tout le préfixe /helix/consignes exige une séance, et la route vérifie le demandeur",
+    /routeConsignes\(chemin\) \|\|/.test(indexSrc) && /async function handleConsignes[\s\S]{0,200}if \(!qui\) return send\(res, 401, sansSeance\(\)\);/.test(indexSrc),
+    "index.ts",
+  );
+  const consignesSrc = lire("gateway", "src", "consignes.ts");
+  const journalisations = consignesSrc.match(/journaliser\([^;]*\);/g) ?? [];
+  verifier(
+    "consignes : le journal ne reçoit ni titre ni texte",
+    journalisations.length === 3 && journalisations.every((j) => !/titre|texte|contenu/.test(j)),
+    journalisations.join(" | ").slice(0, 300),
+  );
+  verifier(
+    "consignes : un administrateur ne modifie qu'une consigne partagée qu'il voit, jamais une privée",
+    /qui\.admin && c\.visibilite !== "prive" && peutVoir\(c, qui\)/.test(consignesSrc),
+    "consignes.ts",
+  );
+  const effacement = lire("gateway", "src", "effacement.ts");
+  verifier("consignes : effacées avec le compte, et dans l'export de ses données", /await oublierConsignesDe\(userId\)/.test(effacement) && /consignes: await consignesDe\(qui\.userId\)/.test(lire("gateway", "src", "export.ts")), "effacement.ts, export.ts");
 }
 
 console.log(`\n${reussis} vérification(s) réussie(s), ${echecs.length} échec(s).`);

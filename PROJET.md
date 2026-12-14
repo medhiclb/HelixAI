@@ -8787,3 +8787,42 @@ Pas essayé : le vrai DuckDuckGo sur 6 à 20 recherches d'affilée (l'écart de 
 30 s ne sont pas mesurés) ; un vrai modèle, grand ou petit (qualité du plan et du rapport,
 tenue dans un contexte de 8 000 jetons) ; l'écran dans l'application (menu, puce, étapes,
 sources, PDF et Word du rapport) ; `npm run securite` en entier (pas lancé) ; `npm run build`.
+
+### 14/12/2026 : bibliothèque de consignes (« / » dans le Chat)
+
+Demande : enregistrer des consignes réutilisables (titre court, texte, variables `{{sujet}}`)
+et les appeler dans le champ du Chat en tapant « / » au début ; personnelles ou partagées à des
+groupes ou à toute l'instance ; un écran pour les gérer ; quelques exemples proposés.
+
+**Passerelle** (`gateway/src/consignes.ts`) : collection interne `consignes` (chiffrée par le
+magasin, jamais synchronisée), routes `GET/POST /helix/consignes`, `POST /helix/consignes/<id>`,
+`POST /helix/consignes/<id>/supprimer`, séance exigée. Visibilité calquée sur la Bibliothèque
+(`prive`, `groupes`, `organisation`). Seule l'autrice modifie, change le partage, supprime ; un
+administrateur peut corriger le titre et le texte d'une consigne partagée ou la supprimer, pas
+son partage, et ne voit jamais les privées (extension écrite dans `roles.ts`). Invisible : 404 ;
+visible sans droit : 403. Bornes : titre 80, texte 8 000, corps 64 Ko, 200 par compte (413 ou
+409, jamais coupé en silence). Journal sans titre ni texte ; export et effacement du compte.
+SECURITE.md § 75.
+
+**Chat** (`Composer.tsx`) : il n'y avait pas de mention « @ » dans le champ ; le mécanisme
+réutilisé est le menu « / » des compétences (filtre au clavier, flèches, Entrée, Échap, mêmes
+styles). Le menu montre d'abord les consignes (titre, puis texte ; sans accents), puis les
+compétences, et « Gérer les consignes » en bas (au clavier seulement si l'on y descend avec les
+flèches : « /mot » puis Entrée sans correspondance envoie toujours). Choisir une consigne
+remplace le champ par son texte, sélectionne la première variable ; Tab passe à la suivante
+tant que le texte vient d'une consigne, une ligne sous le champ dit lesquelles restent. Rien ne
+part sans Entrée. Pas de menu dans la réponse à un entretien (`consignes={false}`).
+
+**Réglages, Consignes** (`ConsignesReglages.tsx`, rangé sous « IA et modèles ») : recherche,
+filtre (toutes, les miennes, partagées avec moi), créer, modifier (ou lire), dupliquer (copie
+privée, à soi), supprimer avec confirmation, choix du partage (`ChoixVisibilite` de la
+Bibliothèque). Cinq exemples traduits, ajoutés seulement au clic, privés. Aide intégrée :
+article « consignes ». `MessageList.tsx`, `useChat.ts`, `PanneauDocument.tsx` et `Sidebar.tsx`
+ne sont pas touchés.
+
+Vérifié : `npm run typecheck` ; i18n 100 % (interface et passerelle, six langues) ;
+`node scripts/essai-consignes.mjs` (9 essais, dont une instance jetable : 401, privée
+invisible, 403 et 404, administrateur, groupes, bornes, disque chiffré, journal, export ; et le
+rendu du menu « / » et de la page) ; la section 56 de la batterie lancée seule.
+Pas essayé : l'écran dans l'application (menu, Tab, page), PostgreSQL, la section 3 quinquies
+de la batterie (écrite, pas lancée), `npm run securite` complet, `npm run build`.

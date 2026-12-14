@@ -1,6 +1,6 @@
 import { useCompetences } from "@/hooks/useCompetences";
 import { identifiantDe } from "@/lib/competencesFichier";
-import { useCallback, useEffect, useRef, useState, useId, type ReactNode, type KeyboardEvent, type ClipboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useId, type ReactNode, type KeyboardEvent, type ClipboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { Film,
   Plus,
   Mic,
@@ -30,6 +30,8 @@ import { instance } from "@/lib/instance";
 import * as dictee from "@/lib/dictee";
 import { t, tf, lister } from "@/lib/i18n";
 import { entreesDuDepot, fichiersDesEntrees, FICHIERS_MAX_PAR_DEPOT } from "@/lib/depotDossiers";
+import { useNavigate } from "react-router-dom";
+import { filtrerConsignes, nomsDesVariables, useConsignes, variableSuivante, type Consigne } from "@/lib/consignes";
 
 interface ComposerProps {
   placeholder: string;
@@ -83,6 +85,8 @@ interface ComposerProps {
   /** Les services à réponse textuelle peuvent masquer les pièces jointes. */
   sansPiecesJointes?: boolean;
   commandesCompetences?: boolean;
+  /** Consignes enregistrées dans le menu « / » (14/12/2026). Faux : le menu n'en montre pas (réponse d'un entretien). */
+  consignes?: boolean;
   /** Bouton « Mode voix » du Chat (08/12/2026), placé à côté du micro de dictée. */
   modeVoix?: ReactNode;
 }
@@ -94,6 +98,7 @@ interface ComposerProps {
 export function Composer({
   placeholder,
   commandesCompetences = true,
+  consignes = true,
   contextBar,
   className,
   value,
@@ -127,18 +132,65 @@ export function Composer({
   const menuCompetencesId = useId();
   const [commandeFermee, setCommandeFermee] = useState(false);
   const [commandeIndex, setCommandeIndex] = useState(0);
-  const rechercheCommande = commandesCompetences && !commandeFermee ? /^\/([a-z0-9-]*)$/i.exec(value ?? "")?.[1]?.toLowerCase() : undefined;
+  /*
+   * Le menu « / » (14/12/2026) : les consignes enregistrées d'abord, puis les
+   * compétences. Un titre de consigne a des accents et des espaces : la
+   * recherche prend donc tout jusqu'au premier blanc ; les compétences, elles,
+   * restent filtrées sur leur identifiant.
+   */
+  const menuPossible = (commandesCompetences || consignes) && !commandeFermee;
+  const rechercheMenu = menuPossible ? /^\/(\S*)$/.exec(value ?? "")?.[1] : undefined;
+  const rechercheCommande = commandesCompetences ? rechercheMenu?.toLowerCase() : undefined;
   const commandes = rechercheCommande === undefined ? [] : competences.filter(c => allumee(c) && identifiantDe(c.nom).includes(rechercheCommande)).slice(0, 8);
   const commandePour = (c: (typeof competences)[number]) => {
     const slug = identifiantDe(c.nom);
     return competences.some(autre => autre.id !== c.id && allumee(autre) && identifiantDe(autre.nom) === slug) ? `${slug}:${c.id}` : slug;
   };
-  const choisirCommande = (index: number) => {
-    const c = commandes[index]; if (!c) return;
-    onChange?.(`/${commandePour(c)} `);
-    setCommandeFermee(true);
-    requestAnimationFrame(() => areaRef.current?.focus());
+  const navigate = useNavigate();
+  // Chargées à l'ouverture du menu seulement, puis relues à chaque ouverture : pas de requête pour qui ne tape jamais « / ».
+  const menuOuvert = rechercheMenu !== undefined;
+  const { liste: toutesConsignes, erreur: erreurConsignes } = useConsignes(consignes && menuOuvert);
+  const consignesMenu = consignes && rechercheMenu !== undefined && toutesConsignes ? filtrerConsignes(toutesConsignes, rechercheMenu).slice(0, 6) : [];
+  type EntreeMenu = { genre: "consigne"; consigne: Consigne } | { genre: "competence"; competence: (typeof competences)[number] } | { genre: "gerer" };
+  const entreesMenu: EntreeMenu[] = [
+    ...consignesMenu.map((consigne) => ({ genre: "consigne" as const, consigne })),
+    ...commandes.map((competence) => ({ genre: "competence" as const, competence })),
+    ...(consignes ? [{ genre: "gerer" as const }] : []),
+  ];
+  /*
+   * « Gérer les consignes » ne se choisit au clavier que si l'on y est allé
+   * avec les flèches : sinon « /quelque chose » puis Entrée, sans rien qui
+   * corresponde, quitterait le Chat au lieu d'envoyer.
+   */
+  const [auClavier, setAuClavier] = useState(false);
+  /** Le texte vient d'une consigne : Tab passe d'une variable `{{…}}` à la suivante. */
+  const [depuisConsigne, setDepuisConsigne] = useState(false);
+  const selectionnerVariable = (zone: HTMLTextAreaElement, depuis: number) => {
+    const v = variableSuivante(zone.value, depuis);
+    if (v) zone.setSelectionRange(v.debut, v.fin);
+    return Boolean(v);
   };
+  const choisirCommande = (index: number) => {
+    const e = entreesMenu[index]; if (!e) return;
+    setCommandeFermee(true);
+    if (e.genre === "gerer") { navigate("/parametres/consignes"); return; }
+    if (e.genre === "competence") {
+      onChange?.(`/${commandePour(e.competence)} `);
+      requestAnimationFrame(() => areaRef.current?.focus());
+      return;
+    }
+    // Le texte est inséré, jamais envoyé : la personne le relit, remplit les variables, puis envoie.
+    const texte = e.consigne.texte;
+    onChange?.(texte);
+    setDepuisConsigne(nomsDesVariables(texte).length > 0);
+    requestAnimationFrame(() => {
+      const zone = areaRef.current; if (!zone) return;
+      autoGrow(zone);
+      zone.focus();
+      if (!selectionnerVariable(zone, 0)) zone.setSelectionRange(zone.value.length, zone.value.length);
+    });
+  };
+  const variablesRestantes = depuisConsigne && !menuOuvert ? nomsDesVariables(value ?? "") : [];
   const controlled = value !== undefined;
   // Un document joint se suffit à lui-même : « résume ça » peut rester implicite.
   /*
@@ -259,6 +311,7 @@ export function Composer({
    */
   useEffect(() => {
     if (value === "" && areaRef.current) areaRef.current.style.height = "";
+    if (value === "") setDepuisConsigne(false);
   }, [value]);
   /*
    * Au premier envoi d'un Chat neuf, l'écran passe de l'accueil à la
@@ -273,10 +326,18 @@ export function Composer({
   }, []);
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (rechercheCommande !== undefined) {
+    if (menuOuvert) {
+      const n = entreesMenu.length;
+      const index = Math.min(commandeIndex, Math.max(0, n - 1));
       if (e.key === "Escape") { e.preventDefault(); setCommandeFermee(true); return; }
-      if (commandes.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); setCommandeIndex(i => (i + (e.key === "ArrowDown" ? 1 : commandes.length - 1)) % commandes.length); return; }
-      if (commandes.length && (e.key === "Enter" || e.key === "Tab")) { e.preventDefault(); choisirCommande(Math.min(commandeIndex, commandes.length - 1)); return; }
+      if (n && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); setAuClavier(true); setCommandeIndex(i => (Math.min(i, n - 1) + (e.key === "ArrowDown" ? 1 : n - 1)) % n); return; }
+      if (n && (e.key === "Enter" || e.key === "Tab") && (entreesMenu[index]?.genre !== "gerer" || auClavier)) { e.preventDefault(); choisirCommande(index); return; }
+    }
+    // Tab : la variable suivante d'une consigne insérée ; Maj+Tab garde son rôle.
+    if (e.key === "Tab" && !e.shiftKey && variablesRestantes.length > 0) {
+      e.preventDefault();
+      selectionnerVariable(e.currentTarget, e.currentTarget.selectionEnd);
+      return;
     }
 
     if (e.key === "Enter" && !e.shiftKey) {
@@ -394,13 +455,38 @@ export function Composer({
               ))}
             </ul>
           )}
-          {rechercheCommande !== undefined && <div className="mx-3 mt-3 rounded-xl border border-border bg-background p-2">
-            <p className="px-2 pb-2 text-xs text-muted-foreground">{t("Compétences activées")}</p>
-            <div id={menuCompetencesId} role="listbox" aria-label={t("Compétences")} className="max-h-60 overflow-y-auto">
-              {commandes.map((c, i) => <button key={c.id} id={`${menuCompetencesId}-${i}`} role="option" aria-selected={i === commandeIndex} type="button" onMouseDown={e => e.preventDefault()} onClick={() => choisirCommande(i)} className={cn("block w-full rounded-lg p-3 text-start text-sm hover:bg-muted", i === commandeIndex && "bg-muted")}>
-                <span className="block font-medium">/{commandePour(c)}</span><span className="block truncate text-xs text-muted-foreground">{c.quand || c.nom}</span>
-              </button>)}
-              {commandes.length === 0 && <p className="p-2 text-sm text-muted-foreground">{t("Aucune compétence activée ne correspond. Ouvrez Réglages, Compétences.")}</p>}
+          {menuOuvert && <div className="mx-3 mt-3 rounded-xl border border-border bg-background p-2">
+            <div id={menuCompetencesId} role="listbox" aria-label={t("Consignes et compétences")} className="max-h-72 overflow-y-auto">
+              {consignes && <p className="px-2 pb-1 text-xs text-muted-foreground">{t("Consignes")}</p>}
+              {consignes && toutesConsignes === null && !erreurConsignes && <p className="px-2 pb-2 text-sm text-muted-foreground">{t("Chargement des consignes...")}</p>}
+              {consignes && erreurConsignes && toutesConsignes === null && <p className="px-2 pb-2 text-sm text-muted-foreground">{erreurConsignes}</p>}
+              {consignes && toutesConsignes !== null && consignesMenu.length === 0 && (
+                <p className="px-2 pb-2 text-sm text-muted-foreground">{toutesConsignes.length === 0 ? t("Aucune consigne enregistrée pour l'instant.") : t("Aucune consigne ne correspond.")}</p>
+              )}
+              {entreesMenu.map((e, i) => {
+                const actif = i === Math.min(commandeIndex, entreesMenu.length - 1) && (e.genre !== "gerer" || auClavier);
+                const commun = { id: `${menuCompetencesId}-${i}`, role: "option", "aria-selected": actif, type: "button" as const, onMouseDown: (ev: ReactMouseEvent) => ev.preventDefault(), onClick: () => choisirCommande(i) };
+                if (e.genre === "consigne") return (
+                  <button key={e.consigne.id} {...commun} className={cn("block w-full rounded-lg px-3 py-2 text-start text-sm hover:bg-muted", actif && "bg-muted")}>
+                    <span className="block truncate font-medium">{e.consigne.titre}</span>
+                    <span className="block truncate text-xs text-muted-foreground">{e.consigne.texte.replace(/\s+/g, " ")}</span>
+                  </button>
+                );
+                if (e.genre === "competence") return (
+                  <div key={e.competence.id}>
+                    {(i === 0 || entreesMenu[i - 1]?.genre !== "competence") && <p className="px-2 pb-1 pt-2 text-xs text-muted-foreground">{t("Compétences activées")}</p>}
+                    <button {...commun} className={cn("block w-full rounded-lg p-3 text-start text-sm hover:bg-muted", actif && "bg-muted")}>
+                      <span className="block font-medium">/{commandePour(e.competence)}</span><span className="block truncate text-xs text-muted-foreground">{e.competence.quand || e.competence.nom}</span>
+                    </button>
+                  </div>
+                );
+                return (
+                  <button key="gerer" {...commun} className={cn("mt-1 flex w-full items-center gap-1.5 rounded-lg border-t border-border px-3 py-2 text-start text-xs text-muted-foreground hover:bg-muted hover:text-foreground", actif && "bg-muted text-foreground")}>
+                    <ListPlus size={13} strokeWidth={1.75} /> {t("Gérer les consignes")}
+                  </button>
+                );
+              })}
+              {commandesCompetences && commandes.length === 0 && !consignes && <p className="p-2 text-sm text-muted-foreground">{t("Aucune compétence activée ne correspond. Ouvrez Réglages, Compétences.")}</p>}
             </div>
           </div>}
           <textarea
@@ -409,13 +495,14 @@ export function Composer({
             rows={1}
             placeholder={placeholder}
             aria-label={placeholder}
-            aria-controls={rechercheCommande !== undefined ? menuCompetencesId : undefined}
-            aria-autocomplete={commandesCompetences ? "list" : undefined}
-            aria-activedescendant={commandes.length ? `${menuCompetencesId}-${Math.min(commandeIndex, commandes.length - 1)}` : undefined}
+            aria-controls={menuOuvert ? menuCompetencesId : undefined}
+            aria-autocomplete={commandesCompetences || consignes ? "list" : undefined}
+            aria-activedescendant={menuOuvert && entreesMenu.length ? `${menuCompetencesId}-${Math.min(commandeIndex, entreesMenu.length - 1)}` : undefined}
             value={value}
             onChange={(e) => {
               onChange?.(e.target.value);
-              setCommandeFermee(false); setCommandeIndex(0);
+              setCommandeFermee(false); setCommandeIndex(0); setAuClavier(false);
+              if (!e.target.value) setDepuisConsigne(false);
               autoGrow(e.target);
             }}
             onPaste={collerImages}
@@ -434,6 +521,11 @@ export function Composer({
              */
             dir={value ? "auto" : undefined}
           />
+          {variablesRestantes.length > 0 && (
+            <p className="px-4 pb-1 text-xs text-muted-foreground">
+              {tf("À remplir : {0}. Tab sélectionne la suivante.", lister(variablesRestantes.map((nom) => `{{${nom}}}`)))}
+            </p>
+          )}
           {/*
             Relevé le 27/09/2026 (Code et Cowork, en français) : le libellé du
             niveau d'approbation se coupait à toute largeur de fenêtre dès que le

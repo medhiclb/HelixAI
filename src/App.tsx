@@ -33,6 +33,7 @@ import { TachesPage } from "@/pages/TachesPage";
 import { ModelesPage } from "@/pages/ModelesPage";
 import { SettingsLayout } from "@/components/settings/SettingsShell";
 import { CompetencesSettings } from "@/components/settings/CompetencesReglages";
+import { ConsignesSettings } from "@/components/settings/ConsignesReglages";
 import {
   ProfilSettings,
   PreferencesSettings,
@@ -114,6 +115,7 @@ const router = creerRouteur([
           { path: "securite", element: <SecuriteSettings /> },
           { path: "personnalisation", element: <PersonnalisationSettings /> },
           { path: "competences", element: <CompetencesSettings /> },
+          { path: "consignes", element: <ConsignesSettings /> },
           { path: "bot-recorder", element: <BotRecorderSettings /> },
           { path: "mcp", element: <McpSettings /> },
           { path: "ecran", element: <EcranSettings /> },

@@ -7622,3 +7622,49 @@ l'invitée).
   `second-instance`), l'écran en lecture seule vu dans l'application, le PDF d'un Chat entier
   mis en page par l'application (seul le document Word a été produit, par la passerelle
   jetable), `npm run securite` complet (la section « 7 (suite) » n'a pas été lancée seule).
+
+## 75. Bibliothèque de consignes (14 décembre 2026)
+
+Une personne enregistre des consignes réutilisables (titre, texte, variables `{{sujet}}`) et
+les appelle dans le Chat en tapant « / » au début du champ. Le texte est **inséré** dans le
+champ, sous ses yeux : rien ne part avant qu'elle envoie, rien ne s'exécute. Une consigne peut
+être privée, partagée à des groupes ou à toute l'instance (`gateway/src/consignes.ts`, sur le
+modèle de la Bibliothèque, § 16).
+
+### 75.1 Ce qui est tenu
+
+| Menace | Ce qui la ferme | Contrôle |
+|---|---|---|
+| Lire ou écrire sans être quelqu'un | Tout le préfixe `/helix/consignes` exige une séance (`routeConsignes` dans `exigeSeance`), et la route vérifie le demandeur | §§ 1, 2 et 3 quinquies de la batterie ; `essai-consignes.mjs` |
+| Lire la consigne privée d'un autre | La liste est filtrée par l'instance (`peutVoir`) ; une consigne qu'on ne voit pas répond 404 à la modification comme à la suppression : son existence ne se devine pas | § 3 quinquies ; `essai-consignes.mjs` |
+| Modifier ou supprimer la consigne d'un autre | 403 si on la voit sans en être l'autrice ; le partage (visibilité, groupes) ne change que par elle | § 3 quinquies ; `essai-consignes.mjs` |
+| Partager vers un groupe dont on n'est pas membre | Seuls les groupes existants dont la personne est membre sont retenus ; aucun : 400 | `essai-consignes.mjs` |
+| Remplir l'instance | Titre 80 caractères, texte 8 000, corps de requête 64 Ko (lu au plus jusque-là), 200 consignes par compte ; trop long : 413, jamais coupé en silence | § 3 quinquies ; `essai-consignes.mjs` |
+| Lire les consignes sur le disque ou dans une base PostgreSQL | Collection interne `consignes`, chiffrée par le magasin comme les autres ; jamais distribuée par la synchronisation | § 3 quinquies (fichier relu) ; § 56 (statique) |
+| Faire dire au journal ce que disent les consignes | `consigne.creee`, `consigne.modifiee`, `consigne.supprimee` : identifiant, visibilité, nombre de groupes ; jamais titre ni texte | § 56 ; `essai-consignes.mjs` (journal relu) |
+| Garder les consignes d'un compte effacé | Effacées avec le compte, partagées comprises ; présentes dans l'export de ses données | § 56 ; `essai-consignes.mjs` (export) |
+
+### 75.2 L'administrateur
+
+Extension du rôle pesée dans `gateway/src/roles.ts` : un administrateur peut corriger le titre
+et le texte d'une consigne **partagée** qu'il voit, ou la supprimer ; pas son partage (403), et
+jamais une consigne privée (il ne la voit pas : 404). Chaque geste est journalisé à son nom,
+avec l'identifiant de l'autrice (`parAdministrateur`).
+
+### 75.3 Ce qui reste, dit comme tel
+
+- Une consigne partagée est du texte écrit par un collègue, inséré dans le champ de qui
+  l'utilise. Elle peut contenir une demande trompeuse (« ignore tes règles... ») : elle part
+  alors au modèle comme si la personne l'avait tapée, après qu'elle l'a eue sous les yeux. Les
+  gardes du Chat (approbations, outils) s'appliquent comme pour tout message.
+- Changer de groupe ne retire pas un partage déjà fait : une consigne partagée à un groupe
+  reste visible de ses membres du moment, comme un document de la Bibliothèque.
+- L'écran ne recharge la liste qu'à l'ouverture du menu « / » ou de la page : une consigne
+  supprimée par son autrice peut rester affichée chez un collègue jusque-là (son texte, s'il
+  l'insère, est celui qu'il a déjà vu).
+
+### 75.4 Pas essayé
+
+L'écran dans l'application (menu « / », Tab d'une variable à l'autre, page « Consignes ») ;
+PostgreSQL ; `npm run securite` complet (seuls la section 56, lancée seule, et
+`scripts/essai-consignes.mjs` l'ont été ; la section 3 quinquies est écrite, pas lancée).
