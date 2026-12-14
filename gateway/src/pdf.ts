@@ -131,7 +131,7 @@ export function documentHtml(titre: string, markdown: string, langue = "fr"): st
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <style>
   @page { size: A4; }
-  body { font-family: -apple-system, "Segoe UI", "Helvetica Neue", "Noto Sans", "Hiragino Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans Arabic", Arial, sans-serif;
+  body { font-family: -apple-system, "Segoe UI", "Helvetica Neue", "Noto Sans", "Hiragino Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans Arabic", "Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", Arial, sans-serif;
          font-size: 11pt; line-height: 1.55; color: rgb(24, 24, 27); margin: 0; }
   h1 { font-size: 20pt; line-height: 1.25; margin: 0 0 14pt; }
   h2 { font-size: 15pt; margin: 18pt 0 8pt; }

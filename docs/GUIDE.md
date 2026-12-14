@@ -383,7 +383,7 @@ flux depuis l'instance de la personne, et d'elle seule.
 - **Enregistrer dans un Chat** : pas fait. Écrire un Chat passe par
   `/helix/data/sessions`, qui exige une séance ; une clé d'API y reçoit 403. Le faire
   demanderait d'élargir la portée des clés, ce qui n'a pas été décidé.
-- **Langues** : `_locales/{fr,en,zh,ja,es,de,ar}/messages.json` (français par défaut), la
+- **Langues** : `_locales/{fr,en,zh,ja,es,de,ar,ru,hi}/messages.json` (français par défaut), la
   langue du navigateur décide ; les consignes données au modèle sont traduites aussi.
 
 **Paquets** : `npm run extension:navigateur` (ou `node scripts/construire-extension-navigateur.mjs`)

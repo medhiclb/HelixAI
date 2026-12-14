@@ -44,7 +44,7 @@ interface Options {
 }
 
 /** Langues que la dictée de l'instance transcrit (`gateway/src/dictee.ts`). */
-const LANGUES_DICTEE = new Set(["fr", "en", "de", "es", "it", "nl", "pt", "zh", "ja", "ar"]);
+const LANGUES_DICTEE = new Set(["fr", "en", "de", "es", "it", "nl", "pt", "zh", "ja", "ar", "ru", "hi"]);
 /** Intervalle de mesure du micro. Pas `requestAnimationFrame` : il s'arrête quand la fenêtre est cachée. */
 const MESURE_MS = 50;
 

@@ -151,6 +151,18 @@
   --font-display: "Plus Jakarta Sans", "Geeza Pro", "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, "Plus Jakarta Sans Fallback", ui-sans-serif, system-ui, sans-serif;
 }
 
+/*
+ * Hindi (14/12/2026) : le devanagari, comme l'arabe, est laisse aux polices
+ * que chaque systeme installe deja : Kohinoor Devanagari (macOS), Nirmala UI
+ * (Windows), Noto Sans Devanagari (Linux, ou installee a part). Le latin reste
+ * en Plus Jakarta Sans. Le russe n'a pas de pile a lui : le cyrillique que
+ * Plus Jakarta Sans n'a pas passe au repli, cale sur Arial, qui l'a.
+ */
+:root:lang(hi) {
+  --font-body: "Plus Jakarta Sans", "Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", "Plus Jakarta Sans Fallback", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Kohinoor Devanagari", "Nirmala UI", "Noto Sans Devanagari", "Plus Jakarta Sans Fallback", ui-sans-serif, system-ui, sans-serif;
+}
+
 /* =============================================================================
  * THEME SOMBRE
  * Aucune couleur n'est ecrite ailleurs que dans ce fichier : basculer le theme

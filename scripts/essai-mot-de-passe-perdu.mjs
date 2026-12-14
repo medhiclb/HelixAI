@@ -410,8 +410,8 @@ console.log("\n8. Le processus principal de l'application (electron/motDePasseOu
   const arabe = (await import("node:module")).createRequire(import.meta.url)(join(RACINE, "electron", "motDePasseOublie.cjs")).TEXTES;
   const langues = Object.keys(arabe);
   verifier(
-    "textes du processus principal : sept langues, mêmes clés, aucun caractère de contrôle de direction ni tiret cadratin",
-    langues.length === 7 && ["fr", "en", "zh", "ja", "es", "de", "ar"].every((l) => JSON.stringify(Object.keys(arabe[l])) === JSON.stringify(Object.keys(arabe.fr))) && !/[\u200e\u200f\u202a-\u202e\u2066-\u2069—]/.test(JSON.stringify(arabe)),
+    "textes du processus principal : neuf langues, mêmes clés, aucun caractère de contrôle de direction ni tiret cadratin",
+    langues.length === 9 && ["fr", "en", "zh", "ja", "es", "de", "ar", "ru", "hi"].every((l) => JSON.stringify(Object.keys(arabe[l])) === JSON.stringify(Object.keys(arabe.fr))) && !/[\u200e\u200f\u202a-\u202e\u2066-\u2069—]/.test(JSON.stringify(arabe)),
     langues.join(","),
   );
 }

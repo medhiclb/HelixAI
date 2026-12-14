@@ -646,8 +646,8 @@ dont la bascule au coucher du soleil calculée sur le poste. ✅ **Dates et
 heures** : formats européen, américain ou ISO, 24 ou 12 heures, appliqués
 partout où une date s'affiche (journal d'audit, séances, tâches, usage,
 connecteurs, heures du soleil). Le choix suit la personne, pas le poste
-(`src/lib/formats.ts`). ✅ **Langue** (0.25.0, `ChoixLangue.tsx`) : sept langues depuis le
-30/09/2026 (English, Français, 中文, 日本語, Español, Deutsch, العربية), pour ce poste ; la page se
+(`src/lib/formats.ts`). ✅ **Langue** (0.25.0, `ChoixLangue.tsx`) : neuf langues depuis le
+14/12/2026 (English, Français, 中文, 日本語, Español, Deutsch, العربية, Русский, हिन्दी), pour ce poste ; la page se
 recharge, et l'arabe retourne l'écran (« Langues et sens d'écriture », § 6). ✅ **À propos** : version installée et mise
 à jour réelle (`MiseAJour.tsx`, depuis 0.10.0). États, dont « aucune adresse de mise à
 jour n'est inscrite » (rien n'est contacté), « aucune version plus récente (vérifié
@@ -1062,8 +1062,10 @@ en clair puis virerait au sombre : un éclair blanc en pleine nuit.
 | Español | `es` | gauche à droite | `es-ES` |
 | Deutsch | `de` | gauche à droite | `de-DE` |
 | العربية | `ar` | **droite à gauche** | `ar-u-nu-latn` (chiffres occidentaux) |
+| Русский | `ru` | gauche à droite | `ru-RU`, tailles en Б, КБ, МБ, ГБ |
+| हिन्दी | `hi` | gauche à droite | `hi-IN-u-nu-latn` (chiffres occidentaux) |
 
-Sept cartes, chacune sous le nom de la langue dans cette langue : quatre par rangée
+Neuf cartes (le russe et le hindi depuis le 14/12/2026), chacune sous le nom de la langue dans cette langue : quatre par rangée
 sur un écran large, deux à 375 px. Sans choix, la langue du système est suivie si
 elle est servie ; sinon l'anglais.
 

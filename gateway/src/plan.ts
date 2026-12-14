@@ -85,11 +85,14 @@ export interface Plan {
  * accentuée ne sont pas dans les listes (`\b` ne les borne pas) : leurs
  * lettres comptent dans la seconde moitié.
  */
-export function langueDe(texte: string): "fr" | "en" | "zh" | "ja" | "es" | "de" | "ar" | null {
+export function langueDe(texte: string): "fr" | "en" | "zh" | "ja" | "es" | "de" | "ar" | "ru" | "hi" | null {
   const t = texte.toLowerCase();
   if ((texte.match(/[\u3040-\u30ff]/g) ?? []).length >= 2) return "ja";
   if ((texte.match(/[\u3400-\u9fff]/g) ?? []).length >= 4) return "zh";
   if ((texte.match(/[\u0600-\u06ff\u0750-\u077f]/g) ?? []).length >= 4) return "ar";
+  // Le russe et le hindi (14/12/2026) se reconnaissent, comme l'arabe, à leur écriture : cyrillique, devanagari.
+  if ((texte.match(/[\u0400-\u04ff]/g) ?? []).length >= 4) return "ru";
+  if ((texte.match(/[\u0900-\u097f]/g) ?? []).length >= 4) return "hi";
   const fr = (t.match(/\b(le|la|les|un|une|des|du|de|et|pour|avec|qui|que|dans|sur|est|fais|ajoute|écris|ecris|peux|mon|mes|demain|aujourd'hui)\b/g) ?? []).length + (t.match(/[éèêàçùâîô]/g) ?? []).length;
   const en = (t.match(/\b(the|a|an|and|for|with|that|which|in|on|is|make|write|add|build|create|my|please|tomorrow|today)\b/g) ?? []).length;
   const es = (t.match(/\b(el|la|los|las|un|una|unos|unas|y|de|del|al|para|con|por|que|como|es|son|hay|haz|escribe|crea|resume|busca|puedes|quiero|necesito|mi|mis|hoy|mañana|reunión|correo|favor)\b/g) ?? []).length + (t.match(/[áíóúñ¿¡]/g) ?? []).length;
@@ -124,6 +127,10 @@ export function phraseLangue(texte: string, verbe: "Réponds" | "Écris" = "Rép
       return `${verbe} en allemand : la demande est en allemand.`;
     case "ar":
       return `${verbe} en arabe : la demande est en arabe.`;
+    case "ru":
+      return `${verbe} en russe : la demande est en russe.`;
+    case "hi":
+      return `${verbe} en hindi : la demande est en hindi.`;
     default:
       return `${verbe} dans la langue de la demande.`;
   }

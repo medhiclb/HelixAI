@@ -45,7 +45,7 @@ export const LIMITES_CATALOGUE = {
 } as const;
 
 /** Les langues de l'interface : une traduction du catalogue n'a de sens que dans l'une d'elles. */
-export const LANGUES_CATALOGUE = ["fr", "en", "zh", "ja", "es", "de", "ar"] as const;
+export const LANGUES_CATALOGUE = ["fr", "en", "zh", "ja", "es", "de", "ar", "ru", "hi"] as const;
 export const LICENCES_CATALOGUE = ["MIT", "Apache-2.0"] as const;
 
 export interface FichierIndex {

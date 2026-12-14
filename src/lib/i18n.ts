@@ -4,6 +4,8 @@ import ja from "@/i18n/ja.json";
 import es from "@/i18n/es.json";
 import de from "@/i18n/de.json";
 import ar from "@/i18n/ar.json";
+import ru from "@/i18n/ru.json";
+import hi from "@/i18n/hi.json";
 
 /**
  * La langue de l'interface.
@@ -46,7 +48,7 @@ import ar from "@/i18n/ar.json";
 /*
  * L'ordre de l'écran est celui du site helix-agence.fr (24/10/2026, demandé
  * par Medhi) : français, anglais, espagnol, allemand, arabe, chinois,
- * japonais. Il ne décide pas de la langue par défaut : c'est `PAR_DEFAUT`,
+ * japonais ; le russe et le hindi, ajoutés le 14/12/2026, viennent ensuite. Il ne décide pas de la langue par défaut : c'est `PAR_DEFAUT`,
  * l'anglais, quand la langue du système n'est pas reconnue (décision de la
  * 0.26.0, rappelée le 25/09/2026). Les phrases françaises restent les clés du
  * catalogue : c'est une affaire de code, pas ce que l'écran présente.
@@ -61,6 +63,9 @@ export const LANGUES = [
   { code: "zh", nom: "Chinois", natif: "中文" },
   // Demandé par Medhi le 28/09/2026.
   { code: "ja", nom: "Japonais", natif: "日本語" },
+  // Demandés par Medhi le 14/12/2026 : le russe et le hindi.
+  { code: "ru", nom: "Russe", natif: "Русский" },
+  { code: "hi", nom: "Hindi", natif: "हिन्दी" },
 ] as const;
 
 export type Langue = (typeof LANGUES)[number]["code"];
@@ -75,6 +80,8 @@ const CATALOGUES: Record<Exclude<Langue, "fr">, Record<string, string>> = {
   es: es as Record<string, string>,
   de: de as Record<string, string>,
   ar: ar as Record<string, string>,
+  ru: ru as Record<string, string>,
+  hi: hi as Record<string, string>,
 };
 
 function langueEnregistree(): Langue | null {
@@ -103,8 +110,8 @@ const PAR_DEFAUT: Langue = "en";
  * On ne devine que ce qu'on sait servir. Un poste en italien s'ouvre en
  * anglais plutôt que de tomber dans une langue au hasard, et la personne
  * choisit elle-même. La première langue du système qu'on sait servir gagne
- * (30/09/2026 : sept langues, la liste est `LANGUES` et plus une suite de
- * `if`).
+ * (30/09/2026 : sept langues, neuf le 14/12/2026 ; la liste est `LANGUES` et
+ * plus une suite de `if`).
  */
 function langueDuSysteme(): Langue {
   try {
@@ -129,7 +136,7 @@ export const langue = (): Langue => courante;
  * (30/09/2026) : la page entière se retourne (`dir="rtl"` sur `<html>`), et
  * la mise en page suit parce qu'elle est écrite en propriétés logiques
  * (`ms-`, `pe-`, `start-`, `text-start` : « début » et « fin » de ligne, et non
- * « gauche » et « droite »). Les six autres langues restent de gauche à droite.
+ * « gauche » et « droite »). Les autres langues restent de gauche à droite.
  */
 const LANGUES_RTL: readonly Langue[] = ["ar"];
 export const sensDe = (code: Langue): "rtl" | "ltr" => (LANGUES_RTL.includes(code) ? "rtl" : "ltr");
@@ -143,7 +150,7 @@ export const sens = (): "rtl" | "ltr" => sensDe(courante);
  * l'algorithme bidirectionnel range les morceaux séparés par une espace de
  * droite à gauche, et l'écran affiche « PM 2:05 » ou l'heure avant la date.
  * Deux caractères d'isolement (U+2066 et U+2069), qui ne s'impriment pas ; rien
- * n'est ajouté dans les six langues qui s'écrivent de gauche à droite.
+ * n'est ajouté dans les langues qui s'écrivent de gauche à droite.
  */
 export function isolerLtr(texte: string): string {
   return sens() === "rtl" && texte ? `\u2066${texte}\u2069` : texte;
@@ -186,7 +193,13 @@ const table: Record<string, string> = courante === "fr" ? {} : CATALOGUES[couran
  */
 export function t(fr: string): string {
   if (courante === "fr") return fr;
-  return table[fr] ?? fr;
+  /*
+   * `||` et non `??` : une valeur vide est une clé ajoutée par
+   * `npm run i18n -- --ecrire` et pas encore traduite (le hindi, le
+   * 14/12/2026). Elle s'affiche en français, comme une clé absente, et non
+   * comme un blanc à l'écran.
+   */
+  return table[fr] || fr;
 }
 
 /**
@@ -200,7 +213,7 @@ export function locale(): string {
    * ainsi, et un écran qui mêle « ١٢ » et « 12 » se lit mal. Sans région :
    * calendrier grégorien, mois de l'arabe standard (30/09/2026).
    */
-  return { fr: "fr-FR", en: "en-US", zh: "zh-CN", ja: "ja-JP", es: "es-ES", de: "de-DE", ar: "ar-u-nu-latn" }[courante];
+  return { fr: "fr-FR", en: "en-US", zh: "zh-CN", ja: "ja-JP", es: "es-ES", de: "de-DE", ar: "ar-u-nu-latn", ru: "ru-RU", hi: "hi-IN-u-nu-latn" }[courante];
 }
 
 /**
@@ -209,11 +222,13 @@ export function locale(): string {
  * Les unités étaient écrites en dur, en français, à plusieurs endroits du
  * code : l'écran passait en anglais en continuant d'annoncer « 1 Go ». Les
  * unités françaises (o, Ko, Mo, Go) n'ont pas cours ailleurs, l'anglais, le
- * chinois, le japonais, l'espagnol, l'allemand et l'arabe disant B, KB, MB, GB. La virgule décimale suit elle aussi la
+ * chinois, le japonais, l'espagnol, l'allemand, l'arabe, le russe et le hindi
+ * disant B, KB, MB, GB (le russe a ses unités, Б, КБ, МБ, ГБ : voir plus bas). La virgule décimale suit elle aussi la
  * langue.
  */
 export function taille(octets: number): string {
-  const unites = courante === "fr" ? ["o", "Ko", "Mo", "Go"] : ["B", "KB", "MB", "GB"];
+  const unites =
+    courante === "fr" ? ["o", "Ko", "Mo", "Go"] : courante === "ru" ? ["Б", "КБ", "МБ", "ГБ"] : ["B", "KB", "MB", "GB"];
   const nombre = (valeur: number, decimales: number) =>
     valeur.toLocaleString(locale(), { maximumFractionDigits: decimales });
   // En arabe, le nombre et son unité latine restent dans cet ordre (voir `isolerLtr`).

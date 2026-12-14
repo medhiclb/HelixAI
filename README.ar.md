@@ -22,14 +22,16 @@
   <a href="README.de.md">Deutsch</a> ·
   <strong>العربية</strong> ·
   <a href="README.zh.md">中文</a> ·
-  <a href="README.ja.md">日本語</a>
+  <a href="README.ja.md">日本語</a> ·
+  <a href="README.ru.md">Русский</a> ·
+  <a href="README.hi.md">हिन्दी</a>
 </p>
 
 <p align="center" dir="ltr">
   <a href="LICENSE"><img alt="الترخيص: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue" /></a>
   <a href="https://github.com/medhiclb/HelixAI/releases/latest"><img alt="أحدث إصدار" src="https://img.shields.io/github/v/release/medhiclb/HelixAI?label=release" /></a>
   <img alt="المنصات: macOS وWindows وLinux" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" />
-  <img alt="الواجهة: الإنجليزية والفرنسية والصينية واليابانية والإسبانية والألمانية والعربية" src="https://img.shields.io/badge/interface-EN%20%C2%B7%20FR%20%C2%B7%20ZH%20%C2%B7%20JA%20%C2%B7%20ES%20%C2%B7%20DE%20%C2%B7%20AR-success" />
+  <img alt="الواجهة: الإنجليزية والفرنسية والصينية واليابانية والإسبانية والألمانية والعربية والروسية والهندية" src="https://img.shields.io/badge/interface-EN%20%C2%B7%20FR%20%C2%B7%20ZH%20%C2%B7%20JA%20%C2%B7%20ES%20%C2%B7%20DE%20%C2%B7%20AR%20%C2%B7%20RU%20%C2%B7%20HI-success" />
   <a href="https://github.com/medhiclb/HelixAI/discussions"><img alt="النقاشات" src="https://img.shields.io/badge/discussions-welcome-8a63d2" /></a>
 </p>
 
@@ -69,7 +71,7 @@
 - **مفتوح المصدر، ولا شيء يُشترى.** ترخيص AGPL-3.0، بلا حساب لدينا، وبلا قياس عن بُعد. كل
   مؤسسة تثبّت مثيلها الخاص وتشغّله.
 - **macOS وWindows وLinux.** تطبيق واحد للأنظمة الثلاثة، بالإنجليزية والفرنسية والصينية
-  واليابانية والإسبانية والألمانية والعربية.
+  واليابانية والإسبانية والألمانية والعربية والروسية والهندية.
 - **وكلاء يواصلون العمل.** الوكلاء، ولهم قواعد معرفتهم الخاصة ومهماتهم المجدولة، يعملون
   والنافذة مغلقة ويتركون تقريرًا عن كل تشغيل؛ وكل ما يغيّر شيئًا ينتظر موافقة شخص، إلا إذا
   قررت غير ذلك.

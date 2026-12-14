@@ -6867,6 +6867,14 @@ const MENTION_LANGUES = {
   es: /(?:aún|todavía) no (?:se ha |ha sido |se han |han sido )?(?:probad|verificado con)|debería funcionar[^.]{0,20}sin garantía|servidores (?:falsos|simulados)/i,
   de: /noch nicht (?:mit|in|an|auf|unter) [^.]{0,40}(?:ausprobiert|getestet|erprobt|geprüft)|^noch nicht (?:ausprobiert|getestet|erprobt)|sollte funktionieren[^.]{0,20}ohne (?:Gewähr|Garantie)|(?:Schein|Attrappen)servern?/i,
   ar: /لم ي[\u064B-\u0652]*(?:ختبر|جر[\u064B-\u0652]*ب)[^.]{0,4}بعد|لم (?:يتم|تتم) (?:اختبار|تجربة)[^.]{0,40}بعد|خوادم (?:وهمية|زائفة|مزيفة)/,
+  /*
+   * Le russe et le hindi (14/12/2026). Comme pour l'espagnol : le participe
+   * passif vise l'essai du logiciel (« ещё не протестирован »), « вы ещё не
+   * пробовали » parle de la personne et passe ; « пока нет » (« rien pour
+   * l'instant ») aussi.
+   */
+  ru: /(?:ещё|еще|пока) не (?:был[аио]? )?(?:протестирован|опробован|проверен[аоы]? (?:с|на) )|должн[оаы] работать[^.]{0,20}без гарантии|(?:фиктивн|поддельн|имитационн|ненастоящ)\S* сервер/i,
+  hi: /अभी तक[^।]{0,30}(?:परीक्षण नहीं (?:हुआ|किया गया)|आज़माया नहीं गया|जाँचा नहीं गया)|बिना गारंटी के[^।]{0,20}काम करना चाहिए|नकली सर्वर/,
 };
 console.log("\n15 quinquies. Écran : plus de « pas encore essayé » (28/09/2026)");
 {
@@ -6881,7 +6889,7 @@ console.log("\n15 quinquies. Écran : plus de « pas encore essayé » (28/09/20
       }
     }
   }
-  verifier("aucune phrase affichée (interface, passerelle, aide ; fr, en, zh, ja, es, de, ar) ne dit « pas encore essayé » ni « pas encore éprouvé »", fautifs.length === 0, [...new Set(fautifs)].slice(0, 4).join(" | "));
+  verifier("aucune phrase affichée (interface, passerelle, aide ; fr, en, zh, ja, es, de, ar, ru, hi) ne dit « pas encore essayé » ni « pas encore éprouvé »", fautifs.length === 0, [...new Set(fautifs)].slice(0, 4).join(" | "));
   verifier(
     "témoin : les anciennes phrases seraient vues, un « réessayez » ou « essayé : refusé » ne l'est pas",
     francais.test("Pas encore essayé avec un vrai compte {0}") && francais.test("Pas encore éprouvé de bout en bout") && parLangue.en.test("Not yet tried with {0}") &&
@@ -7749,7 +7757,7 @@ console.log("\n18 bis. Tournée finale des écrans : aide, rubriques des connect
     ["hubspot", "intercom", "square", "paypal", "box"].map((id) => `${id}=${categorieDe(id)}`).join(" "),
   );
   const ecartsTraduction = [];
-  for (const langue of ["en", "zh", "ja", "es", "de", "ar"]) {
+  for (const langue of ["en", "zh", "ja", "es", "de", "ar", "ru", "hi"]) {
     const passerelle = JSON.parse(readFileSync(join(RACINE, "gateway", "i18n", `${langue}.json`), "utf8"));
     const ecran = JSON.parse(readFileSync(join(RACINE, "src", "i18n", `${langue}.json`), "utf8"));
     for (const r of rubriquesCatalogue) if (r in ecran && ecran[r] !== passerelle[r]) ecartsTraduction.push(`${langue} « ${r} » : ${passerelle[r]} / ${ecran[r]}`);
@@ -9728,8 +9736,8 @@ console.log("\n43. Bibliothèques Visual C++ de Microsoft sous Windows : détect
     ["src", "Installer les bibliothèques de Microsoft"],
     ["src", "OpenClaw a besoin des bibliothèques Visual C++ de Microsoft, qui manquent sur ce PC : sans elles, certains de ses modules ne se chargent pas."],
   ];
-  const manquantes = cles.filter(([ou, cle]) => !["en", "zh", "ja", "es", "de", "ar"].every((l) => (JSON.parse(src(ou, "i18n", `${l}.json`))[cle] ?? "").length > 10));
-  verifier("l'étape, le refus de l'UAC, le démarrage raté et le bandeau : traduits dans les six catalogues (en, zh, ja, es, de, ar)", manquantes.length === 0, manquantes.map(([, c]) => c.slice(0, 60)).join(" | "));
+  const manquantes = cles.filter(([ou, cle]) => !["en", "zh", "ja", "es", "de", "ar", "ru", "hi"].every((l) => (JSON.parse(src(ou, "i18n", `${l}.json`))[cle] ?? "").length > 10));
+  verifier("l'étape, le refus de l'UAC, le démarrage raté et le bandeau : traduits dans les huit catalogues (en, zh, ja, es, de, ar, ru, hi)", manquantes.length === 0, manquantes.map(([, c]) => c.slice(0, 60)).join(" | "));
 
   // L'essai sur une vraie machine.
   const flux = src(".github", "workflows", "essai-openclaw-windows.yml");
@@ -9750,32 +9758,33 @@ console.log("\n44. Sept langues, et l'arabe de droite à gauche : déclarations,
    * second risque, silencieux lui aussi : une classe « gauche » ou « droite »
    * remise dans un composant partagé, que seul un écran arabe montrerait.
    */
-  const NOUVELLES = ["es", "de", "ar"];
+  // Le russe et le hindi rejoignent la liste le 14/12/2026 : neuf langues, huit catalogues.
+  const NOUVELLES = ["es", "de", "ar", "ru", "hi"];
   const CATALOGUES = ["en", "zh", "ja", ...NOUVELLES];
   const SEPT = ["fr", ...CATALOGUES];
   const texte = (...p) => readFileSync(join(RACINE, ...p), "utf8");
   const json = (...p) => JSON.parse(texte(...p));
   const memes = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
-  // 1. Les sept langues sont déclarées partout où elles s'énumèrent.
+  // 1. Les neuf langues sont déclarées partout où elles s'énumèrent (`SEPT` a gardé son nom du 30/09/2026).
   const i18n = texte("src", "lib", "i18n.ts");
   const declarees = [...i18n.slice(i18n.indexOf("export const LANGUES"), i18n.indexOf("] as const")).matchAll(/code: "(\w+)", nom: "[^"]+", natif: "([^"]+)"/g)];
-  verifier("interface : sept langues au sélecteur, chacune sous son nom à elle (Español, Deutsch, العربية)", memes(declarees.map((m) => m[1]), SEPT) && ["Español", "Deutsch", "العربية", "English", "Français", "中文", "日本語"].every((n) => declarees.some((m) => m[2] === n)), declarees.map((m) => m[1] + "=" + m[2]).join(" "));
+  verifier("interface : neuf langues au sélecteur, chacune sous son nom à elle (Español, Deutsch, العربية, Русский, हिन्दी)", memes(declarees.map((m) => m[1]), SEPT) && ["Español", "Deutsch", "العربية", "English", "Français", "中文", "日本語", "Русский", "हिन्दी"].every((n) => declarees.some((m) => m[2] === n)), declarees.map((m) => m[1] + "=" + m[2]).join(" "));
   verifier(
-    "interface : les trois catalogues sont embarqués, la langue du système est suivie pour toute langue servie, dates et nombres ont leur locale",
+    "interface : les catalogues ajoutés depuis le 30/09/2026 sont embarqués, la langue du système est suivie pour toute langue servie, dates et nombres ont leur locale",
     NOUVELLES.every((l) => i18n.includes('import ' + l + ' from "@/i18n/' + l + '.json"') && new RegExp("\\b" + l + ": " + l + " as Record").test(i18n)) &&
       /LANGUES\.find\(\(l\) => l\.code === base\)/.test(i18n) && /es: "es-ES", de: "de-DE", ar: "ar-u-nu-latn"/.test(i18n),
     "i18n.ts",
   );
   const passerelleLangue = texte("gateway", "src", "langue.ts");
   const declareesPasserelle = /export const LANGUES = \[([^\]]+)\] as const/.exec(passerelleLangue)?.[1].match(/\w+/g) ?? [];
-  verifier("passerelle : les sept langues, leurs catalogues et leurs locales", memes(declareesPasserelle, SEPT) && NOUVELLES.every((l) => passerelleLangue.includes('import ' + l + ' from "../i18n/' + l + '.json"')) && /es: "es-ES", de: "de-DE", ar: "ar-u-nu-latn"/.test(passerelleLangue), declareesPasserelle.join(" "));
+  verifier("passerelle : les neuf langues, leurs catalogues et leurs locales", memes(declareesPasserelle, SEPT) && NOUVELLES.every((l) => passerelleLangue.includes('import ' + l + ' from "../i18n/' + l + '.json"')) && /es: "es-ES", de: "de-DE", ar: "ar-u-nu-latn"/.test(passerelleLangue), declareesPasserelle.join(" "));
   const mainCjs = texte("electron", "main.cjs");
   const declareesBureau = /const LANGUES = \[([^\]]+)\];/.exec(mainCjs)?.[1].match(/\w+/g) ?? [];
-  verifier("application de bureau : `helix:langue` et la langue du système acceptent les sept langues", memes(declareesBureau, SEPT) && (mainCjs.match(/LANGUES\.includes\(/g) ?? []).length >= 2, declareesBureau.join(" "));
+  verifier("application de bureau : `helix:langue` et la langue du système acceptent les neuf langues", memes(declareesBureau, SEPT) && (mainCjs.match(/LANGUES\.includes\(/g) ?? []).length >= 2, declareesBureau.join(" "));
   verifier(
-    "relevés : les six catalogues sont comptés (i18n.mjs, i18n-passerelle.mjs)",
-    ["i18n.mjs", "i18n-passerelle.mjs"].every((f) => /const LANGUES = \["en", "zh", "ja", "es", "de", "ar"\];/.test(texte("scripts", f))),
+    "relevés : les huit catalogues sont comptés (i18n.mjs, i18n-passerelle.mjs)",
+    ["i18n.mjs", "i18n-passerelle.mjs"].every((f) => /const LANGUES = \["en", "zh", "ja", "es", "de", "ar", "ru", "hi"\];/.test(texte("scripts", f))),
     "scripts/i18n*.mjs",
   );
   for (const [releve, nom] of [["i18n.mjs", "interface"], ["i18n-passerelle.mjs", "passerelle"]]) {
@@ -9784,7 +9793,7 @@ console.log("\n44. Sept langues, et l'arabe de droite à gauche : déclarations,
       const ligne = new RegExp("  " + l + " : (\\d+)/(\\d+) tradui").exec(sortie);
       return !ligne || ligne[1] !== ligne[2] || Number(ligne[2]) < 500;
     });
-    verifier("catalogues (" + nom + ") : les six langues à 100 %", incompletes.length === 0, incompletes.join(", "));
+    verifier("catalogues (" + nom + ") : les huit langues à 100 %", incompletes.length === 0, incompletes.join(", "));
   }
 
   // 2. La passerelle répond dans chacune des trois langues : essayé plus haut, à la suite de « 15 ter », tant que l'instance d'essai tourne.
@@ -9806,6 +9815,8 @@ console.log("\n44. Sept langues, et l'arabe de droite à gauche : déclarations,
         const presents = new Set(String(trad).match(/\{\d+\}/g) ?? []);
         const tous = new Set(fr.match(/\{\d+\}/g) ?? []);
         // Un tiret cadratin n'est admis que si la phrase française en porte un (un titre de fenêtre, « {0} — revenir au Chat »).
+        // Une valeur vide n'est pas encore traduite : le contrôle des 100 % la compte, pas celui-ci.
+        if (trad === "") continue;
         if (requis.some((r) => !presents.has(r)) || [...presents].some((r) => !tous.has(r)) || (String(trad).includes("—") && !fr.includes("—"))) trous.push(fr.slice(0, 50));
       }
       verifier(cote + "/i18n/" + l + ".json : chaque {n} de la phrase française est gardé, aucun inventé, aucun tiret cadratin ajouté", trous.length === 0, trous.slice(0, 3).join(" | "));
@@ -9916,21 +9927,25 @@ console.log("\n44. Sept langues, et l'arabe de droite à gauche : déclarations,
     ["لخّص لي اجتماع الغد من فضلك", "ar"], ["Haz un resumen de la reunión de mañana, por favor", "es"], ["Bitte fasse die Besprechung von morgen für mich zusammen", "de"],
     ["Fais un résumé de la réunion de demain", "fr"], ["Écris un mail pour le client de la société", "fr"], ["Write a summary of the meeting for my boss", "en"], ["Add the file in the folder and make a list", "en"],
     ["明日の会議の資料をまとめてください", "ja"], ["请把明天会议的资料整理一下", "zh"],
+    ["Сделайте, пожалуйста, сводку завтрашней встречи", "ru"], ["कृपया कल की बैठक का सारांश बनाइए", "hi"],
   ];
   const ratees = demandes.filter(([q, l]) => langueDe(q) !== l).map(([q, l]) => l + "≠" + langueDe(q) + " « " + q.slice(0, 30) + " »");
-  verifier("demande en arabe, en espagnol ou en allemand : reconnue, et la réponse demandée dans cette langue ; français, anglais, japonais et chinois inchangés", ratees.length === 0 && /en arabe/.test(phraseLangue("اكتب رسالة إلى العميل")) && /en espagnol/.test(phraseLangue("Escribe un correo para el cliente, por favor")) && /en allemand/.test(phraseLangue("Schreibe bitte eine E-Mail für den Kunden")), ratees.join(" | "));
+  verifier("demande en arabe, en espagnol ou en allemand : reconnue, et la réponse demandée dans cette langue ; français, anglais, japonais et chinois inchangés", ratees.length === 0 && /en arabe/.test(phraseLangue("اكتب رسالة إلى العميل")) && /en espagnol/.test(phraseLangue("Escribe un correo para el cliente, por favor")) && /en allemand/.test(phraseLangue("Schreibe bitte eine E-Mail für den Kunden")) && /en russe/.test(phraseLangue("Напишите письмо клиенту")) && /en hindi/.test(phraseLangue("ग्राहक को एक ईमेल लिखिए")), ratees.join(" | "));
 
   // 9. « Pas encore essayé » (15 quinquies) : les trois langues sont regardées aussi.
   verifier(
     "§ 15 quinquies : les motifs existent en espagnol, allemand et arabe, voient une mention d'essai et laissent passer ce que la personne n'a pas essayé",
     MENTION_LANGUES.es.test("Aún no se ha probado con una cuenta real de {0}.") && MENTION_LANGUES.de.test("Noch nicht mit einem echten {0}-Konto getestet.") && MENTION_LANGUES.ar.test("لم يُختبر بعد مع حساب {0} حقيقي.") &&
       !MENTION_LANGUES.es.test("Aún no has probado este modelo: hazle una pregunta.") && !MENTION_LANGUES.de.test("Sie haben dieses Modell noch nicht ausprobiert: Stellen Sie ihm eine Frage.") && !MENTION_LANGUES.ar.test("لم تجرّب هذا النموذج بعد: اطرح عليه سؤالًا.") &&
-      !MENTION_LANGUES.es.test("Vuelve a intentarlo en un minuto.") && !MENTION_LANGUES.de.test("Ihre E-Mail-Adresse ist noch nicht bestätigt."),
+      !MENTION_LANGUES.es.test("Vuelve a intentarlo en un minuto.") && !MENTION_LANGUES.de.test("Ihre E-Mail-Adresse ist noch nicht bestätigt.") &&
+      // Le russe et le hindi (14/12/2026).
+      MENTION_LANGUES.ru.test("Ещё не протестировано с настоящей учётной записью {0}.") && !MENTION_LANGUES.ru.test("Вы ещё не пробовали эту модель: задайте ей вопрос.") && !MENTION_LANGUES.ru.test("Документов пока нет.") &&
+      MENTION_LANGUES.hi.test("अभी तक किसी असली {0} खाते के साथ परीक्षण नहीं हुआ है।") && !MENTION_LANGUES.hi.test("अभी कोई दस्तावेज़ नहीं है।"),
   );
 
-  // 10. L'aide intégrée dit les sept langues, dans les six catalogues.
-  const cleAide = "Français, anglais, chinois, japonais, espagnol, allemand, arabe.";
-  verifier("aide intégrée : « Changer la langue » cite les sept langues et le sens d'écriture de l'arabe, traduit dans les six catalogues", texte("src", "lib", "aide.ts").includes(cleAide) && /en espagnol, en allemand ou en arabe/.test(texte("src", "lib", "aide.ts")) && /de droite à gauche/.test(texte("src", "lib", "aide.ts")) && CATALOGUES.every((l) => (json("src", "i18n", l + ".json")[cleAide] ?? "").length > 10), "aide.ts");
+  // 10. L'aide intégrée dit les neuf langues, dans les huit catalogues (russe et hindi le 14/12/2026).
+  const cleAide = "Français, anglais, chinois, japonais, espagnol, allemand, arabe, russe, hindi.";
+  verifier("aide intégrée : « Changer la langue » cite les neuf langues et le sens d'écriture de l'arabe, traduit dans les huit catalogues", texte("src", "lib", "aide.ts").includes(cleAide) && /en espagnol, en allemand, en arabe, en russe ou en hindi/.test(texte("src", "lib", "aide.ts")) && /de droite à gauche/.test(texte("src", "lib", "aide.ts")) && CATALOGUES.every((l) => (json("src", "i18n", l + ".json")[cleAide] ?? "").length > 10), "aide.ts");
 }
 
 /*

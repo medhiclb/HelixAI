@@ -679,10 +679,10 @@ Sur l'application de bureau, Claude Code, Codex et Cursor installés sur ce post
   {
     id: "langue",
     titre: t("Changer la langue"),
-    resume: t("Français, anglais, chinois, japonais, espagnol, allemand, arabe."),
-    motsCles: ["langue", "anglais", "chinois", "japonais", "espagnol", "allemand", "arabe", "english", "japanese", "spanish", "german", "arabic", "traduction", "language", "中文", "日本語", "español", "deutsch", "العربية", "droite à gauche"],
+    resume: t("Français, anglais, chinois, japonais, espagnol, allemand, arabe, russe, hindi."),
+    motsCles: ["langue", "anglais", "chinois", "japonais", "espagnol", "allemand", "arabe", "english", "japanese", "spanish", "german", "arabic", "russe", "russian", "hindi", "traduction", "language", "中文", "日本語", "español", "deutsch", "العربية", "русский", "हिन्दी", "droite à gauche"],
     lien: "/parametres/preferences",
-    corps: t(`L'interface se lit en français, en anglais, en chinois, en japonais, en espagnol, en allemand ou en arabe. Le choix se fait dans Réglages, Préférences, rubrique Langue.
+    corps: t(`L'interface se lit en français, en anglais, en chinois, en japonais, en espagnol, en allemand, en arabe, en russe ou en hindi. Le choix se fait dans Réglages, Préférences, rubrique Langue.
 
 - Le choix vaut pour ce poste, pas pour toute l'instance : chacun peut lire dans sa langue, sur la même instance.
 - La page se recharge aussitôt, pour que tout l'écran change d'un coup plutôt qu'à moitié.

@@ -6340,7 +6340,7 @@ neuve (rien).
 **Langue, décidé le 23/10/2026 : pas de traduction automatique.** Les notes GitHub sont en anglais ;
 dans une autre langue, l'écran l'écrit (« Notes de version en anglais. »). **Pour publier des notes
 traduites** : joindre à la publication GitHub un fichier `notes.<langue>.md` par langue (`fr`,
-`zh`, `ja`, `es`, `de`, `ar`), par exemple `gh release upload v2026.1023.1 notes.fr.md notes.de.md`.
+`zh`, `ja`, `es`, `de`, `ar`, et depuis le 14/12/2026 `ru` et `hi`), par exemple `gh release upload v2026.1023.1 notes.fr.md notes.de.md`.
 Il ne contient **que les nouveautés** (pas de tableau des paquets) : il est affiché entier, nettoyé
 comme le reste, 64 Ko au plus, lu seulement depuis `https://github.com/`. Absent ou illisible :
 l'anglais.
