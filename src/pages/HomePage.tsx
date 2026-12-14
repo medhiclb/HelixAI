@@ -21,6 +21,8 @@ import { BoutonModeVoix } from "@/components/chat/BoutonModeVoix";
 import { useModeVoix } from "@/hooks/useModeVoix";
 import { useDocumentCote } from "@/hooks/useDocumentCote";
 import { BandeauDocument, PanneauDocument } from "@/components/chat/PanneauDocument";
+import { ChoixArene } from "@/components/chat/Arene";
+import { enParallele, type ResultatVote } from "@/lib/arene";
 import { FirstRun } from "@/components/onboarding/FirstRun";
 import { ProjectSelector, AgentSelector } from "@/components/chat/ContextSelectors";
 import { arreterReponse, useChat } from "@/hooks/useChat";
@@ -368,6 +370,38 @@ export function HomePage() {
   );
   const modeDocument = documentCote.ouvert && !modeImage;
 
+  /*
+   * Arène de modèles (14/12/2026) : « Comparer deux modèles » du menu « + ».
+   * Comme « Régénérer » (`repriseOuverte`), pas dans le Chat d'une autre
+   * personne (le champ n'y est pas), ni quand un document est ouvert à côté :
+   * ce qu'on écrit y devient une demande de révision. Pendant une réponse, le
+   * mode peut se choisir, mais l'envoi attend qu'elle soit finie.
+   */
+  const [modeArene, setModeArene] = useState(false);
+  const [choixArene, setChoixArene] = useState<{ a?: string; b?: string; aveugle: boolean }>({ aveugle: false });
+  const [avisArene, setAvisArene] = useState<string | null>(null);
+  useEffect(() => {
+    if (documentCote.ouvert) setModeArene(false);
+  }, [documentCote.ouvert]);
+  useEffect(() => setAvisArene(null), [idEnCours, modeArene]);
+  const areneActive = modeArene && !documentCote.ouvert && !lectureSeule;
+  const modeleArene = (uid?: string) => models.find((m) => m.uid === uid);
+  const areneParallele = enParallele(modeleArene(choixArene.a), modeleArene(choixArene.b));
+  const ouvrirArene = () => {
+    // Le modèle du Chat en A, un autre en B : la personne change ensuite ce qu'elle veut.
+    const a = choixArene.a && modeleArene(choixArene.a) ? choixArene.a : (modelUid && modeleArene(modelUid) ? modelUid : models[0]?.uid);
+    const b = choixArene.b && choixArene.b !== a && modeleArene(choixArene.b) ? choixArene.b : models.find((m) => m.uid !== a)?.uid;
+    setChoixArene((c) => ({ ...c, a, b }));
+    setModeArene(true);
+    setModeImage(false);
+    setModeVideo(false);
+    setRechercheWeb(false);
+    setApprofondie(false);
+  };
+  const choisirAreneRef = useRef(chat.choisirArene);
+  choisirAreneRef.current = chat.choisirArene;
+  const choisirArene = useCallback((id: string, vote: ResultatVote | null) => void choisirAreneRef.current(id, vote), []);
+
   /** Un message refusé par une file pleine : on le dit, et son texte reste dans le champ. */
   const [fileRefusee, setFileRefusee] = useState(false);
   useEffect(() => setFileRefusee(false), [idEnCours]);
@@ -378,6 +412,11 @@ export function HomePage() {
    * outils, web, image) ; il part seul à la fin normale de la réponse.
    */
   const mettreEnFile = () => {
+    const derniereArene = chat.messages.at(-1)?.arene;
+    if (derniereArene && !derniereArene.choisie && (chat.busy || chat.areneEnAttente)) {
+      setAvisArene(t("Attendez la fin de la comparaison, puis choisissez une réponse : la suite du Chat partira d'elle."));
+      return;
+    }
     const creation = modeImage
       ? { format: modeVideo && formatImage === "carre" ? ("paysage" as const) : formatImage, video: modeVideo }
       : undefined;
@@ -393,6 +432,35 @@ export function HomePage() {
   };
 
   const submit = () => {
+    // Une arène attend son choix : rien ne part avant (useChat.ts, `areneEnAttente`).
+    if (chat.areneEnAttente) {
+      setAvisArene(t("Choisissez d'abord une des deux réponses de la comparaison : la suite du Chat partira d'elle."));
+      return;
+    }
+    // Pas de file derrière une arène : le message partirait sans savoir quelle réponse le précède.
+    if (chat.busy && chat.messages.at(-1)?.arene) {
+      setAvisArene(t("Attendez la fin de la comparaison, puis choisissez une réponse : la suite du Chat partira d'elle."));
+      return;
+    }
+    if (areneActive && !modeImage) {
+      if (chat.busy) {
+        setAvisArene(t("Attendez la fin de la réponse en cours pour comparer deux modèles."));
+        return;
+      }
+      const { a, b, aveugle } = choixArene;
+      if (!a || !b || a === b) {
+        setAvisArene(t("Choisissez deux modèles différents."));
+        return;
+      }
+      if (!draft.trim() && jointes.pieces.length === 0) return;
+      setAvisArene(null);
+      const text = draft;
+      const pieces = jointes.pieces;
+      setDraft("");
+      jointes.vider();
+      void chat.comparerModeles(text, pieces, { a, b, aveugle, parallele: areneParallele });
+      return;
+    }
     if (modeDocument) {
       // Une demande de révision ne se met pas en file : elle porte le document tel qu'il est au moment de l'envoi.
       if (chat.busy) {
@@ -449,6 +517,11 @@ export function HomePage() {
    */
   const avertissements = (
     <>
+      {avisArene && (
+        <InfoBox tone="muted" className="mt-2" leading={<TriangleAlert size={15} strokeWidth={1.75} />}>
+          {avisArene}
+        </InfoBox>
+      )}
       <InviteOutils actif={toolsOn} autorise={toolsAllowed} onAllumer={() => setToolsOn(true)} />
       {agentDisparu !== null && (
         <InfoBox
@@ -495,7 +568,9 @@ export function HomePage() {
             : t("Décrivez l'image à créer...")
           : modeDocument
             ? t("Demandez une modification du document...")
-            : t("Posez votre question... @ pour mentionner un document ou une transcription")
+            : areneActive
+              ? t("Posez la question aux deux modèles...")
+              : t("Posez votre question... @ pour mentionner un document ou une transcription")
       }
       value={draft}
       onChange={setDraft}
@@ -511,6 +586,18 @@ export function HomePage() {
         />
       }
       enTete={
+        <>
+        {areneActive && (
+          <ChoixArene
+            modeles={models}
+            a={choixArene.a}
+            b={choixArene.b}
+            aveugle={choixArene.aveugle}
+            parallele={areneParallele}
+            onChange={(c) => setChoixArene((avant) => ({ ...avant, ...c }))}
+            onFermer={() => setModeArene(false)}
+          />
+        )}
         <FileAttente
           file={chat.file}
           occupe={chat.busy}
@@ -520,12 +607,15 @@ export function HomePage() {
           onFinirEdition={chat.finirEdition}
           onReprendre={chat.reprendreFile}
         />
+        </>
       }
       pieces={jointes.pieces}
       piecesEnLecture={jointes.enLecture}
       onAjouterFichiers={(f) => void jointes.ajouter(f)}
       onRetirerPiece={jointes.retirer}
+      onComparer={documentCote.ouvert || lectureSeule ? undefined : ouvrirArene}
       onCreerImage={() => {
+        setModeArene(false);
         setModeVideo(false);
         setModeImage(true);
         // Créer une image ne cherche rien : les deux modes ne se cumulent pas, comme chez ChatGPT.
@@ -533,6 +623,7 @@ export function HomePage() {
         setApprofondie(false);
       }}
       onCreerVideo={() => {
+        setModeArene(false);
         setModeVideo(true);
         if (formatImage === "carre") setFormatImage("paysage");
         setModeImage(true);
@@ -545,6 +636,7 @@ export function HomePage() {
         onChange: (actif) => {
           setRechercheWeb(actif);
           if (actif) {
+            setModeArene(false);
             setApprofondie(false);
             setModeImage(false);
             setModeVideo(false);
@@ -557,6 +649,7 @@ export function HomePage() {
         onChange: (actif) => {
           setApprofondie(actif);
           if (actif) {
+            setModeArene(false);
             setRechercheWeb(false);
             setModeImage(false);
             setModeVideo(false);
@@ -625,6 +718,7 @@ export function HomePage() {
                 onOuvrirACote={idEnCours && !lectureSeule ? ouvrirACote : undefined}
                 onRegenerer={repriseOuverte ? regenerer : undefined}
                 onModifier={repriseOuverte ? modifierQuestion : undefined}
+                onChoisirArene={lectureSeule ? undefined : choisirArene}
               />
             </div>
           </div>

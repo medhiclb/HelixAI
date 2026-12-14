@@ -7789,3 +7789,69 @@ santé « healthy ». **Pas essayé** : une conversation avec un vrai moteur (Ol
 derrière `HELIX_MOTEUR_URL` ; l'image amd64 et un serveur Linux réel ; un reverse proxy ;
 l'outil `motdepasse.cjs` dans le conteneur ; la construction depuis l'adresse git du dépôt ;
 `npm run securite` complet (non lancé : mémoire du poste occupée par d'autres travaux).
+
+## 77. Arène de modèles du Chat (14 décembre 2026)
+
+« Comparer deux modèles » (menu « + » du Chat) pose la même question à deux modèles choisis ; les
+deux réponses s'affichent côte à côte, la personne vote (« A est meilleure », « B est
+meilleure », « Égalité »), et la réponse choisie (A en cas d'égalité) devient la suite du Chat.
+Écran : `src/components/chat/Arene.tsx`, `src/hooks/useChat.ts` (`comparer`, `choisirArene`),
+`src/lib/arene.ts` ; instance : `gateway/src/arene.ts`, routes `GET /helix/arene`,
+`POST /helix/arene/votes`, `POST /helix/arene/effacer`.
+
+### 77.1 Ce qui est tenu
+
+| Menace | Ce qui la ferme | Contrôle |
+|---|---|---|
+| Lire ou écrire des votes sans être quelqu'un | Tout le préfixe `/helix/arene` exige une séance (`routeArene` dans `exigeSeance`), et la route vérifie le demandeur | §§ 1, 2 et 3 sexies de la batterie ; `essai-arene.mjs` |
+| Lire les votes d'un autre | Chacun ne reçoit que les siens (filtrés par l'instance sur le compte de la séance), sans identifiant de compte | § 3 sexies ; `essai-arene.mjs` |
+| L'administrateur qui saurait qui a voté quoi | Il reçoit en plus l'agrégat de l'instance : totaux par modèle, nombre de votes, nombre de personnes ; ni identifiants de votes, ni comptes, ni dates. Extension du rôle pesée dans `roles.ts` | § 3 sexies ; § 77 de la batterie ; `essai-arene.mjs` |
+| Garder la question ou les réponses avec le vote | Un vote n'a que `id`, compte, deux modèles, résultat, à l'aveugle ou non, date. Le corps est relu champ par champ : une question ou des réponses envoyées avec (poste ancien, script) sont jetées, jamais écrites | § 77 (statique) ; `essai-arene.mjs` (contenu envoyé, absent de l'état et de l'export) |
+| Lire les votes sur le disque ou dans une base PostgreSQL | Collection interne `arene`, chiffrée par le magasin ; jamais distribuée par la synchronisation | § 3 sexies et § 77 ; `essai-arene.mjs` |
+| Remplir l'instance | Corps de 4 Ko au plus (lu au plus jusque-là, 413), nom de modèle de 200 caractères au plus, caractères restreints (lettres, chiffres, `. _ : @ + / -` et espace), 5 000 votes par compte (409, rien n'est retiré en silence) ; un même identifiant renvoyé par le même compte compte une fois | `essai-arene.mjs` |
+| Un vote illisible écrasé | Une collection qui n'est pas une liste fait échouer la lecture : rien n'est écrit par-dessus (pertes du 20/09 et du 24/09) | relecture du code |
+| Garder les votes d'un compte effacé | Effacés avec le compte (`effacement.ts`, compte `votesArene` au journal), présents dans l'export de ses données ; « Effacer mes votes » dans Réglages, Arène des modèles | § 77 ; `essai-arene.mjs` |
+
+### 77.2 Ce que fait l'écran
+
+- **Sans outils, sans recherche sur le web ni recherche approfondie** : deux réponses ne doivent
+  pas agir deux fois (un mail envoyé par chacune, un fichier écrit par l'une puis l'autre). Les
+  bases de connaissances, l'agent et les compétences restent, le même contexte pour les deux.
+- **Mémoire de la machine** : deux modèles de la machine ou des machines de l'instance
+  (`origine` locale) répondent l'un après l'autre (`enParallele`, `deroulerArene`). La
+  passerelle charge chaque modèle à la demande et décharge ceux qui sont au repos quand le
+  nouveau ne tient pas (`faireLaPlace`), mais ne décharge jamais un modèle en train de répondre :
+  lancés ensemble, le second se chargerait à côté du premier. Au moins un modèle distant : en
+  parallèle. L'écran le dit avant l'envoi et pendant (« En attente de la réponse A »).
+- **Rien n'entre dans le Chat avant le choix** : le message de l'arène garde un texte vide tant
+  que la personne n'a pas choisi ; il n'est ni enregistré ni renvoyé au modèle, et aucun autre
+  envoi ne part dans ce Chat (ni la file d'attente, ni le mode voix, ni « Continuer »). Choisie,
+  la réponse devient le texte du message ; l'autre est gardée avec le Chat (champ `arene` du
+  message, avec les deux modèles et le vote) pour rester consultable. Elle suit donc le Chat
+  comme le reste : synchronisée, partagée en lecture seule, chiffrée par l'instance.
+- **Pas d'arène** dans le Chat d'une autre personne (le champ n'y est pas, et le vote n'y est
+  pas proposé), ni quand le panneau Document est ouvert (ce qu'on écrit y devient une demande
+  de révision) ; pendant une réponse, l'envoi attend qu'elle soit finie.
+- **À l'aveugle** : A et B sont tirés au sort, les noms restent cachés jusqu'au vote ; le vote
+  nomme les modèles dans l'ordre affiché.
+
+### 77.3 Ce qui reste, dit comme tel
+
+- L'instance ne voit pas les réponses : elle ne peut pas vérifier qu'un vote suit une vraie
+  comparaison. Un compte peut envoyer des votes inventés (5 000 au plus) ; ils pèsent sur son
+  classement et, d'une voix parmi d'autres, sur l'agrégat de l'instance. C'est un outil d'aide
+  au choix, pas une mesure.
+- Sur une instance de deux personnes, l'administrateur qui retranche son propre classement de
+  l'agrégat obtient celui de l'autre. Les votes ne disent que des préférences entre modèles.
+- Un vote perdu (instance injoignable au moment du clic) est dit sous la réponse ; il n'est pas
+  renvoyé plus tard.
+- Une page rechargée pendant la comparaison ou avant le vote perd les deux réponses (la question
+  reste dans le Chat), comme une réponse ordinaire coupée avant sa fin.
+
+### 77.4 Pas essayé
+
+L'écran dans l'application (menu « + », choix des modèles, colonnes, vote, réponse gardée,
+Réglages « Arène des modèles ») ; deux vrais modèles dans LM Studio sur un Mac de 16 Go (la
+succession est vérifiée sur deux faux moteurs, pas le déchargement réel) ; PostgreSQL ;
+`npm run securite` complet (la section 77 a été lancée seule, la section 3 sexies est écrite,
+pas lancée ; `scripts/essai-arene.mjs` l'a été).

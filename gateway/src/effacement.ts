@@ -15,6 +15,7 @@ import { oublierPersonneEntrainement } from "./entrainement.ts";
 import { oublierSessionsCode } from "./sessionsCode.ts";
 import { oublierClesDe } from "./clesApi.ts";
 import { oublierConsignesDe } from "./consignes.ts";
+import { oublierVotesDe } from "./arene.ts";
 import { api, enMarche } from "./opencode.ts";
 import { oublierPersonne as oublierTachesProgrammees } from "./tachesProgrammees.ts";
 
@@ -254,6 +255,8 @@ export async function effacerCompte(
   const groupesQuittes = await oublierPersonneGroupes(userId);
   // Ses consignes enregistrées, partagées comprises : elles sont à lui (consignes.ts).
   const consignes = await oublierConsignesDe(userId);
+  // Ses votes de l'arène de modèles : ils quittent aussi le classement de l'instance (arene.ts).
+  const votesArene = await oublierVotesDe(userId);
   /*
    * Ses documents, relevés **avant** que la Bibliothèque ne les oublie : ils
    * quittent ensuite toutes les bases de connaissances, celles des collègues
@@ -302,6 +305,7 @@ export async function effacerCompte(
     mentionsRetirees: apercu.mentionsRetirees,
     groupesQuittes,
     consignes,
+    votesArene,
     elementsBibliotheque,
     basesDeConnaissances,
     projetsEntrainement: entrainement.projets,

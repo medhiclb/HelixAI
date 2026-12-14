@@ -53,6 +53,16 @@ import { publicAccounts, type PublicAccount } from "./accounts.ts";
  * pas plus qu'un autre. Rien de personnel ne s'ouvre : il ne touche qu'à ce
  * que l'équipe lit déjà. Chaque geste est journalisé à son nom, avec
  * l'identifiant de l'autrice.
+ *
+ * ── Extension du 14/12/2026 : le classement de l'arène pour toute l'instance ─
+ *
+ * L'arène du Chat (arene.ts) garde des votes : deux modèles, le gagnant, la
+ * date, jamais la question ni les réponses. Chacun voit son propre
+ * classement ; l'administrateur voit en plus l'agrégat de l'instance, pour
+ * choisir les modèles qu'elle propose. Il n'y lit que des totaux par modèle,
+ * le nombre de votes et le nombre de personnes qui ont voté : ni qui a voté
+ * quoi, ni quand. Sur une instance de deux personnes, l'agrégat moins son
+ * propre classement donne celui de l'autre : c'est dit dans SECURITE.md § 77.
  */
 
 const normalise = (adresse: unknown): string =>

@@ -109,6 +109,7 @@ import * as fournisseurs from "./fournisseurs.ts";
 import * as groupes from "./groupes.ts";
 import * as bibliotheque from "./bibliotheque.ts";
 import * as consignes from "./consignes.ts";
+import * as arene from "./arene.ts";
 import * as connaissances from "./connaissances.ts";
 import * as reunions from "./reunions.ts";
 import { etat as etatAgenda } from "./agenda.ts";
@@ -2304,6 +2305,9 @@ const routeBibliotheque = (chemin: string) => chemin === "/helix/bibliotheque" |
 // Consignes enregistrées (14/12/2026) : chaque lecture filtrée pour qui la demande, chaque écriture a un auteur.
 const routeConsignes = (chemin: string) => chemin === "/helix/consignes" || chemin.startsWith("/helix/consignes/");
 
+// Arène de modèles (14/12/2026) : les votes de qui demande, et l'agrégat pour l'administrateur.
+const routeArene = (chemin: string) => chemin === "/helix/arene" || chemin.startsWith("/helix/arene/");
+
 // Bases de connaissances : comme la Bibliothèque dont elles lisent les documents.
 const routeConnaissances = (chemin: string) => chemin === "/helix/connaissances" || chemin.startsWith("/helix/connaissances/");
 
@@ -2334,6 +2338,7 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeGroupe(chemin) ||
   routeBibliotheque(chemin) ||
   routeConsignes(chemin) ||
+  routeArene(chemin) ||
   routeConnaissances(chemin) ||
   routeReunion(chemin);
 
@@ -5736,6 +5741,33 @@ async function handleConsignes(req: http.IncomingMessage, res: http.ServerRespon
   send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
 }
 
+/* ------------------------------------ arène ------------------------------------ */
+
+/**
+ * Arène de modèles (arene.ts) : chacun lit et écrit ses votes ; un
+ * administrateur lit en plus le classement de l'instance. Un vote est petit
+ * (deux noms de modèles, un résultat) : le corps est borné à 4 Ko avant même
+ * d'être lu en entier.
+ */
+async function handleArene(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  if (req.method === "GET" && path === "/helix/arene") {
+    return send(res, 200, await arene.etat({ userId: qui.userId, admin: await estAdministrateur(qui.userId) }));
+  }
+  if (req.method === "POST" && path === "/helix/arene/votes") {
+    const b = await readJson(req, 4 * 1024).catch((err: Error) => (/volumineux/.test(err.message) ? "trop" : null));
+    if (b === "trop") return send(res, 413, { error: { message: t("Demande trop volumineuse.") } });
+    if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+    const r = await arene.voter(b as Record<string, unknown>, qui.userId);
+    return r.ok ? send(res, 200, { vote: r.valeur, deja: r.deja === true }) : send(res, r.statut, { error: { message: r.message } });
+  }
+  if (req.method === "POST" && path === "/helix/arene/effacer") {
+    return send(res, 200, { effaces: await arene.oublierVotesDe(qui.userId) });
+  }
+  send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+}
+
 /* --------------------------------- bibliothèque -------------------------------- */
 
 async function handleBibliotheque(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
@@ -6863,6 +6895,7 @@ const traiter = (
     if (routeGroupe(path)) return handleGroupes(req, res, url, path);
     if (routeBibliotheque(path)) return handleBibliotheque(req, res, url, path);
     if (routeConsignes(path)) return handleConsignes(req, res, url, path);
+    if (routeArene(path)) return handleArene(req, res, url, path);
     if (routeConnaissances(path)) return handleConnaissances(req, res, url, path);
     if (routeReunion(path)) return handleReunions(req, res, url, path);
     if (req.method === "GET" && path === "/helix/espace") {

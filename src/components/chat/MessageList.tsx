@@ -30,6 +30,8 @@ import { LogoMark } from "@/components/ui/Logo";
 import { Avatar } from "@/components/ui/Avatar";
 import { Popover } from "@/components/ui/Popover";
 import { PiecesJointesMessage } from "./PiecesJointesMessage";
+import { ReponsesArene, TraceArene } from "./Arene";
+import type { ResultatVote } from "@/lib/arene";
 import { cn } from "@/lib/cn";
 import { copierTexte } from "@/lib/pressePapiers";
 import type { DureesReponse, EtapePlan, Message, ToolTrace } from "@/hooks/useChat";
@@ -38,6 +40,7 @@ import { urlImage, type ImageCreee } from "@/lib/images";
 import { cibleAffichee, libelleOutil } from "@/lib/libellesOutils";
 import { lienSur, siteDe, type SourceWeb } from "@/lib/rechercheWeb";
 import { t, tf } from "@/lib/i18n";
+import { sansMarqueursInternes } from "@/lib/marqueursInternes";
 
 /**
  * Bloc de raisonnement repliable (modèles à canal de réflexion séparé).
@@ -95,28 +98,6 @@ function Reasoning({ text, live, durees }: { text: string; live?: boolean; duree
  * que l'agent est en train de faire, ni combien il reste, ni si c'est bloqué.
  * Ce n'est pas de l'ornement, c'est ce qui rend l'attente supportable.
  */
-/**
- * Retire les lignes de contrôle que la passerelle demande au modèle
- * (« VERIFIE : TOUT EST FAIT », « VERIFIE : INCOMPLET… », « RIEN A FAIRE »).
- * Elles servent à la passerelle pour trancher, pas à la personne : un petit
- * modèle les recopie parfois en plein texte, collées à une phrase. Retirées à
- * l'affichage, donc aussi pendant que la réponse s'écrit.
- */
-function sansMarqueursInternes(texte: string): string {
-  return texte
-    /*
-     * Réflexion restée dans le texte : un moteur qui ne la sépare pas (réglage
-     * de LM Studio, service compatible OpenAI) la livre entre balises dans la
-     * réponse. Retirée, y compris ouverte et pas encore refermée pendant
-     * l'écriture ; l'interrupteur « /no_think » recopié l'est aussi.
-     */
-    .replace(/<think>[\s\S]*?(?:<\/think>\s*|$)/g, "")
-    .replace(/[ \t]*\/no_think\b/g, "")
-    .replace(/[ \t]*V[ÉE]RIFI[ÉE][ \t]*:[ \t]*(?:TOUT EST FAIT|INCOMPLET)[^\n]*/gi, "")
-    .replace(/^[ \t]*RIEN A FAIRE[ \t]*$/gim, "")
-    .replace(/\n{3,}/g, "\n\n");
-}
-
 function PlanSuivi({ etapes, revue }: { etapes: EtapePlan[]; revue?: "encours" | "fait" | "incomplet" }) {
   // Une étape redécoupée ne compte pas : ce sont ses parties qui se font.
   const aFaire = etapes.filter((e) => e.etat !== "decoupee");
@@ -511,10 +492,13 @@ const Bubble = memo(function Bubble({
   onOuvrirACote,
   onRegenerer,
   onModifier,
+  onChoisirArene,
 }: {
   message: Message;
   onContinuer?: () => void;
   onOuvrirACote?: (message: Message) => void;
+  /** Arène pas encore tranchée (14/12/2026) : le vote, ou garder la seule réponse arrivée. */
+  onChoisirArene?: (id: string, vote: ResultatVote | null) => void;
   /** La dernière réponse seulement, quand rien ne s'écrit (14/12/2026). */
   onRegenerer?: () => void;
   /** Une question de la personne, quand rien ne s'écrit : le Chat repart de la version modifiée (14/12/2026). */
@@ -617,6 +601,9 @@ const Bubble = memo(function Bubble({
     );
   }
 
+  // Deux réponses côte à côte, tant que la personne n'a pas choisi (Arene.tsx).
+  if (message.arene && !message.arene.choisie) return <ReponsesArene message={message} onChoisir={onChoisirArene} />;
+
   return (
     <div className="group/reponse flex gap-3">
       <LogoMark size={26} className="mt-0.5 shrink-0" />
@@ -664,6 +651,7 @@ const Bubble = memo(function Bubble({
             {message.image && <ImageGeneree image={message.image} />}
           </div>
         )}
+        <TraceArene message={message} />
         <Sources message={message} />
         <SourcesWeb message={message} />
         <MemoireUtilisee message={message} />
@@ -954,8 +942,11 @@ export function MessageList({
   onOuvrirACote,
   onRegenerer,
   onModifier,
+  onChoisirArene,
 }: {
   messages: Message[];
+  /** Le Chat seulement : le choix dans une arène (doit rester la même fonction d'un rendu à l'autre). */
+  onChoisirArene?: (id: string, vote: ResultatVote | null) => void;
   onContinuer?: () => void;
   /** Le Chat seulement, rien en cours d'écriture : sous la dernière réponse (14/12/2026). */
   onRegenerer?: () => void;
@@ -1004,6 +995,7 @@ export function MessageList({
           onOuvrirACote={onOuvrirACote}
           onRegenerer={i === messages.length - 1 && m.role === "assistant" ? onRegenerer : undefined}
           onModifier={m.role === "user" ? onModifier : undefined}
+          onChoisirArene={m.arene ? onChoisirArene : undefined}
         />
       ))}
       <div ref={endRef} />

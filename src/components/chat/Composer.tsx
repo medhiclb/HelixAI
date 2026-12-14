@@ -2,6 +2,7 @@ import { useCompetences } from "@/hooks/useCompetences";
 import { identifiantDe } from "@/lib/competencesFichier";
 import { useCallback, useEffect, useRef, useState, useId, type ReactNode, type KeyboardEvent, type ClipboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { Film,
+  Scale,
   Plus,
   Mic,
   ArrowUp,
@@ -70,6 +71,8 @@ interface ComposerProps {
   onCreerImage?: () => void;
   /** « Créer une vidéo » dans le menu « + » (27/09/2026). */
   onCreerVideo?: () => void;
+  /** « Comparer deux modèles » dans le menu « + » (arène, 14/12/2026). Absent : pas d'entrée. */
+  onComparer?: () => void;
   /**
    * « Rechercher sur le web » dans le menu « + » (28/09/2026) : une bascule,
    * montrée ensuite en puce (`accessoire`). `etat` vient de l'instance :
@@ -116,6 +119,7 @@ export function Composer({
   onRetirerPiece,
   onCreerImage,
   onCreerVideo,
+  onComparer,
   rechercheWeb,
   rechercheApprofondie,
   accessoire,
@@ -594,6 +598,20 @@ export function Composer({
                     <Film size={16} strokeWidth={1.75} className="shrink-0 text-foreground" />
                     <span className="shrink-0 whitespace-nowrap text-sm text-foreground">{t("Créer une vidéo")}</span>
                     <span className="truncate text-xs text-muted-foreground">{t("Quelques secondes, sur cette machine")}</span>
+                  </button>
+                )}
+                {onComparer && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuPlus(false);
+                      onComparer();
+                    }}
+                    className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-start hover:bg-muted"
+                  >
+                    <Scale size={16} strokeWidth={1.75} className="shrink-0 text-foreground" />
+                    <span className="shrink-0 whitespace-nowrap text-sm text-foreground">{t("Comparer deux modèles")}</span>
+                    <span className="truncate text-xs text-muted-foreground">{t("La même question, deux réponses, votre vote")}</span>
                   </button>
                 )}
                 {rechercheWeb && <EntreeRechercheWeb {...rechercheWeb} fermer={() => setMenuPlus(false)} />}

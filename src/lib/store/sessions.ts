@@ -70,6 +70,12 @@ export interface StoredMessage {
    * peuvent porter un document entier. Depuis le 27/09/2026.
    */
   outils?: { name: string; libelle?: string; cible?: string; ok: boolean; duree?: number }[];
+  /**
+   * Arène de modèles (14/12/2026, hooks/useChat.ts) : la réponse gardée est le
+   * texte du message ; ici, les deux modèles, lequel a été gardé, le vote, et
+   * le texte de l'autre réponse, consultable sous la réponse.
+   */
+  arene?: { a: string; b: string; choisie: "a" | "b"; vote?: "a" | "b" | "egalite"; aveugle?: boolean; autre?: string };
   createdAt: string;
 }
 

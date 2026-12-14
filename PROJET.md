@@ -8914,3 +8914,44 @@ Ollama sur le Mac, et rien n'a été téléchargé) ; le service Ollama du compo
 et un vrai serveur Linux ; le travail GitHub `image-docker.yml` (il tournera au premier envoi
 sur main) ; la construction depuis l'adresse git ; un reverse proxy ; `motdepasse.cjs` dans le
 conteneur ; un certificat fourni ; `npm run securite` complet ; `npm run build`.
+
+### 14/12/2026 : arène de modèles dans le Chat
+
+Demande : poser une même question à deux modèles côte à côte, avec un vote, et un classement.
+
+**Ce qui existait** : « Comparer les modèles » (`ComparerModeles.tsx`) compare la note ECI et le
+prix, pas des réponses : rien à y reprendre. Le choix du modèle du Chat (`ModelBehaviorPicker`),
+`repondre` dans `useChat.ts` (dont la construction de la question et de ce que le modèle reçoit
+est maintenant partagée : `questionDe`, `payloadPour`), et la gestion de la mémoire de la
+passerelle (`faireLaPlace`, `unloadOthers` dans `backends.ts` : décharge ce qui est au repos
+quand le nouveau modèle ne tient pas, jamais un modèle qui répond).
+
+**Choix** : deux modèles locaux répondent l'un après l'autre, en parallèle dès qu'un est distant
+(`src/lib/arene.ts`, `enParallele`) ; l'écran dit « En attente de la réponse A ». Sans outils ni
+web ni recherche approfondie (une action ne doit pas être faite deux fois). Noms visibles par
+défaut ; « À l'aveugle » tire A et B au sort et cache les noms jusqu'au vote. Après le vote, la
+réponse choisie (A en cas d'égalité) devient le texte du message : l'historique n'en garde
+qu'une ; l'autre reste consultable sous elle, gardée avec le Chat (`StoredMessage.arene`).
+Tant que la personne n'a pas choisi, rien d'autre ne part dans ce Chat. Pas d'arène dans un
+Chat en lecture seule ni quand le panneau Document est ouvert ; pendant une réponse, l'envoi
+attend.
+
+**Instance** (`gateway/src/arene.ts`) : collection interne `arene`, chiffrée ; un vote = deux
+modèles, résultat, à l'aveugle ou non, date, aucun contenu. Classement simple (victoires et
+moitié des égalités sur les comparaisons), personnel, et l'agrégat de l'instance pour un
+administrateur (extension écrite dans `roles.ts`). Export et effacement du compte, « Effacer
+mes votes ». Réglages, « Arène des modèles » (`AreneReglages.tsx`). Aide intégrée : article
+« arene ». SECURITE.md § 77.
+
+Au passage : la fusion de l'installation Docker (2212178) avait perdu l'accolade fermante de la
+section 56 de `scripts/securite.mjs` (le fichier ne se lisait plus) ; remise.
+
+Vérifié : `npm run typecheck` ; i18n 100 % (interface et passerelle, six langues) ;
+`node scripts/essai-arene.mjs` (10 essais : ordre des réponses vu de deux faux moteurs
+compatibles OpenAI derrière une instance jetable, un « moteur » de l'instance et un fournisseur
+distant ; votes, 401, cloisonnement, agrégat, bornes, contenu jamais gardé, export, effacement ;
+rendu des colonnes, de l'aveugle, du vote et de la trace) ; la section 77 de la batterie lancée
+seule ; `essai-document-cote.mjs` et `essai-export-partage.mjs` toujours verts.
+Pas essayé : l'écran dans l'application, deux vrais modèles dans LM Studio sur le Mac de 16 Go,
+PostgreSQL, la section 3 sexies (écrite, pas lancée), `npm run securite` complet,
+`npm run build`.
