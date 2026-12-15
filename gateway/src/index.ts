@@ -6227,14 +6227,18 @@ async function handleReunions(req: http.IncomingMessage, res: http.ServerRespons
   if (id && !action && req.method === "POST") return repondre(await reunions.modifier(id, await corps(), moi), (reunion) => ({ reunion }));
   if (id && action === "audio" && req.method === "POST") return repondre(await reunions.ajouterAudio(id, req, moi), (v) => v);
   if (id && action === "audio" && req.method === "GET") {
-    const r = await reunions.audio(id, moi);
+    // Une partie de l'enregistrement (15/12/2026) : `?piste=1` pour la deuxième.
+    const r = await reunions.audio(id, moi, Math.trunc(Number(url.searchParams.get("piste") ?? 0)) || 0);
     if (!r.ok) return send(res, r.statut, { error: { message: r.message } });
     res.writeHead(200, { ...entetesOrigine(req), ...ENTETES_SECURITE, "Content-Type": "application/octet-stream", "Content-Length": r.valeur.taille });
     return envoyerFlux(res, r.valeur.flux);
   }
   if (id && action === "etat" && req.method === "POST") return repondre(await reunions.etatBot(id, await corps(), moi), (reunion) => ({ reunion }));
   if (id && action === "terminer" && req.method === "POST") return repondre(await reunions.terminer(id, moi), (reunion) => ({ reunion }));
-  if (id && action === "resumer" && req.method === "POST") return repondre(await reunions.resumer(id, moi), (reunion) => ({ reunion }));
+  if (id && action === "resumer" && req.method === "POST") return repondre(await reunions.resumer(id, moi, await corps()), (reunion) => ({ reunion }));
+  // Transcription locale d'un rendez-vous (15/12/2026, SECURITE.md § 84) : reprendre un enregistrement, effacer l'audio gardé.
+  if (id && action === "piste" && req.method === "POST") return repondre(await reunions.nouvellePiste(id, moi), (reunion) => ({ reunion }));
+  if (id && action === "effacer-audio" && req.method === "POST") return repondre(await reunions.effacerAudioMaintenant(id, moi), (reunion) => ({ reunion }));
   if (id && action === "relancer" && req.method === "POST") return repondre(await reunions.relancer(id, moi), (reunion) => ({ reunion }));
   if (id && action === "supprimer" && req.method === "POST") return repondre(await reunions.supprimer(id, moi), () => ({ ok: true }));
   send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });

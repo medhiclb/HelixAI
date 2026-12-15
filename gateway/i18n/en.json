@@ -889,6 +889,7 @@
   "L'atelier n'est pas encore installé : il n'y a rien à vérifier. Lancez d'abord la préparation.": "The workshop is not installed yet: there is nothing to check. Run the preparation first.",
   "L'audio de cette réunion n'a pas été conservé.": "The audio of this meeting was not kept.",
   "L'audio n'est plus là : il n'y a rien à transcrire.": "The audio is gone: there is nothing to transcribe.",
+  "L'audio sert encore à la transcription.": "The audio is still needed for the transcription.",
   "L'autorisation accordée ne couvre pas la lecture de l'agenda.": "The granted authorisation does not cover reading the calendar.",
   "L'autorisation accordée ne couvre pas la lecture du Drive.": "The granted authorisation does not cover reading the Drive.",
   "L'échange avec {0} a pris trop de temps.": "The exchange with {0} took too long.",

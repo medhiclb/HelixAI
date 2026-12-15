@@ -889,6 +889,7 @@
   "L'atelier n'est pas encore installé : il n'y a rien à vérifier. Lancez d'abord la préparation.": "作業環境はまだインストールされていないため、確認するものがありません。先に準備を実行してください。",
   "L'audio de cette réunion n'a pas été conservé.": "この会議の音声は保存されていません。",
   "L'audio n'est plus là : il n'y a rien à transcrire.": "音声がもうないため、文字起こしするものがありません。",
+  "L'audio sert encore à la transcription.": "音声はまだ文字起こしに使われています。",
   "L'autorisation accordée ne couvre pas la lecture de l'agenda.": "付与された認可にはカレンダーの読み取りが含まれていません。",
   "L'autorisation accordée ne couvre pas la lecture du Drive.": "付与された認可にはドライブの読み取りが含まれていません。",
   "L'échange avec {0} a pris trop de temps.": "{0} とのやり取りに時間がかかりすぎました。",

@@ -889,6 +889,7 @@
   "L'atelier n'est pas encore installé : il n'y a rien à vérifier. Lancez d'abord la préparation.": "Мастерская ещё не установлена: проверять нечего. Сначала запустите подготовку.",
   "L'audio de cette réunion n'a pas été conservé.": "Аудио этой встречи не сохранено.",
   "L'audio n'est plus là : il n'y a rien à transcrire.": "Аудио больше нет: расшифровывать нечего.",
+  "L'audio sert encore à la transcription.": "Аудио ещё нужно для расшифровки.",
   "L'autorisation accordée ne couvre pas la lecture de l'agenda.": "Предоставленная авторизация не включает чтение календаря.",
   "L'autorisation accordée ne couvre pas la lecture du Drive.": "Предоставленная авторизация не включает чтение Drive.",
   "L'échange avec {0} a pris trop de temps.": "Обмен с {0} занял слишком много времени.",

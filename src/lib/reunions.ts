@@ -18,7 +18,60 @@ export type Statut =
   | "resume"
   | "prete"
   | "erreur";
-export type Langue = "fr" | "en" | "auto";
+/** Langues proposées (gateway/src/reunions.ts, `LANGUES`). */
+export const LANGUES = ["fr", "en", "es", "de", "it", "pt", "nl", "zh", "ja", "ar", "ru", "hi", "auto"] as const;
+export type Langue = (typeof LANGUES)[number];
+
+/** Nom de chaque langue, dans la langue de l'écran. */
+export function nomLangue(l: string): string {
+  const noms: Record<string, string> = {
+    fr: t("Français"),
+    en: t("Anglais"),
+    es: t("Espagnol"),
+    de: t("Allemand"),
+    it: t("Italien"),
+    pt: t("Portugais"),
+    nl: t("Néerlandais"),
+    zh: t("Chinois"),
+    ja: t("Japonais"),
+    ar: t("Arabe"),
+    ru: t("Russe"),
+    hi: t("Hindi"),
+    auto: t("Détection automatique"),
+  };
+  return noms[l] ?? l;
+}
+
+/**
+ * Gabarit du compte rendu (15/12/2026) : réunion, consultation médicale,
+ * rendez-vous client d'avocat ou de comptable.
+ */
+export type Gabarit = "reunion" | "consultation" | "client";
+export const GABARITS: Gabarit[] = ["reunion", "consultation", "client"];
+export function nomGabarit(g: Gabarit): string {
+  return g === "consultation" ? t("Consultation médicale") : g === "client" ? t("Rendez-vous client (avocat, comptable)") : t("Réunion");
+}
+export function descriptionGabarit(g: Gabarit): string {
+  return g === "consultation"
+    ? t("Motif, contexte, examen, conduite à tenir, points à vérifier : un brouillon que le médecin relit.")
+    : g === "client"
+      ? t("Faits, demande du client, pièces demandées, questions ouvertes et suites.")
+      : t("Résumé, points clés, décisions, actions et responsables.");
+}
+export function titreRubrique(cle: string): string {
+  const titres: Record<string, string> = {
+    motif: t("Motif"),
+    contexte: t("Contexte, antécédents et traitements cités"),
+    examen: t("Examen"),
+    conduite: t("Conduite à tenir"),
+    aVerifier: t("À vérifier"),
+    faits: t("Faits"),
+    objectif: t("Demande du client"),
+    pieces: t("Pièces demandées"),
+    questions: t("Questions ouvertes"),
+  };
+  return titres[cle] ?? cle;
+}
 export type Visibilite = "prive" | "groupes" | "organisation";
 
 export interface Action {
@@ -32,6 +85,8 @@ export interface CompteRendu {
   points: string[];
   decisions: string[];
   actions: Action[];
+  gabarit?: Gabarit;
+  rubriques?: { cle: string; elements: string[] }[];
   modele: string;
   origine: "local" | "agence";
   pays?: string;
@@ -52,8 +107,20 @@ export interface Reunion {
   createdAt: string;
   updatedAt: string;
   dureeSecondes?: number;
-  audio: { morceaux: number; octets: number; conserve: boolean };
+  audio: {
+    morceaux: number;
+    octets: number;
+    conserve: boolean;
+    pistes?: number;
+    octetsPistes?: number[];
+    jours?: number;
+    garderJusquA?: string;
+    effaceLe?: string;
+  };
   aTranscription: boolean;
+  gabarit?: Gabarit;
+  modeleCompteRendu?: string;
+  langueDetectee?: string;
   compteRendu?: CompteRendu;
   visibilite: Visibilite;
   groupes: string[];
@@ -72,6 +139,8 @@ export interface Reglages {
   conserverAudio: boolean;
   compteRenduAuto: boolean;
   botAuto: boolean;
+  joursAudio: number;
+  gabarit: Gabarit;
 }
 
 export interface EtatReunions {
@@ -93,14 +162,20 @@ const chemin = (id: string, action = "") => `/helix/reunions/${encodeURIComponen
 
 export const chargerReunions = async (): Promise<EtatReunions> => lire(await apiFetch("/helix/reunions"));
 export const lireReunion = async (id: string): Promise<{ reunion: Reunion; segments: Segment[] }> => lire(await apiFetch(chemin(id)));
-export const creerReunion = async (d: { titre?: string; source: Reunion["source"]; lien?: string; langue?: Langue }): Promise<Reunion> =>
+export const creerReunion = async (d: { titre?: string; source: Reunion["source"]; lien?: string; langue?: Langue; gabarit?: Gabarit }): Promise<Reunion> =>
   (await lire<{ reunion: Reunion }>(await poster("/helix/reunions", d))).reunion;
 export const modifierReunion = async (id: string, d: { titre?: string; visibilite?: Visibilite; groupes?: string[] }): Promise<Reunion> =>
   (await lire<{ reunion: Reunion }>(await poster(chemin(id), d))).reunion;
 export const terminerReunion = async (id: string): Promise<Reunion> =>
   (await lire<{ reunion: Reunion }>(await poster(chemin(id, "terminer")))).reunion;
-export const resumerReunion = async (id: string): Promise<Reunion> =>
-  (await lire<{ reunion: Reunion }>(await poster(chemin(id, "resumer")))).reunion;
+export const resumerReunion = async (id: string, d: { gabarit?: Gabarit; modele?: string } = {}): Promise<Reunion> =>
+  (await lire<{ reunion: Reunion }>(await poster(chemin(id, "resumer"), d))).reunion;
+/** Reprendre un enregistrement resté ouvert : une nouvelle partie commence (15/12/2026). */
+export const nouvellePiste = async (id: string): Promise<Reunion> =>
+  (await lire<{ reunion: Reunion }>(await poster(chemin(id, "piste")))).reunion;
+/** Effacer tout de suite l'audio gardé. */
+export const effacerAudio = async (id: string): Promise<Reunion> =>
+  (await lire<{ reunion: Reunion }>(await poster(chemin(id, "effacer-audio")))).reunion;
 export const relancerReunion = async (id: string): Promise<Reunion> =>
   (await lire<{ reunion: Reunion }>(await poster(chemin(id, "relancer")))).reunion;
 export const supprimerReunion = async (id: string): Promise<void> => {
@@ -116,8 +191,8 @@ export async function envoyerSon(id: string, son: Blob): Promise<void> {
 }
 
 /** L'audio conservé d'une réunion, pour l'écouter. */
-export async function lireAudio(id: string): Promise<Blob> {
-  const r = await apiFetch(chemin(id, "audio"));
+export async function lireAudio(id: string, piste = 0): Promise<Blob> {
+  const r = await apiFetch(`${chemin(id, "audio")}${piste > 0 ? `?piste=${piste}` : ""}`);
   if (!r.ok) {
     const corps = (await r.json().catch(() => ({}))) as { error?: { message?: string } };
     throw new Error(corps.error?.message ?? t("Audio indisponible."));

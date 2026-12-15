@@ -187,6 +187,8 @@ const LIBELLES: Record<string, string> = {
   "reunion.bot_echec": t("Bot de réunion en échec"),
   "reunion.bot_auto": t("Bot envoyé seul en réunion"),
   "reunion.transcrite": t("Réunion transcrite"),
+  "reunion.reprise": t("Enregistrement de réunion repris"),
+  "reunion.audio_efface": t("Audio de réunion effacé"),
   "reunion.partagee": t("Réunion partagée"),
   "reunion.consultee": t("Réunion d'une autre personne consultée"),
   "reunion.supprimee": t("Réunion supprimée"),

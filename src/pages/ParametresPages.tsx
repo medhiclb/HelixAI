@@ -80,7 +80,7 @@ import {
 import { etat as etatCourrier } from "@/lib/courrier";
 import { etat as etatAgenda } from "@/lib/agenda";
 import { AgendaCalDAV } from "@/components/settings/AgendaCalDAV";
-import { lireReglages, modifierReglages as modifierReglagesReunions, pontBot, type Reglages } from "@/lib/reunions";
+import { GABARITS, LANGUES, lireReglages, modifierReglages as modifierReglagesReunions, nomGabarit, nomLangue, pontBot, type Gabarit, type Reglages } from "@/lib/reunions";
 import { REGLAGES_REUNIONS } from "@/hooks/useBotAutomatique";
 import { Apparence } from "@/components/settings/Apparence";
 import { ChoixLangue } from "@/components/settings/ChoixLangue";
@@ -963,11 +963,14 @@ export function BotRecorderSettings() {
                 <Select
                   value={reglages.langue}
                   onChange={(v) => changer({ langue: v as Reglages["langue"] })}
-                  options={[
-                    { value: "fr", label: t("Français") },
-                    { value: "en", label: t("Anglais") },
-                    { value: "auto", label: t("Détection automatique") },
-                  ]}
+                  options={LANGUES.map((l) => ({ value: l, label: nomLangue(l) }))}
+                />
+              </Field>
+              <Field label={t("Compte rendu proposé d'abord")}>
+                <Select
+                  value={reglages.gabarit ?? "reunion"}
+                  onChange={(v) => changer({ gabarit: v as Gabarit })}
+                  options={GABARITS.map((g) => ({ value: g, label: nomGabarit(g) }))}
                 />
               </Field>
               <div className="flex items-start justify-between gap-4">
@@ -984,12 +987,29 @@ export function BotRecorderSettings() {
                   <p className="text-sm font-medium text-foreground">{t("Conserver l'enregistrement audio")}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {reglages.conserverAudio
-                      ? t("L'audio reste sur l'instance, chiffré, à côté de la transcription, jusqu'à ce que vous supprimiez la réunion.")
+                      ? (reglages.joursAudio ?? 0) > 0
+                        ? tf("L'audio reste sur l'instance, chiffré, {0} jours après la transcription, puis il est effacé.", reglages.joursAudio)
+                        : t("L'audio reste sur l'instance, chiffré, à côté de la transcription, jusqu'à ce que vous supprimiez la réunion.")
                       : t("Par défaut, l'audio est effacé dès la transcription faite : il ne reste que le texte.")}
                   </p>
                 </div>
                 <Switch checked={reglages.conserverAudio} label={t("Conserver l'enregistrement audio")} onChange={(v) => changer({ conserverAudio: v })} />
               </div>
+              {reglages.conserverAudio && (
+                <Field label={t("Durée de conservation de l'audio")}>
+                  <Select
+                    value={String(reglages.joursAudio ?? 0)}
+                    onChange={(v) => changer({ joursAudio: Number(v) })}
+                    options={[
+                      { value: "1", label: t("1 jour") },
+                      { value: "7", label: tf("{0} jours", 7) },
+                      { value: "30", label: tf("{0} jours", 30) },
+                      { value: "90", label: tf("{0} jours", 90) },
+                      { value: "0", label: t("Jusqu'à la suppression de la réunion") },
+                    ]}
+                  />
+                </Field>
+              )}
             </Card>
           </SettingsRow>
 
