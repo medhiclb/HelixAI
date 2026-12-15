@@ -21,6 +21,9 @@ import { clearCurrentUser, isSignedIn } from "@/lib/store/identity";
 import { isConfigured } from "@/lib/instance";
 import { SEANCE_EXPIREE } from "@/lib/endpoint";
 import { nomAssistant } from "@/lib/appelVocal";
+import { reconnaitreCommande, type CommandeRapide } from "@/lib/commandesRapides";
+import { capability as capaciteEcran, runAction } from "@/lib/computer";
+import { ScreenApproval } from "@/components/cowork/ScreenApproval";
 import { ouvrirApplication, pontAssistant, titreOnglet } from "@/lib/assistantBureau";
 import { decouperPhrases, texteAPrononcer } from "@/lib/texteParle";
 import { choisirVoix, LecteurVoix } from "@/lib/voixChat";
@@ -175,7 +178,56 @@ function VueAssistant() {
     setDraft("");
     jointes.vider();
   };
+  /*
+   * Commandes rapides (15/12/2026, commandesRapides.ts) : « descends »,
+   * « ouvre Mail », « nouveau Chat »… s'exécutent tout de suite, sans le
+   * modèle. Ce qui touche l'ordinateur passe par le contrôle de l'écran de
+   * l'instance : il doit agir sur cette machine (mode « hôte » de Cowork), et
+   * ses accords valent ici comme dans Cowork (la carte s'affiche dans cette
+   * fenêtre). Rend `true` si la phrase était une commande.
+   */
+  const [avisCommande, setAvisCommande] = useState<string | null>(null);
+  const executerCommande = useCallback(
+    (texte: string): boolean => {
+      const commande: CommandeRapide | null = reconnaitreCommande(texte, branding.name);
+      if (!commande) return false;
+      setAvisCommande(null);
+      if (commande.type === "nouveau_chat") {
+        chatRef.current.reset();
+        return true;
+      }
+      if (commande.type === "ouvrir_helix") {
+        ouvrirApplication();
+        return true;
+      }
+      if (commande.type === "reduire") {
+        pontAssistant()?.reduire();
+        return true;
+      }
+      void (async () => {
+        const cap = await capaciteEcran();
+        if (cap.mode !== "hote") {
+          setAvisCommande(
+            tf("Pour que {0} agisse sur cet ordinateur, activez le contrôle de cette machine dans Cowork (Réglages de l'écran). La demande n'a pas été faite.", nom),
+          );
+          return;
+        }
+        const resultat =
+          commande.type === "defiler"
+            ? await runAction({ action: "defiler", direction: commande.direction, quantite: 5 })
+            : await runAction({ action: "ouvrir_app", texte: commande.nom });
+        setAvisCommande(resultat.ok ? null : resultat.message || t("La commande n'a pas abouti."));
+      })();
+      return true;
+    },
+    [nom],
+  );
+
   const submit = () => {
+    if (!chat.busy && jointes.pieces.length === 0 && executerCommande(draft)) {
+      setDraft("");
+      return;
+    }
     if (chat.busy) {
       mettreEnFile();
       return;
@@ -189,10 +241,11 @@ function VueAssistant() {
 
   /* Réveil vocal : la demande dite après l'appel part comme un message écrit. */
   const envoyerDit = useCallback((demande: string) => {
+    if (executerCommande(demande)) return;
     const c = chatRef.current;
     if (c.busy) c.mettreEnFile(demande, []);
     else void c.send(demande, []);
-  }, []);
+  }, [executerCommande]);
   const reveil = useReveilVocal({ nom, envoyer: envoyerDit });
   const [avisReveil, setAvisReveil] = useState<string | null>(null);
   const basculerReveil = () => {
@@ -331,6 +384,9 @@ function VueAssistant() {
         )}
       </div>
 
+      {/* Les accords du contrôle de l'écran, demandés par une commande rapide, s'affichent ici. */}
+      <ScreenApproval />
+
       <div className="shrink-0 px-3 pb-3">
         <Composer
           placeholder={tf("Écrire à {0}…", nom)}
@@ -357,7 +413,7 @@ function VueAssistant() {
             />
           }
         />
-        {[avisReveil, reveil.erreur, avisVoix, jointes.avertissementImage].filter(Boolean).map((avis) => (
+        {[avisCommande, avisReveil, reveil.erreur, avisVoix, jointes.avertissementImage].filter(Boolean).map((avis) => (
           <InfoBox key={avis} tone="muted" className="mt-2" leading={<TriangleAlert size={15} strokeWidth={1.75} />}>
             {avis}
           </InfoBox>

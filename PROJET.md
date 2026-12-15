@@ -10,8 +10,9 @@ refaite à l'envers.
 
 | | |
 |---|---|
-| Version | 2026.1215.5 (`package.json`), publiée sur GitHub |
+| Version | 2026.1215.6 (`package.json`), publiée sur GitHub |
 | Dernière mise à jour | 15 décembre 2026 |
+| Vérifié | 2026.1215.6 (commandes rapides de Gaspard, sans modèle : défiler, ouvrir une application par le contrôle de l'écran en mode hôte avec ses accords, nouveau Chat, réduire ; carte d'accord dans la fenêtre compacte ; aide mise à jour ; page Code : « Ouvrir un projet » avant « Local ou VPS ») : batterie complète 3 078 contrôles réussis, 0 échec ; essai-gaspard 28 ; typecheck ; les huit catalogues à 100 %. Pas essayé : les commandes à la voix, un vrai défilement et une vraie ouverture d'application depuis la fenêtre compacte, la carte d'accord dans la fenêtre compacte, l'ordre des puces de Code à l'écran. |
 | Vérifié | 2026.1215.5 (Gaspard : tête de 46 points en bas à droite de la fenêtre, comme Bernard dans Actelyo, déplaçable ; pastille du bureau à la même taille, déplaçable en la tirant, effacée quand la fenêtre principale est devant ; page Code : seul « Ouvrir un projet » garde son texte) : batterie complète 3 077 contrôles réussis, 0 échec ; essai-gaspard 25 ; typecheck ; capture de la tête dans la fenêtre et de la barre de Code. Pas essayé : le déplacement à la souris et l'effacement de la pastille dans l'application empaquetée, le sélecteur de moteur de Code à l'écran. |
 | Vérifié | 2026.1215.4 (pastille de Gaspard agrandie, 88 points à 24 du bord en bas à droite ; page Code : RTK et sous-agents en icône seule, « Local ou VPS » sur une ligne) : batterie complète 3 076 contrôles réussis, 0 échec ; essai-gaspard 25 ; typecheck ; les huit catalogues à 100 %. Pas essayé : la pastille agrandie dans l'application empaquetée, le sélecteur de moteur de Code sur un petit écran réel. |
 | Vérifié | 2026.1215.3 (Gaspard : portrait 3D choisi par Medhi, pastille en bas à droite au premier lancement ; démonstration filmée) : batterie complète 3 076 contrôles réussis, 0 échec ; essai-gaspard 25 ; typecheck. Pas essayé : la pastille dans l'application empaquetée. |

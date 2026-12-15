@@ -296,4 +296,36 @@ ok("fenêtre compacte : même préchargement que la principale ; pastille : un p
   assert.deepEqual([...new Set([...pre.matchAll(/"(helix:[^"]+)"/g)].map((x) => x[1]))].sort(), ["helix:pastille-basculer", "helix:pastille-deplacer", "helix:pastille-etat"]);
 });
 
+/* --------------------------- commandes rapides ---------------------------- */
+
+const codeCommandes = (await transform(lire("src", "lib", "commandesRapides.ts"), { loader: "ts", format: "cjs" })).code;
+const mc = { exports: {} };
+vm.runInNewContext(codeCommandes, { module: mc, exports: mc.exports });
+const { reconnaitreCommande } = mc.exports;
+const R = (texte) => JSON.parse(JSON.stringify(reconnaitreCommande(texte, "Helix")));
+
+ok("commandes rapides : défiler, en français et en anglais, avec ou sans politesse", () => {
+  for (const p of ["descends", "Descends.", "fais défiler vers le bas", "peux-tu descendre stp", "Scroll down", "scroll down please"]) assert.deepEqual(R(p), { type: "defiler", direction: "bas" }, p);
+  for (const p of ["monte", "Remonte !", "fais défiler vers le haut", "scroll up", "go up"]) assert.deepEqual(R(p), { type: "defiler", direction: "haut" }, p);
+});
+
+ok("commandes rapides : « ouvre X » garde le nom tel qu'écrit, et seulement un nom d'application court", () => {
+  assert.deepEqual(R("ouvre Mail"), { type: "ouvrir_app", nom: "Mail" });
+  assert.deepEqual(R("Lance Google Chrome."), { type: "ouvrir_app", nom: "Google Chrome" });
+  assert.deepEqual(R("open Notes please"), { type: "ouvrir_app", nom: "Notes" });
+  assert.deepEqual(R("peux-tu ouvrir Calendrier stp"), { type: "ouvrir_app", nom: "Calendrier" });
+  assert.deepEqual(R("ouvre Helix"), { type: "ouvrir_helix" });
+  // Une chose, pas une application, ou une demande plus longue : au modèle.
+  for (const p of ["ouvre le contrat", "ouvre mon dossier client", "open my report", "ouvre la boîte de réception et trie", "ouvre Mail et écris à Paul", "ouvre"]) assert.equal(R(p), null, p);
+  // Rien qui puisse sortir d'un nom d'application.
+  for (const p of ["ouvre Mail;rm", "ouvre a/b", "open `x`", 'ouvre "Mail"']) assert.equal(R(p), null, p);
+});
+
+ok("commandes rapides : nouveau Chat, réduire ; tout le reste part au modèle", () => {
+  assert.deepEqual(R("Nouveau Chat"), { type: "nouveau_chat" });
+  assert.deepEqual(R("new chat"), { type: "nouveau_chat" });
+  assert.deepEqual(R("réduis-toi"), { type: "reduire" });
+  for (const p of ["descends dans le tableau et lis la ligne 3", "résume ce mail", "", "x".repeat(90), "Quelle heure est-il ?"]) assert.equal(R(p), null, p);
+});
+
 console.log(`\n${n} essais réussis.`);

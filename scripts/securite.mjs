@@ -12077,6 +12077,19 @@ console.log("\n89. Assistant de bureau : pastille au préchargement minimal, fen
       /const depuisLaPastille = \(event\) => vivante\(pastille\) && event\.sender === pastille\.webContents;/.test(assistant),
     `${canaux.length} canaux, mal gardés : ${malGardes.map((c) => c[1]).join(", ")}`,
   );
+  {
+    const commandes = lire("src", "lib", "commandesRapides.ts");
+    verifier(
+      "commandes rapides de l'assistant : un module sans import ni réseau ; l'ordinateur n'est touché que par le contrôle de l'écran de l'instance, en mode hôte, avec ses accords (carte affichée dans la fenêtre compacte)",
+      !/^import\b/m.test(commandes) && !/fetch\(|XMLHttpRequest|WebSocket|eval\(|new Function/.test(commandes) &&
+        /if \(cap\.mode !== "hote"\) \{/.test(vue) &&
+        /runAction\(\{ action: "defiler", direction: commande\.direction, quantite: 5 \}\)/.test(vue) && /runAction\(\{ action: "ouvrir_app", texte: commande\.nom \}\)/.test(vue) &&
+        !/execFile|child_process|helix\.computer|apiFetch/.test(vue.slice(vue.indexOf("const executerCommande"), vue.indexOf("const submit"))) &&
+        /<ScreenApproval \/>/.test(vue) &&
+        /\["'`\\\\\/\$;\|&<>\\u0000-\\u001f\]/.test(commandes),
+      "src/lib/commandesRapides.ts, src/pages/VueAssistant.tsx",
+    );
+  }
   verifier(
     "pastille : un déplacement demandé est borné (nombres finis, pas de plus de 2000 points) et la garde entière dans la zone utile de l'écran",
     /if \(!vivante\(pastille\) \|\| !Number\.isFinite\(dx\) \|\| !Number\.isFinite\(dy\)\) return;\s*if \(Math\.abs\(dx\) > 2000 \|\| Math\.abs\(dy\) > 2000\) return;/.test(assistant) &&

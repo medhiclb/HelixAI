@@ -8700,6 +8700,18 @@ section 84 de `npm run securite`, et `scripts/essai-gaspard.mjs` (section 55).
   dans la fenêtre). Quand la fenêtre principale est au premier plan, la pastille du bureau
   s'efface pour ne pas montrer deux têtes, et revient dès qu'on passe à une autre application.
 
+- **Commandes rapides** (15/12/2026, idée vue dans Opensky, MIT, rien de son code repris) :
+  quelques ordres courts (« descends », « ouvre Mail », « nouveau Chat », « réduis-toi »)
+  s'exécutent sans le modèle, écrits ou dits après l'appel. La reconnaissance
+  (`src/lib/commandesRapides.ts`) est un module pur, sans import ni réseau ; la phrase entière doit
+  être la commande, et « ouvre X » n'accepte qu'un nom court (trois mots au plus, sans article,
+  ni guillemet, barre oblique, `$`, `;`, `|`, `&`, chevron ou caractère de contrôle). Défiler et
+  ouvrir une application passent par `/helix/computer/action`, donc par `computer.request` : mode
+  de l'instance, niveau d'accord de Cowork, journal. La fenêtre compacte refuse d'elle-même si le
+  mode n'est pas « hôte » (agir dans la machine virtuelle n'aurait pas de sens ici), et monte
+  désormais la carte d'accord (`ScreenApproval`, qui porte aussi celle des outils du Chat).
+  L'application s'ouvre par `execFile("open", ["-a", nom])`, sans interpréteur.
+
 ### 89.2 Ce qui reste, dit comme tel
 
 - **Le réveil transcrit tout ce qu'il entend.** Le filtre de l'appel s'applique au texte : chaque

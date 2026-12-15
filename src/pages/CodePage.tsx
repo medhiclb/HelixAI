@@ -196,7 +196,6 @@ export function CodePage() {
        */
       contextBar={
         <>
-          {moteur === "opencode" && <ProjetVpsChip valeur={vps} disabled={vue.busy} onChange={p=>{setVps(p);code.nouvelle();if(sessionId || demandee)navigate("/code")}}/>}
           {(!vps || moteur !== "opencode") && <DossierTravailChip
             dossier={dossierAffiche}
             titre={t("Ouvrir un projet")}
@@ -211,6 +210,8 @@ export function CodePage() {
               if (sessionId || demandee) navigate("/code");
             }}
           />}
+          {/* « Local ou VPS » après le projet (Medhi, 15/12/2026) : le seul libellé de la ligne vient en premier. */}
+          {moteur === "opencode" && <ProjetVpsChip valeur={vps} disabled={vue.busy} onChange={p=>{setVps(p);code.nouvelle();if(sessionId || demandee)navigate("/code")}}/>}
           <MoteurCode
             moteur={moteur}
             onChange={(m) => {
