@@ -198,15 +198,29 @@ und Docker Compose: [docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docke
   Anhänge, Diktat (Whisper, auf dem Rechner), Bilderzeugung (Z-Image Turbo, FLUX.2 klein) und
   kurze Videos (Wan 2.1 und 2.2), ebenfalls auf dem Rechner. Eine Nachricht, die gesendet wird,
   während noch eine Antwort geschrieben wird, wartet, bis sie an der Reihe ist, statt die
-  Antwort abzubrechen.
+  Antwort abzubrechen. Kopieren Sie eine Antwort, erzeugen Sie sie neu oder korrigieren Sie eine
+  bereits gesendete Frage; im **Sprachmodus** sprechen Sie, die Antwort wird vorgelesen, dann hört
+  der Chat wieder zu, bis Sie ihn anhalten. Auf Macs mit Apple Silicon liest eine Einstellung
+  (standardmäßig aus) ein Experten-Modell, das größer als der Arbeitsspeicher ist, teilweise von
+  der Festplatte, langsamer als ein Modell, das hineinpasst.
+- **Vorlagen und Fähigkeiten**: Tippen Sie « / » am Anfang einer Nachricht, um eine gespeicherte
+  Vorlage (mit Variablen wie `{{thema}}`, persönlich oder mit Gruppen oder der ganzen Instanz
+  geteilt) oder eine Fähigkeit aufzurufen. Weitere Fähigkeiten kommen aus dem
+  [Community-Katalog](catalogue/competences), jede vor der Installation vollständig lesbar.
 - **Modelle vergleichen**: jedes Modell, das Sie nutzen können, eingeordnet nach Fähigkeitswert
   gegenüber dem Preis, den sein Herausgeber verlangt, sodass sich ein lokales Modell und ein
-  Cloud-Modell in einem Diagramm abwägen lassen.
+  Cloud-Modell in einem Diagramm abwägen lassen. Im Chat stellt die **Arena** zwei Modellen
+  nebeneinander dieselbe Frage, auf Wunsch mit verborgenen Namen, und behält die Antwort, für die
+  Sie stimmen; aus den Stimmen entsteht eine Rangliste.
 - **Neben dem Chat bearbeiten**: „Daneben öffnen“ unter einer Antwort legt sie (oder ihren
   wichtigsten Codeblock) in einen Bereich neben dem Chat. Bearbeiten Sie sie von Hand oder bitten Sie
   das Modell im Chat um Änderungen, am ganzen Dokument oder nur an einer markierten Passage; jede
   Änderung ist eine Version, die Sie zurückholen, kopieren oder als PDF oder Word speichern können,
-  und das Dokument bleibt beim Chat.
+  und das Dokument bleibt beim Chat. Eine Antwort, die eine HTML-Seite oder eine SVG-Zeichnung
+  ist, lässt sich gerendert anzeigen, in einem Rahmen ohne Netzzugang.
+- **Einen Chat exportieren und teilen**: Ein ganzer Chat lässt sich als Markdown, PDF oder Word
+  exportieren. Mit einer Kollegin, einem Kollegen oder einer Gruppe der Instanz geteilt, ist er
+  lesbar, aber nicht beschreibbar, und ein Link öffnet ihn auf deren Rechner.
 - **Websuche im Chat**: Schalten Sie sie im Menü « + » ein, und sie bleibt als Chip stehen, bis
   Sie sie entfernen. Die Fragen gehen an DuckDuckGo, Ihre Instanz öffnet die gefundenen Seiten,
   und die Antwort führt ihre Quellen als Links auf. Seiten werden als Daten gelesen, nie als
@@ -222,6 +236,13 @@ und Docker Compose: [docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docke
 - **Cowork**: ein Agent, der an Ihren Dateien arbeitet und, mit Ihrer Freigabe, auf einem
   virtuellen Desktop (LibreOffice, Browser), um Word-, Excel-, PowerPoint- und PDF-Dokumente zu
   erstellen.
+- **Branchenwerkzeuge**: fertige Pakete, mit einem Klick installiert, jedes mit einem Agenten,
+  Fähigkeiten und Vorlagen. Acht für jedes Unternehmen (Angebote und Rechnungen, Kunden-E-Mails,
+  Personal, Vertriebsnachverfolgung, Besprechungsprotokoll, Wettbewerbsbeobachtung,
+  Kundensupport, einfache Vertragsdurchsicht) und zwanzig nach Beruf: Architekturbüros,
+  Arztpraxen, Kanzleien, Steuerberatung und Buchhaltung, Immobilienmakler, Handwerk und Bau. Sie
+  schreiben Entwürfe, die die Fachperson prüft; mit einem lokalen Modell und ohne externen
+  Konnektor verlassen die Dokumente die Instanz nicht.
 - **Helix Code**: ein Code-Agent für Ihren Projektordner (auf OpenCode aufgebaut), mit einer
   Live-Ansicht seiner Aufgaben, Befehle und bearbeiteten Dateien; auch in **VS Code** (die
   Erweiterung liegt jeder
@@ -229,7 +250,8 @@ und Docker Compose: [docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docke
   Terminal mit der **Befehlszeile `helix`**. Unter macOS und Linux läuft mit einem Cloud-Modell
   die Ausgabe seiner Befehle zuerst durch [RTK](https://github.com/rtk-ai/rtk), um weniger
   Tokens zu verbrauchen; die Freigabekarte zeigt den Befehl weiterhin so, wie er geschrieben
-  wurde.
+  wurde. Legen Sie eigene **Subagenten** an (Anweisung, erlaubte Werkzeuge, Modell), sogar auf
+  einem zweiten lokalen Modell, wenn der Arbeitsspeicher des Rechners beide fasst.
 - **Browser-Erweiterung** (Chrome, Edge, Brave): ein Seitenfeld, das die geöffnete Seite zusammenfasst,
   eine Frage zu ihr beantwortet oder eine markierte Passage erklärt (Rechtsklick, „Helix fragen“), mit den
   Modellen Ihrer Instanz und einem widerrufbaren API-Schlüssel. Die Seite wird nur auf einen Klick gelesen
@@ -266,7 +288,9 @@ und Docker Compose: [docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docke
   Besprechungs-Bot.
 - **Importieren** Sie Ihren Verlauf aus ChatGPT, Claude, Gemini (Google Takeout), Claude Code, Codex und Cursor.
 - **Teams**: Konten, Gruppen, Teilen, Zwei-Faktor-Authentifizierung, Audit-Protokoll,
-  DSGVO-Export, im Ruhezustand verschlüsselte Daten.
+  DSGVO-Export, im Ruhezustand verschlüsselte Daten. Öffnen Sie Ihre Instanz für Kolleginnen und
+  Kollegen im lokalen Netz (ein QR-Code öffnet sie auf einem Telefon), oder installieren Sie sie
+  mit Docker auf einem Server.
 - **White Label**: Produktname, Logo und Farben stammen aus einer einzigen Konfigurationsdatei.
 
 ## Aus dem Quellcode bauen
