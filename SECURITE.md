@@ -8376,3 +8376,61 @@ l'essayer) ; PostgreSQL ; `npm run securite` complet (la section 83 a été lanc
 `scripts/essai-modeles-metier.mjs` l'a été). Outils par profession (15/12/2026) : la page
 rangée par section et ses filtres dans l'application ; ce qu'un modèle local répond vraiment
 avec ces agents (aucun modèle lancé) ; la relecture des contenus par des gens du métier.
+
+## 84. Masquage avant l'envoi à un modèle distant (15 décembre 2026)
+
+Demande de Medhi : quand une personne utilise un modèle en ligne (branché par une clé,
+`origine: "cle"`, ou fourni par le prestataire, `origine: "agence"`), pouvoir remplacer noms et
+coordonnées par des marqueurs stables avant l'envoi ([PERSONNE_1], [ADRESSE_1], [EMAIL_1],
+[TEL_1], [IBAN_1], [NIR_1], [SIRET_1], [SIREN_1], [CARTE_1], [DATE_NAISSANCE_1], [DOSSIER_1]),
+et remettre les vraies valeurs dans la réponse affichée. Règles pures :
+`gateway/src/anonymisationRegles.ts` (aucun import). Instance : `gateway/src/anonymisation.ts`,
+branché dans `callUpstream` et `consumeUpstream` (`chat.ts`) et dans `completer`
+(`completion.ts`). Routes `GET /helix/anonymisation`, `POST /helix/anonymisation/noms`,
+`POST /helix/anonymisation/instance`, `POST /helix/anonymisation/apercu`. Écran : puce
+« Masquer » du Chat (`MasquageChip.tsx`), ligne sous la réponse (`MessageList.tsx`), Réglages,
+Confidentialité (`MasquageReglages.tsx`), aide « masquage ».
+
+### 84.1 Ce qui est tenu
+
+| Menace | Ce qui la ferme | Contrôle |
+|---|---|---|
+| Une donnée identifiante qui part chez un fournisseur | Le masquage est fait dans `callUpstream`, par où passe tout envoi d'une conversation (Chat, Cowork, API, relais d'OpenCode et des clients de l'API), sur le corps entier : message, historique, documents joints (texte extrait), passages des bases de connaissances, résultats d'outils, arguments des appels d'outils, réflexion renvoyée. Un même texte donne le même marqueur dans toute la demande ; un marqueur déjà présent dans le texte de la personne est réservé, jamais réutilisé | § 84 ; `essai-anonymisation.mjs` (faux fournisseur qui enregistre : 16 valeurs sensibles, aucune n'arrive) |
+| Ce qui est reconnu, et les faux positifs | E-mail ; téléphone français (0X, +33, 0033) et international (+indicatif) ; IBAN à clé vérifiée (mod 97) ; NIR à clé vérifiée (2A et 2B comptés) ; SIRET (Luhn, et règle de La Poste) ; SIREN seulement après « SIREN » ou « RCS » ; carte bancaire (15 à 19 chiffres, Luhn) ; date de naissance seulement annoncée (« né le », « date de naissance ») ; numéro de dossier seulement annoncé (« dossier », « réf. », « contrat », « patient »…) et portant au moins deux chiffres ; adresse française (numéro, type de voie, nom, code postal et ville facultatifs) ; nom après une civilité ; noms de la liste de la personne et des comptes de l'instance, partout, sans tenir compte de la casse, et le nom de famille seul. Une clé fausse, un montant, une date ordinaire ne sont pas pris | § 84 ; `essai-anonymisation.mjs` (règles) |
+| Le tableau de correspondance qui sort | Il vit en mémoire, dans le contexte de la demande (`AsyncLocalStorage`), le temps d'un tour : jamais écrit, jamais journalisé, jamais envoyé ; l'écran ne reçoit que des nombres (`{type: "masquage", nombre, categories, impose}`). Le journal de la passerelle dit un nombre, jamais une valeur. Il est refait à chaque tour (les marqueurs peuvent changer de numéro d'un tour à l'autre, l'historique est remasqué) | § 84 ; `essai-anonymisation.mjs` (disque et journaux relus) |
+| Une réponse qui montre des marqueurs, ou une valeur coupée | Restauration au fil du flux : un début de marqueur (`[` puis lettres, chiffres) est retenu tant qu'il peut encore en devenir un (22 caractères au plus), puis rendu tel quel s'il n'en est pas un. Texte, réflexion, arguments d'outils (échappés en JSON), réponse entière (`stream: false`), relais SSE réécrit pour un client de l'API, `completer` | § 84 ; `essai-anonymisation.mjs` (morceaux de 1 à 7 caractères, relais caractère par caractère) |
+| Détecter les noms en envoyant le texte à un modèle distant | La détection par modèle n'est faite que par un modèle de l'instance, d'origine locale, déjà en mémoire (jamais chargé pour cela, jamais un modèle de clé ou du prestataire), réglage d'administrateur éteint par défaut. Elle ne garde que des noms présents dans le texte (100 au plus) ; en cas d'échec ou de délai (25 s), les règles seules s'appliquent | § 84 ; `essai-anonymisation.mjs` (le faux distant ne reçoit jamais la demande de détection) |
+| Un modèle de l'instance touché par le masquage | `masquageActif` exige `origine` « cle » ou « agence » : un modèle de l'instance reçoit toujours le texte tel quel | § 84 ; `essai-anonymisation.mjs` |
+| Une personne qui contourne le masquage imposé | Le réglage d'instance `impose` est lu par la passerelle à chaque envoi, sans tenir compte de ce que demande le client (écran, API, relais) ; il s'applique aussi à `completer` (réunions, images, design…) quand la cible est distante. Seul un administrateur le change (403 sinon), action journalisée `anonymisation.reglage_instance` | § 84 ; `essai-anonymisation.mjs` (Bruno, sans interrupteur, masqué ; client de l'API masqué) |
+| Fuite de la liste « toujours masquer » | Collection interne `anonymisation` (chiffrée comme les autres, jamais synchronisée), propre à chaque personne, bornée (300 noms de 120 caractères, corps 64 Ko), écrite dans la file de sa collection après lecture, rendue dans l'export, effacée avec le compte ; le journal d'audit dit un nombre (`anonymisation.noms_modifies`) | § 84 ; `essai-anonymisation.mjs` (fichiers du disque relus, export) |
+| Se servir des routes sans être quelqu'un | Séance exigée (jeton d'instance seul : 401) ; aperçu borné à 200 000 caractères, fait par les règles et les listes seulement (jamais par un modèle) | sections 1 et 2 ; `essai-anonymisation.mjs` |
+| Une promesse à l'écran | L'écran dit que la détection automatique peut manquer des éléments, ne parle ni de conformité, ni de RGPD, ni de HDS | § 84 |
+
+### 84.2 Ce qui reste, dit comme tel
+
+- La détection manque ce qu'elle ne sait pas reconnaître : un nom sans civilité absent des
+  listes (sauf détection par un modèle de l'instance, elle-même imparfaite), un surnom, une
+  adresse étrangère ou rédigée autrement, un identifiant sans mot qui l'annonce, une donnée
+  indirectement identifiante (« le maire de telle commune »). L'écran et l'aide le disent.
+- Les images jointes partent telles quelles ; le texte des documents est masqué, pas leur
+  image. L'aide le dit.
+- Le modèle distant voit la structure du texte et les marqueurs : il peut deviner, ou mal
+  remplacer (inventer [PERSONNE_7], qui reste affiché tel quel).
+- La détection par un modèle de l'instance ne lit que les 12 000 premiers caractères de la
+  demande, au premier envoi du tour ; un nom apparu plus tard dans le tour (résultat d'outil)
+  n'est pris que par les règles et les listes.
+- Une valeur que le modèle écrit lui-même (une vraie adresse qu'il connaît) n'est pas
+  concernée ; une valeur que la personne retape autrement (casse différente d'un e-mail,
+  espaces d'un IBAN) peut recevoir un autre marqueur.
+- La ligne « N éléments masqués » n'est pas gardée avec le Chat : elle disparaît au
+  rechargement.
+- Cowork n'a pas d'interrupteur par Chat : le masquage y vient du réglage imposé (ou du champ
+  `masquer: true` d'un client de l'API).
+
+### 84.3 Pas essayé
+
+L'écran dans l'application (puce, aperçu, ligne sous la réponse, Réglages) ; un vrai fournisseur
+(OpenAI, Anthropic, Mistral…) et son comportement devant les marqueurs ; un vrai modèle local
+pour relever les noms ; OpenCode et les employés OpenClaw avec le masquage imposé (le relais est
+essayé par un client de l'API) ; PostgreSQL ; `npm run securite` complet (la section 84 a été
+lancée seule, avec la section 15 quinquies ; `scripts/essai-anonymisation.mjs` l'a été).

@@ -416,6 +416,8 @@ const ROUTES = [
   ["GET", "/helix/natifs"], ["POST", "/helix/natifs/application"], ["POST", "/helix/natifs/connecter"], ["POST", "/helix/natifs/code"], ["POST", "/helix/natifs/oublier"],
   // Tableau d'usage (14/12/2026, SECURITE.md § 77).
   ["GET", "/helix/usage/moi"], ["GET", "/helix/usage/instance"],
+  // Masquage avant l'envoi à un modèle distant (15/12/2026, SECURITE.md § 84).
+  ["GET", "/helix/anonymisation"], ["POST", "/helix/anonymisation/apercu"],
 ];
 for (const [methode, chemin] of ROUTES) {
   const r = await appel(chemin, { method: methode, headers: { "Content-Type": "application/json" }, body: methode === "POST" ? "{}" : undefined });
@@ -476,6 +478,8 @@ const SEANCE_REQUISE = [
   ["GET", "/helix/codex"], ["POST", "/helix/codex/connexion"], ["POST", "/helix/codex/connexion/annuler"], ["POST", "/helix/codex/tache"], ["POST", "/helix/codex/arreter"],
   // Ajoutés le 28/09/2026 : Sheets, Slides, YouTube et réseaux sociaux (oauthNatif.ts).
   ["GET", "/helix/natifs"], ["POST", "/helix/natifs/application"], ["POST", "/helix/natifs/application/effacer"], ["POST", "/helix/natifs/connecter"], ["POST", "/helix/natifs/code"], ["POST", "/helix/natifs/oublier"],
+  // Ajoutés le 15/12/2026 : masquage avant l'envoi à un modèle distant (anonymisation.ts, SECURITE.md § 84).
+  ["GET", "/helix/anonymisation"], ["POST", "/helix/anonymisation/noms"], ["POST", "/helix/anonymisation/instance"], ["POST", "/helix/anonymisation/apercu"],
 ];
 for (const [methode, chemin] of SEANCE_REQUISE) {
   const r = await appel(chemin, { method: methode, headers: avecJeton, body: methode === "POST" ? "{}" : undefined });
@@ -10932,7 +10936,7 @@ console.log("\n73. Mode « Rendu » du panneau Document : page HTML dans un cadr
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs", "essai-moteur-disque.mjs", "essai-modeles-metier.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs", "essai-moteur-disque.mjs", "essai-modeles-metier.mjs", "essai-anonymisation.mjs"]) {
   try {
     /*
      * essai-sous-agents-code.mjs sans sa partie « vrai OpenCode » ici : au milieu de la batterie
@@ -11562,6 +11566,94 @@ console.log("\n83. Outils métier : des fichiers du dépôt relus, des briques o
       /journaliser\("modele_metier\.installe", qui\.userId, \{ modele: modele\.id, version: modele\.version, portee: p, \.\.\.bilan/.test(mm) &&
       /journaliser\("modele_metier\.desinstalle", qui\.userId, \{ modele: modele\.id, portee: p, retires:/.test(mm),
     "db.ts, modelesMetier.ts",
+  );
+}
+
+console.log("\n84. Masquage avant l'envoi à un modèle distant : le tableau reste dans l'instance, un modèle local n'est jamais concerné");
+{
+  // SECURITE.md § 84. Contrôles statiques et règles ; l'essai de bout en bout est scripts/essai-anonymisation.mjs (section 55).
+  const lire = (...p) => readFileSync(join(RACINE, ...p), "utf8");
+  const regles = lire("gateway", "src", "anonymisationRegles.ts");
+  const anon = lire("gateway", "src", "anonymisation.ts");
+  const chatSrc = lire("gateway", "src", "chat.ts");
+  const completionSrc = lire("gateway", "src", "completion.ts");
+  const indexSrc = lire("gateway", "src", "index.ts");
+  const dbSrc = lire("gateway", "src", "db.ts");
+  verifier(
+    "masquage : les règles n'importent rien, ne lisent ni disque ni réseau, ne journalisent rien",
+    !/^import /m.test(regles) && !/fetch\(|node:fs|node:http|console\.|journaliser|process\.env/.test(regles),
+    "anonymisationRegles.ts",
+  );
+  verifier(
+    "masquage : appliqué dans callUpstream, par où passe tout envoi d'une conversation, avant le premier octet envoyé",
+    /const masque = await anonymisation\.masquePourEnvoi\(backend, payload\.messages\);\s*if \(masque\) \{\s*payload = \{ \.\.\.payload, messages: masque\.masquerMessages\(payload\.messages\) \};/.test(chatSrc) &&
+      (chatSrc.match(/fetchPour\(backend\)\(`\$\{backend\.baseUrl\}\/chat\/completions`/g) ?? []).length === 1 &&
+      /async function envoyerAuModele\(/.test(chatSrc) && (chatSrc.match(/envoyerAuModele\(/g) ?? []).length === 3,
+    "chat.ts",
+  );
+  verifier(
+    "masquage : seulement vers un modèle distant (clé ou prestataire), jamais vers un modèle de l'instance",
+    /export const estDistant = \(b: BackendConfig\): boolean => b\.origine === "cle" \|\| b\.origine === "agence";/.test(anon) &&
+      /return estDistant\(backend\) && \(reglages\.impose \|\| ctx\?\.demande === true\);/.test(anon),
+    "anonymisation.ts",
+  );
+  verifier(
+    "masquage : la détection des noms par un modèle ne va qu'à un modèle de l'instance déjà en mémoire, jamais chargé, jamais distant",
+    /\(m\.origine \?\? "local"\) === "local" && m\.loaded !== false/.test(anon) && /if \(!backend \|\| \(backend\.origine \?\? "local"\) !== "local"\) continue;/.test(anon) &&
+      !/loadModel|fetchPour|fetchSortant/.test(anon),
+    "anonymisation.ts",
+  );
+  verifier(
+    "masquage : la réponse revient restaurée (flux de l'écran, réponse entière, relais d'un client de l'API, arguments d'outils, completer)",
+    /const masque = anonymisation\.masqueCourant\(\);\s*const restaurerTexte = masque\?\.flux\(\);/.test(chatSrc) &&
+      /masque \? \{ \.\.\.t, args: masque\.restaurer\(t\.args, true\) \} : t/.test(chatSrc) &&
+      /new RestaurationSSE\(masqueRelais\)/.test(chatSrc) && /restaurerReponse\(masqueRelais, brut\)/.test(chatSrc) &&
+      /restaurerReponse\(masque, corps\)/.test(chatSrc) && /masque \? masque\.restaurer\(/.test(completionSrc),
+    "chat.ts, completion.ts",
+  );
+  verifier(
+    "masquage : le tableau n'est ni écrit, ni journalisé ; l'écran ne reçoit que des nombres",
+    !/db\(\)\.write\([^)]*masque/i.test(anon) && !/console\.log\([^)]*(trouves\)|noms\b|valeur)/.test(anon) &&
+      /ctx\.annoncer\(\{ type: "masquage", nombre: masque\.nombre, categories: masque\.parCategorie\(\), impose: reglages\.impose \}\)/.test(anon),
+    "anonymisation.ts",
+  );
+  verifier(
+    "masquage : le champ `masquer` est retiré avant tout envoi au moteur",
+    /delete body\.masquer;/.test(chatSrc) && /masquer: _masq,/.test(chatSrc),
+    "chat.ts",
+  );
+  verifier(
+    "masquage : routes sous séance, réglage de l'instance réservé à l'administrateur, corps bornés ; liste interne, jamais synchronisée",
+    /routeAnonymisation\(chemin\) \|\|/.test(indexSrc) &&
+      /async function handleAnonymisation[\s\S]{0,200}const qui = await demandeur\(req, url\);\s*if \(!qui\) return send\(res, 401, sansSeance\(\)\);/.test(indexSrc) &&
+      /if \(!admin\) return send\(res, 403,/.test(indexSrc.slice(indexSrc.indexOf("async function handleAnonymisation"))) &&
+      /"anonymisation",\s*\] as const;/.test(dbSrc) && !/export const COLLECTIONS = \[[^\]]*"anonymisation"/.test(dbSrc),
+    "index.ts, db.ts",
+  );
+  try {
+    const R = await import(join(RACINE, "gateway", "src", "anonymisationRegles.ts"));
+    const m = new R.Masque(["Philomène Zanzibar"]);
+    const texte = "Mme Claire Martin, Philomène Zanzibar, claire.martin@exemple.fr, 06 12 34 56 78, FR76 3000 6000 0112 3456 7890 189, NIR 1 84 12 75 108 042 31, SIRET 732 829 320 00074, née le 12/03/1981, dossier n° 2024-00123, 12 rue de la Paix, 75002 Paris.";
+    const sortie = JSON.stringify(m.masquerMessages([{ role: "user", content: texte }]));
+    const fuite = ["Claire", "Zanzibar", "claire.martin", "06 12", "FR76", "1 84 12", "732 829", "1981", "2024-00123", "rue de la Paix"].filter((v) => sortie.includes(v));
+    const f = m.flux();
+    let rendu = "";
+    for (const c of JSON.parse(sortie)[0].content) rendu += f.ajouter(c);
+    rendu += f.finir();
+    verifier("masquage : un texte complet ne laisse rien passer, et revient intact caractère par caractère", fuite.length === 0 && rendu === texte, fuite.join(", ") || rendu.slice(0, 200));
+    verifier(
+      "masquage : clés vérifiées (IBAN, NIR, carte à la clé fausse non pris), montants et dates ordinaires laissés",
+      R.detecter("FR76 3000 6000 0112 3456 7890 188 ; 1 84 12 75 108 042 32 ; 4970 1012 3456 7890 ; 1 500 euros ; rendez-vous le 15/01/2027").length === 0,
+      "anonymisationRegles.ts",
+    );
+  } catch (e) {
+    verifier("masquage : les règles se chargent", false, String(e?.message ?? e));
+  }
+  const ecran = lire("src", "components", "chat", "MasquageChip.tsx") + lire("src", "components", "settings", "MasquageReglages.tsx");
+  verifier(
+    "masquage : l'écran dit que la détection automatique peut manquer des éléments, sans promesse de conformité",
+    /La détection automatique peut manquer des éléments/.test(ecran) && !/conform|RGPD|GDPR|HDS|certifi|garanti/i.test(ecran),
+    "MasquageChip.tsx, MasquageReglages.tsx",
   );
 }
 

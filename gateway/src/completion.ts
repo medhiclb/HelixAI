@@ -6,6 +6,7 @@ import * as usage from "./usage.ts";
 import { moteurDeLaMachine, type ModelInfo } from "./types.ts";
 import { appliquerCorrection, correctionPour, depasseLeContexte, messageDuFournisseur } from "./modelesCloud.ts";
 import { t, tf } from "./langue.ts";
+import { masquePourEnvoi } from "./anonymisation.ts";
 
 /**
  * Une réponse de modèle demandée par l'instance elle-même, hors conversation :
@@ -108,6 +109,15 @@ export async function completer(
       : {}),
   };
 
+  /*
+   * Masquage avant l'envoi (anonymisation.ts, 15/12/2026) : un compte rendu
+   * de réunion ou un plan peut partir chez le modèle du prestataire quand la
+   * machine n'en a pas. Imposé par l'administrateur, le masquage vaut ici
+   * aussi ; la réponse revient avec les vraies valeurs.
+   */
+  const masque = await masquePourEnvoi(backend, envoyes);
+  if (masque) payload.messages = masque.masquerMessages(envoyes);
+
   const refus = await refusSortie(backend);
   if (refus) return { ok: false, message: refus };
   const limite = AbortSignal.timeout(options.delaiMs ?? 10 * 60_000);
@@ -169,7 +179,7 @@ export async function completer(
     };
   }
   usage.releverReponse(options.qui, model, payload, corps);
-  const brut = corps.choices?.[0]?.message?.content ?? "";
+  const brut = masque ? masque.restaurer(corps.choices?.[0]?.message?.content ?? "") : (corps.choices?.[0]?.message?.content ?? "");
   // Une réflexion jamais refermée (coupée par la longueur) n'est pas une réponse.
   const texte = brut.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim();
   const fin = (corps.choices?.[0] as { finish_reason?: string } | undefined)?.finish_reason;

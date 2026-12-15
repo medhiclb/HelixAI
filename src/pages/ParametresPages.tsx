@@ -98,6 +98,7 @@ import {
 } from "@/lib/store/identity";
 import { cn } from "@/lib/cn";
 import { t, tf } from "@/lib/i18n";
+import { MasquageReglages } from "@/components/settings/MasquageReglages";
 
 /* ========================================================================== */
 /* Profil                                                                     */
@@ -1467,6 +1468,7 @@ export function ConfidentialiteSettings() {
     t("Vos conversations, et celles qu'un collègue vous a partagées"),
     t("Vos projets, et ceux dont vous êtes membre"),
     t("Vos tâches et vos agents"),
+    t("Votre liste de noms à toujours masquer avant l'envoi à un modèle en ligne"),
     t("Votre consommation des modèles, jour par jour"),
     t("Vos postes connectés et vos entrées du journal d'audit"),
   ];
@@ -1516,6 +1518,13 @@ export function ConfidentialiteSettings() {
             ))}
           </div>
         </Card>
+      </SettingsRow>
+
+      <SettingsRow
+        title={t("Masquage avant l'envoi")}
+        desc={t("Ce qui part chez un modèle en ligne")}
+      >
+        <MasquageReglages />
       </SettingsRow>
 
       <SettingsRow

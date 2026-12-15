@@ -15,6 +15,8 @@ import * as computer from "./computer.ts";
 import * as bureau from "./bureau.ts";
 import * as bibliotheque from "./bibliotheque.ts";
 import * as connaissances from "./connaissances.ts";
+import * as anonymisation from "./anonymisation.ts";
+import { RestaurationSSE, restaurerReponse } from "./anonymisationRegles.ts";
 import * as memoire from "./memoireConversation.ts";
 import * as competences from "./competences.ts";
 import * as reunions from "./reunions.ts";
@@ -265,6 +267,14 @@ async function consumeUpstream(
    * l'écran la retirait du texte, et il ne restait ni réflexion ni temps.
    */
   const separateur = new SeparateurReflexion({ fermetureSeule: reflechit });
+  /*
+   * Masquage avant l'envoi (anonymisation.ts, 15/12/2026) : les vraies
+   * valeurs reviennent ici, avant tout le reste (séparation de la réflexion,
+   * gardes, écran). Un marqueur coupé entre deux morceaux attend le suivant.
+   */
+  const masque = anonymisation.masqueCourant();
+  const restaurerTexte = masque?.flux();
+  const restaurerReflexion = masque?.flux();
   /** Arrivée du premier texte de cet appel : l'écran en date une réflexion requalifiée. */
   let premierTexte = 0;
   const rendreTexte = (texte: string) => {
@@ -378,6 +388,8 @@ async function consumeUpstream(
         const delta = { ...(choice.delta ?? {}), content: lu.texte, reasoning_content: lu.reflexion };
 
         // La réflexion par son canal d'abord : le moteur sépare, et le texte qui suit est la réponse.
+        if (restaurerReflexion && typeof delta.reasoning_content === "string") delta.reasoning_content = restaurerReflexion.ajouter(delta.reasoning_content);
+        if (restaurerTexte && typeof delta.content === "string") delta.content = restaurerTexte.ajouter(delta.content);
         if (typeof delta.reasoning_content === "string" && delta.reasoning_content) {
           separateur.canalSepare();
           rendreReflexion(delta.reasoning_content);
@@ -392,6 +404,9 @@ async function consumeUpstream(
     }
   }
 
+  // Ce que les restaurateurs retenaient encore (un début de marqueur resté seul).
+  if (!degenere && restaurerReflexion?.enAttente) rendreReflexion(restaurerReflexion.finir());
+  if (!degenere && restaurerTexte?.enAttente) rendreSepare(separateur.ajouter(restaurerTexte.finir()));
   // Ce que le séparateur retenait encore (un bout de balise, une réflexion jamais refermée).
   if (!degenere) rendreSepare(separateur.finir());
 
@@ -401,7 +416,9 @@ async function consumeUpstream(
   // Coupé en route : les appels d'outils à moitié reçus ne partent pas.
   if (degenere) return { content, toolCalls: [], finishReason: "boucle", degenere };
   if (erreur) return { content, toolCalls: [], finishReason: "erreur", erreur };
-  return { content, toolCalls: toolCalls.filter((t) => t.name), finishReason, reflexion };
+  // Arguments d'outils : les vraies valeurs, écrites dans la chaîne JSON (un guillemet dans une valeur reste échappé).
+  const appels = toolCalls.filter((t) => t.name).map((t) => (masque ? { ...t, args: masque.restaurer(t.args, true) } : t));
+  return { content, toolCalls: appels, finishReason, reflexion };
 }
 
 /**
@@ -444,6 +461,34 @@ async function callUpstream(
   // Un modèle ajouté par clé : adresse revérifiée à chaque appel, fixée à la connexion, et aucune redirection suivie (sortieReseau.ts).
   const refus = await refusSortie(backend);
   if (refus) return new Response(JSON.stringify({ error: { message: refus } }), { status: 502, headers: { "Content-Type": "application/json" } });
+  /*
+   * Masquage avant l'envoi (anonymisation.ts, 15/12/2026). Ici, et seulement
+   * ici, parce que tout ce qui part au modèle passe par là : la question,
+   * l'historique, les instructions, les passages des bases de connaissances,
+   * le texte des documents joints, la mémoire du Chat, les résultats
+   * d'outils, les notes d'un long document, le plan. Vers un modèle de
+   * l'instance, rien n'est touché. Une réponse entière (sans flux) est rendue
+   * déjà restaurée ; un flux l'est par `consumeUpstream` ou par le relais.
+   */
+  const masque = await anonymisation.masquePourEnvoi(backend, payload.messages);
+  if (masque) {
+    payload = { ...payload, messages: masque.masquerMessages(payload.messages) };
+    anonymisation.annoncerMasquage(masque);
+    const reponseMasquee = await envoyerAuModele(backend, payload, signal);
+    if (payload.stream !== false || !reponseMasquee.ok) return reponseMasquee;
+    const corps = await reponseMasquee.json().catch(() => null);
+    if (corps === null) return new Response("{}", { status: 502, headers: { "Content-Type": "application/json" } });
+    return new Response(JSON.stringify(restaurerReponse(masque, corps)), { status: reponseMasquee.status, headers: { "Content-Type": "application/json" } });
+  }
+  return envoyerAuModele(backend, payload, signal);
+}
+
+/** L'envoi au moteur, avec ses corrections (voir `callUpstream`, qui masque d'abord ce qui doit l'être). */
+async function envoyerAuModele(
+  backend: BackendConfig,
+  payload: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<Response> {
   const envoyer = (corps: Record<string, unknown>) =>
     fetchPour(backend)(`${backend.baseUrl}/chat/completions`, {
       method: "POST",
@@ -589,7 +634,8 @@ function basePayload(
   // `memoire` aussi (16/10/2026) : le Chat dont la mémoire est consultée (memoireConversation.ts), affaire de l'instance.
   // `competences` aussi (23/10/2026) : ajoutées par l'instance (competences.ts).
   // `approfondie` aussi (10/12/2026) : la recherche approfondie est menée par l'instance (rechercheApprofondie.ts).
-  const { role: _role, effort, messages: _m, tools: _t, connaissances: _k, agent: _a, web: _w, approfondie: _ap, memoire: _mem, competences: _comp, ...rest } = body as Record<string, unknown> & {
+  // `masquer` aussi (15/12/2026) : le masquage avant l'envoi est fait par l'instance (anonymisation.ts).
+  const { role: _role, effort, messages: _m, tools: _t, connaissances: _k, agent: _a, web: _w, approfondie: _ap, memoire: _mem, competences: _comp, masquer: _masq, ...rest } = body as Record<string, unknown> & {
     effort?: string;
   };
   const payload: Record<string, unknown> = { ...rest, model: model.id, messages, stream: true };
@@ -1039,7 +1085,14 @@ function surLaMemeMachine(req: http.IncomingMessage): boolean {
 }
 
 export async function handleChatRequest(...args: Parameters<typeof traiterDemandeChat>): Promise<void> {
-  const [, res, , qui, , options] = args;
+  const [body, res, , qui, , options] = args;
+  /*
+   * Masquage avant l'envoi à un modèle distant (anonymisation.ts, 15/12/2026) :
+   * demandé par l'interrupteur du Chat (`masquer: true`), ou imposé par
+   * l'administrateur. Le champ est retiré ici : il ne part chez aucun moteur.
+   */
+  const masquage: anonymisation.ContexteMasquage = { demande: body.masquer === true, ...(qui ? { qui } : {}) };
+  delete body.masquer;
   /*
    * Tableau d'usage (14/12/2026) : chaque demande est comptée une fois, avec
    * sa surface, son modèle, sa durée et son issue. Les appels au moteur
@@ -1055,7 +1108,7 @@ export async function handleChatRequest(...args: Parameters<typeof traiterDemand
   });
   let levee = false;
   try {
-    await usage.sousSuivi(suivi, () => traiterDemandeChatSuivie(...args));
+    await usage.sousSuivi(suivi, () => anonymisation.sousMasquage(masquage, () => traiterDemandeChatSuivie(...args)));
   } catch (err) {
     levee = !(err instanceof Error && err.message === "arret-demande");
     throw err;
@@ -1187,6 +1240,8 @@ async function traiterDemandeChat(
   const signaler = (evenement: Record<string, unknown>) => {
     if (interfaceHelix) emitHelix(res, evenement);
   };
+  // Le nombre d'éléments masqués avant l'envoi part par le même canal (anonymisation.ts).
+  anonymisation.annoncerPar(signaler);
   /** Réponse unique en JSON (clé d'API sans `stream: true`), avec les mêmes en-têtes de sécurité que le flux. */
   const repondreJson = (statut: number, corps: unknown) => {
     if (statut >= 400) usage.noterErreur();
@@ -1817,6 +1872,15 @@ async function traiterDemandeChat(
         const reader = upstream.body.getReader();
         let recuUnMorceau = false;
         let silence = false;
+        /*
+         * Masquage avant l'envoi (anonymisation.ts, 15/12/2026) : le relais
+         * n'est plus octet pour octet quand des données ont été masquées. Le
+         * client reçoit les vraies valeurs, morceau par morceau, comme
+         * l'écran ; la mesure de consommation lit toujours le flux d'origine.
+         */
+        const masqueRelais = anonymisation.masqueCourant();
+        const reecriture = masqueRelais && !reponse ? new RestaurationSSE(masqueRelais) : null;
+        const decodeur = new TextDecoder();
         for (;;) {
           // Même délai de silence que pour l'écran (`lireOuSilence`, 08/12/2026).
           const lu = await lireOuSilence(reader, recuUnMorceau ? SILENCE_MAX_MS : SILENCE_AVANT_PREMIER_MS);
@@ -1829,19 +1893,22 @@ async function traiterDemandeChat(
           if (done) break;
           recuUnMorceau = true;
           attente?.premierMorceau();
-          if (!reponse) res.write(value);
+          if (reecriture) res.write(reecriture.pousser(decodeur.decode(value, { stream: true })));
+          else if (!reponse) res.write(value);
           lire(value);
           if (degenere) {
             await reader.cancel().catch(() => {});
             break;
           }
         }
+        if (reecriture && !degenere && !silence) res.write(reecriture.finir());
         if (degenere) {
           signalerErreur(await noterBoucle(model, degenere, !body.model));
         } else if (silence) {
           signalerErreur(messageDeSilence(model.id));
         } else if (reponse) {
-          const objet = reponse.objet(model.id, sourcesCitees);
+          const brut = reponse.objet(model.id, sourcesCitees);
+          const objet = masqueRelais ? (restaurerReponse(masqueRelais, brut) as Record<string, unknown>) : brut;
           repondreJson("error" in objet ? 502 : 200, objet);
         }
       }

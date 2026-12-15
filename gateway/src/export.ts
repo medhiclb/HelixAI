@@ -15,6 +15,7 @@ import { imagesDe } from "./images.ts";
 import { projetsPourExport } from "./entrainement.ts";
 import { clesDe as clesApiDe } from "./clesApi.ts";
 import { consignesDe } from "./consignes.ts";
+import { nomsDe as nomsMasquesDe } from "./anonymisation.ts";
 import { votesDe } from "./arene.ts";
 import { sousAgentsDe } from "./sousAgentsCode.ts";
 import { modelesMetierDe } from "./modelesMetier.ts";
@@ -74,6 +75,8 @@ export interface ExportDonnees {
   clesApi: unknown[];
   /** Ses consignes enregistrées (consignes.ts), privées et partagées. */
   consignes: unknown[];
+  /** Sa liste « toujours masquer » avant l'envoi à un modèle distant (anonymisation.ts, 15/12/2026). */
+  masquageNoms: string[];
   /** Ses votes de l'arène de modèles (arene.ts) : modèles, résultat, date ; aucun contenu n'y est gardé. */
   arene: unknown[];
   /** Ses sous-agents personnalisés de Code (sousAgentsCode.ts) : nom, description, consigne, outils. */
@@ -181,6 +184,7 @@ export async function exporterDonnees(qui: Demandeur): Promise<ExportDonnees> {
     clesModeles,
     clesApi: await clesApiDe(qui.userId),
     consignes: await consignesDe(qui.userId),
+    masquageNoms: await nomsMasquesDe(qui.userId),
     arene: await votesDe(qui.userId),
     sousAgentsCode: await sousAgentsDe(qui.userId),
     outilsMetier: await modelesMetierDe(qui.userId),

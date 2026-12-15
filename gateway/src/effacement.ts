@@ -15,6 +15,7 @@ import { oublierPersonneEntrainement } from "./entrainement.ts";
 import { oublierSessionsCode } from "./sessionsCode.ts";
 import { oublierClesDe } from "./clesApi.ts";
 import { oublierConsignesDe } from "./consignes.ts";
+import { oublierNomsDe } from "./anonymisation.ts";
 import { oublierModelesMetierDe } from "./modelesMetier.ts";
 import { oublierVotesDe } from "./arene.ts";
 import { oublierSousAgentsDe } from "./sousAgentsCode.ts";
@@ -262,6 +263,8 @@ export async function effacerCompte(
   const groupesQuittes = await oublierPersonneGroupes(userId);
   // Ses consignes enregistrées, partagées comprises : elles sont à lui (consignes.ts).
   const consignes = await oublierConsignesDe(userId);
+  // Sa liste « toujours masquer » (anonymisation.ts, 15/12/2026).
+  const nomsMasques = await oublierNomsDe(userId);
   // Le suivi de ses outils métier installés (modelesMetier.ts) : ce qu'ils avaient posé est parti ci-dessus.
   await oublierModelesMetierDe(userId);
   // Ses votes de l'arène de modèles : ils quittent aussi le classement de l'instance (arene.ts).
@@ -316,6 +319,7 @@ export async function effacerCompte(
     mentionsRetirees: apercu.mentionsRetirees,
     groupesQuittes,
     consignes,
+    nomsMasques,
     votesArene,
     sousAgentsCode,
     elementsBibliotheque,

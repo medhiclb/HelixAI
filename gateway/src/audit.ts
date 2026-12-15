@@ -247,6 +247,9 @@ export type AuditAction =
   | "consigne.creee"
   | "consigne.modifiee"
   | "consigne.supprimee"
+  /** Masquage avant l'envoi à un modèle distant (anonymisation.ts, 15/12/2026) : le réglage, et combien de noms ; jamais les noms. */
+  | "anonymisation.reglage_instance"
+  | "anonymisation.noms_modifies"
   /** Outils métier (modelesMetier.ts) : quel outil, pour qui, combien d'éléments posés ou retirés ; jamais leur texte. */
   | "modele_metier.installe"
   | "modele_metier.desinstalle"

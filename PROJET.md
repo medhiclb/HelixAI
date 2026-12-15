@@ -9278,3 +9278,41 @@ section 83 de la batterie lancée seule (16 contrôles).
 Pas essayé : la page par sections dans l'application, ce que répond un modèle local avec ces
 agents, la relecture des contenus par des gens du métier, `npm run securite` complet,
 `npm run build`.
+
+### 15/12/2026 : masquage avant l'envoi à un modèle en ligne
+
+Demande de Medhi : quand une personne utilise un modèle en ligne (clé ou prestataire),
+remplacer noms et coordonnées par des marqueurs avant l'envoi, et remettre les vraies valeurs
+dans la réponse affichée. Décisions :
+- **Où** : dans `callUpstream` (`chat.ts`), seul passage vers un moteur pour une conversation ;
+  aussi dans `completer` quand l'administrateur l'impose. Jamais pour un modèle de l'instance.
+- **Qui décide** : l'interrupteur « Masquer » du Chat (valeur par défaut dans Réglages,
+  Confidentialité), ou l'administrateur pour toute l'instance (`impose`), que l'écran ne peut
+  pas éteindre.
+- **Quoi** : règles pures (`anonymisationRegles.ts`) avec clés vérifiées (IBAN, NIR, SIRET,
+  carte), plus la liste « Noms à toujours masquer » de la personne et les noms des comptes de
+  l'instance ; en option (administrateur), un modèle de l'instance déjà en mémoire relève les
+  noms. Jamais un modèle distant pour détecter.
+- **Le tableau** ne quitte pas la passerelle : mémoire du tour, refait à chaque tour, ni écrit
+  ni journalisé. L'écran reçoit un nombre.
+- **Honnêteté** : l'écran et l'aide disent que la détection peut manquer des éléments, que les
+  images partent telles quelles ; aucune promesse RGPD ni HDS.
+
+Fichiers : `gateway/src/anonymisationRegles.ts`, `gateway/src/anonymisation.ts`, `chat.ts`,
+`completion.ts`, `index.ts` (routes `/helix/anonymisation`), `db.ts` (collection interne
+`anonymisation`), `export.ts`, `effacement.ts`, `audit.ts` ; écran `MasquageChip.tsx`,
+`MasquageReglages.tsx`, `MessageList.tsx`, `HomePage.tsx`, `ParametresPages.tsx`,
+`src/lib/anonymisation.ts`, aide « masquage ». SECURITE.md § 84.
+
+Vérifié : `npm run typecheck` ; i18n 100 % dans les huit langues (interface et passerelle) ;
+`node scripts/essai-anonymisation.mjs` (9 essais : règles et faux positifs, restauration en
+flux à toutes les tailles de morceau, relais SSE ; instance jetable avec un faux fournisseur
+distant qui enregistre tout : question, historique, document joint, passage d'une base de
+connaissances, liste de la personne et comptes de l'instance masqués, réponse et réflexion
+affichées avec les vraies valeurs ; interrupteur éteint et modèle de l'instance non masqués ;
+masquage imposé pour une autre personne et pour un client de l'API ; noms relevés par le modèle
+de l'instance ; disque, journaux et export) ; la section 84 de la batterie lancée seule
+(11 contrôles, avec la section 15 quinquies).
+Pas essayé : l'écran dans l'application, un vrai fournisseur devant les marqueurs, un vrai
+modèle local pour relever les noms, OpenCode et les employés avec le masquage imposé,
+`npm run securite` complet, `npm run build`.

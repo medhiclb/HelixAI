@@ -139,6 +139,12 @@ export interface Message {
   memoire?: { extraits: number; autresChats?: number };
   /** Compétences données en entier au modèle pour cette réponse (gateway/src/competences.ts, 23/10/2026). */
   competences?: string[];
+  /**
+   * Masquage avant l'envoi (gateway/src/anonymisation.ts, 15/12/2026) : combien
+   * de valeurs sont parties masquées pour cette réponse. Montré tant que le
+   * Chat est ouvert ; pas enregistré avec lui.
+   */
+  masquage?: { nombre: number; impose?: boolean };
   /** Durées mesurées de la réponse (réflexion, premier mot, réponse entière). */
   durees?: DureesReponse;
   /**
@@ -390,6 +396,8 @@ interface Options {
   dossier?: string;
   /** Demander à l'instance d'ajouter les compétences de la personne (23/10/2026). */
   competences?: boolean;
+  /** Masquer noms et coordonnées avant l'envoi à un modèle distant (15/12/2026, gateway/src/anonymisation.ts). */
+  masquer?: boolean;
 }
 
 /** Enregistre l'historique d'un Chat : celui de l'écran, ou celui d'une réponse qui a continué sans lui. */
@@ -662,6 +670,7 @@ async function repondre(
          */
         memoire: { chat: session.id, autresChats: loadProfile(currentUser().id).memoireAutresChats === true },
         competences: options.competences === true,
+        masquer: options.masquer === true,
         surface: options.surface,
         signal: controller.signal,
       },
@@ -744,6 +753,8 @@ async function repondre(
             patch(replyId, { tools: traces.map((trace) => ({ ...trace })) });
           } else if (event.type === "competences") {
             patch(replyId, { competences: event.noms.slice(0, 5) });
+          } else if (event.type === "masquage") {
+            patch(replyId, { masquage: { nombre: Math.max(0, Number(event.nombre) || 0), ...(event.impose ? { impose: true } : {}) } });
           } else if (event.type === "memoire") {
             patch(replyId, { memoire: { extraits: event.extraits, ...(event.autresChats ? { autresChats: event.autresChats } : {}) } });
           } else if (event.type === "sources_web") {

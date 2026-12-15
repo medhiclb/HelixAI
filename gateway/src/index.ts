@@ -111,6 +111,7 @@ import * as fournisseurs from "./fournisseurs.ts";
 import * as groupes from "./groupes.ts";
 import * as bibliotheque from "./bibliotheque.ts";
 import * as consignes from "./consignes.ts";
+import * as anonymisation from "./anonymisation.ts";
 import * as modelesMetier from "./modelesMetier.ts";
 import * as arene from "./arene.ts";
 import * as sousAgentsCode from "./sousAgentsCode.ts";
@@ -2448,6 +2449,9 @@ const routeConsignes = (chemin: string) => chemin === "/helix/consignes" || chem
 // Outils métier (14/12/2026) : installer pose des briques au nom de qui demande ; pour l'instance, un administrateur.
 const routeModelesMetier = (chemin: string) => chemin === "/helix/modeles-metier" || chemin.startsWith("/helix/modeles-metier/");
 
+// Masquage avant l'envoi à un modèle distant (15/12/2026) : la liste de qui demande, le réglage de l'instance pour l'administrateur.
+const routeAnonymisation = (chemin: string) => chemin === "/helix/anonymisation" || chemin.startsWith("/helix/anonymisation/");
+
 // Arène de modèles (14/12/2026) : les votes de qui demande, et l'agrégat pour l'administrateur.
 const routeArene = (chemin: string) => chemin === "/helix/arene" || chemin.startsWith("/helix/arene/");
 // Sous-agents personnalisés de Code (14/12/2026) : chacun ne lit et ne change que les siens.
@@ -2485,6 +2489,7 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeConsignes(chemin) ||
   routeModelesMetier(chemin) ||
   routeArene(chemin) ||
+  routeAnonymisation(chemin) ||
   routeSousAgentsCode(chemin) ||
   routeConnaissances(chemin) ||
   routeReunion(chemin);
@@ -6015,6 +6020,50 @@ async function handleArene(req: http.IncomingMessage, res: http.ServerResponse, 
   send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
 }
 
+/* ------------------------------ masquage avant l'envoi ------------------------------ */
+
+/**
+ * Masquage avant l'envoi à un modèle distant (anonymisation.ts, 15/12/2026).
+ * Une séance pour tout : la liste « toujours masquer » est celle de qui
+ * demande, l'aperçu la lit, et seul un administrateur change le réglage de
+ * l'instance. Corps bornés avant d'être lus en entier.
+ */
+async function handleAnonymisation(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const corps = async (limite: number): Promise<Record<string, unknown> | "trop" | null> => {
+    const b = await readJson(req, limite).catch((err: Error) => (/volumineux/.test(err.message) ? "trop" : null));
+    if (b === "trop") return b;
+    return b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : null;
+  };
+  const refuse = (b: "trop" | null) =>
+    b === "trop" ? send(res, 413, { error: { message: t("Demande trop volumineuse.") } }) : send(res, 400, { error: { message: t("Demande illisible.") } });
+  const admin = await estAdministrateur(qui.userId);
+  if (req.method === "GET" && path === "/helix/anonymisation") {
+    return send(res, 200, { ...anonymisation.reglagesAnonymisation(), noms: await anonymisation.nomsDe(qui.userId), admin, bornes: anonymisation.BORNES });
+  }
+  if (req.method === "POST" && path === "/helix/anonymisation/noms") {
+    const b = await corps(64 * 1024);
+    if (!b || b === "trop") return refuse(b);
+    const r = await anonymisation.definirNoms(qui.userId, b.noms);
+    return r.ok ? send(res, 200, { noms: r.valeur }) : send(res, r.statut, { error: { message: r.message } });
+  }
+  if (req.method === "POST" && path === "/helix/anonymisation/instance") {
+    if (!admin) return send(res, 403, { error: { message: t("Seul l'administrateur de l'instance peut modifier ce réglage.") } });
+    const b = await corps(4 * 1024);
+    if (!b || b === "trop") return refuse(b);
+    return send(res, 200, await anonymisation.definirReglagesAnonymisation(b, qui.userId));
+  }
+  if (req.method === "POST" && path === "/helix/anonymisation/apercu") {
+    const b = await corps(anonymisation.BORNES.apercu * 4 + 1024);
+    if (!b || b === "trop") return refuse(b);
+    if (typeof b.texte !== "string") return send(res, 400, { error: { message: t("Demande illisible.") } });
+    // Rien n'est journalisé ni gardé : le texte et ce qui y est trouvé repartent à la personne seule.
+    return send(res, 200, { ...(await anonymisation.apercuPour(qui.userId, b.texte.slice(0, anonymisation.BORNES.apercu))), impose: anonymisation.reglagesAnonymisation().impose });
+  }
+  send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+}
+
 /**
  * Avant de relire des sous-agents changés : un tour qu'on croit ouvert mais
  * qu'OpenCode dit au repos a perdu sa fin (une sous-session refusée, par
@@ -7233,6 +7282,7 @@ const traiter = (
     if (routeConsignes(path)) return handleConsignes(req, res, url, path);
     if (routeModelesMetier(path)) return handleModelesMetier(req, res, url, path);
     if (routeArene(path)) return handleArene(req, res, url, path);
+    if (routeAnonymisation(path)) return handleAnonymisation(req, res, url, path);
     if (routeSousAgentsCode(path)) return handleSousAgentsCode(req, res, url, path);
     if (routeConnaissances(path)) return handleConnaissances(req, res, url, path);
     if (routeReunion(path)) return handleReunions(req, res, url, path);
@@ -7479,6 +7529,8 @@ async function preparerMagasin(): Promise<void> {
   await chargerReglagesEcran();
   // Le moteur de LM Studio que Helix peut démarrer (23/10/2026) : connu avant la première découverte, qui lancerait `lms`.
   await chargerChoixMoteur();
+  // Le masquage avant l'envoi imposé par l'administrateur (anonymisation.ts) : connu avant la première demande.
+  await anonymisation.chargerReglagesAnonymisation();
   await optimisation.chargerOptimisation();
   await chargerContextesModeles();
   // Mode « machine de l'agent » choisi : elle démarre avec l'instance, sans attendre la première demande.
