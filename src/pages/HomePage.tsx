@@ -24,6 +24,7 @@ import { BandeauDocument, PanneauDocument } from "@/components/chat/PanneauDocum
 import { ChoixArene } from "@/components/chat/Arene";
 import { enParallele, type ResultatVote } from "@/lib/arene";
 import { FirstRun } from "@/components/onboarding/FirstRun";
+import { ChoixMetier } from "@/components/onboarding/ChoixMetier";
 import { ProjectSelector, AgentSelector } from "@/components/chat/ContextSelectors";
 import { arreterReponse, useChat } from "@/hooks/useChat";
 import { useProfile } from "@/hooks/useProfile";
@@ -772,6 +773,8 @@ export function HomePage() {
             onBase={(base) => setBasesChoisies((avant) => (avant.includes(base) ? avant : [...avant, base]))}
           />
         </div>
+        {/* Démarrage guidé par métier (15/12/2026) : une fois, passable ; rien ne s'installe sans clic. */}
+        <ChoixMetier mode="accueil" />
       </div>
     </div>
   );

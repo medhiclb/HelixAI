@@ -9278,3 +9278,63 @@ section 83 de la batterie lancée seule (16 contrôles).
 Pas essayé : la page par sections dans l'application, ce que répond un modèle local avec ces
 agents, la relecture des contenus par des gens du métier, `npm run securite` complet,
 `npm run build`.
+
+### 15/12/2026 : démarrage par métier et documents types remplis (branche `metier-documents`)
+
+Deux demandes de Medhi autour des outils métier, sans moteur nouveau.
+
+**Démarrage guidé par métier.** Une carte « Quel est votre métier ? » sur l'accueil du Chat
+(vide), une seule fois, passable (croix ou « Passer cette étape », retenu comme « passe ») ;
+reprise en tête de Services, Outils métier pour changer d'avis. Choisir retient le métier sur
+l'instance (collection interne `metiers`, une préférence de chacun, dans l'export, effacée
+avec le compte) et montre les outils proposés : ceux de la profession, puis quelques outils
+généraux (`GENERAUX_PAR_METIER`, modelesMetier.ts ; aucun pour les médecins, parce que chaque
+outil général suggère au moins un connecteur). Les outils sont cochables, rien n'est installé
+avant « Installer pour moi » : c'est l'installation ordinaire, outil par outil, pour soi. La
+carte rappelle le modèle conseillé pour la machine (`/helix/provision`, `recommended`, déjà
+installé ou non) et renvoie à la page Modèles ; elle ne télécharge rien. Pas dans FirstRun :
+la mise en route du modèle reste telle quelle, la carte vient juste après, sur l'accueil.
+Routes : `GET` et `POST /helix/modeles-metier/demarrage`.
+
+**Documents types remplis.** Services, Documents types (`/services/documents-types`). On dépose
+un modèle Word (.docx ou .dotx, 10 Mo) ; l'instance le relit entièrement avant de le garder
+(gateway/src/docxChamps.ts, module pur) et liste ses champs : `{{nom_client}}` (convention
+d'Helix, lettres de toutes langues, chiffres, espace, `_ - .`, 60 caractères), contrôles de
+contenu (balise, sinon titre), champs de fusion MERGEFIELD (simples et complexes), champs de
+formulaire texte hérités (FORMTEXT, par leur nom). Un `{{champ}}` que Word a coupé en plusieurs
+runs est cherché dans le texte du paragraphe entier puis rapporté aux runs : la valeur va dans
+le run où le champ commence (sa mise en forme), le reste du champ est retiré des runs
+suivants. Valeurs échappées pour XML, saut de ligne en `<w:br/>`, tabulation en `<w:tab/>` ;
+champ sans valeur laissé tel quel ; le reste de l'archive repris tel quel, dans le même ordre ;
+un .dotx devient un .docx. Les valeurs viennent de la personne, ou d'un modèle d'IA qui lit un
+Chat (texte envoyé par l'écran, 30 000 caractères, la fin d'abord), une fiche collée ou un
+document de Fichiers qu'elle peut lire (`bibliotheque.lireTexte`) : modèle local seulement par
+défaut (`completer`, `localSeulement`), le modèle choisi sinon, sortie tenue par un schéma
+JSON. Les valeurs sont toujours montrées et modifiables avant « Écrire le document Word ». Le
+document rempli est rendu en octets, jamais gardé. Bibliothèque : collection interne
+`documentsTypes`, fichier chiffré sur le disque (`documentsTypes/<id>.docx`, lié à son
+identifiant), privé ou partagé à toute l'instance par un administrateur ; un modèle peut être
+rattaché à un outil métier, dont la fiche le suggère. Routes `/helix/documents-types`
+(lister, déposer en corps brut), `/<id>/proposer`, `/<id>/remplir`, `/<id>/supprimer`.
+PDF à champs (AcroForm) : **non fait**. Remplir un formulaire PDF sans dépendance demande de
+lire les tables de références, les flux d'objets compressés et d'écrire une mise à jour
+incrémentale avec les apparences : trop de surface pour un fichier non fiable dans cette
+passe. Seulement Word ; l'aide le dit.
+
+Sécurité : SECURITE.md § 84 (numéro pris après le § 83 d'origin/main, à renuméroter si une
+autre branche l'a pris). Aide intégrée : articles « demarrage-metier » et « documents-types ».
+
+Vérifié : `npm run typecheck` ; i18n 100 % dans les huit langues (interface et passerelle) ;
+`node scripts/essai-documents-types.mjs` (13 essais : relevé et remplissage, champ coupé en
+trois runs, deux champs dans un run, en-tête, fusion simple et complexe, contrôle, formulaire,
+caractères XML échappés sans balise possible, image et ordre gardés, .dotx ; 23 sortes
+d'archives piégées refusées ; instance jetable : 401, droits de chacun, partage réservé aux
+administrateurs, remplissage, proposition sans modèle local en 503, dépôt piégé et sans champ
+refusés, plus de 10 Mo en 413, fichier chiffré sur le disque, suppression, journal sans valeur) ;
+`node scripts/essai-demarrage-metier.mjs` (7 essais : 401, propositions par métier, choisir
+n'installe rien, installation ordinaire d'un seul outil, passer, reposer, refus, export,
+journal) ; les sections 83 et 84 de la batterie lancées seules (16 et 10 contrôles).
+Pas essayé : les deux écrans dans l'application ; un vrai modèle local qui propose des valeurs
+(le chemin `proposer` jusqu'au modèle n'a tourné qu'en échec, faute de modèle) ; un .docx écrit
+par Word lui-même puis rouvert dans Word après remplissage (les essais forgent leurs
+archives) ; `npm run securite` complet ; `npm run build`.

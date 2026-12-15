@@ -112,6 +112,7 @@ import * as groupes from "./groupes.ts";
 import * as bibliotheque from "./bibliotheque.ts";
 import * as consignes from "./consignes.ts";
 import * as modelesMetier from "./modelesMetier.ts";
+import * as documentsTypes from "./documentsTypes.ts";
 import * as arene from "./arene.ts";
 import * as sousAgentsCode from "./sousAgentsCode.ts";
 import * as connaissances from "./connaissances.ts";
@@ -2448,6 +2449,9 @@ const routeConsignes = (chemin: string) => chemin === "/helix/consignes" || chem
 // Outils métier (14/12/2026) : installer pose des briques au nom de qui demande ; pour l'instance, un administrateur.
 const routeModelesMetier = (chemin: string) => chemin === "/helix/modeles-metier" || chemin.startsWith("/helix/modeles-metier/");
 
+// Documents types remplis (15/12/2026) : chacun ne voit que les siens et ceux partagés par un administrateur.
+const routeDocumentsTypes = (chemin: string) => chemin === "/helix/documents-types" || chemin.startsWith("/helix/documents-types/");
+
 // Arène de modèles (14/12/2026) : les votes de qui demande, et l'agrégat pour l'administrateur.
 const routeArene = (chemin: string) => chemin === "/helix/arene" || chemin.startsWith("/helix/arene/");
 // Sous-agents personnalisés de Code (14/12/2026) : chacun ne lit et ne change que les siens.
@@ -2484,6 +2488,7 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeBibliotheque(chemin) ||
   routeConsignes(chemin) ||
   routeModelesMetier(chemin) ||
+  routeDocumentsTypes(chemin) ||
   routeArene(chemin) ||
   routeSousAgentsCode(chemin) ||
   routeConnaissances(chemin) ||
@@ -5976,6 +5981,14 @@ async function handleModelesMetier(req: http.IncomingMessage, res: http.ServerRe
   if (path === "/helix/modeles-metier" && req.method === "GET") {
     return send(res, 200, await modelesMetier.lister(moi, url.searchParams.get("langue") ?? undefined));
   }
+  // Démarrage guidé par métier (15/12/2026) : lire et retenir le choix ; rien n'est installé ici.
+  if (path === "/helix/modeles-metier/demarrage" && req.method === "GET") return send(res, 200, await modelesMetier.demarrage(moi));
+  if (path === "/helix/modeles-metier/demarrage" && req.method === "POST") {
+    const b = await readJson(req, 4 * 1024).catch(() => null);
+    if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+    const r = await modelesMetier.choisirMetier(b as Record<string, unknown>, moi);
+    return r.ok ? send(res, 200, r.valeur) : send(res, r.statut, { error: { message: r.message } });
+  }
   const action = path === "/helix/modeles-metier/installer" ? "installer" : path === "/helix/modeles-metier/desinstaller" ? "desinstaller" : null;
   if (!action || req.method !== "POST") return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
   const b = await readJson(req, 4 * 1024).catch(() => null);
@@ -5986,6 +5999,67 @@ async function handleModelesMetier(req: http.IncomingMessage, res: http.ServerRe
   }
   const r = await modelesMetier.desinstaller(b as Record<string, unknown>, moi);
   return r.ok ? send(res, 200, r.valeur) : send(res, r.statut, { error: { message: r.message } });
+}
+
+/* ------------------------------- documents types ------------------------------- */
+
+/** Le corps brut d'un dépôt, arrêté dès qu'il dépasse la borne (comme `readJson`). */
+async function lireOctetsBornes(req: http.IncomingMessage, max: number): Promise<Buffer | null> {
+  const morceaux: Buffer[] = [];
+  let taille = 0;
+  for await (const m of req) {
+    taille += (m as Buffer).length;
+    if (taille > max) return null;
+    morceaux.push(m as Buffer);
+  }
+  return Buffer.concat(morceaux);
+}
+
+/**
+ * Documents types remplis (documentsTypes.ts, 15/12/2026). Déposer : le
+ * fichier en corps brut (10 Mo au plus, arrêté au-delà), le nom, le partage et
+ * l'outil métier dans l'adresse. Proposer et remplir : JSON borné à 512 Ko
+ * (valeurs et source). Le document rempli repart en octets, jamais gardé.
+ */
+async function handleDocumentsTypes(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const moi = { userId: qui.userId, groupes: qui.groupes ?? [], admin: await estAdministrateur(qui.userId) };
+  const erreur = (r: { statut: number; message: string }) => send(res, r.statut, { error: { message: r.message } });
+  if (path === "/helix/documents-types" && req.method === "GET") return send(res, 200, await documentsTypes.lister(moi));
+  if (path === "/helix/documents-types" && req.method === "POST") {
+    const octets = await lireOctetsBornes(req, documentsTypes.BORNES_DOCUMENTS_TYPES.octets).catch(() => null);
+    if (!octets) {
+      // Le reste du corps n'est pas lu : la connexion se ferme avec la réponse, pour qu'elle ne serve plus à une autre requête.
+      res.setHeader("Connection", "close");
+      return send(res, 413, { error: { message: tf("Le modèle dépasse {0} Mo.", documentsTypes.BORNES_DOCUMENTS_TYPES.octets / (1024 * 1024)) } });
+    }
+    const r = await documentsTypes.deposer(octets, { nom: url.searchParams.get("nom"), visibilite: url.searchParams.get("visibilite"), outil: url.searchParams.get("outil") ?? undefined }, moi);
+    return r.ok ? send(res, 200, { document: r.valeur }) : erreur(r);
+  }
+  const m = /^\/helix\/documents-types\/([^/]+)\/(supprimer|proposer|remplir)$/.exec(path);
+  if (!m || req.method !== "POST" || !documentsTypes.identifiantDocumentType(m[1]!)) return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+  const [, id, action] = m;
+  if (action === "supprimer") {
+    const r = await documentsTypes.supprimer(id!, moi);
+    return r.ok ? send(res, 200, { ok: true }) : erreur(r);
+  }
+  const b = await readJson(req, documentsTypes.BORNES_DOCUMENTS_TYPES.corps).catch(() => null);
+  if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+  if (action === "proposer") {
+    const r = await documentsTypes.proposer(id!, b as Record<string, unknown>, moi);
+    return r.ok ? send(res, 200, r.valeur) : erreur(r);
+  }
+  const r = await documentsTypes.remplir(id!, b as Record<string, unknown>, moi);
+  if (!r.ok) return erreur(r);
+  res.writeHead(200, {
+    "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "Content-Length": r.valeur.docx.length,
+    "Cache-Control": "no-store",
+    "X-Helix-Champs-Remplis": String(r.valeur.remplis),
+    ...entetesOrigine(req),
+  });
+  res.end(r.valeur.docx);
 }
 
 /* ------------------------------------ arène ------------------------------------ */
@@ -7232,6 +7306,7 @@ const traiter = (
     if (routeBibliotheque(path)) return handleBibliotheque(req, res, url, path);
     if (routeConsignes(path)) return handleConsignes(req, res, url, path);
     if (routeModelesMetier(path)) return handleModelesMetier(req, res, url, path);
+    if (routeDocumentsTypes(path)) return handleDocumentsTypes(req, res, url, path);
     if (routeArene(path)) return handleArene(req, res, url, path);
     if (routeSousAgentsCode(path)) return handleSousAgentsCode(req, res, url, path);
     if (routeConnaissances(path)) return handleConnaissances(req, res, url, path);

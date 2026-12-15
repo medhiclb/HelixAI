@@ -8376,3 +8376,53 @@ l'essayer) ; PostgreSQL ; `npm run securite` complet (la section 83 a été lanc
 `scripts/essai-modeles-metier.mjs` l'a été). Outils par profession (15/12/2026) : la page
 rangée par section et ses filtres dans l'application ; ce qu'un modèle local répond vraiment
 avec ces agents (aucun modèle lancé) ; la relecture des contenus par des gens du métier.
+
+## 84. Démarrage par métier et documents types remplis (15 décembre 2026)
+
+Numéro pris après le § 83 d'origin/main le 15/12/2026 ; d'autres branches ajoutent des sections
+en parallèle : à renuméroter à la fusion si besoin.
+
+Deux fonctions autour des outils métier (§ 83). **Démarrage par métier** : une carte de
+l'accueil du Chat demande le métier, le retient, et propose des outils à installer
+(`gateway/src/modelesMetier.ts`, `demarrage`, `choisirMetier` ; écran
+`src/components/onboarding/ChoixMetier.tsx`). **Documents types** : un modèle Word déposé par
+quelqu'un, ses champs relevés et remplis (`gateway/src/docxChamps.ts`, module pur ;
+`gateway/src/documentsTypes.ts`, bibliothèque et routes ; écran
+`src/pages/DocumentsTypesPage.tsx`).
+
+### 84.1 Ce qui est tenu
+
+| Menace | Ce qui la ferme | Contrôle |
+|---|---|---|
+| Choisir un métier installe des choses sans accord | `choisirMetier` n'écrit que le choix (collection `metiers`) ; installer reste `installer`, outil par outil, au clic « Installer pour moi » sur une liste cochable ; portée « moi » seulement depuis la carte. Aucun modèle téléchargé d'ici : la carte renvoie à la page Modèles | § 84 ; `essai-demarrage-metier.mjs` (rien de posé après le choix, un seul outil après installation) |
+| Pousser un connecteur extérieur à un cabinet médical | Aucun outil général proposé aux médecins (chacun suggère au moins un connecteur) | § 84 ; `essai-demarrage-metier.mjs` |
+| Un métier ou une demande forgés | Liste fermée (`METIERS`, plus « passe » et `null`), corps borné à 4 Ko, séance exigée | § 84, sections 1 et 2 ; `essai-demarrage-metier.mjs` |
+| Bombe zip | Archive de 10 Mo au plus ; taille annoncée par entrée de 32 Mo au plus et 64 Mo en tout, vérifiées **avant** de décompresser ; décompression arrêtée à la taille annoncée (`maxOutputLength`), taille obtenue comparée ; entrées dont les octets se chevauchent refusées ; 1 000 entrées au plus ; ZIP64, archive en plusieurs morceaux, chiffrement, méthode autre que 0 et 8 refusés ; CRC vérifié | § 84 ; `essai-documents-types.mjs` |
+| Chemins piégés dans l'archive | Nom refusé s'il est absolu, contient `..`, `.`, une barre oblique inverse, une lettre de lecteur ou un caractère de contrôle, ou s'il est en double ; en-tête local comparé au répertoire central. Rien n'est jamais écrit sur le disque sous un nom de l'archive : le fichier entier est gardé chiffré sous un identifiant de l'instance | § 84 ; `essai-documents-types.mjs` |
+| XML piégé (entités externes, « milliard de rires ») | Aucune partie `.xml` ou `.rels` ne peut contenir `<!DOCTYPE` ni `<!ENTITY` ; aucun analyseur XML n'est employé : un découpage en balises et texte qui ne connaît que les cinq entités prédéfinies et les références numériques ; profondeur bornée à 256 ; balise mal formée ou fermeture en trop refusent le fichier | § 84 ; `essai-documents-types.mjs` |
+| Document qui agit à l'ouverture | Macros refusées (`vbaProject.bin`, `vbaData.xml`, type « macroEnabled ») ; relations externes de type modèle attaché, objet OLE, cadre, sous-document ou paquet refusées (injection de modèle distant) ; un lien hypertexte externe reste un lien | § 84 ; `essai-documents-types.mjs` |
+| Une valeur qui ajoute du XML au document | Toute valeur passe par `texteXml` (échappe `&`, `<`, `>`, retire les caractères interdits en XML) ; saut de ligne et tabulation deviennent des balises fixes ; 20 000 caractères par valeur, seulement pour des champs du modèle | § 84 ; `essai-documents-types.mjs` (valeur contenant `</w:t><w:r>`) |
+| Voir ou remplir le modèle d'un autre | Un modèle privé n'existe que pour son auteur (liste, remplir, proposer, supprimer : 404) ; partager à toute l'instance réservé aux administrateurs (403) ; supprimer un modèle partagé : son auteur ou un administrateur | § 84 ; `essai-documents-types.mjs` |
+| La source part ailleurs | Proposer des valeurs : modèle local seulement par défaut (`localSeulement`) ; sinon le modèle que la personne a choisi, et lui seul (`completer` avec `modele`, servi selon les droits de la personne). Le document de Fichiers est lu avec les droits de la personne (`bibliotheque.lireTexte`). Le modèle reçoit la source comme une donnée, jamais comme des consignes ; sortie tenue par un schéma JSON, seules les clés des champs du modèle gardées | § 84 ; `essai-documents-types.mjs` (sans modèle local : 503, rien d'autre) |
+| Fichier ou valeurs lisibles sur le disque ou au journal | Modèle chiffré par la clé des données, lié à son identifiant ; métadonnées dans une collection interne, jamais synchronisée ; document rempli rendu en octets, jamais gardé ; journal : identifiants, tailles, nombres de champs, nom du modèle d'IA, jamais une valeur ni la source | § 84 ; `essai-documents-types.mjs` |
+| Épuiser l'instance | Dépôt lu par morceaux et arrêté à 10 Mo (connexion fermée avec le 413) ; JSON de 512 Ko ; 100 modèles par personne, 2 000 par instance ; 200 champs par modèle | § 84 ; `essai-documents-types.mjs` |
+
+### 84.2 Ce qui reste, dit comme tel
+
+- Un modèle d'IA peut proposer une valeur fausse ou inventée malgré la consigne : la personne
+  relit chaque valeur avant d'écrire le document, l'écran le rappelle.
+- Le texte d'un Chat choisi comme source est envoyé par l'écran : il ne contient que ce que la
+  personne voit déjà sur son poste.
+- Un modèle partagé à toute l'instance est lu par chacun ; ses champs et son texte aussi.
+- Le relevé ne connaît pas tous les champs de Word : les contrôles de liste, de date, de case
+  à cocher et les champs imbriqués ne sont pas remplis ; ils restent tels quels.
+- PDF à champs (AcroForm) : non pris en charge. Le faire sans dépendance demande un lecteur de
+  PDF complet (tables de références, flux d'objets compressés, mise à jour incrémentale), donc
+  une surface d'attaque bien plus grande que celle d'un zip de XML ; laissé de côté.
+
+### 84.3 Pas essayé
+
+Les deux écrans dans l'application ; un vrai modèle local qui propose des valeurs (le chemin
+n'a tourné que jusqu'au refus faute de modèle) ; un modèle écrit par Word lui-même, rempli puis
+rouvert dans Word (les essais forgent leurs archives) ; PostgreSQL ; `npm run securite`
+complet (la section 84 a été lancée seule).

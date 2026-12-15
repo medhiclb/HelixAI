@@ -15,7 +15,8 @@ import { oublierPersonneEntrainement } from "./entrainement.ts";
 import { oublierSessionsCode } from "./sessionsCode.ts";
 import { oublierClesDe } from "./clesApi.ts";
 import { oublierConsignesDe } from "./consignes.ts";
-import { oublierModelesMetierDe } from "./modelesMetier.ts";
+import { oublierMetierDe, oublierModelesMetierDe } from "./modelesMetier.ts";
+import { oublierDocumentsTypesDe } from "./documentsTypes.ts";
 import { oublierVotesDe } from "./arene.ts";
 import { oublierSousAgentsDe } from "./sousAgentsCode.ts";
 import { api, enMarche } from "./opencode.ts";
@@ -264,6 +265,9 @@ export async function effacerCompte(
   const consignes = await oublierConsignesDe(userId);
   // Le suivi de ses outils métier installés (modelesMetier.ts) : ce qu'ils avaient posé est parti ci-dessus.
   await oublierModelesMetierDe(userId);
+  // Son métier choisi au démarrage, et ses documents types avec leurs fichiers (15/12/2026).
+  await oublierMetierDe(userId);
+  await oublierDocumentsTypesDe(userId);
   // Ses votes de l'arène de modèles : ils quittent aussi le classement de l'instance (arene.ts).
   const votesArene = await oublierVotesDe(userId);
   // Ses sous-agents de Code (sousAgentsCode.ts) : OpenCode les oublie à son prochain redémarrage.

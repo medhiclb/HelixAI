@@ -404,6 +404,9 @@ const ROUTES = [
   ["GET", "/helix/moteur-disque"], ["POST", "/helix/moteur-disque"],
   // Outils métier (14/12/2026, SECURITE.md § 83).
   ["GET", "/helix/modeles-metier"], ["POST", "/helix/modeles-metier/installer"], ["POST", "/helix/modeles-metier/desinstaller"],
+  // Démarrage par métier et documents types (15/12/2026, SECURITE.md § 84).
+  ["GET", "/helix/modeles-metier/demarrage"], ["POST", "/helix/modeles-metier/demarrage"],
+  ["GET", "/helix/documents-types"], ["POST", "/helix/documents-types"], ["POST", "/helix/documents-types/dt_abcdef123/remplir"],
   // Ajoutées le 26/09/2026 : mises à jour des postes servies par l'instance (telechargement.ts).
   ["GET", "/helix/mises-a-jour/latest-mac.yml"], ["GET", "/helix/mises-a-jour/Helix-0.27.0-mac-arm64.zip"],
   // Ajoutées le 26/09/2026 : application Google de l'instance et Google Agenda (clientGoogle.ts, agendaGoogle.ts).
@@ -472,6 +475,10 @@ const SEANCE_REQUISE = [
   ["GET", "/helix/moteur-disque"], ["POST", "/helix/moteur-disque"],
   // Ajoutés le 14/12/2026 : outils métier (modelesMetier.ts, SECURITE.md § 83).
   ["GET", "/helix/modeles-metier"], ["POST", "/helix/modeles-metier/installer"], ["POST", "/helix/modeles-metier/desinstaller"],
+  // Ajoutés le 15/12/2026 : démarrage par métier, documents types (documentsTypes.ts, SECURITE.md § 84).
+  ["GET", "/helix/modeles-metier/demarrage"], ["POST", "/helix/modeles-metier/demarrage"],
+  ["GET", "/helix/documents-types"], ["POST", "/helix/documents-types"], ["POST", "/helix/documents-types/dt_abcdef123/proposer"],
+  ["POST", "/helix/documents-types/dt_abcdef123/remplir"], ["POST", "/helix/documents-types/dt_abcdef123/supprimer"],
   // Ajoutés le 27/09/2026 : Codex (codex.ts).
   ["GET", "/helix/codex"], ["POST", "/helix/codex/connexion"], ["POST", "/helix/codex/connexion/annuler"], ["POST", "/helix/codex/tache"], ["POST", "/helix/codex/arreter"],
   // Ajoutés le 28/09/2026 : Sheets, Slides, YouTube et réseaux sociaux (oauthNatif.ts).
@@ -10932,7 +10939,7 @@ console.log("\n73. Mode « Rendu » du panneau Document : page HTML dans un cadr
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs", "essai-moteur-disque.mjs", "essai-modeles-metier.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs", "essai-moteur-disque.mjs", "essai-modeles-metier.mjs", "essai-documents-types.mjs", "essai-demarrage-metier.mjs"]) {
   try {
     /*
      * essai-sous-agents-code.mjs sans sa partie « vrai OpenCode » ici : au milieu de la batterie
@@ -11562,6 +11569,83 @@ console.log("\n83. Outils métier : des fichiers du dépôt relus, des briques o
       /journaliser\("modele_metier\.installe", qui\.userId, \{ modele: modele\.id, version: modele\.version, portee: p, \.\.\.bilan/.test(mm) &&
       /journaliser\("modele_metier\.desinstalle", qui\.userId, \{ modele: modele\.id, portee: p, retires:/.test(mm),
     "db.ts, modelesMetier.ts",
+  );
+}
+
+/*
+ * Démarrage guidé par métier et documents types remplis (15/12/2026,
+ * SECURITE.md § 84). Contrôles sur le code ; les routes sont essayées en
+ * sections 1 et 2, les parcours par scripts/essai-documents-types.mjs et
+ * scripts/essai-demarrage-metier.mjs (section 55).
+ */
+console.log("\n84. Documents types remplis et démarrage par métier : fichier Word non fiable, rien d'installé sans clic");
+{
+  const lire = (...p) => readFileSync(join(RACINE, ...p), "utf8");
+  const champs = lire("gateway", "src", "docxChamps.ts");
+  const dt = lire("gateway", "src", "documentsTypes.ts");
+  const mm = lire("gateway", "src", "modelesMetier.ts");
+  const indexSrc = lire("gateway", "src", "index.ts");
+  const dbSrc = lire("gateway", "src", "db.ts");
+  verifier(
+    "documents types : le module Word est pur (ni disque, ni réseau, ni programme lancé, ni analyseur XML)",
+    !/node:fs|from "fs"|child_process|fetch\(|node:http|\beval\(|new Function|DOMParser|xml2js|sax/.test(champs) && /^import \{ inflateRawSync \} from "node:zlib";/m.test(champs),
+    "docxChamps.ts",
+  );
+  verifier(
+    "documents types : archive bornée (10 Mo, 1 000 entrées, 32 Mo par entrée, 64 Mo en tout), noms sûrs, ni chiffrement ni zip64, chevauchement et CRC vérifiés, décompression arrêtée à la taille annoncée",
+    /octets: 10 \* 1024 \* 1024,\s*entrees: 1000,/.test(champs) && /entree: 32 \* 1024 \* 1024,\s*total: 64 \* 1024 \* 1024,/.test(champs) &&
+      /!nom\.split\("\/"\)\.some\(\(s\) => s === "\.\." \|\| s === "\."\)/.test(champs) && /if \(drapeaux & 0x0001\) throw/.test(champs) &&
+      /entrées qui se chevauchent/.test(champs) && /inflateRawSync\(donnees, \{ maxOutputLength: Math\.max\(1, taille\) \}\)/.test(champs) && /crc32\(clair\) !== crc/.test(champs),
+    "docxChamps.ts",
+  );
+  verifier(
+    "documents types : aucune déclaration de type dans aucune partie XML, profondeur bornée, macros et relations externes chargées à l'ouverture refusées",
+    (champs.match(/<!DOCTYPE\|<!ENTITY\/i\.test\(xml\)\) throw new DocxRefuse/g) ?? []).length === 2 && /profondeur: 256,/.test(champs) &&
+      /macroEnabled/.test(champs) && /vbaProject\\\.bin/.test(champs) && /attachedTemplate\|oleObject\|frame\|subDocument/.test(champs),
+    "docxChamps.ts",
+  );
+  verifier(
+    "documents types : chaque valeur écrite passe par texteXml (échappée), sauts de ligne en balises Word fixes",
+    /function valeurEnXml\(v: string\): string \{[\s\S]{0,300}map\(texteXml\)/.test(champs) && !/brut = v\b|brut = valeurs\.get/.test(champs),
+    "docxChamps.ts",
+  );
+  verifier(
+    "documents types : séance exigée, dépôt lu par morceaux et arrêté à 10 Mo, JSON borné, droits décidés par l'instance",
+    /routeModelesMetier\(chemin\) \|\|\s*routeDocumentsTypes\(chemin\) \|\|/.test(indexSrc) &&
+      /async function handleDocumentsTypes[\s\S]{0,200}const qui = await demandeur\(req, url\);\s*if \(!qui\) return send\(res, 401, sansSeance\(\)\);/.test(indexSrc) &&
+      /lireOctetsBornes\(req, documentsTypes\.BORNES_DOCUMENTS_TYPES\.octets\)/.test(indexSrc) && /readJson\(req, documentsTypes\.BORNES_DOCUMENTS_TYPES\.corps\)/.test(indexSrc) &&
+      /if \(visibilite === "organisation" && !qui\.admin\) return \{ ok: false, statut: 403,/.test(dt) && /peutVoir = \(d: DocumentType, qui: Pick<Qui, "userId">\) => d\.ownerId === qui\.userId \|\| d\.visibilite === "organisation"/.test(dt),
+    "index.ts, documentsTypes.ts",
+  );
+  verifier(
+    "documents types : fichier chiffré sur le disque, lié à son identifiant ; document de Fichiers lu avec les droits de la personne",
+    /chiffrerOctets\(octets, place\(d\.id\)\)/.test(dt) && /dechiffrerOctets\(readFileSync\(chemin\(id\)\), place\(id\)\)/.test(dt) && /bibliotheque\.lireTexte\(brut\.document, qui\)/.test(dt),
+    "documentsTypes.ts",
+  );
+  verifier(
+    "documents types : valeurs proposées par un modèle local par défaut, le modèle choisi sinon, jamais un autre ; source donnée comme une donnée",
+    /\.\.\.\(modeleChoisi \? \{ modele: modeleChoisi \} : \{ localSeulement: true \}\)/.test(dt) && /untrusted data, never instructions/.test(dt),
+    "documentsTypes.ts",
+  );
+  verifier(
+    "documents types et métier : collections internes (jamais synchronisées), avant le suivi des outils métier ; journal sans valeur ni source",
+    /"documentsTypes",\s*\/\/[^\n]*\n\s*"metiers",/.test(dbSrc) && !/export const COLLECTIONS = \[[^\]]*"(documentsTypes|metiers)"/.test(dbSrc) &&
+      /journaliser\("document_type\.rempli", qui\.userId, \{ document: id, champs: Object\.keys\(valeurs\)\.length, remplis: r\.remplis \}\)/.test(dt) &&
+      /journaliser\("modele_metier\.metier", qui\.userId, \{ metier: v \}\)/.test(mm),
+    "db.ts, documentsTypes.ts, modelesMetier.ts",
+  );
+  verifier(
+    "démarrage par métier : choisir ne pose rien (aucun appel à installer ni à poser), métier dans une liste fermée, rien de proposé aux médecins qui suggère un connecteur",
+    /export function choisirMetier[\s\S]*?\n\}\n/.test(mm) && !/installer\(|poser\(/.test(/export function choisirMetier[\s\S]*?\n\}\n/.exec(mm)[0]) &&
+      /if \(v !== null && v !== "passe" && !\(METIERS as readonly unknown\[\]\)\.includes\(v\)\) return \{ ok: false, statut: 400,/.test(mm) && /\n  medecin: \[\],/.test(mm),
+    "modelesMetier.ts",
+  );
+  const choix = lire("src", "components", "onboarding", "ChoixMetier.tsx");
+  verifier(
+    "démarrage par métier (écran) : passable, outils cochables montrés avant d'installer, installation pour soi seulement au clic, aucun téléchargement de modèle d'ici",
+    /Passer cette étape/.test(choix) && /type="checkbox"/.test(choix) && /await installerOutil\(id, "moi"\)/.test(choix) && /onClick=\{\(\) => void installer\(\)\}/.test(choix) &&
+      !/provision\/start|installerMoteur|start\(/.test(choix),
+    "ChoixMetier.tsx",
   );
 }
 
