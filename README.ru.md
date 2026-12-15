@@ -34,11 +34,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.5/Helix-2026.1215.5-arm64.dmg"><img alt="Скачать для macOS (Apple Silicon)" src="https://img.shields.io/badge/macOS-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.5/Helix-2026.1215.5-x64.dmg"><img alt="Скачать для macOS (Intel)" src="https://img.shields.io/badge/macOS-Intel-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.5/Helix-Setup-2026.1215.5-x64.exe"><img alt="Скачать для Windows (x64)" src="https://img.shields.io/badge/Windows-x64-0a5fb4?style=for-the-badge&logo=windows&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.5/helix-plateforme_2026.1215.5_amd64.deb"><img alt="Скачать для Ubuntu и Debian (.deb)" src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-.deb-c2410c?style=for-the-badge&logo=ubuntu&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.5/Helix-2026.1215.5.AppImage"><img alt="Скачать для Linux (AppImage)" src="https://img.shields.io/badge/Linux-AppImage-3f3f46?style=for-the-badge&logo=linux&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.6/Helix-2026.1215.6-arm64.dmg"><img alt="Скачать для macOS (Apple Silicon)" src="https://img.shields.io/badge/macOS-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.6/Helix-2026.1215.6-x64.dmg"><img alt="Скачать для macOS (Intel)" src="https://img.shields.io/badge/macOS-Intel-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.6/Helix-Setup-2026.1215.6-x64.exe"><img alt="Скачать для Windows (x64)" src="https://img.shields.io/badge/Windows-x64-0a5fb4?style=for-the-badge&logo=windows&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.6/helix-plateforme_2026.1215.6_amd64.deb"><img alt="Скачать для Ubuntu и Debian (.deb)" src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-.deb-c2410c?style=for-the-badge&logo=ubuntu&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.6/Helix-2026.1215.6.AppImage"><img alt="Скачать для Linux (AppImage)" src="https://img.shields.io/badge/Linux-AppImage-3f3f46?style=for-the-badge&logo=linux&logoColor=white" /></a>
 </p>
 
 <p align="center">
@@ -118,16 +118,16 @@
 ## Установка
 
 Скачайте пакет для вашей системы из
-[выпуска v2026.1215.5](https://github.com/medhiclb/HelixAI/releases/tag/v2026.1215.5).
-Контрольные суммы SHA-256: [`SHA256SUMS.txt`](https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.5/SHA256SUMS.txt).
+[выпуска v2026.1215.6](https://github.com/medhiclb/HelixAI/releases/tag/v2026.1215.6).
+Контрольные суммы SHA-256: [`SHA256SUMS.txt`](https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.6/SHA256SUMS.txt).
 
 | Платформа | Загрузка | Установка |
 |---|---|---|
-| **macOS** (Apple Silicon) | [Helix-2026.1215.5-arm64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.5/Helix-2026.1215.5-arm64.dmg) | Откройте образ диска и перетащите Helix в «Программы». При первом запуске: Системные настройки › Конфиденциальность и безопасность › «Всё равно открыть» |
-| **macOS** (Intel) | [Helix-2026.1215.5-x64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.5/Helix-2026.1215.5-x64.dmg) | Так же, как выше. Локальные модели работают на llama.cpp, который Helix устанавливает сам. |
-| **Windows 10/11** (x64) | [Helix-Setup-2026.1215.5-x64.exe](https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.5/Helix-Setup-2026.1215.5-x64.exe) | Запустите установщик (права администратора не нужны). Если появится SmartScreen: «Подробнее» › «Выполнить в любом случае» |
-| **Ubuntu, Debian** (x64) | [helix-plateforme_2026.1215.5_amd64.deb](https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.5/helix-plateforme_2026.1215.5_amd64.deb) | `sudo apt install ./helix-plateforme_2026.1215.5_amd64.deb` |
-| **Другие Linux** (x64) | [Helix-2026.1215.5.AppImage](https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.5/Helix-2026.1215.5.AppImage) | `chmod +x Helix-2026.1215.5.AppImage`, затем запустите. В Ubuntu 24.04 лучше выбрать `.deb` |
+| **macOS** (Apple Silicon) | [Helix-2026.1215.6-arm64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.6/Helix-2026.1215.6-arm64.dmg) | Откройте образ диска и перетащите Helix в «Программы». При первом запуске: Системные настройки › Конфиденциальность и безопасность › «Всё равно открыть» |
+| **macOS** (Intel) | [Helix-2026.1215.6-x64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.6/Helix-2026.1215.6-x64.dmg) | Так же, как выше. Локальные модели работают на llama.cpp, который Helix устанавливает сам. |
+| **Windows 10/11** (x64) | [Helix-Setup-2026.1215.6-x64.exe](https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.6/Helix-Setup-2026.1215.6-x64.exe) | Запустите установщик (права администратора не нужны). Если появится SmartScreen: «Подробнее» › «Выполнить в любом случае» |
+| **Ubuntu, Debian** (x64) | [helix-plateforme_2026.1215.6_amd64.deb](https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.6/helix-plateforme_2026.1215.6_amd64.deb) | `sudo apt install ./helix-plateforme_2026.1215.6_amd64.deb` |
+| **Другие Linux** (x64) | [Helix-2026.1215.6.AppImage](https://github.com/medhiclb/HelixAI/releases/download/v2026.1215.6/Helix-2026.1215.6.AppImage) | `chmod +x Helix-2026.1215.6.AppImage`, затем запустите. В Ubuntu 24.04 лучше выбрать `.deb` |
 
 **macOS, одной командой** (рекомендуется): приложение устанавливается без запроса Gatekeeper, после
 проверки образа диска по `SHA256SUMS.txt` и его подписи кода:
