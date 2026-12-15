@@ -113,7 +113,7 @@ export function demarrerFauxModele(scene, port) {
       const derniere = texteDe([...messages].reverse().find((m) => m.role === "user"));
       recues.push({ modele: demande.model, question: derniere.slice(0, 200), flux: demande.stream !== false });
       const reponse =
-        scene.reponses.find((r) => r.declencheur && derniere.includes(r.declencheur)) ?? scene.reponses.find((r) => !r.declencheur);
+        scene.reponses.find((r) => !r.horsFlux && r.declencheur && derniere.includes(r.declencheur)) ?? scene.reponses.find((r) => !r.declencheur);
       const numeros = numerosDesDocuments(messages);
       const texte = reponse.texte.replace(/\{\{doc:([^}]+)\}\}/g, (_, nom) => `[${numeros.get(nom) ?? "1"}]`);
       const reflexion = reponse.reflexion ?? "";
@@ -121,9 +121,16 @@ export function demarrerFauxModele(scene, port) {
       const sortie = Math.round((texte.length + reflexion.length) / 1.6);
       const usage = { prompt_tokens: entree, completion_tokens: sortie, total_tokens: entree + sortie };
 
-      // Sans flux : l'essai du modèle à la mise en route, un titre, un résumé.
+      /*
+       * Sans flux : l'essai du modèle à la mise en route, un titre, un résumé.
+       * Une réponse `horsFlux` de la scène (démonstration de Gaspard,
+       * 15/12/2026 : tri d'un courriel, fiche d'un rendez-vous) est rendue
+       * quand son déclencheur est dans la demande ; sinon, la réponse courte.
+       */
       if (demande.stream === false || demande.stream === undefined) {
-        return json({ id: "scene", object: "chat.completion", created: Math.floor(Date.now() / 1000), model: demande.model, choices: [{ index: 0, message: { role: "assistant", content: scene.reponseCourte }, finish_reason: "stop" }], usage });
+        const horsFlux = scene.reponses.find((r) => r.horsFlux && r.declencheur && derniere.includes(r.declencheur));
+        if (horsFlux?.avantMs) await attendre(horsFlux.avantMs);
+        return json({ id: "scene", object: "chat.completion", created: Math.floor(Date.now() / 1000), model: demande.model, choices: [{ index: 0, message: { role: "assistant", content: horsFlux?.texte ?? scene.reponseCourte }, finish_reason: "stop" }], usage });
       }
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
       const envoyer = (delta, fin) =>

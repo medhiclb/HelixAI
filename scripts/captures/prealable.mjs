@@ -12,11 +12,19 @@
  *    voulu sortir) ;
  *  - le nom api.mistral.ai se résout sans DNS (une adresse de documentation,
  *    RFC 5737), pour que le contrôle des adresses sortantes (sortieReseau.ts)
- *    passe sans réseau.
+ *    passe sans réseau ;
+ *  - la démonstration de Gaspard (15/12/2026, `HELIX_CAPTURES_IMAP`) : le
+ *    serveur IMAP de la scène se résout en une adresse publique (celle que
+ *    la passerelle juge, comme une vraie boîte), et la connexion TLS vers
+ *    elle est conduite au faux serveur IMAP local (faux-imap.mjs), avec son
+ *    certificat.
  */
 import { appendFileSync } from "node:fs";
 import dns from "node:dns/promises";
+import tls from "node:tls";
 import { syncBuiltinESMExports } from "node:module";
+
+const IMAP = process.env.HELIX_CAPTURES_IMAP ? JSON.parse(process.env.HELIX_CAPTURES_IMAP) : null;
 
 const FAUX = process.env.HELIX_CAPTURES_FAUX ?? "";
 const SORTIES = process.env.HELIX_CAPTURES_SORTIES ?? "";
@@ -28,8 +36,20 @@ dns.lookup = async (nom, options) => {
     const r = { address: "203.0.113.10", family: 4 };
     return (typeof options === "object" && options?.all) ? [r] : r;
   }
+  if (IMAP && String(nom).toLowerCase() === IMAP.hote) {
+    const r = { address: IMAP.ip, family: 4 };
+    return (typeof options === "object" && options?.all) ? [r] : r;
+  }
   return lookupOrigine(nom, options);
 };
+if (IMAP) {
+  const tlsOrigine = tls.connect;
+  tls.connect = (...a) => {
+    const o = a[0];
+    if (o && typeof o === "object" && !o.socket && (o.host === IMAP.ip || o.host === IMAP.hote)) a[0] = { ...o, host: "127.0.0.1", port: IMAP.port, ca: IMAP.ca };
+    return tlsOrigine(...a);
+  };
+}
 syncBuiltinESMExports();
 
 const fetchOrigine = globalThis.fetch;

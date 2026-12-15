@@ -8,6 +8,8 @@
  *   node scripts/captures/capturer.mjs --langue fr --seulement chat,home
  *   node scripts/captures/capturer.mjs --langue zh --sortie /tmp/essai
  *   … --explorer                                              garde le dossier temporaire (journaux, écrans d'échec)
+ *   node scripts/captures/capturer.mjs --langue fr --seulement demo-gaspard --sortie /tmp/gaspard [--portrait <image>]
+ *                                                             la vidéo de Gaspard (MP4) et trois PNG, voir plus bas
  *
  * Langues : en, fr, zh, ja, es, de, ar (scenes/<langue>.mjs). Sorties : agents, chat,
  * code, compare, home, knowledge, training, usage (PNG 2560 × 1600, fenêtre
@@ -40,6 +42,7 @@
  * Voir `intercepter` plus bas.
  */
 import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer as serveurNet } from "node:net";
 import { tmpdir } from "node:os";
@@ -47,6 +50,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { enJs, lancerChrome } from "./cdp.mjs";
 import { demarrerFauxModele } from "./faux-modele.mjs";
+import { demarrerFauxImap } from "./faux-imap.mjs";
 
 const ICI = dirname(fileURLToPath(import.meta.url));
 const RACINE = join(ICI, "..", "..");
@@ -65,6 +69,17 @@ const TOUTES = ["home", "chat", "compare", "knowledge", "agents", "code", "train
 const SEULEMENT = arg("seulement", TOUTES.join(",")).split(",").map((s) => s.trim()).filter(Boolean);
 const EXPLORER = process.argv.includes("--explorer");
 const { default: scene } = await import(`./scenes/${LANGUE}.mjs`);
+/*
+ * La démonstration de Gaspard (15/12/2026), en français seulement : sa scène
+ * (scenes/gaspard.fr.mjs) complète celle de la boulangerie. `--portrait`
+ * remplace le portrait de Gaspard (pastille et vue compacte) par un autre
+ * fichier, SVG, PNG, JPEG ou WebP, sans toucher au dépôt.
+ */
+const DEMO_GASPARD = SEULEMENT.includes("demo-gaspard");
+if (DEMO_GASPARD && LANGUE !== "fr") throw new Error("La démonstration de Gaspard n'existe qu'en français (--langue fr).");
+const gaspard = DEMO_GASPARD ? (await import("./scenes/gaspard.fr.mjs")).default : null;
+const PORTRAIT = arg("portrait", "");
+if (PORTRAIT && !existsSync(PORTRAIT)) throw new Error(`Portrait introuvable : ${PORTRAIT}`);
 
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 const portLibre = () =>
@@ -181,6 +196,22 @@ const arreterTout = async () => {
 
 /* ── Démarrage ─────────────────────────────────────────────────────────── */
 
+/*
+ * Démonstration de Gaspard : les réponses de sa scène rejoignent celles du
+ * faux modèle (la demande faite à Gaspard en flux ; sans flux, le tri de
+ * chaque courriel et la fiche du rendez-vous), et le faux serveur IMAP de la
+ * boîte de réception démarre avant la passerelle, qui doit connaître son port.
+ */
+let imap = null;
+if (gaspard) {
+  scene.reponses.unshift(
+    gaspard.gaspard.reponse,
+    { declencheur: `« ${gaspard.rendezVous.titre} »`, horsFlux: true, avantMs: 800, texte: JSON.stringify(gaspard.rendezVous.fiche) },
+    ...gaspard.boite.courriels.map((c) => ({ declencheur: `Objet : ${c.objet}`, horsFlux: true, avantMs: 350, texte: JSON.stringify(c.tri) })),
+  );
+  imap = await demarrerFauxImap(RACINE, { hote: gaspard.boite.serveur, adresse: gaspard.boite.adresse, courriels: gaspard.boite.courriels });
+}
+
 const faux = await demarrerFauxModele(scene, PORT_MODELE);
 
 let journalPasserelle = "";
@@ -206,6 +237,7 @@ const passerelle = spawn(process.execPath, ["--import", join(ICI, "prealable.mjs
     HELIX_CAPTURES_FAUX: FAUX,
     HELIX_CAPTURES_SORTIES: SORTIES,
     HELIX_CAPTURES_SCENE: join(ICI, "scenes", `${LANGUE}.mjs`),
+    ...(imap ? { HELIX_CAPTURES_IMAP: JSON.stringify({ hote: gaspard.boite.serveur, ip: gaspard.boite.ip, port: imap.port, ca: imap.ca }) } : {}),
   },
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -250,6 +282,83 @@ async function api(chemin, corps, methode) {
 
 /* ── Le serveur de l'interface ─────────────────────────────────────────── */
 
+/*
+ * Le bureau de la démonstration de Gaspard (15/12/2026). La pastille n'existe
+ * que dans l'application de bureau (electron/assistant.cjs) : le bureau est
+ * reconstitué dans une page servie ici, et lui seul. Dessus, la vraie
+ * pastille (electron/assistant/pastille.html, ses styles et son portrait,
+ * servis tels quels sous /__pastille/) et, au clic, la vraie vue compacte de
+ * l'interface (`?vue=assistant`), dans un cadre de la taille et à la place
+ * de la fenêtre compacte (placement.cjs).
+ *
+ * Place de la pastille : celle du premier lancement (`positionParDefaut`, en
+ * bas à droite de la zone utile, à 16 points des bords, choix de Medhi du
+ * 15/12/2026) ; la fenêtre compacte s'ouvre au-dessus (`placerFenetre`).
+ * L'écran filmé fait 1280 × 800 ; une barre de 28 points en haut tient lieu
+ * de barre des menus.
+ */
+const placement = createRequire(import.meta.url)(join(RACINE, "electron", "assistant", "placement.cjs"));
+const ZONE = { x: 0, y: 28, width: 1280, height: 772 };
+const PASTILLE = { ...placement.positionParDefaut(ZONE), ...placement.PASTILLE };
+const COMPACTE = placement.placerFenetre(PASTILLE, ZONE);
+const TYPES_IMAGES = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
+const typeImage = (f) => TYPES_IMAGES[f.split(".").pop().toLowerCase()] ?? "application/octet-stream";
+
+function pageBureau() {
+  // Les couleurs sont celles de l'interface (tokens.css), lues telles quelles.
+  const jetons = readFileSync(join(RACINE, "src", "styles", "tokens.css"), "utf8");
+  return `<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Bureau</title>
+<style>${jetons}</style>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(110% 80% at 15% 5%, hsl(var(--accent) / 0.5), transparent 60%),
+      radial-gradient(90% 70% at 95% 100%, hsl(var(--info) / 0.3), transparent 60%),
+      hsl(var(--avatar-encre));
+  }
+  .barre { position: fixed; inset: 0 0 auto 0; height: ${ZONE.y}px; background: hsl(var(--background) / 0.14); }
+  #pastille { position: fixed; left: ${PASTILLE.x}px; top: ${PASTILLE.y}px; width: ${PASTILLE.width}px; height: ${PASTILLE.height}px; border: 0; background: transparent; }
+  #compacte {
+    position: fixed; left: ${COMPACTE.x}px; top: ${COMPACTE.y}px; width: ${COMPACTE.width}px; height: ${COMPACTE.height}px;
+    border: 0; border-radius: 12px; background: hsl(var(--background));
+    box-shadow: 0 22px 60px hsl(var(--overlay) / 0.5), 0 0 0 1px hsl(var(--overlay) / 0.25);
+    opacity: 0; transform: translateY(10px) scale(0.98); transform-origin: 85% 100%;
+    transition: opacity 180ms ease, transform 180ms ease; pointer-events: none;
+  }
+  #compacte.ouverte { opacity: 1; transform: none; pointer-events: auto; }
+</style></head>
+<body>
+  <div class="barre"></div>
+  <iframe id="compacte" src="/?vue=assistant" title="compacte"></iframe>
+  <iframe id="pastille" src="/__pastille/pastille.html" title="pastille"></iframe>
+</body></html>`;
+}
+
+function pagesDeGaspard() {
+  const dossier = join(RACINE, "electron", "assistant");
+  const servir = (res, type, corps) => {
+    res.setHeader("Content-Type", type);
+    res.setHeader("Cache-Control", "no-store");
+    res.end(corps);
+  };
+  return {
+    name: "captures-gaspard",
+    configureServer(serveur) {
+      serveur.middlewares.use((req, res, suite) => {
+        const chemin = (req.url ?? "").split("?")[0];
+        if (chemin === "/__bureau-gaspard") return servir(res, "text/html; charset=utf-8", pageBureau());
+        // Le portrait : celui du dépôt, ou celui de `--portrait`, pour la pastille comme pour l'interface.
+        if (PORTRAIT && /^\/(?:__pastille|electron\/assistant)\/gaspard\.(?:png|svg)$/.test(chemin)) return servir(res, typeImage(PORTRAIT), readFileSync(PORTRAIT));
+        const m = /^\/__pastille\/(pastille\.html|pastille\.css|pastille\.js|gaspard\.png)$/.exec(chemin);
+        if (m) return servir(res, { html: "text/html; charset=utf-8", css: "text/css", js: "text/javascript", png: "image/png" }[m[1].split(".").pop()], readFileSync(join(dossier, m[1])));
+        suite();
+      });
+    },
+  };
+}
+
 process.env.HELIX_GATEWAY_URL = G;
 const { createServer: serveurVite } = await import("vite");
 const vite = await serveurVite({
@@ -258,6 +367,7 @@ const vite = await serveurVite({
   cacheDir: join(TMP, "vite"),
   logLevel: "warn",
   server: { port: PORT_VITE, strictPort: true, host: "127.0.0.1" },
+  plugins: gaspard ? [pagesDeGaspard()] : [],
 });
 await vite.listen();
 const V = `http://127.0.0.1:${PORT_VITE}`;
@@ -655,6 +765,173 @@ async function fabriquerGif({ images, dureeMs }, sortie) {
  * prises. Ce cache est coupé au lancement (cdp.mjs) : deux passages complets
  * sans échec ensuite, là où « Entraîner un modèle » échouait presque à coup sûr.
  */
+/*
+ * Démonstration de Gaspard (15/12/2026) : un Chrome sans fenêtre ne dessine
+ * pas la souris. Un curseur est donc posé par-dessus la page principale (pas
+ * dans ses cadres), déplacé par la scène vers ce qu'elle va cliquer ; le clic
+ * lui-même est un vrai clic (CDP), au même endroit.
+ */
+const CURSEUR = `(() => {
+  if (window.top !== window) return;
+  const poser = () => {
+    if (document.getElementById("__curseur")) return document.getElementById("__curseur");
+    const c = document.createElement("div");
+    c.id = "__curseur";
+    c.style.cssText = "position:fixed;left:0;top:0;width:24px;height:24px;z-index:2147483647;pointer-events:none;will-change:transform;transition-property:transform;transition-timing-function:cubic-bezier(.45,.05,.25,1);transition-duration:0ms";
+    c.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M5 3v16l4.4-4 3 6.6 2.6-1.2-3-6.4H18z" fill="hsl(30 8% 9%)" stroke="hsl(0 0% 100%)" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    let p = { x: -40, y: -40 };
+    try { p = JSON.parse(sessionStorage.getItem("__curseur") || "null") || p; } catch {}
+    c.style.transform = "translate(" + (p.x - 5) + "px," + (p.y - 3) + "px)";
+    document.documentElement.appendChild(c);
+    return c;
+  };
+  window.__curseur = (x, y, ms) => {
+    const c = poser();
+    c.style.transitionDuration = ms + "ms";
+    c.style.transform = "translate(" + (x - 5) + "px," + (y - 3) + "px)";
+    try { sessionStorage.setItem("__curseur", JSON.stringify({ x, y })); } catch {}
+  };
+  window.__clic = () => {
+    let p = { x: 0, y: 0 };
+    try { p = JSON.parse(sessionStorage.getItem("__curseur") || "null") || p; } catch {}
+    const o = document.createElement("div");
+    o.style.cssText = "position:fixed;width:34px;height:34px;border-radius:9999px;pointer-events:none;z-index:2147483646;background:hsl(162 70% 38% / .35);left:" + (p.x - 17) + "px;top:" + (p.y - 17) + "px";
+    document.documentElement.appendChild(o);
+    o.animate([{ transform: "scale(.3)", opacity: 1 }, { transform: "scale(1.4)", opacity: 0 }], { duration: 420, easing: "ease-out" }).onfinish = () => o.remove();
+  };
+  window.__cacherCurseur = (cache) => { poser().style.visibility = cache ? "hidden" : "visible"; };
+  if (document.readyState === "loading") addEventListener("DOMContentLoaded", poser); else poser();
+})();`;
+
+let curseur = { x: 700, y: 430 };
+/** Le curseur glisse jusqu'à `cible` (durée selon la distance), puis la souris y est vraiment (survol). */
+async function viser(cible, ms) {
+  const duree = ms ?? Math.round(Math.min(1000, Math.max(420, 320 + Math.hypot(cible.x - curseur.x, cible.y - curseur.y) * 0.75)));
+  await chrome.eval(`window.__curseur && window.__curseur(${cible.x}, ${cible.y}, ${duree})`);
+  await pause(duree + 60);
+  await chrome.envoyer("Input.dispatchMouseEvent", { type: "mouseMoved", x: cible.x, y: cible.y });
+  curseur = cible;
+}
+async function cliquerVers(cible, ms) {
+  await viser(cible, ms);
+  await chrome.eval("window.__clic && window.__clic()");
+  await pause(90);
+  await chrome.cliquerEn(cible);
+}
+/** Centre d'un élément d'un cadre (même origine), en coordonnées de la page. */
+async function centreDansCadre(cadre, selecteur) {
+  const r = await chrome.eval(`(() => {
+    const f = document.querySelector(${enJs(cadre)});
+    const e = f?.contentDocument?.querySelector(${enJs(selecteur)});
+    if (!e) return null;
+    const a = f.getBoundingClientRect(), b = e.getBoundingClientRect();
+    return { x: Math.round(a.left + b.left + b.width / 2), y: Math.round(a.top + b.top + b.height / 2) };
+  })()`);
+  if (!r) throw new Error(`Rien dans le cadre ${cadre} : ${selecteur}`);
+  return r;
+}
+const texteDuCadre = (cadre) => `(document.querySelector(${enJs(cadre)})?.contentDocument?.body?.innerText ?? "")`;
+
+/*
+ * Filme par le « screencast » de Chrome : une image chaque fois que la page
+ * change (jusqu'à 60 par seconde), datée à réception. `film.couper()` arrête
+ * l'horloge (changement de page, capture PNG) et `film.reprendre()` la
+ * relance : les coupes sont franches, sans page blanche ni chargement.
+ */
+let filmCourant = null;
+async function filmer(action) {
+  const dossier = join(TMP, "film-gaspard");
+  rmSync(dossier, { recursive: true, force: true });
+  mkdirSync(dossier, { recursive: true });
+  const images = [];
+  const debut = Date.now();
+  let coupeDepuis = Date.now();
+  let decalage = 0;
+  const horloge = () => (coupeDepuis ?? Date.now()) - debut - decalage;
+  const jeton = {};
+  filmCourant = jeton;
+  chrome.sur("Page.screencastFrame", (p) => {
+    chrome.envoyer("Page.screencastFrameAck", { sessionId: p.sessionId }).catch(() => {});
+    if (filmCourant !== jeton || coupeDepuis !== null) return;
+    const f = join(dossier, `${String(images.length).padStart(5, "0")}.jpg`);
+    writeFileSync(f, Buffer.from(p.data, "base64"));
+    images.push({ t: horloge(), f });
+  });
+  const film = {
+    async couper() {
+      if (coupeDepuis !== null) return;
+      coupeDepuis = Date.now();
+      await chrome.envoyer("Page.stopScreencast").catch(() => {});
+    },
+    async reprendre() {
+      if (coupeDepuis === null) return;
+      const avant = images.length;
+      decalage += Date.now() - coupeDepuis;
+      coupeDepuis = null;
+      await chrome.envoyer("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: 1280, maxHeight: 800, everyNthFrame: 1 });
+      // Une image de la page reprise avant toute suite : sinon la dernière d'avant la coupe serait tenue.
+      await chrome.eval(`window.__curseur && window.__curseur(${curseur.x}, ${curseur.y}, 0)`).catch(() => {});
+      for (let i = 0; i < 40 && images.length === avant; i++) await attendre(50);
+    },
+  };
+  try {
+    await action(film);
+    await film.couper();
+  } finally {
+    filmCourant = null;
+    await chrome.envoyer("Page.stopScreencast").catch(() => {});
+  }
+  const dureeMs = horloge();
+  journal(`film : ${images.length} images, ${(dureeMs / 1000).toFixed(1)} s`);
+  return { images, dureeMs };
+}
+
+/** La vidéo, à 30 images par seconde : chaque image du film tenue jusqu'à la suivante (H.264, pour une publication). */
+async function fabriquerMp4({ images, dureeMs }, sortie) {
+  if (images.length < 10) throw new Error(`film trop court : ${images.length} images`);
+  const liste = join(TMP, "film-gaspard.txt");
+  const lignes = ["ffconcat version 1.0"];
+  images.forEach((im, i) => {
+    const fin = i + 1 < images.length ? images[i + 1].t : dureeMs;
+    lignes.push(`file '${im.f}'`, `duration ${Math.max(0.001, (fin - im.t) / 1000).toFixed(3)}`);
+  });
+  lignes.push(`file '${images.at(-1).f}'`);
+  writeFileSync(liste, lignes.join("\n") + "\n");
+  await new Promise((ok, ko) => {
+    const p = spawn("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", liste, "-vf", "fps=30,scale=1280:800:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-r", "30", "-movflags", "+faststart", sortie], { stdio: ["ignore", "ignore", "inherit"] });
+    p.on("exit", (code) => (code === 0 ? ok() : ko(new Error(`ffmpeg : ${code}`))));
+    p.on("error", ko);
+  });
+  produites.push(sortie);
+  journal(`→ ${sortie} (${(dureeMs / 1000).toFixed(1)} s, ${Math.round(statSync(sortie).size / 1024)} Ko)`);
+}
+
+/*
+ * Ce que la démonstration de Gaspard trouve en arrivant, créé par l'API de
+ * l'instance jetable : les documents du rendez-vous (avec un du manuel), le
+ * rendez-vous de demain, ses éléments reliés et une note ; la boîte de
+ * réception branchée sur le faux serveur IMAP, pas encore relevée.
+ */
+async function preparerGaspard() {
+  const rdv = gaspard.rendezVous;
+  for (const d of rdv.documents) await deposer(d.nom, d.texte);
+  const { documents } = await api("/helix/rendez-vous/sources");
+  const ids = [...rdv.documents.map((d) => d.nom), rdv.documentDuManuel].map((nom) => {
+    const d = documents.find((x) => x.nom === nom);
+    if (!d) throw new Error(`document introuvable pour le rendez-vous : ${nom}`);
+    return d.id;
+  });
+  const debut = new Date();
+  debut.setDate(debut.getDate() + 1);
+  debut.setHours(rdv.heure, 0, 0, 0);
+  const fin = new Date(debut.getTime() + 3600_000);
+  const { rendezVous } = await api("/helix/rendez-vous", { titre: rdv.titre, debut: debut.toISOString(), fin: fin.toISOString(), lieu: rdv.lieu, participants: rdv.participants, gabarit: "client" });
+  await api(`/helix/rendez-vous/${rendezVous.id}`, { liens: ids.map((id) => ({ type: "document", id })), notesAvant: rdv.notes });
+  const b = gaspard.boite;
+  await api("/helix/boite-reception/brancher", { adresse: b.adresse, serveur: b.serveur, port: 993, chiffrement: "tls", identifiant: b.adresse, motDePasse: imap.motDePasse });
+  journal("démonstration de Gaspard : rendez-vous et boîte de réception prêts");
+}
+
 let chrome = null;
 async function nouveauChrome() {
   if (chrome) await chrome.fermerTout();
@@ -665,6 +942,7 @@ async function nouveauChrome() {
     localStorage.setItem("helix:apparence", "clair");
     if (!localStorage.getItem("helix:instance")) localStorage.setItem("helix:instance", ${JSON.stringify(JSON.stringify({ url: G, remote: false, token: JETON }))});
   } catch {}`);
+  if (gaspard) await chrome.avantChaquePage(CURSEUR);
   await chrome.aller(`${V}/?token=${JETON}`);
   await connecter();
   await chrome.attendreTexte(scene.chats[0].question.slice(0, 6));
@@ -681,6 +959,7 @@ try {
   SEANCE = compte.session?.token ?? "";
   const ids = await preparer(compte.account);
   if (SEULEMENT.includes("usage")) await questionMistral();
+  if (gaspard) await preparerGaspard();
   journal("données de la scène prêtes");
   await nouveauChrome();
 
@@ -851,6 +1130,143 @@ try {
   });
 
   /*
+   * La démonstration de Gaspard (15/12/2026), pour une publication : une vidéo
+   * MP4 de 1280 × 800 et trois PNG (gaspard, rendez-vous, boite-reception).
+   * Tout ce qui est filmé est l'écran de l'interface, servi par l'instance
+   * jetable, sauf le bureau reconstitué autour de la pastille (`pageBureau`).
+   */
+  await etape("demo-gaspard", async () => {
+    /** PNG pris film coupé, sans le curseur. */
+    const photo = async (film, nom) => {
+      await film.couper();
+      await chrome.eval("window.__cacherCurseur && window.__cacherCurseur(true)");
+      await prendre(nom);
+      await chrome.eval("window.__cacherCurseur && window.__cacherCurseur(false)");
+      await chrome.envoyer("Input.dispatchMouseEvent", { type: "mouseMoved", x: curseur.x, y: curseur.y });
+      await pause(200);
+      await film.reprendre();
+    };
+    /** Défilement doux du conteneur de la page jusqu'à ce que l'élément au texte donné arrive à `haut` pixels. */
+    const defilerVers = async (texte, haut, ms = 900, { debut = false, selecteur = "h1, h2, h3, p, span, button" } = {}) => {
+      await chrome.eval(`(() => {
+        const e = [...document.querySelectorAll(${enJs(selecteur)})].find((x) => ${debut} ? x.textContent.trim().startsWith(${enJs(texte)}) : x.textContent.trim() === ${enJs(texte)});
+        let boite = e?.parentElement;
+        while (boite && !(boite.scrollHeight > boite.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(boite).overflowY))) boite = boite.parentElement;
+        if (!e || !boite) return;
+        const depart = boite.scrollTop, delta = e.getBoundingClientRect().top - ${haut}, t0 = performance.now();
+        const pas = (t) => { const k = Math.min(1, (t - t0) / ${ms}); boite.scrollTop = depart + delta * (k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2); if (k < 1) requestAnimationFrame(pas); };
+        requestAnimationFrame(pas);
+      })()`);
+      await pause(ms + 100);
+    };
+    const ouvrir = async (film, chemin, texte) => {
+      await film.couper();
+      await chrome.aller(`${V}${chemin}`);
+      await chrome.attendreTexte(texte);
+      await pause(1200);
+    };
+
+    const nom = "Gaspard";
+    await chrome.aller(`${V}/__bureau-gaspard`);
+    await chrome.attendreQue(`${texteDuCadre("#compacte")}.includes(${enJs(`Bonjour, je suis ${nom}.`)}) && document.querySelector("#pastille")?.contentDocument?.querySelector("#portrait img")?.complete`, { quoi: "le bureau, la pastille et la vue compacte" });
+    curseur = { x: 700, y: 430 };
+    await chrome.eval(`window.__curseur(${curseur.x}, ${curseur.y}, 0)`);
+    await pause(1500);
+
+    const film = await filmer(async (film) => {
+      /* 1. Gaspard, sur le bureau. */
+      await film.reprendre();
+      await pause(900);
+      await cliquerVers(await centreDansCadre("#pastille", "#portrait"));
+      await chrome.eval(`(() => {
+        document.querySelector("#compacte").classList.add("ouverte");
+        document.querySelector("#pastille").contentDocument.querySelector("#portrait").classList.add("ouverte");
+      })()`);
+      await pause(700);
+      await cliquerVers(await centreDansCadre("#compacte", "textarea"));
+      await pause(250);
+      await chrome.taper(gaspard.gaspard.demande, 28);
+      await pause(450);
+      await chrome.touche("Enter");
+      await chrome.attendreQue(`${texteDuCadre("#compacte")}.includes(${enJs(gaspard.gaspard.fin)})`, { delai: 30_000, quoi: "la réponse de Gaspard" });
+      await viser({ x: 760, y: 560 });
+      // La conversation remonte doucement : la demande, coupée en haut par la réponse, se lit de nouveau en entier.
+      await chrome.eval(`document.querySelector("#compacte").contentDocument.querySelector(".overflow-y-auto")?.scrollTo({ top: 0, behavior: "smooth" })`);
+      await pause(1300);
+      await photo(film, "gaspard");
+
+      /* 2. Les outils métier : le catalogue, une profession, un outil installé, puis appelé par « / » dans le Chat. */
+      await ouvrir(film, "/services/outils-metier", T("Des outils prêts pour votre métier."));
+      curseur = { x: 900, y: 330 };
+      await film.reprendre();
+      await pause(700);
+      await defilerVers(T("Toutes les professions"), 150, 800);
+      await pause(300);
+      await cliquerVers(await chrome.centre(T("Médecins et cabinets médicaux"), { selecteur: "button" }).then(async () =>
+        chrome.eval(`(() => { const b = [...document.querySelectorAll("button")].filter((x) => x.textContent.trim() === ${enJs(T("Médecins et cabinets médicaux"))}).at(-1).getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) }; })()`)));
+      await pause(700);
+      await defilerVers(T("Médecins et cabinets médicaux"), 90, 900, { selecteur: "h2" });
+      await pause(700);
+      await cliquerVers(await chrome.centre(T("Courrier à un confrère"), { selecteur: "button, [role=button], article, h2, h3, p, span", contient: false }));
+      await chrome.attendreTexte(T("Ce qui sera installé"));
+      await pause(1300);
+      await defilerVers(T("Installer"), 640, 1000);
+      await cliquerVers(await chrome.centre(T("Installer"), { selecteur: "button" }));
+      await chrome.attendreQue(`document.body.innerText.includes(${enJs(T("Réinstaller"))})`, { delai: 30_000, quoi: "l'outil installé" });
+      // Le compte rendu de l'installation s'affiche sous la ligne de flottaison de la fenêtre : elle descend jusqu'à lui.
+      await defilerVers(T("Réinstaller"), 690, 500);
+      await pause(800);
+      await ouvrir(film, "/", T("Sur quoi voulez-vous travailler ?"));
+      curseur = { x: 900, y: 520 };
+      await film.reprendre();
+      await pause(500);
+      await cliquerVers(await chrome.centre(T("Sur quoi voulez-vous travailler ?"), { selecteur: "h1, h2, p" }).then((c) => ({ x: c.x, y: c.y + 110 })).catch(async () => chrome.eval(`(() => { const b = document.querySelector("textarea").getBoundingClientRect(); return { x: Math.round(b.left + 120), y: Math.round(b.top + b.height / 2) }; })()`)));
+      await chrome.cliquerSelecteur("textarea");
+      await pause(300);
+      await chrome.taper("/");
+      await chrome.attendreTexte(T("Courrier d'adressage"));
+      await pause(1100);
+      await cliquerVers(await chrome.centre(T("Courrier d'adressage"), { selecteur: "button, [role=option], li", contient: true }));
+      await pause(1400);
+
+      /* 3. Le rendez-vous de demain, et sa fiche de préparation. */
+      await ouvrir(film, "/reunions", T("Enregistrements"));
+      curseur = { x: 760, y: 300 };
+      await film.reprendre();
+      await pause(500);
+      await cliquerVers(await chrome.centre(T("Rendez-vous"), { selecteur: "button, [role=tab]" }));
+      await chrome.attendreTexte(gaspard.rendezVous.titre);
+      await pause(500);
+      await cliquerVers(await chrome.centre(gaspard.rendezVous.titre, { selecteur: "button", contient: true }));
+      await chrome.attendreTexte(T("Relier des éléments"));
+      await pause(700);
+      // Le bouton est sous la ligne de flottaison : la page descend jusqu'à lui (« Préparer la fiche », ou « Préparer de nouveau » après un premier essai).
+      await defilerVers(T("Préparer"), 560, 700, { debut: true });
+      await cliquerVers(await chrome.centre(T("Préparer"), { selecteur: "button", contient: true }));
+      await chrome.attendreTexte(gaspard.rendezVous.fiche.points[0], 30_000);
+      await pause(300);
+      await defilerVers(T("Historique"), 120, 900);
+      await viser({ x: 1150, y: 420 });
+      await pause(1400);
+      await photo(film, "rendez-vous");
+
+      /* 4. La boîte de réception, relevée et triée. */
+      await ouvrir(film, "/services/boite-reception", T("Relever maintenant"));
+      curseur = { x: 900, y: 420 };
+      await film.reprendre();
+      await pause(500);
+      await cliquerVers(await chrome.centre(T("Relever maintenant"), { selecteur: "button", contient: true }));
+      await chrome.attendreTexte(gaspard.boite.courriels.at(-1).tri.resume, 30_000);
+      await chrome.attendreQue(`!document.body.innerText.includes(${enJs(T("Relève en cours…"))})`, { quoi: "fin de la relève" });
+      await viser({ x: 1180, y: 520 });
+      await pause(1000);
+      await photo(film, "boite-reception");
+      await pause(300);
+    });
+    await fabriquerMp4(film, join(SORTIE, "demo-gaspard.mp4"));
+  });
+
+  /*
    * Les agents : l'agent toujours actif (reçu de la scène, voir `intercepter`),
    * son activité. Le seul écran intercepté.
    */
@@ -896,6 +1312,7 @@ try {
   if (chrome) await chrome.fermerTout();
   await vite.close();
   faux.serveur.close();
+  imap?.serveur.close();
   await arreterTout();
   if (existsSync(SORTIES)) journal("adresses refusées à la passerelle :\n" + readFileSync(SORTIES, "utf8"));
   if (!EXPLORER && !process.exitCode) rmSync(TMP, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
