@@ -16,6 +16,7 @@ const ligneDeCommande = require("./ligneDeCommande.cjs");
 const { demarrerRendu } = require("./rendu.cjs");
 const { installerBotReunion, arreterTousLesBots, botsActifs } = require("./botReunion.cjs");
 const { installerZoneNotification } = require("./zoneNotification.cjs");
+const { installerAssistant } = require("./assistant.cjs");
 const { preparerNom, transfererCle } = require("./nomTrousseau.cjs");
 const { installerPressePapiers } = require("./pressePapiers.cjs");
 const { installerMotDePasseOublie } = require("./motDePasseOublie.cjs");
@@ -133,6 +134,8 @@ let gateway = null;
 let mainWindow = null;
 /** Windows et Linux : l'icône de la zone de notification (zoneNotification.cjs), null sur macOS ou si elle n'a pas pu être posée. */
 let zone = null;
+/** L'assistant de bureau (assistant.cjs, 15/12/2026) : pastille et fenêtre compacte. Posé une fois l'application prête. */
+let assistant = null;
 /** La fenêtre principale a-t-elle été ouverte au moins une fois ? (voir `window-all-closed`) */
 let fenetrePrincipaleOuverte = false;
 /** « Quitter » a été demandé : fermer la fenêtre ne doit plus seulement la cacher. */
@@ -490,7 +493,18 @@ function retenirTheme(theme) {
  * où une fenêtre de plus partagera ce préchargement.
  */
 function depuisLaFenetre(event) {
-  return Boolean(mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents);
+  return fenetreDeLInterface(event.sender);
+}
+
+/*
+ * La fenêtre compacte de l'assistant de bureau (15/12/2026, assistant.cjs)
+ * charge la même interface, avec le même préchargement : elle a les mêmes
+ * droits que la fenêtre principale, et pas un de plus. La pastille, elle, n'a
+ * pas ce préchargement et ne passe jamais ici.
+ */
+function fenetreDeLInterface(wc) {
+  if (mainWindow && !mainWindow.isDestroyed() && wc === mainWindow.webContents) return true;
+  return Boolean(assistant?.estCompacte(wc));
 }
 
 /*
@@ -668,6 +682,7 @@ ipcMain.on("helix:langue", (evenement, code) => {
   if (!LANGUES.includes(code)) return;
   langueEcran = code;
   zone?.changerLangue(code);
+  assistant?.changerLangue(code);
   changerLangueMaj(code);
 });
 
@@ -987,6 +1002,70 @@ async function reprendreAncienStockage() {
   if (reste > 0) console.log(`[helix] ${reste} préférence(s) reprises de l'ancienne origine.`);
 }
 
+/**
+ * Ce qu'une fenêtre de l'interface peut ouvrir ou quitter : la fenêtre
+ * principale, et depuis le 15/12/2026 la fenêtre compacte de l'assistant de
+ * bureau (assistant.cjs), qui reçoit exactement les mêmes refus.
+ */
+function verrouillerContenu(fenetre) {
+  /*
+   * Les liens externes s'ouvrent dans le navigateur, jamais dans l'application.
+   * Seuls http(s) sont transmis au système : d'autres schémas (file:, smb:...)
+   * permettraient de déclencher des actions locales depuis un contenu affiché.
+   * `mailto:` s'y ajoute le 27/09/2026 (« Signaler un problème », lien du
+   * support dans l'aide) : il ouvre un brouillon dans la messagerie, que la
+   * personne relit et envoie elle-même ; rien ne part sans elle.
+   */
+  fenetre.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const { protocol: schemaDuLien } = new URL(url);
+      if (schemaDuLien === "http:" || schemaDuLien === "https:" || schemaDuLien === "mailto:") shell.openExternal(url);
+    } catch {
+      /* adresse illisible, ignorée */
+    }
+    return { action: "deny" };
+  });
+
+  // Empêche l'application de quitter son propre contenu si un lien est suivi.
+  /*
+   * Comparer les origines ne suffisait pas : sous `file:`, l'origine d'une
+   * page vaut la chaîne « null », et toutes les pages du disque la partagent.
+   * Une navigation vers un fichier HTML quelconque du poste passait donc, et
+   * cette page héritait du préchargement et du stockage local de Helix,
+   * jetons compris. On compare maintenant l'adresse elle-même : seule la page
+   * en place, rechargée, est admise.
+   */
+  fenetre.webContents.on("will-navigate", (event, url) => {
+    const actuelle = fenetre.webContents.getURL();
+    const memePage = (a, b) => {
+      try {
+        const x = new URL(a);
+        const y = new URL(b);
+        return x.origin === y.origin && x.pathname === y.pathname && x.protocol !== "file:";
+      } catch {
+        return false;
+      }
+    };
+    if (url === actuelle) return;
+    /*
+     * Un lien `mailto:` suivi dans la page (celui du support, dans l'aide)
+     * était annulé ici comme une navigation ailleurs, et le clic restait sans
+     * effet dans l'application de bureau. On le remet à la messagerie du
+     * système (27/09/2026, non essayé sur le poste à cette date).
+     */
+    if (/^mailto:/i.test(url)) {
+      event.preventDefault();
+      shell.openExternal(url).catch(() => {});
+      return;
+    }
+    // Rechargement de la même page : l'adresse porte des paramètres qui varient
+    // (jeton passé au démarrage en production, rechargement à chaud en
+    // développement). C'est la page elle-même, pas une navigation ailleurs.
+    if (memePage(url, actuelle)) return;
+    event.preventDefault();
+  });
+}
+
 function createWindow() {
   const theme = themeDemarrage();
   fenetrePrincipaleOuverte = true;
@@ -1136,8 +1215,9 @@ function createWindow() {
         Array.isArray(details?.mediaTypes) &&
         details.mediaTypes.length > 0 &&
         details.mediaTypes.every((t) => t === "audio");
+      // La fenêtre principale, ou la fenêtre compacte de l'assistant (même interface, 15/12/2026).
       const depuisHelix =
-        wc === mainWindow.webContents && pageDeHelix(details?.requestingUrl ?? wc.getURL());
+        fenetreDeLInterface(wc) && pageDeHelix(details?.requestingUrl ?? wc.getURL());
       callback(audioSeul && depuisHelix);
     },
   );
@@ -1147,7 +1227,7 @@ function createWindow() {
     (wc, permission, origine, details) =>
       permission === "media" &&
       details?.mediaType === "audio" &&
-      wc === mainWindow.webContents &&
+      fenetreDeLInterface(wc) &&
       pageDeHelix(origine),
   );
 
@@ -1184,62 +1264,7 @@ function createWindow() {
   mainWindow.webContents.on("did-finish-load", () => void synchroniserTheme());
   mainWindow.on("blur", () => void synchroniserTheme());
 
-  /*
-   * Les liens externes s'ouvrent dans le navigateur, jamais dans l'application.
-   * Seuls http(s) sont transmis au système : d'autres schémas (file:, smb:...)
-   * permettraient de déclencher des actions locales depuis un contenu affiché.
-   * `mailto:` s'y ajoute le 27/09/2026 (« Signaler un problème », lien du
-   * support dans l'aide) : il ouvre un brouillon dans la messagerie, que la
-   * personne relit et envoie elle-même ; rien ne part sans elle.
-   */
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    try {
-      const { protocol: schemaDuLien } = new URL(url);
-      if (schemaDuLien === "http:" || schemaDuLien === "https:" || schemaDuLien === "mailto:") shell.openExternal(url);
-    } catch {
-      /* adresse illisible, ignorée */
-    }
-    return { action: "deny" };
-  });
-
-  // Empêche l'application de quitter son propre contenu si un lien est suivi.
-  /*
-   * Comparer les origines ne suffisait pas : sous `file:`, l'origine d'une
-   * page vaut la chaîne « null », et toutes les pages du disque la partagent.
-   * Une navigation vers un fichier HTML quelconque du poste passait donc, et
-   * cette page héritait du préchargement et du stockage local de Helix,
-   * jetons compris. On compare maintenant l'adresse elle-même : seule la page
-   * en place, rechargée, est admise.
-   */
-  mainWindow.webContents.on("will-navigate", (event, url) => {
-    const actuelle = mainWindow.webContents.getURL();
-    const memePage = (a, b) => {
-      try {
-        const x = new URL(a);
-        const y = new URL(b);
-        return x.origin === y.origin && x.pathname === y.pathname && x.protocol !== "file:";
-      } catch {
-        return false;
-      }
-    };
-    if (url === actuelle) return;
-    /*
-     * Un lien `mailto:` suivi dans la page (celui du support, dans l'aide)
-     * était annulé ici comme une navigation ailleurs, et le clic restait sans
-     * effet dans l'application de bureau. On le remet à la messagerie du
-     * système (27/09/2026, non essayé sur le poste à cette date).
-     */
-    if (/^mailto:/i.test(url)) {
-      event.preventDefault();
-      shell.openExternal(url).catch(() => {});
-      return;
-    }
-    // Rechargement de la même page : l'adresse porte des paramètres qui varient
-    // (jeton passé au démarrage en production, rechargement à chaud en
-    // développement). C'est la page elle-même, pas une navigation ailleurs.
-    if (memePage(url, actuelle)) return;
-    event.preventDefault();
-  });
+  verrouillerContenu(mainWindow);
 
   /*
    * `desktop=1` prévient l'interface qu'elle tourne dans la fenêtre native :
@@ -1256,17 +1281,7 @@ function createWindow() {
    * Windows et Linux gardent la barre du système : ni place à réserver, ni
    * bande à glisser (audit du 27/09/2026).
    */
-  const query = { desktop: "1", ...(process.platform === "darwin" ? { titre: "flottant" } : {}) };
-  const token = readInstanceToken();
-  if (token) query.token = token;
-
-  if (isDev) {
-    const params = new URLSearchParams(query).toString();
-    mainWindow.loadURL(`${DEV_URL}?${params}`);
-  } else {
-    const params = new URLSearchParams(query).toString();
-    mainWindow.loadURL(`${ORIGINE_APP}/index.html?${params}`);
-  }
+  mainWindow.loadURL(adresseInterface(process.platform === "darwin" ? { titre: "flottant" } : {}));
 
   /*
    * Windows et Linux : fermer cache la fenêtre, l'application continue dans
@@ -1281,7 +1296,26 @@ function createWindow() {
 
   mainWindow.on("closed", () => {
     mainWindow = null;
+    /*
+     * Windows et Linux sans zone de notification : fermer la fenêtre quittait
+     * (`window-all-closed`). La pastille de l'assistant (15/12/2026) est une
+     * fenêtre de plus, qui l'en empêchait : on quitte donc ici, comme avant.
+     */
+    if (process.platform !== "darwin" && !zone && !quitterVraiment) app.quit();
   });
+}
+
+/**
+ * L'adresse de l'interface, avec le jeton de l'instance locale : la même pour
+ * la fenêtre principale et pour la fenêtre compacte de l'assistant
+ * (`vue=assistant`, 15/12/2026).
+ */
+function adresseInterface(extra = {}) {
+  const query = { desktop: "1", ...extra };
+  const token = readInstanceToken();
+  if (token) query.token = token;
+  const params = new URLSearchParams(query).toString();
+  return isDev ? `${DEV_URL}?${params}` : `${ORIGINE_APP}/index.html?${params}`;
 }
 
 /** Rouvre la fenêtre, où qu'elle soit : cachée, réduite, ou fermée (macOS). */
@@ -1448,6 +1482,8 @@ app.whenReady().then(async () => {
         quitterVraiment = true;
         app.quit();
       },
+      // Les entrées de l'assistant de bureau (15/12/2026), posé plus bas.
+      entrees: () => assistant?.entreesMenu() ?? [],
     });
   }
   // En développement, l'interface vient du serveur Vite : rien à servir ici.
@@ -1475,12 +1511,40 @@ app.whenReady().then(async () => {
     await startGateway();
   }
   createWindow();
+  /*
+   * L'assistant de bureau (15/12/2026, assistant.cjs) : sa pastille, si le
+   * réglage le veut, une fois la fenêtre principale ouverte ; sa fenêtre
+   * compacte seulement quand on l'ouvre.
+   */
+  assistant = installerAssistant({
+    ipcMain,
+    depuisLaFenetre,
+    adresseInterface,
+    verrouillerContenu,
+    fond: () => FOND_FENETRE[themeDemarrage()],
+    icone: path.join(__dirname, "..", "build", "tray.png"),
+    montrerApplication: montrerFenetre,
+    quitter: () => {
+      quitterVraiment = true;
+      app.quit();
+    },
+    nomApp: NOM_AFFICHE,
+    langue: langueEcran,
+    dossier: () => app.getPath("userData"),
+    surMenus: () => zone?.reconstruire(),
+  });
+  assistant.demarrer();
   // Un lanceur `helix` d'avant le 28/09/2026 visait ce binaire en mode Node, qui n'existe plus (ligneDeCommande.cjs).
   if (!isDev && ligneDeCommande.remplacerAncienLanceur()) console.log("[helix] lanceur de la commande helix remis à jour (Node au lieu du mode Node de l'application).");
   void demarrerMiseAJour(depuisLaFenetre);
 
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    /*
+     * La fenêtre principale seulement : la pastille et la fenêtre compacte de
+     * l'assistant (15/12/2026) sont aussi des fenêtres, et un clic sur le Dock
+     * ne rouvrait plus rien tant qu'elles étaient là.
+     */
+    if (!mainWindow || mainWindow.isDestroyed()) createWindow();
   });
 });
 

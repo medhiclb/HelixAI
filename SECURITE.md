@@ -8376,3 +8376,77 @@ l'essayer) ; PostgreSQL ; `npm run securite` complet (la section 83 a été lanc
 `scripts/essai-modeles-metier.mjs` l'a été). Outils par profession (15/12/2026) : la page
 rangée par section et ses filtres dans l'application ; ce qu'un modèle local répond vraiment
 avec ces agents (aucun modèle lancé) ; la relecture des contenus par des gens du métier.
+
+## 84. Assistant de bureau : la pastille et sa fenêtre compacte (15 décembre 2026)
+
+Une pastille ronde (le portrait de l'assistant, « Gaspard » par défaut, renommable) flotte au-dessus
+des autres fenêtres ; un clic ouvre une fenêtre compacte qui charge l'interface en mode
+`?vue=assistant` : le même Chat, le même compte, le même modèle. Un réveil vocal facultatif
+(« Salut Gaspard, … ») écoute le micro quand la fenêtre est réduite. Code : `electron/assistant.cjs`,
+`electron/assistant/` (placement, pastille, son préchargement, portrait SVG dessiné pour Helix),
+`src/pages/VueAssistant.tsx`, `src/hooks/useReveilVocal.ts`, `src/lib/appelVocal.ts`. Contrôles :
+section 84 de `npm run securite`, et `scripts/essai-gaspard.mjs` (section 55).
+
+### 84.1 Ce qui est tenu
+
+- **La pastille ne sait rien faire d'autre qu'ouvrir ou réduire.** Son préchargement
+  (`pastillePreload.cjs`) n'expose que `basculer()` (canal `helix:pastille-basculer`, sans
+  argument) et `surEtat(rappel)` (nom, ouverte, écoute) ; aucun `invoke`, aucun autre canal. Le
+  processus principal n'accepte ce canal que de `pastille.webContents`, et la pastille n'est pas
+  une « fenêtre de l'interface » : aucun autre canal `helix:*` ne lui répond. Sa page n'a ni script
+  ni style en ligne, une CSP `default-src 'none'` sans réseau (`connect-src 'none'`) et n'écrit le
+  texte reçu qu'en attributs (`title`, `aria-label`) et en `textContent`.
+- **Bac à sable** : pastille et fenêtre compacte en `sandbox`, `contextIsolation`, sans Node. La
+  pastille vit dans une partition en mémoire à elle (`helix-pastille`) qui refuse toute
+  permission ; navigation et ouverture de fenêtre refusées.
+- **La fenêtre compacte n'a pas plus que la principale.** Même préchargement (`preload.cjs`, qui
+  gagne seulement l'objet `assistant`, sur ses canaux `helix:assistant-*`), même session, mêmes
+  réglages web, même `verrouillerContenu` (fenêtres refusées, liens https vers le navigateur,
+  navigation hors de l'interface refusée) que la principale. La garde des canaux
+  (`depuisLaFenetre`) et celle des permissions (micro, presse-papiers) admettent désormais la
+  principale **ou** la compacte, rien d'autre. Le témoin d'écoute (`helix:assistant-ecoute`)
+  n'est accepté que de la compacte.
+- **Ce qui arrive du rendu est borné** : le nom (32 caractères, sans caractère de contrôle ni de
+  direction, vide = « Gaspard ») ; les réglages n'acceptent que des booléens ; la position de la
+  pastille n'est reprise que si elle tient entière sur un écran branché.
+- **Réveil vocal : éteint par défaut et à chaque lancement.** Un état React en mémoire, jamais
+  écrit (ni profil, ni stockage local, ni `assistant.json`). Il n'écoute que fenêtre réduite et
+  rend le micro dès qu'elle s'ouvre. Pendant l'écoute, la pastille porte un point rouge, le menu
+  de la barre des menus ou de la zone de notification propose « Arrêter l'écoute ».
+- **Le son ne sort pas de l'ordinateur.** Chaque passage de voix (détection d'énergie, 12 s au
+  plus) est encodé en WAV dans la page et transcrit par la dictée locale de l'instance
+  (`/helix/dictee`, Whisper sur la machine). Sur un poste rattaché à une instance distante, le
+  réveil est refusé : le son partirait au serveur. Ni `SpeechRecognition` du navigateur, ni
+  autre envoi réseau dans le code du réveil (contrôlé).
+- **Seule la demande part.** Une phrase qui ne commence pas par une salutation suivie du nom est
+  jetée ; l'appel seul ouvre la fenêtre sans rien envoyer ; la demande après l'appel part comme
+  un message écrit, avec les mêmes approbations que le Chat.
+- **Navigateur et Docker** : pas de pastille ; le portrait au pied de la barre latérale ouvre la
+  même vue compacte dans un onglet (`noopener`), soumise à la même CSP et à la même session.
+
+### 84.2 Ce qui reste, dit comme tel
+
+- **Le réveil transcrit tout ce qu'il entend.** Le filtre de l'appel s'applique au texte : chaque
+  phrase prononcée près du micro passe par Whisper avant d'être jetée. Elle n'est ni gardée ni
+  envoyée, mais elle est transcrite, et la machine travaille (un passage de quelques secondes
+  coûte une transcription Whisper, de l'ordre de la seconde de calcul sur un Mac récent) ; dans
+  une pièce où l'on parle beaucoup, la consommation monte. L'aide le dit. Le micro reste ouvert
+  tant que le réveil est actif : macOS affiche son témoin orange.
+- **Un faux appel est possible** : la comparaison tolère une ou deux lettres d'écart pour un nom
+  long (Whisper écrit « Gaspar »). Une phrase qui commence par « Salut Gaspar… » adressée à
+  quelqu'un d'autre enverrait une demande. Elle reste soumise aux approbations du Chat.
+- **Deux fenêtres, un compte** : la compacte et la principale se comportent comme deux appareils
+  du même compte ; la fusion des Chats (révision de base, 409) les départage. Un Chat écrit dans
+  la compacte apparaît dans la liste de la principale à la relève suivante (quelques secondes).
+- **La pastille est toujours au premier plan** (niveau « floating », sur tous les bureaux sous
+  macOS) : elle peut couvrir un coin d'une autre application ; on la déplace par sa poignée.
+
+### 84.3 Pas essayé
+
+Rien n'a été lancé à l'écran : ni la pastille (transparence, déplacement, position retenue,
+plusieurs écrans), ni la fenêtre compacte (placement réel, réduction, glisser par l'en-tête), ni
+l'icône de la barre des menus et le menu d'application ajoutés sous macOS, ni la zone de
+notification sous Windows et Linux, ni le réveil vocal avec un vrai micro et Whisper (seuils de
+la détection de voix, transcription, consommation réelle), ni « Écouter la réponse », ni l'onglet
+« Ouvrir Gaspard » dans un navigateur. `npm run securite` complet et `npm run build` non lancés ;
+la section 84 l'a été seule, et `scripts/essai-gaspard.mjs` (24 essais).

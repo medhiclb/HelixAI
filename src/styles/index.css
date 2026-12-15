@@ -289,6 +289,10 @@
     display: block;
     -webkit-app-region: drag;
   }
+  /* Fenêtre compacte de l'assistant de bureau (15/12/2026) : sans cadre, son en-tête la déplace. */
+  :root[data-desktop="1"][data-vue="assistant"] .assistant-poignee {
+    -webkit-app-region: drag;
+  }
   /* Une commande posée sur la poignée reste une commande, jamais une zone de glisser. */
   :root[data-desktop="1"] :is(button, a, input, textarea, select, [role="button"], [role="dialog"]) {
     -webkit-app-region: no-drag;

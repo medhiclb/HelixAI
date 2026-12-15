@@ -10932,7 +10932,7 @@ console.log("\n73. Mode « Rendu » du panneau Document : page HTML dans un cadr
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs", "essai-moteur-disque.mjs", "essai-modeles-metier.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs", "essai-moteur-disque.mjs", "essai-modeles-metier.mjs", "essai-gaspard.mjs"]) {
   try {
     /*
      * essai-sous-agents-code.mjs sans sa partie « vrai OpenCode » ici : au milieu de la batterie
@@ -11562,6 +11562,133 @@ console.log("\n83. Outils métier : des fichiers du dépôt relus, des briques o
       /journaliser\("modele_metier\.installe", qui\.userId, \{ modele: modele\.id, version: modele\.version, portee: p, \.\.\.bilan/.test(mm) &&
       /journaliser\("modele_metier\.desinstalle", qui\.userId, \{ modele: modele\.id, portee: p, retires:/.test(mm),
     "db.ts, modelesMetier.ts",
+  );
+}
+
+console.log("\n84. Assistant de bureau : pastille au préchargement minimal, fenêtre compacte aux protections de la principale, réveil vocal éteint et local");
+{
+  // SECURITE.md § 84 (15/12/2026). Contrôles statiques ; le placement, le nom et le filtre de l'appel sont dans essai-gaspard.mjs (section 55).
+  const lire = (...p) => readFileSync(join(RACINE, ...p), "utf8");
+  const assistant = lire("electron", "assistant.cjs");
+  const principal = lire("electron", "main.cjs");
+  const prePastille = lire("electron", "assistant", "pastillePreload.cjs");
+  const pagePastille = lire("electron", "assistant", "pastille.html");
+  const scriptPastille = lire("electron", "assistant", "pastille.js");
+  const reveil = lire("src", "hooks", "useReveilVocal.ts");
+  const appel = lire("src", "lib", "appelVocal.ts");
+  const vue = lire("src", "pages", "VueAssistant.tsx");
+  const preload = lire("electron", "preload.cjs");
+
+  const exposees = /exposeInMainWorld\("pastille", \{([\s\S]*?)\n\}\);/.exec(prePastille)?.[1] ?? "";
+  verifier(
+    "pastille : le préchargement n'expose que basculer et surEtat, sur ses deux canaux, et ne charge que electron",
+    JSON.stringify([...exposees.matchAll(/^ {2}(\w+):/gm)].map((x) => x[1])) === '["basculer","surEtat"]' &&
+      JSON.stringify([...new Set([...prePastille.matchAll(/"(helix:[^"]+)"/g)].map((x) => x[1]))].sort()) === '["helix:pastille-basculer","helix:pastille-etat"]' &&
+      JSON.stringify([...prePastille.matchAll(/require\("([^"]+)"\)/g)].map((x) => x[1])) === '["electron"]' &&
+      !/ipcRenderer\b[^.]/.test(exposees) && !/invoke\(/.test(prePastille),
+    "assistant/pastillePreload.cjs",
+  );
+  const fenetrePastille = assistant.slice(assistant.indexOf("pastille = new BrowserWindow({"), assistant.indexOf("pastille.setAlwaysOnTop"));
+  verifier(
+    "pastille : bac à sable, isolation, sans Node, dans une partition en mémoire à elle ; toute permission, navigation et fenêtre refusées",
+    /contextIsolation: true,/.test(fenetrePastille) && /nodeIntegration: false,/.test(fenetrePastille) && /sandbox: true,/.test(fenetrePastille) &&
+      /partition: PARTITION_PASTILLE,/.test(fenetrePastille) && /const PARTITION_PASTILLE = "helix-pastille";/.test(assistant) &&
+      /ses\.setPermissionRequestHandler\(\(_wc, _permission, rappel\) => rappel\(false\)\);/.test(assistant) && /ses\.setPermissionCheckHandler\(\(\) => false\);/.test(assistant) &&
+      /pastille\.webContents\.setWindowOpenHandler\(\(\) => \(\{ action: "deny" \}\)\);/.test(assistant) &&
+      /pastille\.webContents\.on\("will-navigate", \(evenement\) => evenement\.preventDefault\(\)\);/.test(assistant) &&
+      /void pastille\.loadFile\(path\.join\(__dirname, "assistant", "pastille\.html"\)\);/.test(assistant),
+    "electron/assistant.cjs",
+  );
+  verifier(
+    "pastille : la page n'a ni script ni style en ligne, ni réseau (connect-src 'none'), et n'écrit le texte reçu qu'en attribut",
+    /default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file:; connect-src 'none'/.test(pagePastille) &&
+      !/unsafe-inline|unsafe-eval/.test(pagePastille) && (pagePastille.match(/<script\b/g) ?? []).length === 1 && /<script src="pastille\.js"><\/script>/.test(pagePastille) &&
+      !/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/.test(scriptPastille),
+    "electron/assistant/pastille.html, pastille.js",
+  );
+  const fenetreCompacte = assistant.slice(assistant.indexOf("compacte = new BrowserWindow({"), assistant.indexOf("compacte.setAlwaysOnTop"));
+  verifier(
+    "fenêtre compacte : même préchargement et mêmes réglages que la principale (isolation, bac à sable, sans Node), mêmes refus de navigation et de fenêtres",
+    /contextIsolation: true,/.test(fenetreCompacte) && /nodeIntegration: false,/.test(fenetreCompacte) && /sandbox: true,/.test(fenetreCompacte) &&
+      /preload: path\.join\(__dirname, "preload\.cjs"\),/.test(fenetreCompacte) && /webSecurity: true,/.test(fenetreCompacte) && /allowRunningInsecureContent: false,/.test(fenetreCompacte) &&
+      !/partition:/.test(fenetreCompacte) && /verrouillerContenu\(compacte\);/.test(assistant) && /verrouillerContenu\(mainWindow\);/.test(principal) &&
+      /function verrouillerContenu\(fenetre\) \{[\s\S]{0,1200}fenetre\.webContents\.setWindowOpenHandler\(\(\{ url \}\) => \{[\s\S]{0,400}return \{ action: "deny" \};[\s\S]{0,2400}fenetre\.webContents\.on\("will-navigate"/.test(principal) &&
+      /compacte\.loadURL\(adresseInterface\(\{ vue: "assistant" \}\)\)/.test(assistant),
+    "electron/assistant.cjs, main.cjs",
+  );
+  verifier(
+    "fenêtres de l'interface : la garde des canaux et du micro admet la principale et la compacte, jamais la pastille",
+    /function depuisLaFenetre\(event\) \{\s*return fenetreDeLInterface\(event\.sender\);\s*\}/.test(principal) &&
+      /function fenetreDeLInterface\(wc\) \{\s*if \(mainWindow && !mainWindow\.isDestroyed\(\) && wc === mainWindow\.webContents\) return true;\s*return Boolean\(assistant\?\.estCompacte\(wc\)\);\s*\}/.test(principal) &&
+      /estCompacte: \(wc\) => vivante\(compacte\) && wc === compacte\.webContents,/.test(assistant) &&
+      (principal.match(/fenetreDeLInterface\(wc\) &&/g) ?? []).length === 2 && !/wc === mainWindow\.webContents &&/.test(principal),
+    "electron/main.cjs",
+  );
+  const canaux = [...assistant.matchAll(/ipcMain\.(?:on|handle)\("(helix:[^"]+)",\s*(?:async\s*)?\(([^)]*)\)\s*=>\s*\{([\s\S]{0,800}?)\n {2}\}\);/g)];
+  const malGardes = canaux.filter(([, nom, , corps]) => (nom === "helix:pastille-basculer" ? !/if \(!depuisLaPastille\(event\)\) return;/.test(corps) : !/depuisLaFenetre\(event\)/.test(corps)));
+  verifier(
+    "assistant : chaque canal vérifie son expéditeur (la pastille pour le sien, les fenêtres de l'interface pour les autres), le témoin d'écoute la fenêtre compacte seule",
+    canaux.length === 8 && malGardes.length === 0 && /if \(!depuisLaFenetre\(event\) \|\| !depuisLaCompacte\(event\)\) return;\s*ecoute = actif === true;/.test(assistant) &&
+      /const depuisLaPastille = \(event\) => vivante\(pastille\) && event\.sender === pastille\.webContents;/.test(assistant),
+    `${canaux.length} canaux, mal gardés : ${malGardes.map((c) => c[1]).join(", ")}`,
+  );
+  verifier(
+    "assistant : le nom reçu est borné (32 caractères, sans caractère de contrôle ni de direction), les réglages n'acceptent que des booléens",
+    /const propre = placement\.nomPropre\(brut\);/.test(assistant) && /slice\(0, 32\)/.test(lire("electron", "assistant", "placement.cjs")) &&
+      /typeof demande\.pastilleAuLancement === "boolean"/.test(assistant) && /typeof demande\.pastilleVisible === "boolean"/.test(assistant),
+    "electron/assistant.cjs, assistant/placement.cjs",
+  );
+  verifier(
+    "réveil vocal : éteint par défaut et à chaque lancement (un état en mémoire, jamais écrit : ni profil, ni stockage, ni réglages de la machine)",
+    /const \[actif, setActif\] = useState\(false\);/.test(reveil) && !/localStorage|sessionStorage|update\(|useProfile|coffre|grand/.test(reveil) &&
+      !/reveil|ecoute/i.test(assistant.slice(assistant.indexOf("const lire = () => {"), assistant.indexOf("let nom = placement.nomPropre"))) &&
+      !/actif|reveil/i.test(lire("src", "lib", "store", "profile.ts").slice(lire("src", "lib", "store", "profile.ts").indexOf("nomAssistant?: string;") - 300, lire("src", "lib", "store", "profile.ts").indexOf("nomAssistant?: string;"))),
+    "useReveilVocal.ts, assistant.cjs",
+  );
+  verifier(
+    "réveil vocal : n'écoute que fenêtre réduite, rend le micro sinon, et le dit au processus principal (témoin de la pastille)",
+    /if \(visible\) \{\s*setEtat\("suspendu"\);\s*return;\s*\}/.test(reveil) && /flux\?\.getTracks\(\)\.forEach\(\(p\) => p\.stop\(\)\);\s*pont\?\.ecoute\(false\);/.test(reveil) &&
+      /pont\?\.ecoute\(true\);/.test(reveil) && /classList\.toggle\("ecoute-active", etat\.ecoute === true\)/.test(scriptPastille),
+    "useReveilVocal.ts, pastille.js",
+  );
+  verifier(
+    "réveil vocal : aucune sortie réseau du son (dictée de l'instance seulement, éteint sur un poste rattaché, jamais la reconnaissance du navigateur)",
+    /await dictee\.transcrire\(new Blob\(\[wav\.buffer as ArrayBuffer\], \{ type: "audio\/wav" \}\)/.test(reveil) &&
+      !/fetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|SpeechRecognition|webkitSpeech/.test(reveil + appel) && !/^import /m.test(appel) &&
+      /const distante = instance\(\)\.remote;/.test(reveil) && /if \(!actif \|\| distante\) \{/.test(reveil) &&
+      /res = await apiFetch\(`\/helix\/dictee\?langue=/.test(lire("src", "lib", "dictee.ts")),
+    "useReveilVocal.ts, appelVocal.ts, dictee.ts",
+  );
+  verifier(
+    "réveil vocal : seule la demande après l'appel part, une phrase sans l'appel est ignorée",
+    /const demande = extraireDemande\(resultat\.texte, nomRef\.current\);\s*if \(demande === null\) return;/.test(reveil) && /if \(mots\.length < 2 \|\| !SALUTATIONS\.has\(mots\[0\]\.norme\)\) return null;/.test(appel),
+    "useReveilVocal.ts, appelVocal.ts",
+  );
+  verifier(
+    "vue compacte : le préchargement commun ne gagne que l'assistant, sur ses seuls canaux helix:assistant-*",
+    /assistant: \{\s*etat: \(\) => ipcRenderer\.invoke\("helix:assistant-etat"\),/.test(preload) &&
+      [...(preload.slice(preload.indexOf("  assistant: {"), preload.indexOf("  bot: {")).matchAll(/"(helix:[^"]+)"/g))].every((x) => /^helix:assistant-/.test(x[1])) &&
+      /AppAssistant/.test(lire("src", "main.tsx")) && /<MemoryRouter>/.test(vue),
+    "preload.cjs, main.tsx, VueAssistant.tsx",
+  );
+  const { createRequire: exigerAssistant } = await import("node:module");
+  const { TEXTES } = (() => {
+    try {
+      return exigerAssistant(import.meta.url)(join(RACINE, "electron", "assistant.cjs"));
+    } catch {
+      // Hors d'Electron, `require("electron")` rend un chemin : les textes se relisent dans la source.
+      const bloc = assistant.slice(assistant.indexOf("const TEXTES = {"), assistant.indexOf("};", assistant.indexOf("const TEXTES = {")) + 1);
+      return { TEXTES: new Function(`return ${bloc.replace("const TEXTES = ", "")}`)() };
+    }
+  })();
+  const clesFr = Object.keys(TEXTES.fr ?? {});
+  const langues = ["fr", "en", "zh", "ja", "es", "de", "ar", "ru", "hi"];
+  const fautes = langues.filter((l) => !TEXTES[l] || JSON.stringify(Object.keys(TEXTES[l])) !== JSON.stringify(clesFr) || clesFr.some((c) => (TEXTES[l][c].match(/\{0\}/g) ?? []).length === 0 && /\{0\}/.test(TEXTES.fr[c]) || TEXTES[l][c].includes("—") || (l !== "fr" && TEXTES[l][c] === TEXTES.fr[c])));
+  verifier("assistant : textes des menus et de la pastille dans les neuf langues, mêmes clés, {0} gardés, sans tiret cadratin", clesFr.length >= 8 && fautes.length === 0, fautes.join(", "));
+  verifier(
+    "macOS : un clic sur le Dock rouvre la fenêtre principale même quand la pastille est ouverte",
+    /app\.on\("activate", \(\) => \{[\s\S]{0,400}if \(!mainWindow \|\| mainWindow\.isDestroyed\(\)\) createWindow\(\);/.test(principal) && !/getAllWindows\(\)\.length === 0\) createWindow/.test(principal),
+    "electron/main.cjs",
   );
 }
 

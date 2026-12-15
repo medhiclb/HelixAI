@@ -172,6 +172,33 @@ contextBridge.exposeInMainWorld("helix", {
     ipcRenderer.send("helix:lien-chat-pret");
     return () => ipcRenderer.removeListener("helix:lien-chat", ecouteur);
   },
+  /**
+   * Assistant de bureau (15/12/2026, electron/assistant.cjs) : sa fenêtre
+   * compacte charge cette même interface avec ce même préchargement. La page
+   * ouvre ou réduit la fenêtre, donne le nom choisi (borné par le processus
+   * principal), dit si le micro du réveil vocal est ouvert (pris en compte
+   * seulement depuis la fenêtre compacte), règle la pastille. Elle ne choisit
+   * ni adresse, ni fichier, ni fenêtre.
+   */
+  assistant: {
+    etat: () => ipcRenderer.invoke("helix:assistant-etat"),
+    regler: (reglage) => ipcRenderer.invoke("helix:assistant-reglage", reglage),
+    ouvrir: () => ipcRenderer.send("helix:assistant-ouvrir"),
+    reduire: () => ipcRenderer.send("helix:assistant-reduire"),
+    ouvrirApplication: () => ipcRenderer.send("helix:assistant-application"),
+    nom: (nom) => ipcRenderer.send("helix:assistant-nom", String(nom)),
+    ecoute: (actif) => ipcRenderer.send("helix:assistant-ecoute", actif === true),
+    surVisibilite: (rappel) => {
+      const ecouteur = (_evenement, visible) => rappel(visible === true);
+      ipcRenderer.on("helix:assistant-visible", ecouteur);
+      return () => ipcRenderer.removeListener("helix:assistant-visible", ecouteur);
+    },
+    surArretEcoute: (rappel) => {
+      const ecouteur = () => rappel();
+      ipcRenderer.on("helix:assistant-arreter-ecoute", ecouteur);
+      return () => ipcRenderer.removeListener("helix:assistant-arreter-ecoute", ecouteur);
+    },
+  },
   bot: {
     envoyer: (demande) => ipcRenderer.invoke("helix:bot-envoyer", demande),
     arreter: (reunionId) => ipcRenderer.invoke("helix:bot-arreter", reunionId),
