@@ -386,8 +386,8 @@ async function preparer(utilisateur) {
   );
 
   // La clé Mistral factice : la passerelle croit parler à api.mistral.ai, le module préalable la renvoie au faux modèle.
-  // Les écrans des outils métier n'en ont pas besoin : pour eux seuls, un Mistral factice qui ne répond pas n'arrête pas la scène (15/12/2026).
-  const sansMistral = SEULEMENT.every((n) => n.startsWith("outil"));
+  // Seul « Mon usage » en a besoin : sans lui (outils métier, démonstration), un Mistral factice qui ne répond pas n'arrête pas la scène (15/12/2026).
+  const sansMistral = !SEULEMENT.includes("usage");
   await api("/helix/fournisseurs", { fournisseur: "mistral", cle: "captures-cle-factice-0000", modeles: scene.modelesMistral, portee: "moi" }).catch((e) => {
     if (!sansMistral) throw e;
     journal(`Mistral factice laissé de côté : ${e instanceof Error ? e.message : e}`);
@@ -629,6 +629,17 @@ async function fabriquerGif({ images, dureeMs }, sortie) {
     if (poids < 500 * 1024) break;
   }
   produites.push(sortie);
+  // `--mp4` (15/12/2026) : la même séquence en vidéo H.264, pour une publication (LinkedIn n'accepte pas les GIF animés en vidéo).
+  if (process.argv.includes("--mp4")) {
+    const mp4 = sortie.replace(/\.gif$/, ".mp4");
+    await new Promise((ok, ko) => {
+      const p = spawn("ffmpeg", ["-v", "error", "-y", "-framerate", "95/12", "-i", join(seq, "%05d.png"), "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-r", "30", "-movflags", "+faststart", mp4], { stdio: ["ignore", "ignore", "inherit"] });
+      p.on("exit", (code) => (code === 0 ? ok() : ko(new Error(`ffmpeg : ${code}`))));
+      p.on("error", ko);
+    });
+    journal(`→ ${mp4} (${Math.round(statSync(mp4).size / 1024)} Ko)`);
+    produites.push(mp4);
+  }
 }
 
 /*
@@ -669,7 +680,7 @@ try {
   const compte = await api("/helix/auth/create", { fullName: scene.personne.nom, email: scene.personne.email, password: scene.personne.motDePasse });
   SEANCE = compte.session?.token ?? "";
   const ids = await preparer(compte.account);
-  if (!SEULEMENT.every((n) => n.startsWith("outil"))) await questionMistral();
+  if (SEULEMENT.includes("usage")) await questionMistral();
   journal("données de la scène prêtes");
   await nouveauChrome();
 
