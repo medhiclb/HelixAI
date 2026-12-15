@@ -16,3 +16,5 @@ e6878f52baf7b368d8a3c86f1d792dcffd4ee746:scripts/essai-messageries.mjs:generic-a
 712653d330eb7baf8daf4400ce4c057fca98a69a:gateway/src/oauthNatif.ts:dropbox-api-token:10
 2feb43b2c596aa5a87c6afcfca8e6afba4867c09:scripts/marques/sources.json:sentry-access-token:175
 2feb43b2c596aa5a87c6afcfca8e6afba4867c09:scripts/marques/sources.json:sentry-access-token:176
+# 15/12/2026 : marqueurs factices d'un essai (« SECRET-NON-RELIE-9134 », etc.), pas une clé ; vérifié à la main.
+6da74d978e74067770587f35fc40db8e124c79f6:scripts/essai-rendez-vous-metier.mjs:generic-api-key:241
