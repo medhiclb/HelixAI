@@ -7846,10 +7846,12 @@ console.log("\n18 bis. Tournée finale des écrans : aide, rubriques des connect
   const sourceMessages = readFileSync(join(RACINE, "src", "components", "chat", "MessageList.tsx"), "utf8");
   const sourceChip = readFileSync(join(RACINE, "src", "components", "ui", "Chip.tsx"), "utf8");
   const puceCompacte = (fichier) => /<Chip[\s\S]{0,300}\bcompacte\b/.test(readFileSync(join(RACINE, "src", "components", "code", fichier), "utf8"));
+  // Depuis le 15/12 (2026.1215.4), RTK et les sous-agents sont en icône seule à toutes les largeurs : la barre de Code débordait aussi sur un petit écran d'ordinateur.
+  const puceIconeSeule = (fichier) => /<Chip[\s\S]{0,300}\biconeSeule\b/.test(readFileSync(join(RACINE, "src", "components", "code", fichier), "utf8"));
   verifier(
     "Code à 375 px : les puces du moteur et de RTK passent à l'icône seule, le nom du dossier garde la place (il se réduisait à « … »)",
-    /compacte && "max-sm:sr-only"/.test(sourceChip) && /compacte && "max-sm:shrink-0"/.test(sourceChip) && puceCompacte("MoteurCode.tsx") && puceCompacte("ReglageRtk.tsx"),
-    "Chip.tsx, MoteurCode.tsx, ReglageRtk.tsx",
+    /compacte && "max-sm:sr-only"/.test(sourceChip) && /compacte && "max-sm:shrink-0"/.test(sourceChip) && /iconeSeule && "sr-only"/.test(sourceChip) && puceCompacte("MoteurCode.tsx") && puceIconeSeule("ReglageRtk.tsx") && puceIconeSeule("SousAgentsCode.tsx"),
+    "Chip.tsx, MoteurCode.tsx, ReglageRtk.tsx, SousAgentsCode.tsx",
   );
   const sourceComposer = readFileSync(join(RACINE, "src", "components", "chat", "Composer.tsx"), "utf8");
   verifier(

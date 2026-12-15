@@ -10,8 +10,9 @@ refaite à l'envers.
 
 | | |
 |---|---|
-| Version | 2026.1215.3 (`package.json`), publiée sur GitHub |
+| Version | 2026.1215.4 (`package.json`), publiée sur GitHub |
 | Dernière mise à jour | 15 décembre 2026 |
+| Vérifié | 2026.1215.4 (pastille de Gaspard agrandie, 88 points à 24 du bord en bas à droite ; page Code : RTK et sous-agents en icône seule, « Local ou VPS » sur une ligne) : batterie complète 3 076 contrôles réussis, 0 échec ; essai-gaspard 25 ; typecheck ; les huit catalogues à 100 %. Pas essayé : la pastille agrandie dans l'application empaquetée, le sélecteur de moteur de Code sur un petit écran réel. |
 | Vérifié | 2026.1215.3 (Gaspard : portrait 3D choisi par Medhi, pastille en bas à droite au premier lancement ; démonstration filmée) : batterie complète 3 076 contrôles réussis, 0 échec ; essai-gaspard 25 ; typecheck. Pas essayé : la pastille dans l'application empaquetée. |
 | Vérifié | 2026.1215.2 (Gaspard l'assistant de bureau, rendez-vous préparés et suivis, transcription locale des rendez-vous, boîte de réception triée en local, masquage avant l'envoi à un modèle en ligne, documents types Word, démarrage par métier) : batterie complète 3 076 contrôles réussis, 0 échec ; typecheck ; les huit catalogues à 100 % ; essais dédiés (gaspard 24, rendez-vous 14, transcription 12, boîte 64, masquage 9, documents types 13, démarrage 7). Pas essayé : ces écrans dans l'application empaquetée, la pastille et le réveil vocal avec un vrai micro, une vraie boîte IMAP, un vrai agenda, un vrai modèle sur de vrais dossiers, un aller-retour Word dans Word, une transcription de 30 à 90 minutes. |
 | Vérifié | 2026.1215.1 (outils métier : 8 pour toute entreprise, 20 par profession) : batterie complète 2 985 contrôles réussis, 0 échec ; typecheck ; les huit catalogues à 100 %. Pas essayé : la page Outils métier dans l'application empaquetée, les réponses d'un vrai modèle local avec ces agents, une relecture des contenus par des gens de ces métiers. |
