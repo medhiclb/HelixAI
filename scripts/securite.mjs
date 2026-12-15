@@ -7845,13 +7845,12 @@ console.log("\n18 bis. Tournée finale des écrans : aide, rubriques des connect
   verifier("Microsoft 365 : l'étape des permissions ne renvoie plus à une liste « plus bas » absente avant l'enregistrement de l'application", !/listées plus bas/.test(sourceMicrosoft), "ConnecteurMicrosoft.tsx");
   const sourceMessages = readFileSync(join(RACINE, "src", "components", "chat", "MessageList.tsx"), "utf8");
   const sourceChip = readFileSync(join(RACINE, "src", "components", "ui", "Chip.tsx"), "utf8");
-  const puceCompacte = (fichier) => /<Chip[\s\S]{0,300}\bcompacte\b/.test(readFileSync(join(RACINE, "src", "components", "code", fichier), "utf8"));
-  // Depuis le 15/12 (2026.1215.4), RTK et les sous-agents sont en icône seule à toutes les largeurs : la barre de Code débordait aussi sur un petit écran d'ordinateur.
+  // Depuis le 15/12 (2026.1215.4), RTK et les sous-agents sont en icône seule à toutes les largeurs : la barre de Code débordait aussi sur un petit écran d'ordinateur ; le moteur et « Local ou VPS » ont suivi (2026.1215.5), seul « Ouvrir un projet » garde son texte.
   const puceIconeSeule = (fichier) => /<Chip[\s\S]{0,300}\biconeSeule\b/.test(readFileSync(join(RACINE, "src", "components", "code", fichier), "utf8"));
   verifier(
     "Code à 375 px : les puces du moteur et de RTK passent à l'icône seule, le nom du dossier garde la place (il se réduisait à « … »)",
-    /compacte && "max-sm:sr-only"/.test(sourceChip) && /compacte && "max-sm:shrink-0"/.test(sourceChip) && /iconeSeule && "sr-only"/.test(sourceChip) && puceCompacte("MoteurCode.tsx") && puceIconeSeule("ReglageRtk.tsx") && puceIconeSeule("SousAgentsCode.tsx"),
-    "Chip.tsx, MoteurCode.tsx, ReglageRtk.tsx, SousAgentsCode.tsx",
+    /compacte && "max-sm:sr-only"/.test(sourceChip) && /compacte && "max-sm:shrink-0"/.test(sourceChip) && /iconeSeule && "sr-only"/.test(sourceChip) && puceIconeSeule("MoteurCode.tsx") && puceIconeSeule("ProjetVpsChip.tsx") && puceIconeSeule("ReglageRtk.tsx") && puceIconeSeule("SousAgentsCode.tsx"),
+    "Chip.tsx, MoteurCode.tsx, ProjetVpsChip.tsx, ReglageRtk.tsx, SousAgentsCode.tsx",
   );
   const sourceComposer = readFileSync(join(RACINE, "src", "components", "chat", "Composer.tsx"), "utf8");
   verifier(
@@ -12026,9 +12025,10 @@ console.log("\n89. Assistant de bureau : pastille au préchargement minimal, fen
 
   const exposees = /exposeInMainWorld\("pastille", \{([\s\S]*?)\n\}\);/.exec(prePastille)?.[1] ?? "";
   verifier(
-    "pastille : le préchargement n'expose que basculer et surEtat, sur ses deux canaux, et ne charge que electron",
-    JSON.stringify([...exposees.matchAll(/^ {2}(\w+):/gm)].map((x) => x[1])) === '["basculer","surEtat"]' &&
-      JSON.stringify([...new Set([...prePastille.matchAll(/"(helix:[^"]+)"/g)].map((x) => x[1]))].sort()) === '["helix:pastille-basculer","helix:pastille-etat"]' &&
+    "pastille : le préchargement n'expose que basculer, deplacer (deux nombres) et surEtat, sur ses trois canaux, et ne charge que electron",
+    JSON.stringify([...exposees.matchAll(/^ {2}(\w+):/gm)].map((x) => x[1])) === '["basculer","deplacer","surEtat"]' &&
+      JSON.stringify([...new Set([...prePastille.matchAll(/"(helix:[^"]+)"/g)].map((x) => x[1]))].sort()) === '["helix:pastille-basculer","helix:pastille-deplacer","helix:pastille-etat"]' &&
+      /deplacer: \(dx, dy\) => ipcRenderer\.send\("helix:pastille-deplacer", Number\(dx\), Number\(dy\)\),/.test(prePastille) &&
       JSON.stringify([...prePastille.matchAll(/require\("([^"]+)"\)/g)].map((x) => x[1])) === '["electron"]' &&
       !/ipcRenderer\b[^.]/.test(exposees) && !/invoke\(/.test(prePastille),
     "assistant/pastillePreload.cjs",
@@ -12070,12 +12070,18 @@ console.log("\n89. Assistant de bureau : pastille au préchargement minimal, fen
     "electron/main.cjs",
   );
   const canaux = [...assistant.matchAll(/ipcMain\.(?:on|handle)\("(helix:[^"]+)",\s*(?:async\s*)?\(([^)]*)\)\s*=>\s*\{([\s\S]{0,800}?)\n {2}\}\);/g)];
-  const malGardes = canaux.filter(([, nom, , corps]) => (nom === "helix:pastille-basculer" ? !/if \(!depuisLaPastille\(event\)\) return;/.test(corps) : !/depuisLaFenetre\(event\)/.test(corps)));
+  const malGardes = canaux.filter(([, nom, , corps]) => (nom.startsWith("helix:pastille-") ? !/if \(!depuisLaPastille\(event\)\) return;/.test(corps) : !/depuisLaFenetre\(event\)/.test(corps)));
   verifier(
     "assistant : chaque canal vérifie son expéditeur (la pastille pour le sien, les fenêtres de l'interface pour les autres), le témoin d'écoute la fenêtre compacte seule",
-    canaux.length === 8 && malGardes.length === 0 && /if \(!depuisLaFenetre\(event\) \|\| !depuisLaCompacte\(event\)\) return;\s*ecoute = actif === true;/.test(assistant) &&
+    canaux.length === 9 && malGardes.length === 0 && /if \(!depuisLaFenetre\(event\) \|\| !depuisLaCompacte\(event\)\) return;\s*ecoute = actif === true;/.test(assistant) &&
       /const depuisLaPastille = \(event\) => vivante\(pastille\) && event\.sender === pastille\.webContents;/.test(assistant),
     `${canaux.length} canaux, mal gardés : ${malGardes.map((c) => c[1]).join(", ")}`,
+  );
+  verifier(
+    "pastille : un déplacement demandé est borné (nombres finis, pas de plus de 2000 points) et la garde entière dans la zone utile de l'écran",
+    /if \(!vivante\(pastille\) \|\| !Number\.isFinite\(dx\) \|\| !Number\.isFinite\(dy\)\) return;\s*if \(Math\.abs\(dx\) > 2000 \|\| Math\.abs\(dy\) > 2000\) return;/.test(assistant) &&
+      /Math\.min\(Math\.max\(x \+ dx, zone\.x\), zone\.x \+ zone\.width - width\)/.test(assistant) && /Math\.min\(Math\.max\(y \+ dy, zone\.y\), zone\.y \+ zone\.height - height\)/.test(assistant),
+    "electron/assistant.cjs",
   );
   verifier(
     "assistant : le nom reçu est borné (32 caractères, sans caractère de contrôle ni de direction), les réglages n'acceptent que des booléens",
@@ -12129,7 +12135,8 @@ console.log("\n89. Assistant de bureau : pastille au préchargement minimal, fen
   const clesFr = Object.keys(TEXTES.fr ?? {});
   const langues = ["fr", "en", "zh", "ja", "es", "de", "ar", "ru", "hi"];
   const fautes = langues.filter((l) => !TEXTES[l] || JSON.stringify(Object.keys(TEXTES[l])) !== JSON.stringify(clesFr) || clesFr.some((c) => (TEXTES[l][c].match(/\{0\}/g) ?? []).length === 0 && /\{0\}/.test(TEXTES.fr[c]) || TEXTES[l][c].includes("—") || (l !== "fr" && TEXTES[l][c] === TEXTES.fr[c])));
-  verifier("assistant : textes des menus et de la pastille dans les neuf langues, mêmes clés, {0} gardés, sans tiret cadratin", clesFr.length >= 8 && fautes.length === 0, fautes.join(", "));
+  // Sept textes depuis le 15/12/2026 au soir : « Déplacer » est parti avec la poignée de la pastille.
+  verifier("assistant : textes des menus et de la pastille dans les neuf langues, mêmes clés, {0} gardés, sans tiret cadratin", clesFr.length >= 7 && fautes.length === 0, fautes.join(", "));
   verifier(
     "macOS : un clic sur le Dock rouvre la fenêtre principale même quand la pastille est ouverte",
     /app\.on\("activate", \(\) => \{[\s\S]{0,400}if \(!mainWindow \|\| mainWindow\.isDestroyed\(\)\) createWindow\(\);/.test(principal) && !/getAllWindows\(\)\.length === 0\) createWindow/.test(principal),

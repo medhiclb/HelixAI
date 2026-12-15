@@ -38,7 +38,6 @@ import { cn } from "@/lib/cn";
 import { BasculeTheme } from "@/components/layout/BasculeTheme";
 import { Notifications } from "@/components/layout/Notifications";
 import { Aide } from "@/components/layout/Aide";
-import { BoutonAssistant } from "@/components/assistant/BoutonAssistant";
 import { t, tf } from "@/lib/i18n";
 
 interface SidebarProps {
@@ -610,8 +609,6 @@ function ExpandedSidebar({ onToggle }: { onToggle: () => void }) {
           <Avatar size={32} />
         </button>
         <div className="ms-auto flex items-center gap-0.5">
-          {/* L'assistant de bureau (15/12/2026) : sa fenêtre compacte, ou un onglet dans un navigateur. */}
-          <BoutonAssistant />
           <BasculeTheme />
           <Notifications />
           <NavLink
@@ -737,7 +734,6 @@ function CollapsedSidebar({ onToggle }: { onToggle: () => void }) {
         >
           <Avatar size={30} />
         </button>
-        <BoutonAssistant size={32} />
         <BasculeTheme size={32} />
         <Notifications size={32} />
         <NavLink

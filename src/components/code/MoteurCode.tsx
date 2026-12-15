@@ -76,8 +76,8 @@ export function MoteurCode({
       trigger={(p) => (
         <Chip
           leading={moteur === "codex" ? <Globe size={15} strokeWidth={1.75} /> : <Cpu size={15} strokeWidth={1.75} />}
-          // À 375 px, l'icône seule : le nom du dossier, à côté, garde la place (Chip.tsx).
-          compacte
+          // L'icône seule, le nom au survol (15/12/2026, demande de Medhi) : seul « Ouvrir un projet » garde son texte dans la barre de Code.
+          iconeSeule
           onClick={p.onClick}
           active={open}
           aria-expanded={p["aria-expanded"]}

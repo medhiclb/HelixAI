@@ -286,14 +286,14 @@ ok("mode compact servi par l'interface : `?vue=assistant` rend la vue compacte, 
   assert.match(vue, /placeholder=\{tf\("Écrire à \{0\}…", nom\)\}/);
 });
 
-ok("fenêtre compacte : même préchargement que la principale ; pastille : un préchargement à deux fonctions", () => {
+ok("fenêtre compacte : même préchargement que la principale ; pastille : un préchargement à trois fonctions (basculer, se déplacer, recevoir son état)", () => {
   const assistant = lire("electron", "assistant.cjs");
   assert.match(assistant, /preload: path\.join\(__dirname, "preload\.cjs"\)/);
   assert.match(assistant, /preload: path\.join\(__dirname, "assistant", "pastillePreload\.cjs"\)/);
   const pre = lire("electron", "assistant", "pastillePreload.cjs");
   const exposees = /exposeInMainWorld\("pastille", \{([\s\S]*?)\n\}\);/.exec(pre)?.[1] ?? "";
-  assert.deepEqual([...exposees.matchAll(/^ {2}(\w+):/gm)].map((x) => x[1]), ["basculer", "surEtat"]);
-  assert.deepEqual([...new Set([...pre.matchAll(/"(helix:[^"]+)"/g)].map((x) => x[1]))].sort(), ["helix:pastille-basculer", "helix:pastille-etat"]);
+  assert.deepEqual([...exposees.matchAll(/^ {2}(\w+):/gm)].map((x) => x[1]), ["basculer", "deplacer", "surEtat"]);
+  assert.deepEqual([...new Set([...pre.matchAll(/"(helix:[^"]+)"/g)].map((x) => x[1]))].sort(), ["helix:pastille-basculer", "helix:pastille-deplacer", "helix:pastille-etat"]);
 });
 
 console.log(`\n${n} essais réussis.`);

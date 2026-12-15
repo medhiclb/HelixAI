@@ -8652,16 +8652,19 @@ Une pastille ronde (le portrait de l'assistant, « Gaspard » par défaut, renom
 des autres fenêtres ; un clic ouvre une fenêtre compacte qui charge l'interface en mode
 `?vue=assistant` : le même Chat, le même compte, le même modèle. Un réveil vocal facultatif
 (« Salut Gaspard, … ») écoute le micro quand la fenêtre est réduite. Code : `electron/assistant.cjs`,
-`electron/assistant/` (placement, pastille, son préchargement, portrait SVG dessiné pour Helix),
+`electron/assistant/` (placement, pastille, son préchargement, portrait 3D généré pour Helix),
 `src/pages/VueAssistant.tsx`, `src/hooks/useReveilVocal.ts`, `src/lib/appelVocal.ts`. Contrôles :
 section 84 de `npm run securite`, et `scripts/essai-gaspard.mjs` (section 55).
 
 ### 89.1 Ce qui est tenu
 
-- **La pastille ne sait rien faire d'autre qu'ouvrir ou réduire.** Son préchargement
+- **La pastille ne sait rien faire d'autre qu'ouvrir, réduire ou se déplacer.** Son préchargement
   (`pastillePreload.cjs`) n'expose que `basculer()` (canal `helix:pastille-basculer`, sans
-  argument) et `surEtat(rappel)` (nom, ouverte, écoute) ; aucun `invoke`, aucun autre canal. Le
-  processus principal n'accepte ce canal que de `pastille.webContents`, et la pastille n'est pas
+  argument), `deplacer(dx, dy)` (canal `helix:pastille-deplacer`, deux nombres ; ajouté le
+  15/12/2026 quand la poignée a disparu, on tire la tête elle-même) et `surEtat(rappel)` (nom,
+  ouverte, écoute) ; aucun `invoke`, aucun autre canal. Le processus principal n'accepte ces
+  canaux que de `pastille.webContents` ; un déplacement n'est pris que fait de nombres finis, de
+  2000 points au plus, et la pastille reste entière dans la zone utile de l'écran le plus proche, et la pastille n'est pas
   une « fenêtre de l'interface » : aucun autre canal `helix:*` ne lui répond. Sa page n'a ni script
   ni style en ligne, une CSP `default-src 'none'` sans réseau (`connect-src 'none'`) et n'écrit le
   texte reçu qu'en attributs (`title`, `aria-label`) et en `textContent`.
@@ -8690,8 +8693,12 @@ section 84 de `npm run securite`, et `scripts/essai-gaspard.mjs` (section 55).
 - **Seule la demande part.** Une phrase qui ne commence pas par une salutation suivie du nom est
   jetée ; l'appel seul ouvre la fenêtre sans rien envoyer ; la demande après l'appel part comme
   un message écrit, avec les mêmes approbations que le Chat.
-- **Navigateur et Docker** : pas de pastille ; le portrait au pied de la barre latérale ouvre la
+- **Navigateur et Docker** : pas de pastille ; la tête en bas à droite de la fenêtre ouvre la
   même vue compacte dans un onglet (`noopener`), soumise à la même CSP et à la même session.
+- **Une tête dans la fenêtre** (15/12/2026, comme Bernard dans Actelyo) : en bas à droite de
+  l'interface, déplaçable, sa place gardée dans le stockage local du poste (deux nombres, ramenés
+  dans la fenêtre). Quand la fenêtre principale est au premier plan, la pastille du bureau
+  s'efface pour ne pas montrer deux têtes, et revient dès qu'on passe à une autre application.
 
 ### 89.2 Ce qui reste, dit comme tel
 
@@ -8708,7 +8715,7 @@ section 84 de `npm run securite`, et `scripts/essai-gaspard.mjs` (section 55).
   du même compte ; la fusion des Chats (révision de base, 409) les départage. Un Chat écrit dans
   la compacte apparaît dans la liste de la principale à la relève suivante (quelques secondes).
 - **La pastille est toujours au premier plan** (niveau « floating », sur tous les bureaux sous
-  macOS) : elle peut couvrir un coin d'une autre application ; on la déplace par sa poignée.
+  macOS) : elle peut couvrir un coin d'une autre application ; on la déplace en la tirant.
 
 ### 89.3 Pas essayé
 

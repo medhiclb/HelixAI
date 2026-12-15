@@ -1524,6 +1524,7 @@ app.whenReady().then(async () => {
     fond: () => FOND_FENETRE[themeDemarrage()],
     icone: path.join(__dirname, "..", "build", "tray.png"),
     montrerApplication: montrerFenetre,
+    fenetrePrincipale: () => mainWindow,
     quitter: () => {
       quitterVraiment = true;
       app.quit();

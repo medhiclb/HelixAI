@@ -40,7 +40,6 @@ const TEXTES = {
     arreterEcoute: "Arrêter l'écoute de {0}",
     bulle: "{0} : un clic pour ouvrir ou réduire",
     bulleEcoute: "{0} écoute (réveil vocal). Un clic pour ouvrir ou réduire",
-    deplacer: "Déplacer",
   },
   en: {
     ouvrirApp: "Open {0}",
@@ -50,7 +49,6 @@ const TEXTES = {
     arreterEcoute: "Stop {0} listening",
     bulle: "{0}: click to open or minimize",
     bulleEcoute: "{0} is listening (voice wake-up). Click to open or minimize",
-    deplacer: "Move",
   },
   zh: {
     ouvrirApp: "打开 {0}",
@@ -60,7 +58,6 @@ const TEXTES = {
     arreterEcoute: "停止 {0} 的聆听",
     bulle: "{0}：单击打开或收起",
     bulleEcoute: "{0} 正在聆听（语音唤醒）。单击打开或收起",
-    deplacer: "移动",
   },
   ja: {
     ouvrirApp: "{0} を開く",
@@ -70,7 +67,6 @@ const TEXTES = {
     arreterEcoute: "{0} の聞き取りを停止",
     bulle: "{0}：クリックで開く・しまう",
     bulleEcoute: "{0} が聞き取り中（音声ウェイク）。クリックで開く・しまう",
-    deplacer: "移動",
   },
   es: {
     ouvrirApp: "Abrir {0}",
@@ -80,7 +76,6 @@ const TEXTES = {
     arreterEcoute: "Detener la escucha de {0}",
     bulle: "{0}: haz clic para abrir o minimizar",
     bulleEcoute: "{0} está escuchando (activación por voz). Haz clic para abrir o minimizar",
-    deplacer: "Mover",
   },
   de: {
     ouvrirApp: "{0} öffnen",
@@ -90,7 +85,6 @@ const TEXTES = {
     arreterEcoute: "Zuhören von {0} beenden",
     bulle: "{0}: Klicken zum Öffnen oder Minimieren",
     bulleEcoute: "{0} hört zu (Sprachaktivierung). Klicken zum Öffnen oder Minimieren",
-    deplacer: "Verschieben",
   },
   ar: {
     ouvrirApp: "فتح {0}",
@@ -100,7 +94,6 @@ const TEXTES = {
     arreterEcoute: "إيقاف استماع {0}",
     bulle: "{0}: انقر للفتح أو التصغير",
     bulleEcoute: "{0} يستمع (التنبيه الصوتي). انقر للفتح أو التصغير",
-    deplacer: "نقل",
   },
   ru: {
     ouvrirApp: "Открыть {0}",
@@ -110,7 +103,6 @@ const TEXTES = {
     arreterEcoute: "Остановить прослушивание {0}",
     bulle: "{0}: нажмите, чтобы открыть или свернуть",
     bulleEcoute: "{0} слушает (голосовая активация). Нажмите, чтобы открыть или свернуть",
-    deplacer: "Переместить",
   },
   hi: {
     ouvrirApp: "{0} खोलें",
@@ -120,7 +112,6 @@ const TEXTES = {
     arreterEcoute: "{0} का सुनना बंद करें",
     bulle: "{0}: खोलने या छोटा करने के लिए क्लिक करें",
     bulleEcoute: "{0} सुन रहा है (आवाज़ से जगाना)। खोलने या छोटा करने के लिए क्लिक करें",
-    deplacer: "खिसकाएँ",
   },
 };
 
@@ -134,6 +125,7 @@ const PARTITION_PASTILLE = "helix-pastille";
  *  - `verrouillerContenu(fenetre)` : les mêmes refus de navigation et de fenêtres que la principale ;
  *  - `fond()` : la couleur de fond du thème ; `icone` : l'image de la barre des menus (macOS) ;
  *  - `montrerApplication()`, `quitter()`, `nomApp`, `langue`, `dossier()` ;
+ *  - `fenetrePrincipale()` : la fenêtre principale, pour effacer la pastille quand elle est devant ;
  *  - `surMenus()` : appelé quand les entrées de menu changent (zone de notification de Windows et Linux).
  */
 function installerAssistant(options) {
@@ -182,7 +174,6 @@ function installerAssistant(options) {
   });
 
   const vivante = (f) => Boolean(f && !f.isDestroyed());
-  const pastilleVisible = () => vivante(pastille) && pastille.isVisible();
   const compacteVisible = () => vivante(compacte) && compacte.isVisible();
 
   /* ------------------------------- pastille ------------------------------ */
@@ -194,7 +185,6 @@ function installerAssistant(options) {
     if (!vivante(pastille)) return;
     pastille.webContents.send("helix:pastille-etat", {
       bulle: tx(ecoute ? "bulleEcoute" : "bulle", nom),
-      deplacer: tx("deplacer", nom),
       ouverte: compacteVisible(),
       ecoute,
     });
@@ -245,29 +235,83 @@ function installerAssistant(options) {
     pastille.webContents.on("did-finish-load", envoyerEtat);
     // Sans voler la main à l'application qu'on utilise.
     pastille.once("ready-to-show", () => {
-      if (vivante(pastille)) pastille.showInactive();
+      if (!vivante(pastille)) return;
+      pastille.showInactive();
+      majPresencePlusTard();
     });
-    let minuterie = null;
-    pastille.on("moved", () => {
-      clearTimeout(minuterie);
-      minuterie = setTimeout(() => {
-        if (!vivante(pastille)) return;
-        const [x, y] = pastille.getPosition();
-        reglages.position = { x, y };
-        ecrire();
-      }, 400);
-    });
+    pastille.on("moved", garderPosition);
     pastille.on("closed", () => {
       pastille = null;
-      clearTimeout(minuterie);
+      clearTimeout(minuteriePosition);
       majMenus();
     });
     void pastille.loadFile(path.join(__dirname, "assistant", "pastille.html"));
     return pastille;
   }
 
+  let minuteriePosition = null;
+  /** Retient la position de la pastille, une fois le déplacement fini. */
+  function garderPosition() {
+    clearTimeout(minuteriePosition);
+    minuteriePosition = setTimeout(() => {
+      if (!vivante(pastille)) return;
+      const [x, y] = pastille.getPosition();
+      reglages.position = { x, y };
+      ecrire();
+    }, 400);
+  }
+
+  /**
+   * On tire la tête (pastille.js) : la page envoie l'écart du pointeur, borné
+   * ici à un pas raisonnable ; la pastille reste entière dans la zone utile de
+   * l'écran le plus proche, pour qu'on puisse toujours la rattraper.
+   */
+  function deplacerPastille(dx, dy) {
+    if (!vivante(pastille) || !Number.isFinite(dx) || !Number.isFinite(dy)) return;
+    if (Math.abs(dx) > 2000 || Math.abs(dy) > 2000) return;
+    const [x, y] = pastille.getPosition();
+    const { width, height } = placement.PASTILLE;
+    const zone = screen.getDisplayNearestPoint({ x: Math.round(x + dx + width / 2), y: Math.round(y + dy + height / 2) }).workArea;
+    const nx = Math.round(Math.min(Math.max(x + dx, zone.x), zone.x + zone.width - width));
+    const ny = Math.round(Math.min(Math.max(y + dy, zone.y), zone.y + zone.height - height));
+    pastille.setPosition(nx, ny);
+    garderPosition();
+  }
+
+  /*
+   * Deux têtes au même endroit, non : quand la fenêtre principale est au
+   * premier plan, sa propre tête (en bas à droite de la fenêtre, comme
+   * Bernard dans Actelyo) suffit, et la pastille du bureau s'efface. Elle
+   * revient dès qu'on passe à une autre application. 15/12/2026.
+   */
+  let effaceePourPrincipale = false;
+  function majPresence() {
+    if (!vivante(pastille)) {
+      effaceePourPrincipale = false;
+      return;
+    }
+    const principale = options.fenetrePrincipale?.();
+    const active = BrowserWindow.getFocusedWindow();
+    const devant = Boolean(principale && active && (active === principale || (active === compacte && effaceePourPrincipale)));
+    if (devant && pastille.isVisible()) {
+      pastille.hide();
+      effaceePourPrincipale = true;
+    } else if (!devant && effaceePourPrincipale) {
+      effaceePourPrincipale = false;
+      pastille.showInactive();
+    }
+  }
+  let minuteriePresence = null;
+  const majPresencePlusTard = () => {
+    clearTimeout(minuteriePresence);
+    minuteriePresence = setTimeout(majPresence, 120);
+  };
+  app.on("browser-window-focus", majPresencePlusTard);
+  app.on("browser-window-blur", majPresencePlusTard);
+
   function afficherPastille(visible) {
     if (visible) {
+      effaceePourPrincipale = false;
       if (vivante(pastille)) pastille.showInactive();
       else creerPastille();
     } else if (vivante(pastille)) {
@@ -335,7 +379,7 @@ function installerAssistant(options) {
   function montrer() {
     const f = creerCompacte();
     let ancre;
-    if (pastilleVisible()) ancre = pastille.getBounds();
+    if (vivante(pastille)) ancre = pastille.getBounds();
     else {
       // Pas de pastille : là où elle serait, sur l'écran du pointeur.
       const zone = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
@@ -370,7 +414,8 @@ function installerAssistant(options) {
       {
         label: tx("pastille", nom),
         type: "checkbox",
-        checked: pastilleVisible(),
+        // Affichée, même effacée le temps que la fenêtre principale est devant.
+        checked: vivante(pastille),
         click: (element) => afficherPastille(element.checked),
       },
       ...(ecoute ? [{ label: tx("arreterEcoute", nom), click: arreterEcoute }] : []),
@@ -454,6 +499,10 @@ function installerAssistant(options) {
     if (!depuisLaPastille(event)) return;
     basculer();
   });
+  ipcMain.on("helix:pastille-deplacer", (event, dx, dy) => {
+    if (!depuisLaPastille(event)) return;
+    deplacerPastille(dx, dy);
+  });
   ipcMain.on("helix:assistant-ouvrir", (event) => {
     if (!depuisLaFenetre(event)) return;
     montrer();
@@ -483,7 +532,7 @@ function installerAssistant(options) {
   });
   const etat = (event) => ({
     pastilleAuLancement: reglages.pastilleAuLancement,
-    pastilleVisible: pastilleVisible(),
+    pastilleVisible: vivante(pastille),
     compacte: depuisLaCompacte(event),
     visible: compacteVisible(),
   });

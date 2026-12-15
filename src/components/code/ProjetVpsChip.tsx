@@ -77,7 +77,7 @@ export function ProjetVpsChip({
       {/* Une puce comme ses voisines, sur une seule ligne (15/12/2026 : « Local ou VPS » passait sur deux lignes). */}
       <Chip
         leading={valeur ? <Server size={15} strokeWidth={1.75} /> : <Laptop size={15} strokeWidth={1.75} />}
-        compacte
+        iconeSeule
         chevron={false}
         title={valeur ? `${valeur.hote} · ${valeur.dossier}` : undefined}
         disabled={disabled}

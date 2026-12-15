@@ -8,11 +8,12 @@
  */
 
 /**
- * Taille de la fenêtre de la pastille : la poignée (14 px) au-dessus du
- * portrait (88 px), et la marge de son ombre. Agrandie le 15/12/2026 au soir
- * (48 px avant) : Medhi la voulait bien visible, comme un vrai visage.
+ * Taille de la fenêtre de la pastille : le portrait (48 px) et la marge de son
+ * ombre. Le 15/12/2026 au soir, 88 px puis, à la demande de Medhi, la taille
+ * de la tête de Bernard dans Actelyo (une petite tête ronde, environ 46 points
+ * mesurés sur sa fenêtre). Plus de poignée : on tire la tête elle-même.
  */
-const PASTILLE = { width: 104, height: 118 };
+const PASTILLE = { width: 60, height: 60 };
 /** La fenêtre compacte, environ 400 × 550 (demande de Medhi). */
 const COMPACTE = { width: 400, height: 550 };
 /** Écart entre la pastille et la fenêtre compacte. */

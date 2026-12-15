@@ -292,7 +292,7 @@ async function api(chemin, corps, methode) {
  * de la fenêtre compacte (placement.cjs).
  *
  * Place de la pastille : celle du premier lancement (`positionParDefaut`, en
- * bas à droite de la zone utile, à 16 points des bords, choix de Medhi du
+ * bas à droite de la zone utile, à 24 points des bords, choix de Medhi du
  * 15/12/2026) ; la fenêtre compacte s'ouvre au-dessus (`placerFenetre`).
  * L'écran filmé fait 1280 × 800 ; une barre de 28 points en haut tient lieu
  * de barre des menus.
@@ -328,10 +328,15 @@ function pageBureau(avecHelix = false) {
     transition: opacity 180ms ease, transform 180ms ease; pointer-events: none;
   }
   #compacte.ouverte { opacity: 1; transform: none; pointer-events: auto; }
-  /* Avec ?fond=helix : la fenêtre principale de Helix derrière la pastille, comme sur un vrai bureau (15/12/2026). */
+  /*
+   * Avec ?fond=helix : la fenêtre principale de Helix au premier plan, comme sur un vrai bureau
+   * (15/12/2026). La pastille du bureau s'efface alors (electron/assistant.cjs, majPresence) :
+   * c'est la tête de la fenêtre, en bas à droite (TeteAssistant.tsx), qui se voit.
+   */
+  body.avec-helix #pastille { visibility: hidden; }
   #principale { position: fixed; left: 0; top: ${ZONE.y}px; width: ${ZONE.width}px; height: ${ZONE.height}px; border: 0; background: hsl(var(--background)); }
 </style></head>
-<body>
+<body${avecHelix ? ' class="avec-helix"' : ""}>
   <div class="barre"></div>
   ${avecHelix ? '<iframe id="principale" src="/" title="principale"></iframe>' : ""}
   <iframe id="compacte" src="/?vue=assistant" title="compacte"></iframe>
