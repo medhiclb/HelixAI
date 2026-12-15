@@ -116,6 +116,7 @@ import * as arene from "./arene.ts";
 import * as sousAgentsCode from "./sousAgentsCode.ts";
 import * as connaissances from "./connaissances.ts";
 import * as reunions from "./reunions.ts";
+import * as rendezVous from "./rendezVous.ts";
 import { etat as etatAgenda } from "./agenda.ts";
 import { installerOpenClaw, etatInstallation, assurerNodePrive, reparerVisualCpp } from "./installationOpenClaw.ts";
 import { canalOuvert, ecouterLApplication, envoyerALApplication, surFinDuCanal } from "./canalApplication.ts";
@@ -2458,6 +2459,8 @@ const routeConnaissances = (chemin: string) => chemin === "/helix/connaissances"
 
 // Réunions : enregistrer, transcrire, envoyer le bot engagent quelqu'un ; lire est filtré pour lui.
 const routeReunion = (chemin: string) => chemin === "/helix/reunions" || chemin.startsWith("/helix/reunions/");
+// Rendez-vous métier (15/12/2026, SECURITE.md § 85) : chacun ne voit que les siens, et ne relie que ce qu'il voit.
+const routeRendezVous = (chemin: string) => chemin === "/helix/rendez-vous" || chemin.startsWith("/helix/rendez-vous/");
 
 /*
  * Entraîner un modèle : installer le moteur télécharge plusieurs Go, entraîner
@@ -2487,7 +2490,8 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeArene(chemin) ||
   routeSousAgentsCode(chemin) ||
   routeConnaissances(chemin) ||
-  routeReunion(chemin);
+  routeReunion(chemin) ||
+  routeRendezVous(chemin);
 
 /*
  * Une fonction et non une constante : une constante est calculée une fois, au
@@ -6244,6 +6248,59 @@ async function handleReunions(req: http.IncomingMessage, res: http.ServerRespons
   send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
 }
 
+/* ------------------------------- rendez-vous métier ------------------------------ */
+
+/**
+ * Rendez-vous métier (15/12/2026, rendezVous.ts) : séance exigée partout ; un
+ * rendez-vous n'est rendu qu'à son auteur (404 pour les autres), et chaque
+ * élément relié est vérifié avec les droits de qui demande.
+ */
+async function handleRendezVous(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const moi = { userId: qui.userId, email: qui.email, groupes: qui.groupes ?? [] };
+  const [id, action] = path.split("/").slice(3);
+  const corps = async () => {
+    const b = await readJson(req).catch(() => ({}));
+    return b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : {};
+  };
+  const repondre = async (r: { ok: true; valeur: rendezVous.RendezVous } | { ok: false; statut: number; message: string }) =>
+    r.ok ? send(res, 200, { rendezVous: await rendezVous.vue(r.valeur, moi) }) : send(res, r.statut, { error: { message: r.message } });
+
+  if (!id && req.method === "GET") {
+    const liste = await rendezVous.lister(moi);
+    return send(res, 200, {
+      rendezVous: await Promise.all(liste.map((r) => rendezVous.vue(r, moi))),
+      reglages: await rendezVous.reglagesDe(qui.userId),
+      agenda: Boolean((await etatAgenda()).branche),
+    });
+  }
+  if (!id && req.method === "POST") return repondre(await rendezVous.creer(await corps(), moi));
+  if (id === "reglages" && !action) {
+    if (req.method === "GET") return send(res, 200, { reglages: await rendezVous.reglagesDe(qui.userId) });
+    if (req.method === "POST") return send(res, 200, { reglages: await rendezVous.modifierReglages(qui.userId, await corps()) });
+  }
+  if (id === "agenda" && !action && req.method === "GET") {
+    try {
+      return send(res, 200, { evenements: await rendezVous.agendaAVenir(Number(url.searchParams.get("jours") ?? 14)) });
+    } catch (err) {
+      return send(res, 502, { error: { message: err instanceof Error ? err.message : String(err) } });
+    }
+  }
+  if (id === "sources" && !action && req.method === "GET") return send(res, 200, await rendezVous.sourcesPossibles(moi));
+  if (id && !action && req.method === "GET") return repondre(await rendezVous.detail(id, moi));
+  if (id && !action && req.method === "POST") return repondre(await rendezVous.modifier(id, await corps(), moi));
+  if (id && action === "preparer" && req.method === "POST") return repondre(await rendezVous.preparer(id, moi));
+  if (id && action === "rediger" && req.method === "POST") return repondre(await rendezVous.rediger(id, moi));
+  if (id && action === "taches" && req.method === "POST") return repondre(await rendezVous.tachesCreees(id, await corps(), moi));
+  if (id && action === "courriel" && req.method === "POST") return repondre(await rendezVous.envoyerCourriel(id, await corps(), moi));
+  if (id && action === "supprimer" && req.method === "POST") {
+    const r = await rendezVous.supprimer(id, moi);
+    return r.ok ? send(res, 200, { ok: true }) : send(res, r.statut, { error: { message: r.message } });
+  }
+  send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+}
+
 /* ------------------------------ employés OpenClaw ------------------------------ */
 
 /**
@@ -7240,6 +7297,7 @@ const traiter = (
     if (routeSousAgentsCode(path)) return handleSousAgentsCode(req, res, url, path);
     if (routeConnaissances(path)) return handleConnaissances(req, res, url, path);
     if (routeReunion(path)) return handleReunions(req, res, url, path);
+    if (routeRendezVous(path)) return handleRendezVous(req, res, url, path);
     if (req.method === "GET" && path === "/helix/espace") {
       const r = listerEspace(url.searchParams.get("chemin") ?? "");
       return r.ok ? send(res, 200, r.valeur) : send(res, r.statut, { error: { message: r.message } });
@@ -7732,6 +7790,8 @@ async function demarrerEmployes(): Promise<void> {
   employes.demarrerDeclencheurCourrier();
   // Réunions dont la transcription a été interrompue par un arrêt : elles reprennent.
   void reunions.reprendreAuDemarrage().catch(() => undefined);
+  // Rendez-vous : une rédaction interrompue se dit ; la préparation de la veille (désactivée par défaut) se regarde tous les quarts d'heure.
+  void rendezVous.demarrer().catch(() => undefined);
   await employes.assurerMarche();
   const etat = await employes.etatMoteur();
   if (etat.enMarche) console.log(`  → employés : OpenClaw ${etat.version} en marche.`);

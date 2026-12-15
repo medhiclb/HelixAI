@@ -42,6 +42,13 @@ export async function completer(
   options: {
     qui: string;
     localSeulement?: boolean;
+    /**
+     * Un modèle de l'instance seulement (`origine: "local"` : la machine, ou le
+     * moteur de l'organisation désigné à l'installation), jamais celui du
+     * prestataire ni une clé (15/12/2026, préparation automatique des
+     * rendez-vous, rendezVous.ts). Vérifié avant que rien ne parte.
+     */
+    machineSeulement?: boolean;
     maxTokens?: number;
     delaiMs?: number;
     /**
@@ -66,6 +73,9 @@ export async function completer(
   const { model } = choix;
   const backend = backendById(model.backendId);
   if (options.localSeulement && (!backend || !backendLocalSur(backend))) return { ok: false, message: t("Aucun modèle de texte local disponible.") };
+  if (options.machineSeulement && ((model.origine ?? "local") !== "local" || backend?.origine === "agence" || backend?.origine === "cle")) {
+    return { ok: false, message: t("Aucun modèle de texte local disponible.") };
+  }
   if (!backend) return { ok: false, message: tf("Moteur introuvable pour {0}.", model.id) };
   /*
    * Un modèle téléchargé mais pas en mémoire : Helix le charge avec ses
