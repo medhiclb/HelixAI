@@ -186,12 +186,26 @@ Colleagues then join with their invitation code. Details, reverse proxy and Dock
   OpenAI gpt-oss, Z.ai GLM, IBM Granite, Ai2 OLMo, Meta and DeepSeek. Cloud models work with your
   own API key. Attachments, dictation (Whisper, on the machine), image generation (Z-Image Turbo,
   FLUX.2 klein) and short videos (Wan 2.1 and 2.2), also on the machine. A message sent while an answer is still being written waits its turn instead of cutting it.
+  Copy an answer, regenerate it, or edit a question already sent; in **voice mode**, you speak,
+  the answer is read aloud, then the Chat listens again until you stop it. On Apple Silicon Macs,
+  a setting (off by default) reads a mixture-of-experts model larger than the memory partly from
+  the disk, more slowly than a model that fits.
+- **Saved prompts and skills**: type « / » at the start of a message to call a saved prompt (with
+  variables such as `{{topic}}`, personal or shared with groups or the whole instance) or a skill.
+  More skills come from the [community catalogue](catalogue/competences), each one read in full
+  before you install it.
 - **Compare the models**: every model you can use, placed by capability score against the price
-  its publisher charges, so a local model and a cloud one can be weighed on one chart.
+  its publisher charges, so a local model and a cloud one can be weighed on one chart. In the Chat,
+  the **arena** puts one question to two models side by side, names hidden if you wish, and keeps
+  the answer you vote for; the votes make a ranking.
 - **Edit beside the Chat**: "Open beside" under an answer puts it (or its main code block) in a
   panel next to the Chat. Edit it by hand, or ask the model for changes from the Chat, for the whole
   document or just a selected passage; every change is a version you can go back to, copy, or save
-  as PDF or Word, and the document stays with the Chat.
+  as PDF or Word, and the document stays with the Chat. An answer that is an HTML page or an SVG
+  drawing can be shown rendered, in a frame with no network access.
+- **Export and share a Chat**: a whole Chat exports to Markdown, PDF or Word. Shared with a
+  colleague or a group of the instance, it can be read but not written in, and a link opens it
+  on their machine.
 - **Web search in the Chat**: turn it on from the « + » menu and it stays as a chip until you
   remove it. Questions go to DuckDuckGo, your instance opens the pages found, and the answer
   lists its sources as links. Pages are read as data, never as instructions; an administrator
@@ -205,12 +219,19 @@ Colleagues then join with their invitation code. Details, reverse proxy and Dock
   answers cite the passages they use. Everyone only finds the documents they are allowed to see.
 - **Cowork**: an agent that works on your files and, with your approval, on a virtual desktop
   (LibreOffice, browser) to produce Word, Excel, PowerPoint and PDF documents.
+- **Business tools**: ready-made kits installed in one click, each an agent, skills and saved
+  prompts. Eight for any business (quotes and invoices, customer emails, HR, sales follow-up,
+  meeting minutes, competitive watch, customer support, simple contract review) and twenty for
+  professions: architects, doctors, lawyers, accountants, real estate agencies, craftspeople and
+  builders. They write drafts for the professional to review; with a local model and no outside
+  connector, the documents do not leave the instance.
 - **Helix Code**: a coding agent on your project folder (built on OpenCode), with a live panel of
   its tasks, commands and edited files; also in **VS Code** (the extension is attached to every
   [release](https://github.com/medhiclb/HelixAI/releases/latest); install it with "Install from VSIX…") and in the
   terminal with the **`helix` command line**. On macOS and Linux, with a cloud model, the output of its
   commands goes through [RTK](https://github.com/rtk-ai/rtk) first, to spend fewer tokens; the approval card
-  still shows the command as written.
+  still shows the command as written. Define your own **sub-agents** (instructions, allowed tools,
+  model), even on a second local model when the machine's memory holds both.
 - **Browser extension** (Chrome, Edge, Brave): a side panel that summarizes the open page, answers a
   question about it, or explains a selected passage (right-click, "Ask Helix"), with the models of your
   instance and a revocable API key. The page is only read when you click, and goes to your instance only
@@ -240,7 +261,8 @@ Colleagues then join with their invitation code. Details, reverse proxy and Dock
 - **Meetings**: record or import, transcription and minutes on the machine, meeting bot.
 - **Import** your history from ChatGPT, Claude, Gemini (Google Takeout), Claude Code, Codex and Cursor.
 - **Teams**: accounts, groups, sharing, two-factor authentication, audit log, GDPR export, data
-  encrypted at rest.
+  encrypted at rest. Open your instance to colleagues on the local network (a QR code opens it on
+  a phone), or install it on a server with Docker.
 - **White label**: the product name, logo and colours come from one configuration file.
 
 ## Build from source

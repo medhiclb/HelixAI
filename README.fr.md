@@ -196,14 +196,28 @@ Docker Compose : [docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docker).
   DeepSeek. Les modèles cloud marchent avec votre propre clé. Pièces jointes, dictée (Whisper,
   sur la machine), création d'images (Z-Image Turbo, FLUX.2 klein) et de courtes vidéos (Wan 2.1
   et 2.2), elles aussi sur la machine. Un message envoyé pendant qu'une réponse s'écrit attend son tour au lieu de la couper.
+  Copiez une réponse, régénérez-la ou corrigez une question déjà envoyée ; en **mode voix**, vous
+  parlez, la réponse est lue à voix haute, puis le Chat écoute de nouveau jusqu'à ce que vous
+  l'arrêtiez. Sur Mac à puce Apple, un réglage (désactivé par défaut) lit en partie depuis le
+  disque un modèle à experts plus gros que la mémoire, plus lent qu'un modèle qui y tient.
+- **Consignes et compétences** : tapez « / » au début d'un message pour appeler une consigne
+  enregistrée (avec des variables comme `{{sujet}}`, personnelle ou partagée à des groupes ou à
+  toute l'instance) ou une compétence. D'autres compétences viennent du [catalogue de la
+  communauté](catalogue/competences), chacune lue en entier avant de l'installer.
 - **Comparer les modèles** : chaque modèle que vous pouvez utiliser, placé selon sa note de
   capacités face au prix que demande son éditeur, pour peser sur un même graphique un modèle
-  local et un modèle cloud.
+  local et un modèle cloud. Dans le Chat, l'**arène** pose une même question à deux modèles côte
+  à côte, noms cachés si vous le voulez, et garde la réponse pour laquelle vous votez ; les votes
+  font un classement.
 - **Modifier à côté du Chat** : « Ouvrir à côté », sous une réponse, la place (ou son bloc de
   code principal) dans un panneau à côté du Chat. Modifiez-la à la main, ou demandez des
   changements au modèle depuis le Chat, pour tout le document ou un passage sélectionné ; chaque
   changement est une version qu'on peut retrouver, copier, ou enregistrer en PDF ou en Word, et le
-  document reste avec le Chat.
+  document reste avec le Chat. Une réponse qui est une page HTML ou un dessin SVG peut s'afficher
+  en rendu, dans un cadre sans accès au réseau.
+- **Exporter et partager un Chat** : un Chat entier s'exporte en Markdown, PDF ou Word. Partagé à
+  un collègue ou à un groupe de l'instance, il se lit sans s'écrire, et un lien l'ouvre sur son
+  poste.
 - **Recherche sur le web dans le Chat** : activée depuis le menu « + », elle reste en puce tant
   que vous ne la retirez pas. Les questions partent à DuckDuckGo, votre instance ouvre les pages
   trouvées, et la réponse donne ses sources en liens. Une page est lue comme une donnée, jamais
@@ -218,12 +232,20 @@ Docker Compose : [docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docker).
   qu'il a le droit de voir.
 - **Cowork** : un agent qui travaille sur vos fichiers et, avec votre accord, sur un bureau
   virtuel (LibreOffice, navigateur) pour produire des documents Word, Excel, PowerPoint et PDF.
+- **Outils métier** : des ensembles tout faits, installés en un clic, chacun un agent, des
+  compétences et des consignes. Huit pour toute entreprise (devis et factures, courriels clients,
+  RH, suivi commercial, compte rendu de réunion, veille concurrentielle, support client, relecture
+  simple de contrat) et vingt par profession : architectes, médecins, avocats, experts-comptables,
+  agences immobilières, artisans et BTP. Ils écrivent des brouillons que le professionnel relit ;
+  avec un modèle local et aucun connecteur extérieur, les documents ne quittent pas l'instance.
 - **Helix Code** : un agent de code sur le dossier de votre projet (bâti sur OpenCode), avec un
   panneau qui suit en direct ses tâches, ses commandes et les fichiers modifiés ; aussi dans
   **VS Code** (extension jointe à chaque [version](https://github.com/medhiclb/HelixAI/releases/latest), à installer par
   « Install from VSIX… ») et dans le terminal avec la **commande `helix`**. Sur macOS et
   Linux, avec un modèle cloud, la sortie de ses commandes passe d'abord par [RTK](https://github.com/rtk-ai/rtk), pour
   consommer moins de jetons ; la carte d'accord montre toujours la commande telle qu'écrite.
+  Définissez vos propres **sous-agents** (consigne, outils permis, modèle), même sur un second
+  modèle local quand la mémoire de la machine tient les deux.
 - **Extension de navigateur** (Chrome, Edge, Brave) : un panneau latéral qui résume la page ouverte,
   répond à une question sur elle ou explique un passage sélectionné (clic droit, « Demander à Helix »),
   avec les modèles de votre instance et une clé d'API révocable. La page n'est lue que sur un clic, et ne
@@ -258,7 +280,8 @@ Docker Compose : [docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docker).
   réunion.
 - **Import** de votre historique depuis ChatGPT, Claude, Gemini (Google Takeout), Claude Code, Codex et Cursor.
 - **Équipes** : comptes, groupes, partage, double authentification, journal d'audit, export
-  RGPD, données chiffrées sur le disque.
+  RGPD, données chiffrées sur le disque. Ouvrez votre instance aux collègues du réseau local (un
+  QR code l'ouvre sur un téléphone), ou installez-la sur un serveur avec Docker.
 - **Marque blanche** : nom du produit, logo et couleurs viennent d'un seul fichier de
   configuration.
 
