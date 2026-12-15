@@ -7,8 +7,12 @@
  * points de l'écran (ceux de `screen.getDisplayMatching(...).workArea`).
  */
 
-/** Taille de la fenêtre de la pastille : la poignée (14 px) au-dessus du portrait (48 px), et la marge de son ombre. */
-const PASTILLE = { width: 60, height: 76 };
+/**
+ * Taille de la fenêtre de la pastille : la poignée (14 px) au-dessus du
+ * portrait (88 px), et la marge de son ombre. Agrandie le 15/12/2026 au soir
+ * (48 px avant) : Medhi la voulait bien visible, comme un vrai visage.
+ */
+const PASTILLE = { width: 104, height: 118 };
 /** La fenêtre compacte, environ 400 × 550 (demande de Medhi). */
 const COMPACTE = { width: 400, height: 550 };
 /** Écart entre la pastille et la fenêtre compacte. */
@@ -19,13 +23,13 @@ const borner = (v, min, max) => Math.round(max < min ? min : Math.min(Math.max(v
 /**
  * Place la pastille au premier lancement : en bas à droite de la zone utile
  * (au-dessus du Dock ou de la barre des tâches, que `workArea` exclut déjà),
- * à 16 points des bords. Choix de Medhi du 15/12/2026 ; la fenêtre compacte
+ * à 24 points des bords. Choix de Medhi du 15/12/2026 ; la fenêtre compacte
  * s'ouvre alors au-dessus d'elle.
  */
 function positionParDefaut(zone, taille = PASTILLE) {
   return {
-    x: Math.round(zone.x + zone.width - taille.width - 16),
-    y: Math.round(zone.y + zone.height - taille.height - 16),
+    x: Math.round(zone.x + zone.width - taille.width - 24),
+    y: Math.round(zone.y + zone.height - taille.height - 24),
   };
 }
 

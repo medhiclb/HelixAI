@@ -39,7 +39,7 @@ export function SousAgentsCodeChip({ disabled }: { disabled?: boolean }) {
   const [ouvert, setOuvert] = useState(false);
   return (
     <>
-      <Chip leading={<Bot size={15} strokeWidth={1.75} />} compacte chevron={false} onClick={() => setOuvert(true)} active={ouvert} disabled={disabled}>
+      <Chip leading={<Bot size={15} strokeWidth={1.75} />} iconeSeule chevron={false} onClick={() => setOuvert(true)} active={ouvert} disabled={disabled}>
         {t("Sous-agents")}
       </Chip>
       {ouvert && <ListeSousAgents onFermer={() => setOuvert(false)} />}

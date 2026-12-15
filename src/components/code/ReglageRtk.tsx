@@ -83,7 +83,7 @@ export function ReglageRtkCode({
       width={360}
       trigger={(p) => (
         // À 375 px, l'icône seule : le nom du dossier, à côté, garde la place (Chip.tsx).
-        <Chip leading={<Gauge size={15} strokeWidth={1.75} />} compacte onClick={p.onClick} active={open} aria-expanded={p["aria-expanded"]}>
+        <Chip leading={<Gauge size={15} strokeWidth={1.75} />} iconeSeule onClick={p.onClick} active={open} aria-expanded={p["aria-expanded"]}>
           {t("RTK")}
         </Chip>
       )}

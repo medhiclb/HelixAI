@@ -75,7 +75,7 @@ const { default: scene } = await import(`./scenes/${LANGUE}.mjs`);
  * remplace le portrait de Gaspard (pastille et vue compacte) par un autre
  * fichier, SVG, PNG, JPEG ou WebP, sans toucher au dépôt.
  */
-const DEMO_GASPARD = SEULEMENT.includes("demo-gaspard");
+const DEMO_GASPARD = SEULEMENT.includes("demo-gaspard") || SEULEMENT.includes("gaspard-helix");
 if (DEMO_GASPARD && LANGUE !== "fr") throw new Error("La démonstration de Gaspard n'existe qu'en français (--langue fr).");
 const gaspard = DEMO_GASPARD ? (await import("./scenes/gaspard.fr.mjs")).default : null;
 const PORTRAIT = arg("portrait", "");
@@ -304,7 +304,7 @@ const COMPACTE = placement.placerFenetre(PASTILLE, ZONE);
 const TYPES_IMAGES = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
 const typeImage = (f) => TYPES_IMAGES[f.split(".").pop().toLowerCase()] ?? "application/octet-stream";
 
-function pageBureau() {
+function pageBureau(avecHelix = false) {
   // Les couleurs sont celles de l'interface (tokens.css), lues telles quelles.
   const jetons = readFileSync(join(RACINE, "src", "styles", "tokens.css"), "utf8");
   return `<!doctype html>
@@ -328,9 +328,12 @@ function pageBureau() {
     transition: opacity 180ms ease, transform 180ms ease; pointer-events: none;
   }
   #compacte.ouverte { opacity: 1; transform: none; pointer-events: auto; }
+  /* Avec ?fond=helix : la fenêtre principale de Helix derrière la pastille, comme sur un vrai bureau (15/12/2026). */
+  #principale { position: fixed; left: 0; top: ${ZONE.y}px; width: ${ZONE.width}px; height: ${ZONE.height}px; border: 0; background: hsl(var(--background)); }
 </style></head>
 <body>
   <div class="barre"></div>
+  ${avecHelix ? '<iframe id="principale" src="/" title="principale"></iframe>' : ""}
   <iframe id="compacte" src="/?vue=assistant" title="compacte"></iframe>
   <iframe id="pastille" src="/__pastille/pastille.html" title="pastille"></iframe>
 </body></html>`;
@@ -348,7 +351,7 @@ function pagesDeGaspard() {
     configureServer(serveur) {
       serveur.middlewares.use((req, res, suite) => {
         const chemin = (req.url ?? "").split("?")[0];
-        if (chemin === "/__bureau-gaspard") return servir(res, "text/html; charset=utf-8", pageBureau());
+        if (chemin === "/__bureau-gaspard") return servir(res, "text/html; charset=utf-8", pageBureau(/[?&]fond=helix\b/.test(req.url ?? "")));
         // Le portrait : celui du dépôt, ou celui de `--portrait`, pour la pastille comme pour l'interface.
         if (PORTRAIT && /^\/(?:__pastille|electron\/assistant)\/gaspard\.(?:png|svg)$/.test(chemin)) return servir(res, typeImage(PORTRAIT), readFileSync(PORTRAIT));
         const m = /^\/__pastille\/(pastille\.html|pastille\.css|pastille\.js|gaspard\.png)$/.exec(chemin);
@@ -1135,6 +1138,36 @@ try {
    * Tout ce qui est filmé est l'écran de l'interface, servi par l'instance
    * jetable, sauf le bureau reconstitué autour de la pastille (`pageBureau`).
    */
+  /*
+   * Gaspard devant Helix (15/12/2026, demande de Medhi) : deux PNG, la
+   * fenêtre principale avec la pastille en bas à droite, puis la même avec la
+   * fenêtre compacte ouverte au-dessus et une réponse.
+   */
+  await etape("gaspard-helix", async () => {
+    const nom = "Gaspard";
+    await chrome.aller(`${V}/__bureau-gaspard?fond=helix`);
+    await chrome.attendreQue(`${texteDuCadre("#principale")}.includes(${enJs(T("Sur quoi voulez-vous travailler ?"))}) && ${texteDuCadre("#compacte")}.includes(${enJs(`Bonjour, je suis ${nom}.`)}) && document.querySelector("#pastille")?.contentDocument?.querySelector("#portrait img")?.complete`, { quoi: "Helix, la pastille et la vue compacte" });
+    await chrome.eval("window.__cacherCurseur && window.__cacherCurseur(true)");
+    await pause(1500);
+    await prendre("gaspard-helix-pastille");
+    await chrome.eval(`(() => {
+      document.querySelector("#compacte").classList.add("ouverte");
+      document.querySelector("#pastille").contentDocument.querySelector("#portrait").classList.add("ouverte");
+    })()`);
+    await pause(500);
+    await cliquerVers(await centreDansCadre("#compacte", "textarea"));
+    await chrome.taper(gaspard.gaspard.demande, 5);
+    await chrome.touche("Enter");
+    await chrome.attendreQue(`${texteDuCadre("#compacte")}.includes(${enJs(gaspard.gaspard.fin)})`, { delai: 30_000, quoi: "la réponse de Gaspard" });
+    // Toute la conversation remonte en haut : la demande se lit en entier au-dessus de la réponse.
+    // Après la fin du flux (la vue suit encore le bas un instant), comme dans la démonstration filmée.
+    await pause(2000);
+    await chrome.eval(`document.querySelector("#compacte").contentDocument.querySelector(".overflow-y-auto")?.scrollTo({ top: 0, behavior: "smooth" })`);
+    await chrome.eval("window.__cacherCurseur && window.__cacherCurseur(true)");
+    await pause(1600);
+    await prendre("gaspard-helix");
+  });
+
   await etape("demo-gaspard", async () => {
     /** PNG pris film coupé, sans le curseur. */
     const photo = async (film, nom) => {

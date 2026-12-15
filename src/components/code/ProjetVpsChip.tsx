@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Server, Plus, Trash2, Plug, Laptop } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
 import { Modal } from "@/components/ui/Modal";
 import { Field, Input } from "@/components/ui/Field";
 import { apiFetch } from "@/lib/endpoint";
@@ -73,9 +74,11 @@ export function ProjetVpsChip({
 
   return (
     <>
-      <Button
-        variant="ghost"
-        icon={valeur ? Server : Laptop}
+      {/* Une puce comme ses voisines, sur une seule ligne (15/12/2026 : « Local ou VPS » passait sur deux lignes). */}
+      <Chip
+        leading={valeur ? <Server size={15} strokeWidth={1.75} /> : <Laptop size={15} strokeWidth={1.75} />}
+        compacte
+        chevron={false}
         title={valeur ? `${valeur.hote} · ${valeur.dossier}` : undefined}
         disabled={disabled}
         onClick={() => {
@@ -87,7 +90,7 @@ export function ProjetVpsChip({
         }}
       >
         {valeur?.nom ?? t("Local ou VPS")}
-      </Button>
+      </Chip>
       <Modal
         open={ouvert}
         onClose={() => {
