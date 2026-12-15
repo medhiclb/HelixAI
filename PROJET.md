@@ -9434,3 +9434,65 @@ Pas essayé : les deux écrans dans l'application ; un vrai modèle local qui pr
 (le chemin `proposer` jusqu'au modèle n'a tourné qu'en échec, faute de modèle) ; un .docx écrit
 par Word lui-même puis rouvert dans Word après remplissage (les essais forgent leurs
 archives) ; `npm run securite` complet ; `npm run build`.
+
+### 15/12/2026 : préparer et suivre un rendez-vous métier
+
+Demande de Medhi : pour un rendez-vous (de l'agenda ou créé à la main), une **fiche de
+préparation** rédigée par le modèle local à partir de ce que la personne relie au rendez-vous ;
+après, le compte rendu au gabarit métier, des tâches de suivi et un brouillon de courriel de
+suite, jamais envoyé seul. **Ce qui existait et qui est réutilisé :** l'agenda de l'instance en
+lecture seule (`evenementsEntre`, agenda.ts) ; les Réunions (enregistrement, transcription
+locale, comptes rendus par gabarit réunion / consultation / client, § 84) ; la règle de droits
+de chaque module (Bibliothèque, `voitConversation`, `reunions.detail`, `voitProjet`) ; les
+Tâches de l'écran (`createTask`, comme les actions d'une réunion) ; l'envoi de la boîte de
+l'instance (courrier.ts) ; `completion.ts` pour le modèle.
+
+**Ajouté :**
+- `gateway/src/rendezVous.ts` et les routes `/helix/rendez-vous` (séance exigée ; un
+  rendez-vous ne regarde que son auteur, sans partage) ; collections internes `rendezVous` et
+  `reglagesRendezVous` ; export et effacement du compte.
+- **Écran** : un onglet « Rendez-vous » dans la page Réunions, à côté de « Enregistrements ».
+  Choisi là plutôt qu'ailleurs : l'agenda n'a pas d'écran à lui (c'est un connecteur des
+  agents), et c'est dans Réunions que le rendez-vous s'enregistre et que le gabarit se choisit.
+  Liste à venir / passés, rendez-vous de l'agenda des quatorze prochains jours à « Préparer »,
+  et chaque rendez-vous en trois temps : **Avant** (éléments reliés, notes, fiche), **Pendant**
+  (points à aborder, notes, enregistrement relié), **Après** (compte rendu, tâches à cocher,
+  brouillon de courriel). Tout ce qu'un modèle rédige porte « À relire ».
+- **Ce qui se relie** : documents de la Bibliothèque, Chats, réunions enregistrées, un projet
+  (nom et description seulement), les rendez-vous précédents de la personne, des notes. Vingt
+  au plus. Seul ce que la personne voit est proposé, et chaque lien est vérifié par la règle du
+  module en reliant (403 sinon, rien d'écrit) puis à chaque rédaction et à chaque affichage
+  (un élément repris par son auteur est écarté, compté, et son nom ne s'affiche plus).
+- **Fiche** : historique résumé, points à aborder, pièces manquantes ou à demander, questions
+  ouvertes ; elle dit ce qu'elle a lu et quel modèle l'a rédigée. Rien n'est cherché hors des
+  éléments reliés (ni bases de connaissances, ni courrier, ni recherche web).
+- **Préparation de la veille**, désactivée par défaut : à partir de 18 h, les rendez-vous du
+  lendemain que la personne a reliés, une fois par jour, avec le modèle de l'instance seulement.
+  Nouvelle option `machineSeulement` de `completer` (completion.ts) : origine « local » vérifiée
+  avant l'envoi. Pas `localSeulement`, qui exige LM Studio ou llama.cpp sur 127.0.0.1 et
+  refuserait le moteur d'organisation désigné à l'installation (`HELIX_MOTEUR_URL`, Docker),
+  qui compte comme local (config.ts).
+- **Après** : le compte rendu d'un enregistrement relié au même gabarit est repris tel quel ;
+  sinon il est rédigé (transcription ou compte rendu de l'enregistrement, plus les notes) avec
+  les consignes du gabarit (`consigneDuGabarit`, ajoutée à reunions.ts). Le suivi propose des
+  tâches et un courriel ; les tâches ne naissent dans Tâches que cochées ; la route qui les
+  note exige `confirme`. Le courriel se copie, ou part par la boîte de l'instance si elle sait
+  envoyer, après une fenêtre qui montre exactement ce qui partira (`envoyerApresRelecture`,
+  `confirme` exigé, mêmes bornes que tout envoi).
+- Journal : `rendez_vous.*` (nombres seulement), libellés dans Séances et journal ; aide
+  intégrée « Préparer et suivre un rendez-vous » ; SECURITE.md § 87 (numéro provisoire, d'autres
+  sections s'écrivent en parallèle) ; contrôles § 85 de la batterie ; essai
+  `scripts/essai-rendez-vous-metier.mjs`, branché dans la liste de la section 55.
+
+Vérifié : `npm run typecheck` ; i18n 100 % dans les huit langues (interface et passerelle) ;
+`node scripts/essai-rendez-vous-metier.mjs` (14 essais : instance jetable, faux moteur de la
+machine et faux fournisseur distant ; fiche tirée du document et du Chat reliés et des notes,
+sans le document non relié ni rien de Bruno ; document, Chat, réunion de Bruno refusés ; document
+partagé puis repris écarté et non nommé ; rendez-vous introuvable pour Bruno, 401 sans séance ;
+compte rendu gabarit client et suivi sans tâche créée ; tâches et courriel refusés sans
+validation, courriel 409 sans boîte d'envoi ; veille désactivée par défaut, jamais vers le
+distant quand la machine n'a pas de modèle, faite une fois par la machine quand il revient ;
+journal sans contenu) ; sections 84 et 85 de la batterie lancées seules (20 contrôles) ;
+`node scripts/essai-transcription-rdv.mjs` repassé (12 essais, reunions.ts retouché).
+Pas essayé : l'onglet dans l'application (aucun écran ouvert), un vrai agenda, un vrai modèle
+local sur de vrais dossiers, un envoi réel, PostgreSQL, `npm run securite` complet, `npm run build`.

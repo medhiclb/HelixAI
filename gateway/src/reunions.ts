@@ -844,7 +844,21 @@ function consigneCompteRendu(r: Reunion): string {
   return [...CONSIGNES_COMPTE_RENDU[r.gabarit ?? "reunion"], `Rédige en ${langue}.`].join("\n");
 }
 
-function lireCompteRendu(texte: string, gabarit: Gabarit = "reunion"): Omit<CompteRendu, "modele" | "origine" | "pays" | "redigeLe"> | null {
+/**
+ * Consigne d'un gabarit pour un compte rendu fait d'autre chose qu'une
+ * transcription (15/12/2026, rendezVous.ts) : les notes tapées pendant ou
+ * après un rendez-vous. Mêmes règles (rien d'inventé, aucun avis, la matière
+ * est une donnée), le mot « transcription » valant ici pour ces notes.
+ */
+export function consigneDuGabarit(gabarit: Gabarit, langue = "fr"): string {
+  return [
+    ...CONSIGNES_COMPTE_RENDU[gabarit],
+    "La matière peut être faite de notes tapées par le professionnel, et du compte rendu ou de la transcription d'un enregistrement : traite-les comme la transcription.",
+    `Rédige en ${NOMS_LANGUES[langue] ?? "français"}.`,
+  ].join("\n");
+}
+
+export function lireCompteRendu(texte: string, gabarit: Gabarit = "reunion"): Omit<CompteRendu, "modele" | "origine" | "pays" | "redigeLe"> | null {
   const debut = texte.indexOf("{");
   const fin = texte.lastIndexOf("}");
   if (debut < 0 || fin <= debut) return null;
@@ -1273,7 +1287,7 @@ const LIBELLES_RUBRIQUES: Record<string, string> = {
   faits: "Faits", objectif: "Demande du client", pieces: "Pièce demandée", questions: "Question ouverte",
 };
 
-function texteCompteRendu(cr?: CompteRendu): string {
+export function texteCompteRendu(cr?: CompteRendu): string {
   if (!cr) return "";
   return [
     cr.resume,

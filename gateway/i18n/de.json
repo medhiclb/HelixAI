@@ -1855,5 +1855,20 @@
   "Wix": "Wix",
   "WooCommerce refuse cette clé : vérifiez la clé, le secret, et qu'elle a au moins l'autorisation « Lecture ». Si le site est derrière un pare-feu applicatif, l'en-tête Authorization peut être retiré en route.": "WooCommerce lehnt diesen Schlüssel ab: Prüfen Sie den Schlüssel, das Secret und ob er mindestens die Berechtigung „Lesen“ hat. Wenn die Website hinter einer Web Application Firewall liegt, kann der Header Authorization unterwegs entfernt werden.",
   "X refuse de lire le compte (code 402, paiement requis) : l'application X de l'organisation n'a probablement pas de crédits. Achetez-en dans la console de X (console.x.com), puis reconnectez-vous. Rien n'a été enregistré.": "X verweigert das Lesen des Kontos (Code 402, Zahlung erforderlich): Die X-Anwendung der Organisation hat wahrscheinlich kein Guthaben. Kaufen Sie welches in der Konsole von X (console.x.com) und verbinden Sie sich dann erneut. Es wurde nichts gespeichert.",
-  "Zoom": "Zoom"
+  "Zoom": "Zoom",
+  "Cet élément ne vous est pas accessible : il ne peut pas être relié au rendez-vous.": "Sie haben keinen Zugriff auf dieses Element: Es kann nicht mit dem Termin verknüpft werden.",
+  "Chat sans titre": "Chat ohne Titel",
+  "Donnez au moins un destinataire et le texte du courriel.": "Geben Sie mindestens einen Empfänger und den Text der E-Mail an.",
+  "Donnez la date et l'heure du rendez-vous.": "Geben Sie Datum und Uhrzeit des Termins an.",
+  "L'envoi n'est pas activé pour la boîte de l'instance : copiez le brouillon dans votre messagerie.": "Das Senden ist für das Postfach der Instanz nicht aktiviert: Kopieren Sie den Entwurf in Ihr E-Mail-Programm.",
+  "Le courriel n'est envoyé qu'après votre validation.": "Die E-Mail wird erst nach Ihrer Bestätigung gesendet.",
+  "Le courriel n'est pas parti : {0}": "Die E-Mail wurde nicht gesendet: {0}",
+  "Les tâches ne sont créées qu'après votre validation.": "Aufgaben werden erst nach Ihrer Bestätigung angelegt.",
+  "Pas encore de suivi proposé.": "Noch keine Nachbereitung vorgeschlagen.",
+  "Préparation interrompue par l'arrêt de l'instance : relancez-la.": "Vorbereitung durch das Anhalten der Instanz unterbrochen: Starten Sie sie erneut.",
+  "Rédaction interrompue par l'arrêt de l'instance : relancez-la.": "Verfassen durch das Anhalten der Instanz unterbrochen: Starten Sie es erneut.",
+  "Reliez au moins un élément (document, Chat, réunion, notes) : la fiche ne se prépare qu'à partir de ce que vous reliez.": "Verknüpfen Sie mindestens ein Element (Dokument, Chat, Besprechung, Notizen): Das Blatt entsteht nur aus dem, was Sie verknüpfen.",
+  "Reliez l'enregistrement du rendez-vous (Réunions) ou tapez vos notes : le compte rendu se fait à partir de l'un ou de l'autre.": "Verknüpfen Sie die Aufnahme des Termins (Besprechungen) oder tippen Sie Ihre Notizen: Das Protokoll entsteht aus dem einen oder dem anderen.",
+  "Rendez-vous": "Termin",
+  "Rendez-vous introuvable.": "Termin nicht gefunden."
 }

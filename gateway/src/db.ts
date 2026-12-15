@@ -184,6 +184,14 @@ export const COLLECTIONS_INTERNES = [
   // Le métier choisi au démarrage guidé (modelesMetier.ts, 15/12/2026) : une préférence de chacun, lue par ses routes.
   "metiers",
   /*
+   * Rendez-vous métier (rendezVous.ts, 15/12/2026) : fiche de préparation,
+   * compte rendu, suivi, et ce que la personne y a relié. Interne : un
+   * rendez-vous ne regarde que son auteur, et sa fiche reprend le contenu de
+   * documents et de Chats ; jamais la synchronisation.
+   */
+  "rendezVous",
+  "reglagesRendezVous",
+  /*
    * Outils métier installés (modelesMetier.ts, 14/12/2026) : quel outil, pour
    * qui, et les identifiants et empreintes de ce qu'il a posé. Interne : ce
    * suivi ne sert qu'à l'instance, pour réinstaller sans doublon et ne retirer

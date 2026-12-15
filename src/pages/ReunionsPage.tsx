@@ -85,6 +85,7 @@ import {
 import { enumerer, t, tf, lister } from "@/lib/i18n";
 import { nomDuPays } from "@/lib/fournisseurs";
 import { copierTexte } from "@/lib/pressePapiers";
+import { RendezVousVue } from "@/components/reunions/RendezVousVue";
 
 /**
  * Réunions : enregistrer au micro, importer un fichier, ou envoyer le bot à
@@ -110,6 +111,12 @@ export function ReunionsPage() {
   const [import_, setImport] = useState<{ nom: string; pourcent: number } | null>(null);
   const [nouvelle, setNouvelle] = useState<{ mode: "micro" } | { mode: "import"; fichier: File } | null>(null);
   const [survol, setSurvol] = useState(false);
+  /*
+   * Vue « Rendez-vous » (15/12/2026) : préparer un rendez-vous métier avant,
+   * le suivre après. Ici plutôt que dans un écran d'agenda (il n'y en a pas) :
+   * c'est dans Réunions que le rendez-vous s'enregistre et se résume.
+   */
+  const [vue, setVue] = useState<"enregistrements" | "rendez-vous">("enregistrements");
   const choixFichier = useRef<HTMLInputElement>(null);
   const pont = pontBot();
 
@@ -299,6 +306,20 @@ export function ReunionsPage() {
         </div>
       </div>
 
+      <SegmentedTabs
+        className="mt-5"
+        options={[
+          { id: "enregistrements", label: t("Enregistrements"), icon: Mic },
+          { id: "rendez-vous", label: t("Rendez-vous"), icon: CalendarClock },
+        ]}
+        value={vue}
+        onChange={(v) => setVue(v as typeof vue)}
+      />
+
+      {vue === "rendez-vous" ? (
+        <RendezVousVue onEnregistrer={() => setVue("enregistrements")} />
+      ) : (
+      <>
       {etat && !etat.transcription.installee && <InstallationTranscription onFaite={charger} />}
 
       {etat && pont && etat.reglages.botAuto && (
@@ -397,6 +418,9 @@ export function ReunionsPage() {
             <LigneReunion key={r.id} reunion={r} onOuvrir={() => setOuverte(r.id)} />
           ))}
         </ul>
+      )}
+
+      </>
       )}
 
       {nouvelle && etat && (

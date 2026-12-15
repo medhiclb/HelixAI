@@ -197,6 +197,13 @@ const LIBELLES: Record<string, string> = {
   "reunion.partagee": t("Réunion partagée"),
   "reunion.consultee": t("Réunion d'une autre personne consultée"),
   "reunion.supprimee": t("Réunion supprimée"),
+  "rendez_vous.cree": t("Rendez-vous créé"),
+  "rendez_vous.prepare": t("Fiche de rendez-vous préparée"),
+  "rendez_vous.compte_rendu": t("Compte rendu de rendez-vous rédigé"),
+  "rendez_vous.taches_creees": t("Tâches de suivi créées"),
+  "rendez_vous.courriel_envoye": t("Courriel de suite envoyé"),
+  "rendez_vous.supprime": t("Rendez-vous supprimé"),
+  "rendez_vous.preparation_veille": t("Préparation de la veille réglée"),
 };
 
 /** Les évènements qui méritent l'œil : refus, blocages, actions sur l'écran. */

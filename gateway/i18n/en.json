@@ -1855,5 +1855,20 @@
   "Wix": "Wix",
   "WooCommerce refuse cette clé : vérifiez la clé, le secret, et qu'elle a au moins l'autorisation « Lecture ». Si le site est derrière un pare-feu applicatif, l'en-tête Authorization peut être retiré en route.": "WooCommerce refuses this key: check the key, the secret, and that it has at least \"Read\" permission. If the site is behind a web application firewall, the Authorization header may be stripped on the way.",
   "X refuse de lire le compte (code 402, paiement requis) : l'application X de l'organisation n'a probablement pas de crédits. Achetez-en dans la console de X (console.x.com), puis reconnectez-vous. Rien n'a été enregistré.": "X refuses to read the account (code 402, payment required): your organisation's X app probably has no credits. Buy some in the X console (console.x.com), then connect again. Nothing was saved.",
-  "Zoom": "Zoom"
+  "Zoom": "Zoom",
+  "Cet élément ne vous est pas accessible : il ne peut pas être relié au rendez-vous.": "You do not have access to this item: it cannot be linked to the appointment.",
+  "Chat sans titre": "Untitled Chat",
+  "Donnez au moins un destinataire et le texte du courriel.": "Give at least one recipient and the text of the email.",
+  "Donnez la date et l'heure du rendez-vous.": "Give the date and time of the appointment.",
+  "L'envoi n'est pas activé pour la boîte de l'instance : copiez le brouillon dans votre messagerie.": "Sending is not enabled for the instance's mailbox: copy the draft into your email.",
+  "Le courriel n'est envoyé qu'après votre validation.": "The email is sent only after you confirm.",
+  "Le courriel n'est pas parti : {0}": "The email was not sent: {0}",
+  "Les tâches ne sont créées qu'après votre validation.": "Tasks are created only after you confirm.",
+  "Pas encore de suivi proposé.": "No follow-up suggested yet.",
+  "Préparation interrompue par l'arrêt de l'instance : relancez-la.": "Preparation interrupted when the instance stopped: start it again.",
+  "Rédaction interrompue par l'arrêt de l'instance : relancez-la.": "Writing interrupted when the instance stopped: start it again.",
+  "Reliez au moins un élément (document, Chat, réunion, notes) : la fiche ne se prépare qu'à partir de ce que vous reliez.": "Link at least one item (document, Chat, meeting, notes): the brief is prepared only from what you link.",
+  "Reliez l'enregistrement du rendez-vous (Réunions) ou tapez vos notes : le compte rendu se fait à partir de l'un ou de l'autre.": "Link the appointment's recording (Meetings) or type your notes: the summary is made from one or the other.",
+  "Rendez-vous": "Appointment",
+  "Rendez-vous introuvable.": "Appointment not found."
 }

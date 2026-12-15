@@ -2825,6 +2825,25 @@ export async function envoyerDeHelix(
 }
 
 /**
+ * Envoi du courriel de suite d'un rendez-vous (15/12/2026, rendezVous.ts,
+ * SECURITE.md § 87). Le brouillon vient d'un modèle, mais ce qui part est ce
+ * que la personne a relu, corrigé au besoin, et envoyé d'un clic avec les
+ * destinataires, l'objet et le texte sous les yeux : la route exige
+ * `confirme: true`, et rien ne l'appelle d'office (ni la rédaction du suivi,
+ * ni la préparation de la veille). Mêmes bornes que tout envoi : trente par
+ * heure pour l'instance, vingt destinataires, journal sans texte ni adresse.
+ */
+export async function envoyerApresRelecture(
+  a: string,
+  objet: string,
+  corps: string,
+  qui: string,
+): Promise<{ ok: boolean; content: string }> {
+  if (!(await charger())) return refus("Aucune boîte n'est branchée à l'instance.");
+  return envoyer({ a, objet, corps }, "INBOX", qui);
+}
+
+/**
  * « courrier__envoyer » : envoie pour de bon. N'arrive ici qu'après l'accord
  * explicite d'une personne, qui a vu destinataires, objet et texte : la
  * barrière d'approbation l'exige toujours pour cet outil, quel que soit le

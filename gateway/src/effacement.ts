@@ -8,6 +8,7 @@ import { journaliser } from "./audit.ts";
 import { oublierPersonneGroupes } from "./groupes.ts";
 import { elementsDe, oublierPersonneBibliotheque } from "./bibliotheque.ts";
 import { reunionsDe, oublierPersonneReunions } from "./reunions.ts";
+import { oublierPersonneRendezVous } from "./rendezVous.ts";
 import { oublierChatsDesImages, oublierImagesDe } from "./images.ts";
 import { oublierPersonneConnaissances } from "./connaissances.ts";
 import { oublierChatsPartout, oublierPersonne as oublierMemoiresConversations } from "./memoireConversation.ts";
@@ -287,6 +288,8 @@ export async function effacerCompte(
   // Ses projets d'entraînement, et le modèle qu'il a pu ranger dans LM Studio (entrainement.ts).
   const entrainement = await oublierPersonneEntrainement(userId);
   const reunionsEffacees = await oublierPersonneReunions(userId);
+  // Ses rendez-vous métier (15/12/2026) : fiches, comptes rendus, suivis, et ses réglages.
+  const rendezVousEffaces = await oublierPersonneRendezVous(userId);
   /*
    * Ses sessions de Helix Code : hors de la liste, et leur conversation
    * effacée chez OpenCode si son serveur tourne (sinon elle y reste, et le
@@ -331,6 +334,7 @@ export async function effacerCompte(
     projetsEntrainement: entrainement.projets,
     modelesEntrainesRestes: entrainement.modelesRestes,
     reunionsEffacees,
+    rendezVousEffaces,
     sessionsCode: sessionsCode.length,
     sessionsCodeEffacees,
     lignesDeConsommation,

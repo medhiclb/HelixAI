@@ -1855,5 +1855,20 @@
   "Wix": "Wix",
   "WooCommerce refuse cette clé : vérifiez la clé, le secret, et qu'elle a au moins l'autorisation « Lecture ». Si le site est derrière un pare-feu applicatif, l'en-tête Authorization peut être retiré en route.": "WooCommerce rechaza esta clave: comprueba la clave, el secreto, y que tenga al menos el permiso «Lectura». Si el sitio está detrás de un cortafuegos de aplicaciones, la cabecera Authorization puede eliminarse por el camino.",
   "X refuse de lire le compte (code 402, paiement requis) : l'application X de l'organisation n'a probablement pas de crédits. Achetez-en dans la console de X (console.x.com), puis reconnectez-vous. Rien n'a été enregistré.": "X se niega a leer la cuenta (código 402, pago requerido): la aplicación de X de la organización probablemente no tiene créditos. Cómpralos en la consola de X (console.x.com) y vuelve a conectarte. No se ha guardado nada.",
-  "Zoom": "Zoom"
+  "Zoom": "Zoom",
+  "Cet élément ne vous est pas accessible : il ne peut pas être relié au rendez-vous.": "No tiene acceso a este elemento: no puede vincularse a la cita.",
+  "Chat sans titre": "Chat sin título",
+  "Donnez au moins un destinataire et le texte du courriel.": "Indique al menos un destinatario y el texto del correo.",
+  "Donnez la date et l'heure du rendez-vous.": "Indique la fecha y la hora de la cita.",
+  "L'envoi n'est pas activé pour la boîte de l'instance : copiez le brouillon dans votre messagerie.": "El envío no está activado para el buzón de la instancia: copie el borrador en su correo.",
+  "Le courriel n'est envoyé qu'après votre validation.": "El correo solo se envía después de su validación.",
+  "Le courriel n'est pas parti : {0}": "El correo no se envió: {0}",
+  "Les tâches ne sont créées qu'après votre validation.": "Las tareas solo se crean después de su validación.",
+  "Pas encore de suivi proposé.": "Aún no se ha propuesto seguimiento.",
+  "Préparation interrompue par l'arrêt de l'instance : relancez-la.": "Preparación interrumpida por la parada de la instancia: reiníciela.",
+  "Rédaction interrompue par l'arrêt de l'instance : relancez-la.": "Redacción interrumpida por la parada de la instancia: reiníciela.",
+  "Reliez au moins un élément (document, Chat, réunion, notes) : la fiche ne se prépare qu'à partir de ce que vous reliez.": "Vincule al menos un elemento (documento, Chat, reunión, notas): la ficha solo se prepara a partir de lo que vincule.",
+  "Reliez l'enregistrement du rendez-vous (Réunions) ou tapez vos notes : le compte rendu se fait à partir de l'un ou de l'autre.": "Vincule la grabación de la cita (Reuniones) o escriba sus notas: el acta se hace a partir de una u otras.",
+  "Rendez-vous": "Cita",
+  "Rendez-vous introuvable.": "Cita no encontrada."
 }

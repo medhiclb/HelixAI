@@ -1855,5 +1855,20 @@
   "Wix": "Wix",
   "WooCommerce refuse cette clé : vérifiez la clé, le secret, et qu'elle a au moins l'autorisation « Lecture ». Si le site est derrière un pare-feu applicatif, l'en-tête Authorization peut être retiré en route.": "WooCommerce इस कुंजी को अस्वीकार करता है: कुंजी, सीक्रेट, और यह जाँचें कि इसके पास कम से कम \"Read\" अनुमति है। यदि साइट किसी वेब एप्लिकेशन फ़ायरवॉल के पीछे है, तो रास्ते में Authorization हेडर हटाया जा सकता है।",
   "X refuse de lire le compte (code 402, paiement requis) : l'application X de l'organisation n'a probablement pas de crédits. Achetez-en dans la console de X (console.x.com), puis reconnectez-vous. Rien n'a été enregistré.": "X खाता पढ़ने से इनकार करता है (कोड 402, भुगतान आवश्यक): आपके संगठन के X ऐप में शायद कोई क्रेडिट नहीं है। X कंसोल (console.x.com) में कुछ खरीदें, फिर फिर से कनेक्ट करें। कुछ भी सेव नहीं किया गया।",
-  "Zoom": "Zoom"
+  "Zoom": "Zoom",
+  "Cet élément ne vous est pas accessible : il ne peut pas être relié au rendez-vous.": "आपके पास इस आइटम की पहुँच नहीं है: इसे मुलाक़ात से नहीं जोड़ा जा सकता।",
+  "Chat sans titre": "शीर्षकहीन Chat",
+  "Donnez au moins un destinataire et le texte du courriel.": "कम से कम एक प्राप्तकर्ता और ईमेल का पाठ दें।",
+  "Donnez la date et l'heure du rendez-vous.": "मुलाक़ात की तारीख़ और समय दें।",
+  "L'envoi n'est pas activé pour la boîte de l'instance : copiez le brouillon dans votre messagerie.": "इंस्टेंस के मेलबॉक्स के लिए भेजना चालू नहीं है: मसौदा अपने ईमेल में कॉपी करें।",
+  "Le courriel n'est envoyé qu'après votre validation.": "ईमेल केवल आपकी पुष्टि के बाद भेजा जाता है।",
+  "Le courriel n'est pas parti : {0}": "ईमेल नहीं भेजा गया: {0}",
+  "Les tâches ne sont créées qu'après votre validation.": "कार्य केवल आपकी पुष्टि के बाद बनाए जाते हैं।",
+  "Pas encore de suivi proposé.": "अभी तक कोई फ़ॉलो-अप सुझाया नहीं गया।",
+  "Préparation interrompue par l'arrêt de l'instance : relancez-la.": "इंस्टेंस रुकने से तैयारी बाधित हुई: इसे फिर से शुरू करें।",
+  "Rédaction interrompue par l'arrêt de l'instance : relancez-la.": "इंस्टेंस रुकने से लेखन बाधित हुआ: इसे फिर से शुरू करें।",
+  "Reliez au moins un élément (document, Chat, réunion, notes) : la fiche ne se prépare qu'à partir de ce que vous reliez.": "कम से कम एक आइटम जोड़ें (दस्तावेज़, Chat, मीटिंग, नोट्स): तैयारी पत्र केवल उसी से बनता है जो आप जोड़ते हैं।",
+  "Reliez l'enregistrement du rendez-vous (Réunions) ou tapez vos notes : le compte rendu se fait à partir de l'un ou de l'autre.": "मुलाक़ात की रिकॉर्डिंग (मीटिंग) जोड़ें या अपने नोट्स टाइप करें: सारांश इनमें से किसी एक से बनता है।",
+  "Rendez-vous": "मुलाक़ात",
+  "Rendez-vous introuvable.": "मुलाक़ात नहीं मिली।"
 }

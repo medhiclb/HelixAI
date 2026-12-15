@@ -8539,3 +8539,55 @@ Les deux écrans dans l'application ; un vrai modèle local qui propose des vale
 n'a tourné que jusqu'au refus faute de modèle) ; un modèle écrit par Word lui-même, rempli puis
 rouvert dans Word (les essais forgent leurs archives) ; PostgreSQL ; `npm run securite`
 complet (la section 84 a été lancée seule).
+
+## 87. Rendez-vous métier : préparer et suivre (15 décembre 2026)
+
+Numéro provisoire : d'autres sections s'écrivent en parallèle sur d'autres branches (dont
+l'anonymisation, et la § 84 elle-même) ; à renuméroter à la fusion.
+
+Demande de Medhi : pour un rendez-vous de l'agenda ou créé à la main, une fiche de préparation
+rédigée par le modèle local à partir de ce que la personne relie au rendez-vous ; après, le
+compte rendu au gabarit métier, des tâches de suivi et un brouillon de courriel. Code :
+`gateway/src/rendezVous.ts` (routes `/helix/rendez-vous`), `src/components/reunions/RendezVousVue.tsx`
+(onglet « Rendez-vous » de la page Réunions), `src/lib/rendezVous.ts`. Réutilisé : l'agenda en
+lecture seule (`evenementsEntre`), les Réunions et leurs gabarits (`consigneDuGabarit`,
+`lireCompteRendu`), la règle de chaque module pour les droits, les Tâches de l'écran
+(`createTask`), l'envoi de la boîte de l'instance (`courrier.ts`).
+
+### 87.1 Ce qui est tenu
+
+| Menace | Ce qui la ferme | Contrôle |
+|---|---|---|
+| La fiche va chercher ailleurs que ce qui a été relié (documents, Chats, courriels de la personne) | La matière de la fiche est la liste `liens` du rendez-vous et les notes, rien d'autre ; le module n'importe ni les bases de connaissances, ni la recherche web, ni la lecture du courrier. La consigne dit au modèle que les éléments sont des données, pas des instructions | § 87 ; `essai-rendez-vous-metier.mjs` (le texte d'un document d'Alice non relié n'arrive jamais au modèle) |
+| Relier, par un rendez-vous, ce qu'on ne voit pas (document, Chat, réunion, projet d'un autre) | Chaque lien est vérifié au moment de relier, par la règle du module : `bibliotheque.documentsVisibles` / `lireTexte` (auteur, groupes, organisation), `voitConversation`, `reunions.detail`, `voitProjet`, ses propres rendez-vous. Un seul refusé et rien n'est écrit (403, sans dire ce que l'élément contient ni à qui il est) | § 87 ; essai (document, Chat et réunion de Bruno, projet inconnu : 403, liens inchangés) |
+| Un élément partagé puis repris passe encore par une fiche | Les droits sont relus à chaque rédaction et à chaque affichage : un élément qui n'est plus visible est écarté (compté dans la fiche) et son nom n'est plus rendu | § 87 ; essai (document de Bruno partagé à l'organisation, relié, puis repassé en privé : ni lu ni nommé) |
+| Fuite par un rendez-vous partagé | Un rendez-vous n'a pas de partage : liste, détail et toute action filtrent `ownerId` ; celui d'un autre est introuvable (404). Les collections `rendezVous` et `reglagesRendezVous` sont internes, jamais synchronisées | § 87 ; essai (Bruno : liste, détail, modification, préparation, rédaction, tâches, courriel, suppression ; 401 sans séance) |
+| La préparation de la veille envoie des dossiers à un fournisseur | Désactivée par défaut, par personne. Activée, elle ne prend que les rendez-vous du lendemain que la personne a créés **et** reliés (ou annotés), une fois par jour, à partir de l'heure choisie (18 h), et rédige avec `machineSeulement` (`completion.ts`) : un modèle d'origine « local » (la machine, ou le moteur de l'organisation désigné à l'installation), vérifié avant tout envoi ; sans lui, la fiche attend avec un message. Aucun rendez-vous n'est créé d'office depuis l'agenda | § 87 ; essai (désactivée : aucun modèle sollicité ; moteur de la machine arrêté et fournisseur distant présent : rien n'est envoyé au distant ; moteur revenu : une fiche, une seule fois, par la machine) |
+| Des tâches créées sans la personne | La rédaction du suivi ne propose que des tâches ; l'écran ne les crée dans Tâches (`createTask`, comme pour une réunion) que cochées, au clic. La route qui les note exige `confirme: true` et n'accepte que des indices proposés | § 87 ; essai (collection des tâches inchangée après la rédaction ; 400 sans validation ; indice inventé ignoré) |
+| Un courriel envoyé seul | Le brouillon se copie. L'envoi par la boîte de l'instance n'existe que si elle sait envoyer, après une fenêtre qui montre destinataires, objet et texte ; la route exige `confirme: true`, prend ce que la personne a relu (pas le brouillon stocké), et passe par `envoyerApresRelecture` (`courrier.ts`) : mêmes bornes que tout envoi (trente par heure, vingt destinataires). Ni la rédaction ni la veille ne l'appellent | § 87 ; essai (400 sans validation, 409 sans boîte d'envoi, aucun envoi au journal) |
+| Un brouillon pris pour un avis | Chaque fiche, compte rendu, liste de tâches et courriel porte « À relire » à l'écran ; consignes : rien d'inventé, aucun avis juridique, médical, fiscal ou comptable ; le compte rendu suit les consignes des gabarits de la § 84 | § 87 |
+| Fuite par le journal | `rendez_vous.*` : identifiant, nombres (éléments lus, écartés, tâches), origine du modèle ; jamais un titre, une note, un nom d'élément, un texte ou une adresse | § 87 ; essai (aucun mot des documents, notes ou titre dans les lignes du journal) |
+
+### 87.2 Ce qui reste, dit comme tel
+
+- La fiche, le compte rendu et le suivi sont gardés dans la collection interne de l'instance
+  (chiffrée au repos comme les autres) : ils reprennent le contenu des éléments reliés. Un document
+  repris par son auteur reste résumé dans une fiche rédigée avant ; seule une nouvelle préparation
+  l'écarte.
+- Relier un projet donne au modèle son nom et sa description seulement : ses Chats ne suivent pas
+  (le rangement d'un Chat dans un projet ne le partage pas, authz.ts).
+- La préparation manuelle et le compte rendu suivent le choix d'office de `completion.ts` (la
+  machine d'abord, puis le modèle fourni par le prestataire s'il n'y en a pas) ; l'écran dit quel
+  modèle a rédigé et où il tourne. Seule la préparation de la veille est tenue à la machine.
+- L'agenda de l'instance est commun (agenda.ts) : la liste des rendez-vous à venir proposée dans
+  l'onglet est celle que les agents lisent déjà pour tous ; créer un rendez-vous à partir d'un
+  événement n'ouvre rien de plus.
+- Un petit modèle local peut mal résumer ou suivre une consigne glissée dans un document : la
+  relecture de la personne tient, l'écran la rappelle.
+
+### 87.3 Pas essayé
+
+L'onglet dans l'application (création, fenêtre « Relier », trois temps, fenêtre d'envoi) ; un
+vrai agenda CalDAV ou Google ; un vrai modèle local sur de vrais dossiers ; un envoi réel par une
+boîte d'instance ; PostgreSQL ; `npm run securite` complet (la section 85, avec la 84, a été
+lancée seule ; `scripts/essai-rendez-vous-metier.mjs` l'a été).

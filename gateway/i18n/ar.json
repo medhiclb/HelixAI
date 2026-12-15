@@ -1855,5 +1855,20 @@
   "Wix": "Wix",
   "WooCommerce refuse cette clé : vérifiez la clé, le secret, et qu'elle a au moins l'autorisation « Lecture ». Si le site est derrière un pare-feu applicatif, l'en-tête Authorization peut être retiré en route.": "WooCommerce يرفض هذا المفتاح: تحقق من المفتاح والسر، ومن أن له على الأقل الإذن «Read». إن كان الموقع خلف جدار حماية لتطبيقات الويب، فقد تُحذف الترويسة Authorization في الطريق.",
   "X refuse de lire le compte (code 402, paiement requis) : l'application X de l'organisation n'a probablement pas de crédits. Achetez-en dans la console de X (console.x.com), puis reconnectez-vous. Rien n'a été enregistré.": "X يرفض قراءة الحساب (الرمز 402، الدفع مطلوب): تطبيق X الخاص بالمؤسسة ليس لديه رصيد على الأرجح. اشترِ رصيدًا من لوحة تحكم X (console.x.com)، ثم أعِد تسجيل الدخول. لم يُحفظ شيء.",
-  "Zoom": "Zoom"
+  "Zoom": "Zoom",
+  "Cet élément ne vous est pas accessible : il ne peut pas être relié au rendez-vous.": "لا يمكنك الوصول إلى هذا العنصر: لا يمكن ربطه بالموعد.",
+  "Chat sans titre": "Chat بلا عنوان",
+  "Donnez au moins un destinataire et le texte du courriel.": "أدخل مستلمًا واحدًا على الأقل ونص البريد.",
+  "Donnez la date et l'heure du rendez-vous.": "أدخل تاريخ الموعد ووقته.",
+  "L'envoi n'est pas activé pour la boîte de l'instance : copiez le brouillon dans votre messagerie.": "الإرسال غير مفعّل لصندوق بريد المثيل: انسخ المسودة إلى بريدك.",
+  "Le courriel n'est envoyé qu'après votre validation.": "لا يُرسل البريد إلا بعد تأكيدك.",
+  "Le courriel n'est pas parti : {0}": "لم يُرسل البريد: {0}",
+  "Les tâches ne sont créées qu'après votre validation.": "لا تُنشأ المهام إلا بعد تأكيدك.",
+  "Pas encore de suivi proposé.": "لم تُقترح متابعة بعد.",
+  "Préparation interrompue par l'arrêt de l'instance : relancez-la.": "توقف التحضير بسبب إيقاف المثيل: أعد تشغيله.",
+  "Rédaction interrompue par l'arrêt de l'instance : relancez-la.": "توقف التحرير بسبب إيقاف المثيل: أعد تشغيله.",
+  "Reliez au moins un élément (document, Chat, réunion, notes) : la fiche ne se prépare qu'à partir de ce que vous reliez.": "اربط عنصرًا واحدًا على الأقل (مستند، Chat، اجتماع، ملاحظات): لا تُحضَّر البطاقة إلا مما تربطه.",
+  "Reliez l'enregistrement du rendez-vous (Réunions) ou tapez vos notes : le compte rendu se fait à partir de l'un ou de l'autre.": "اربط تسجيل الموعد (الاجتماعات) أو اكتب ملاحظاتك: يُعدّ المحضر من أحدهما.",
+  "Rendez-vous": "موعد",
+  "Rendez-vous introuvable.": "الموعد غير موجود."
 }

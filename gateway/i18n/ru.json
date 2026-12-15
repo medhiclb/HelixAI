@@ -1855,5 +1855,20 @@
   "Wix": "Wix",
   "WooCommerce refuse cette clé : vérifiez la clé, le secret, et qu'elle a au moins l'autorisation « Lecture ». Si le site est derrière un pare-feu applicatif, l'en-tête Authorization peut être retiré en route.": "WooCommerce отклоняет этот ключ: проверьте ключ, секрет и что у него есть хотя бы разрешение \"Чтение\". Если сайт находится за файрволом веб-приложений, заголовок Authorization может удаляться по пути.",
   "X refuse de lire le compte (code 402, paiement requis) : l'application X de l'organisation n'a probablement pas de crédits. Achetez-en dans la console de X (console.x.com), puis reconnectez-vous. Rien n'a été enregistré.": "X отказывается читать аккаунт (код 402, требуется оплата): у приложения X вашей организации, вероятно, нет кредитов. Купите их в консоли X (console.x.com), затем подключитесь снова. Ничего не сохранено.",
-  "Zoom": "Zoom"
+  "Zoom": "Zoom",
+  "Cet élément ne vous est pas accessible : il ne peut pas être relié au rendez-vous.": "У вас нет доступа к этому материалу: его нельзя привязать к встрече.",
+  "Chat sans titre": "Chat без названия",
+  "Donnez au moins un destinataire et le texte du courriel.": "Укажите хотя бы одного получателя и текст письма.",
+  "Donnez la date et l'heure du rendez-vous.": "Укажите дату и время встречи.",
+  "L'envoi n'est pas activé pour la boîte de l'instance : copiez le brouillon dans votre messagerie.": "Отправка для почтового ящика экземпляра не включена: скопируйте черновик в свою почту.",
+  "Le courriel n'est envoyé qu'après votre validation.": "Письмо отправляется только после вашего подтверждения.",
+  "Le courriel n'est pas parti : {0}": "Письмо не отправлено: {0}",
+  "Les tâches ne sont créées qu'après votre validation.": "Задачи создаются только после вашего подтверждения.",
+  "Pas encore de suivi proposé.": "Итоги ещё не предложены.",
+  "Préparation interrompue par l'arrêt de l'instance : relancez-la.": "Подготовка прервана остановкой экземпляра: запустите её снова.",
+  "Rédaction interrompue par l'arrêt de l'instance : relancez-la.": "Составление прервано остановкой экземпляра: запустите его снова.",
+  "Reliez au moins un élément (document, Chat, réunion, notes) : la fiche ne se prépare qu'à partir de ce que vous reliez.": "Привяжите хотя бы один материал (документ, Chat, встреча, заметки): карточка готовится только по тому, что вы привязали.",
+  "Reliez l'enregistrement du rendez-vous (Réunions) ou tapez vos notes : le compte rendu se fait à partir de l'un ou de l'autre.": "Привяжите запись встречи (Встречи) или напишите заметки: отчёт составляется по одному из них.",
+  "Rendez-vous": "Встреча",
+  "Rendez-vous introuvable.": "Встреча не найдена."
 }

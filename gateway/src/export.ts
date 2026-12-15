@@ -9,6 +9,7 @@ import { jours as joursDuJournal, lire as lireJournal, journaliser } from "./aud
 import { listerGroupes } from "./groupes.ts";
 import { elementsDe } from "./bibliotheque.ts";
 import { reunionsDe } from "./reunions.ts";
+import { rendezVousDe } from "./rendezVous.ts";
 import { connaissancesPourExport } from "./connaissances.ts";
 import { pourExport as memoiresPourExport } from "./memoireConversation.ts";
 import { imagesDe } from "./images.ts";
@@ -93,6 +94,8 @@ export interface ExportDonnees {
   bibliotheque: unknown[];
   /** Ses réunions : compte rendu et transcription (le son, s'il est gardé, s'écoute depuis l'écran). */
   reunions: unknown[];
+  /** Ses rendez-vous métier (15/12/2026) : fiche de préparation, compte rendu, suivi, et les éléments qu'elle y a reliés. */
+  rendezVous: unknown[];
   /** Ses bases de connaissances, et ses documents ajoutés aux bases des autres (sans vecteurs). */
   basesDeConnaissances: unknown;
   /**
@@ -197,6 +200,7 @@ export async function exporterDonnees(qui: Demandeur): Promise<ExportDonnees> {
     groupes,
     bibliotheque,
     reunions: (await reunionsDe(qui.userId)).map(({ reunion, segments }) => ({ ...reunion, transcription: segments })),
+    rendezVous: await rendezVousDe(qui.userId),
     basesDeConnaissances: await connaissancesPourExport({ userId: qui.userId, groupes: qui.groupes ?? [] }),
     memoireDesConversations: memoires.chats,
     imagesCreees: images.images,

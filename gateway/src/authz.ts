@@ -54,7 +54,7 @@ const memeEmail = (a: unknown, b: string) =>
 /* Règles de visibilité                                                */
 /* ------------------------------------------------------------------ */
 
-function voitProjet(projet: Record<string, unknown>, qui: Demandeur): boolean {
+export function voitProjet(projet: Record<string, unknown>, qui: Demandeur): boolean {
   if (projet.ownerId === qui.userId) return true;
   const membres = Array.isArray(projet.members) ? projet.members : [];
   return membres.some(
