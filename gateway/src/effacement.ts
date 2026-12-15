@@ -18,6 +18,7 @@ import { oublierConsignesDe } from "./consignes.ts";
 import { oublierModelesMetierDe } from "./modelesMetier.ts";
 import { oublierVotesDe } from "./arene.ts";
 import { oublierSousAgentsDe } from "./sousAgentsCode.ts";
+import { oublierBoiteDe } from "./boiteReception.ts";
 import { api, enMarche } from "./opencode.ts";
 import { oublierPersonne as oublierTachesProgrammees } from "./tachesProgrammees.ts";
 
@@ -268,6 +269,8 @@ export async function effacerCompte(
   const votesArene = await oublierVotesDe(userId);
   // Ses sous-agents de Code (sousAgentsCode.ts) : OpenCode les oublie à son prochain redémarrage.
   const sousAgentsCode = await oublierSousAgentsDe(userId);
+  // Sa boîte de réception (boiteReception.ts, 15/12/2026) : compte personnel, messages relevés et leur tri.
+  const boiteReception = await oublierBoiteDe(userId);
   /*
    * Ses documents, relevés **avant** que la Bibliothèque ne les oublie : ils
    * quittent ensuite toutes les bases de connaissances, celles des collègues
@@ -318,6 +321,7 @@ export async function effacerCompte(
     consignes,
     votesArene,
     sousAgentsCode,
+    boiteReception,
     elementsBibliotheque,
     basesDeConnaissances,
     projetsEntrainement: entrainement.projets,

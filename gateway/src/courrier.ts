@@ -119,6 +119,15 @@ export interface CompteCourrier {
    * s'authentifie alors par XOAUTH2, avec un jeton qu'elle renouvelle seule.
    */
   oauth?: JetonsCourrier;
+  /**
+   * Adresse IP déjà résolue et jugée (sortieReseau.ts, `adresseSortanteSure`) :
+   * la connexion part vers elle, le nom restant celui du SNI et du certificat.
+   * Posée par la boîte de réception personnelle (boiteReception.ts,
+   * 15/12/2026), dont le serveur est choisi par n'importe quel membre : sans
+   * elle, un serveur de noms complice répondrait une adresse publique au
+   * contrôle puis une machine du réseau interne à la connexion.
+   */
+  adresseIp?: string;
 }
 
 /** Ce que l'interface a le droit de savoir. Jamais le mot de passe. */
@@ -395,7 +404,7 @@ export class ClientImap {
     if (chiffrement === "tls") {
       this.adopter(
         await this.ouvrirTls({
-          host: serveur,
+          host: this.compte.adresseIp ?? serveur,
           port,
           servername: serveur,
           rejectUnauthorized: true,
@@ -404,7 +413,7 @@ export class ClientImap {
       );
       await this.lireAccueil();
     } else {
-      const brut = await this.ouvrirTcp(serveur, port);
+      const brut = await this.ouvrirTcp(this.compte.adresseIp ?? serveur, port);
       this.adopter(brut);
       await this.lireAccueil();
       await this.rafraichirCapacites();
@@ -2994,3 +3003,133 @@ export async function presenterMessage(identifiant: number, dossier = "INBOX"): 
   });
   return Promise.race([lecture.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 10_000).unref?.())]);
 }
+
+/* ------------------------ boîte de réception (15/12/2026) -------------------- */
+
+/*
+ * La vue « Boîte de réception » (boiteReception.ts, 15/12/2026) lit soit la
+ * boîte commune de l'instance, celle de ce module (réservée là-bas à ses
+ * administrateurs), soit la boîte personnelle d'un membre : un compte IMAP
+ * que boiteReception.ts garde chiffré, rend ici déchiffré, avec son adresse
+ * IP déjà résolue et jugée (`adresseIp`). Les commandes envoyées sont celles
+ * du reste du module : EXAMINE, UID SEARCH, UID FETCH en BODY.PEEK (rien n'est
+ * marqué lu), et APPEND d'un brouillon, seulement quand la personne clique.
+ * Aucun envoi, aucune suppression, aucun déplacement.
+ */
+
+/** La boîte commune de l'instance, ou un compte personnel déjà déchiffré. */
+export type SourceBoite = "commune" | CompteCourrier;
+
+async function avecSource<T>(source: SourceBoite, action: (client: ClientImap) => Promise<T>): Promise<T> {
+  if (source === "commune") return avecSession(action);
+  const client = new ClientImap(source);
+  try {
+    await client.connecter();
+    return await action(client);
+  } finally {
+    await client.fermer();
+  }
+}
+
+/** Un message tel que la boîte de réception le garde : de quoi le trier, puis y répondre. */
+export interface MessageReleve {
+  uid: number;
+  date: string;
+  expediteur: string;
+  objet: string;
+  corps: string;
+  /** Adresse de réponse : Reply-To, sinon From. Vérifiée au moment du brouillon. */
+  repondreA: string;
+  /** Message-ID et References, pour que le brouillon reste dans le fil. */
+  messageId: string;
+  references: string;
+  remarques: string[];
+}
+
+/** Les `combien` derniers messages de la boîte de réception (INBOX), du plus récent au plus ancien. */
+export async function releverMessages(source: SourceBoite, combien: number): Promise<{ validite: number; messages: MessageReleve[] }> {
+  const n = Math.max(1, Math.min(LIMITES.messagesMax, Math.trunc(combien) || 1));
+  return avecSource(source, async (client) => {
+    const { total, validite } = await client.etatBoite("INBOX");
+    if (total === 0) return { validite, messages: [] };
+    const uids = await client.chercher([`${Math.max(1, total - n + 1)}:${total}`], false);
+    const bruts = await client.recuperer(uids.slice(-n), LIMITES.fenetreListe);
+    const messages = bruts
+      .sort((a, b) => b.uid - a.uid)
+      .map((b): MessageReleve => {
+        const m = interpreter(b, 8000);
+        let repondreA = "";
+        let messageId = "";
+        let references = "";
+        try {
+          const { entetes } = analyserEntetes(b.brut);
+          const lire = (nom: string) => {
+            try {
+              return decoderEntete(entete(entetes, nom));
+            } catch {
+              return "";
+            }
+          };
+          repondreA = (lire("reply-to") || lire("from")).replace(/[\r\n]+/g, " ").slice(0, 500);
+          messageId = identifiantMessage(entete(entetes, "message-id"));
+          references = (entete(entetes, "references").match(/<[^<>\s]{1,250}>/g) ?? []).slice(-10).join(" ");
+        } catch {
+          /* en-têtes illisibles : la remarque est déjà dans `m.remarques` */
+        }
+        return { uid: m.identifiant, date: m.date, expediteur: m.expediteur, objet: m.objet, corps: m.corps, repondreA, messageId, references, remarques: m.remarques };
+      });
+    return { validite, messages };
+  });
+}
+
+/** Essaie un compte personnel : connexion, mot de passe, et la boîte de réception s'ouvre. Lève une erreur lisible sinon. */
+export async function essayerBoite(compte: CompteCourrier): Promise<void> {
+  await avecSource(compte, async (client) => {
+    await client.ouvrir("INBOX");
+  });
+}
+
+/**
+ * Dépose dans les Brouillons de la boîte une réponse relue par la personne.
+ * Rien n'est envoyé : elle la retrouve dans sa messagerie et l'envoie
+ * elle-même. Le destinataire vient du message d'origine, vérifié par
+ * `destinataires` comme ce qu'écrit un modèle.
+ */
+export async function deposerBrouillonReponse(
+  source: SourceBoite,
+  b: { a: string; objet: string; corps: string; enReponseA: string; references: string },
+): Promise<{ ok: true; dossier: string } | { ok: false; message: string }> {
+  const a = destinataires(b.a);
+  if (!a.ok) return { ok: false, message: a.message };
+  if (a.adresses.length === 0) return { ok: false, message: t("Ce message n'a pas d'adresse de réponse lisible.") };
+  const corps = b.corps.trim().slice(0, 50_000);
+  if (!corps) return { ok: false, message: t("Le brouillon est vide.") };
+  const origine = b.objet.replace(/[\r\n\t]+/g, " ").trim().slice(0, 240);
+  const objet = /^re\s*:/i.test(origine) ? origine : `Re: ${origine || "(sans objet)"}`;
+  const enReponseA = identifiantMessage(b.enReponseA);
+  const references = [...(b.references.match(/<[^<>\s]{1,250}>/g) ?? []).slice(-10), ...(enReponseA ? [enReponseA] : [])];
+  try {
+    if (source === "commune" && !(await charger())) return { ok: false, message: t("Aucun compte de courrier n'est configuré.") };
+    const de = source === "commune" ? (cache?.adresse ?? "") : source.adresse;
+    return await avecSource(source, async (client) => {
+      const cible = await client.dossierBrouillons();
+      if (!cible) return { ok: false as const, message: t("Cette boîte n'a pas de dossier Brouillons reconnaissable : copiez le texte et collez-le dans votre messagerie.") };
+      const message = composerBrouillon({
+        de,
+        a: a.entete,
+        cc: "",
+        objet,
+        corps,
+        ...(enReponseA ? { enReponseA } : {}),
+        ...(references.length ? { references: [...new Set(references)].join(" ") } : {}),
+      });
+      await client.deposer(cible, message, "brouillon");
+      return { ok: true as const, dossier: cible };
+    });
+  } catch (err) {
+    return { ok: false, message: messageUtilisateur(err) };
+  }
+}
+
+/** La phrase à montrer pour une erreur de connexion, sans adresse ni réponse brute du serveur. */
+export const messageErreurCourrier = (err: unknown): string => messageUtilisateur(err);

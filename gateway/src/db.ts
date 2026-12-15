@@ -182,6 +182,14 @@ export const COLLECTIONS_INTERNES = [
    * que ce qui n'a pas été modifié.
    */
   "modelesMetier",
+  /*
+   * Boîte de réception (boiteReception.ts, 15/12/2026) : le compte IMAP
+   * personnel de chacun (mot de passe d'application chiffré une seconde fois,
+   * lié à son propriétaire), les messages relevés et leur tri, chiffrés de
+   * même. Interne : un courrier ne regarde que la personne dont c'est la
+   * boîte, jamais la synchronisation des postes.
+   */
+  "boiteReception",
 ] as const;
 
 export type StoredCollection = Collection | (typeof COLLECTIONS_INTERNES)[number];

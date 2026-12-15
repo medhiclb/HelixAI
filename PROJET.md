@@ -9278,3 +9278,42 @@ section 83 de la batterie lancée seule (16 contrôles).
 Pas essayé : la page par sections dans l'application, ce que répond un modèle local avec ces
 agents, la relecture des contenus par des gens du métier, `npm run securite` complet,
 `npm run build`.
+
+### 15/12/2026 : boîte de réception intelligente, en local
+
+Demande de Medhi : une vue « Boîte de réception » qui lit les derniers messages, les fait trier
+par le modèle local (urgent, à répondre, pour info, publicité, et une catégorie métier libre),
+résume chacun en une ligne et propose un brouillon pour ceux qui attendent une réponse ; rien
+ne part sans un clic. Carte dans Services, page `/services/boite-reception`.
+
+**Ce qui existait et a été repris** : `courrier.ts` (client IMAP sans dépendance, TLS vérifié,
+EXAMINE et `BODY.PEEK` qui ne marquent rien comme lu ; boîte commune de l'instance branchée par
+mot de passe ou par « Se connecter avec Google / Microsoft », `courrierOauth.ts` ; composition
+des brouillons avec destinataires vérifiés), `completion.ts` (réponse d'un modèle sans aucun
+outil, local d'abord), `sortieReseau.ts` (adresses jugées). L'outil métier « Courriels
+clients » reste un agent du Chat ; l'aide renvoie de l'un à l'autre.
+
+**Ajouté** : `gateway/src/boiteReception.ts` (deux sources : un compte IMAP personnel à mot de
+passe d'application, ou la boîte commune pour les administrateurs ; relève de 20 messages ; tri
+par `completer` avec schéma JSON ; brouillon déposé dans Brouillons sur un clic ; relève
+automatique coupée par défaut, 5 minutes à 24 heures ; collection interne `boiteReception`,
+mot de passe et messages chiffrés une seconde fois et liés au compte, 200 messages gardés ;
+export et effacement du compte). Dans `courrier.ts` : `adresseIp` (connexion vers l'adresse
+jugée), `releverMessages`, `essayerBoite`, `deposerBrouillonReponse`. Point d'accroche du
+masquage avant envoi à un modèle distant : `brancherMasquage` (branche `anonymisation` pas
+fusionnée ; tant que rien n'est branché, l'avertissement dit que le texte part tel quel).
+Aucun envoi : pas de route pour envoyer, le brouillon s'envoie depuis la messagerie. Journal
+`boite_reception.*` (libellés dans `SeancesEtJournal.tsx`), aide intégrée
+« boite-reception », SECURITE.md § 84 (numéro à reprendre à la fusion si une autre section l'a
+pris).
+
+Vérifié : `npm run typecheck` ; i18n 100 % dans les huit langues (interface et passerelle) ;
+`node scripts/essai-boite-reception.mjs` (64 contrôles : faux IMAP en TLS, faux modèle local et
+distant ; adresses internes refusées sans connexion, mauvais mot de passe sans trace, tri et
+brouillons, courriel piégé sans effet, aucune écriture IMAP ni connexion ailleurs avant le clic,
+brouillon dans le fil et au Reply-To, droits entre deux comptes et boîte commune réservée à
+l'administratrice, réglages, rien en clair sur le disque, export, effacement) ; la section 84
+de la batterie lancée seule (10 contrôles).
+Pas essayé : l'écran dans l'application, une vraie messagerie, un vrai modèle, la relève
+automatique qui se déclenche, STARTTLS sur une boîte personnelle, PostgreSQL,
+`npm run securite` complet, `npm run build`.

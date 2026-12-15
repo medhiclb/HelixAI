@@ -32,6 +32,7 @@ import { ReunionsPage } from "@/pages/ReunionsPage";
 import { TachesPage } from "@/pages/TachesPage";
 import { ModelesPage } from "@/pages/ModelesPage";
 import { OutilsMetierPage } from "@/pages/OutilsMetierPage";
+import { BoiteReceptionPage } from "@/pages/BoiteReceptionPage";
 import { SettingsLayout } from "@/components/settings/SettingsShell";
 import { CompetencesSettings } from "@/components/settings/CompetencesReglages";
 import { ConsignesSettings } from "@/components/settings/ConsignesReglages";
@@ -109,6 +110,7 @@ const router = creerRouteur([
       { path: "/services/cours", element: <EntretiensPage key="cours" mode="cours" /> },
       // Outils métier tout faits, installés en un clic (14/12/2026, gateway/src/modelesMetier.ts).
       { path: "/services/outils-metier", element: <OutilsMetierPage /> },
+      { path: "/services/boite-reception", element: <BoiteReceptionPage /> },
       { path: "/videos", element: <VideosPage /> },
       {
         path: "/parametres",
