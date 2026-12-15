@@ -47,6 +47,7 @@ import { DeuxFacteurs } from "@/components/settings/DeuxFacteurs";
 import { SupprimerCompte } from "@/components/settings/SupprimerCompte";
 import { SignalerProbleme } from "@/components/settings/SignalerProbleme";
 import { MiseAJour } from "@/components/settings/MiseAJour";
+import { ReglagesAssistant } from "@/components/assistant/ReglagesAssistant";
 import { ActivationEcran } from "@/components/settings/ActivationEcran";
 import { telechargerMesDonnees, type ResumeExport } from "@/lib/exportDonnees";
 import { Connecteurs } from "@/components/settings/Connecteurs";
@@ -500,6 +501,9 @@ export function PreferencesSettings() {
        * (l'arabe retourne l'écran, de droite à gauche).
        */}
       <ChoixLangue />
+
+      {/* L'assistant de bureau (15/12/2026) : son nom, et la pastille dans l'application de bureau. */}
+      <ReglagesAssistant />
 
       <Card className="mt-7">
         <h3 className="text-lg font-semibold text-foreground">{t("Dates et heures")}</h3>

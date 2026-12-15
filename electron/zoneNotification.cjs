@@ -209,10 +209,12 @@ const remplir = (texte, nom) => texte.replaceAll("{0}", nom);
 
 /**
  * Pose l'icône et le menu. `montrer` rouvre la fenêtre, `quitter` arrête
- * l'application. Rend null si l'icône n'a pas pu être posée : fermer la
- * fenêtre quitte alors, comme avant.
+ * l'application. `entrees` (15/12/2026) rend les entrées de l'assistant de
+ * bureau (assistant.cjs), déjà traduites : « Ouvrir l'assistant », la
+ * pastille, l'arrêt de l'écoute. Rend null si l'icône n'a pas pu être posée :
+ * fermer la fenêtre quitte alors, comme avant.
  */
-function installerZoneNotification({ nom, icone, langue, montrer, quitter }) {
+function installerZoneNotification({ nom, icone, langue, montrer, quitter, entrees = () => [] }) {
   let tray;
   let courante = TEXTES[langue] ? langue : "en";
   const txt = (cle) => remplir(TEXTES[courante][cle], nom);
@@ -225,11 +227,20 @@ function installerZoneNotification({ nom, icone, langue, montrer, quitter }) {
     return null;
   }
 
+  const entreesAssistant = () => {
+    try {
+      const liste = entrees();
+      return Array.isArray(liste) ? liste : [];
+    } catch {
+      return [];
+    }
+  };
   const construire = () => {
     tray.setToolTip(txt("bulle"));
     tray.setContextMenu(
       Menu.buildFromTemplate([
         { label: txt("ouvrir"), click: montrer },
+        ...entreesAssistant(),
         { type: "separator" },
         { label: txt("quitter"), click: quitter },
       ]),
@@ -241,7 +252,14 @@ function installerZoneNotification({ nom, icone, langue, montrer, quitter }) {
      */
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([
-        { label: txt("fichier"), submenu: [{ label: txt("quitter"), accelerator: "Ctrl+Q", click: quitter }] },
+        {
+          label: txt("fichier"),
+          submenu: [
+            ...entreesAssistant(),
+            ...(entreesAssistant().length ? [{ type: "separator" }] : []),
+            { label: txt("quitter"), accelerator: "Ctrl+Q", click: quitter },
+          ],
+        },
         {
           label: txt("edition"),
           submenu: [
@@ -273,6 +291,8 @@ function installerZoneNotification({ nom, icone, langue, montrer, quitter }) {
 
   let averti = false;
   return {
+    /** Les entrées de l'assistant ont changé (nom, pastille, écoute) : menus refaits. */
+    reconstruire: construire,
     changerLangue(l) {
       if (!TEXTES[l] || l === courante) return;
       courante = l;

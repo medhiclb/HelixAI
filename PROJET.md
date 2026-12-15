@@ -9535,3 +9535,64 @@ de la batterie lancée seule (10 contrôles).
 Pas essayé : l'écran dans l'application, une vraie messagerie, un vrai modèle, la relève
 automatique qui se déclenche, STARTTLS sur une boîte personnelle, PostgreSQL,
 `npm run securite` complet, `npm run build`.
+
+### 15/12/2026 : Gaspard, assistant de bureau (branche `gaspard`)
+
+Demande de Medhi : un assistant de bureau dans l'esprit de celui d'Actelyo (l'idée seulement :
+aucun code, texte ni image repris ; Actelyo est propriétaire), nommé **Gaspard** et renommable.
+
+- **Pastille** : portrait rond (SVG dessiné pour Helix, `electron/assistant/gaspard.svg`, couleurs
+  en hsl), au-dessus des autres fenêtres, côté droit au quart de la hauteur, poignée pour la
+  déplacer, transparente, hors de la barre des tâches. Un clic ouvre la fenêtre compacte, un
+  second la réduit. Affichée ou masquée depuis l'icône de la barre des menus (macOS) ou de la
+  zone de notification (Windows, Linux) et depuis Préférences ; case « Afficher la pastille au
+  lancement » ; position retenue. Réglages de la machine dans `userData/assistant.json`.
+- **macOS** : Helix n'avait ni menu d'application ni icône de barre des menus ; ajoutés sobres
+  (menu standard avec « Ouvrir l'assistant », icône de la barre des menus, menu du Dock). Un clic
+  sur le Dock rouvre la fenêtre principale même quand la pastille est ouverte ; sous Windows et
+  Linux, fermer la fenêtre principale quitte toujours si la zone de notification n'est pas là.
+- **Fenêtre compacte** (400 × 550, sans cadre, au premier plan) placée au-dessus de la pastille,
+  sinon en dessous, à gauche, à droite, jamais hors de l'écran (`placement.cjs`, pur, essayé).
+  Elle charge l'interface en `?vue=assistant` : même session, même préchargement, mêmes gardes.
+  En-tête portrait et nom, « Réduire » (masque sans perdre le Chat), « Écrire à Gaspard… »
+  (Entrée envoie, Maj+Entrée passe à la ligne), micro de la dictée locale, pièces jointes,
+  « Écouter la réponse » (voix neuronale de l'instance en français si prête, sinon voix du
+  système), nouveau Chat, ouvrir l'application. C'est le même Chat que la fenêtre principale
+  (modèle, réflexion, outils, compétences du profil) : la conversation rejoint la liste des Chats.
+- **Nom** : Préférences, « Nom de l'assistant » (32 caractères), propre à chaque personne
+  (profil `nomAssistant`) ; vide = Gaspard. La pastille, la fenêtre et le réveil le reprennent
+  (le rendu le transmet au processus principal, qui le garde pour l'infobulle et les menus).
+- **Réveil vocal** « Salut Gaspard, … » : facultatif, éteint par défaut et à chaque lancement
+  (état en mémoire), activable depuis la fenêtre. Micro ouvert seulement fenêtre réduite, point
+  rouge sur la pastille et bandeau dans la fenêtre. Détection de voix par énergie (seuil qui suit
+  le bruit de fond, 1,1 s de silence ferme le passage, 12 s au plus), WAV 16 kHz, transcription par
+  la dictée locale (`/helix/dictee`) ; une phrase qui ne commence pas par « Salut/Hello/Hey… +
+  nom » est ignorée (tolérance d'une ou deux lettres pour un nom long, accents indifférents,
+  salutations des neuf langues de l'écran) ; seule la demande part, comme un message écrit.
+  **Choix** : refusé sur un poste rattaché à une instance distante, sinon le son partirait au
+  serveur. Si la dictée n'est pas installée, le bouton le dit. **Consommation** : chaque passage
+  de voix entendu est transcrit, même s'il n'était pas l'appel ; quelques secondes de parole
+  coûtent une transcription Whisper (de l'ordre de la seconde de calcul sur un Mac récent, non
+  mesuré) ; entre deux phrases, seule la mesure d'énergie tourne (négligeable). L'aide le dit.
+- **Navigateur et Docker** : pas de pastille ; « Ouvrir Gaspard » (portrait au pied de la barre
+  latérale, et Préférences) ouvre la vue compacte dans un onglet.
+- Aide intégrée « Gaspard sur le bureau » ; SECURITE.md § 89 (numéro pris après le § 83 de
+  `origin/main` du 15/12 : à renuméroter si une autre branche a pris le 84) ; section 84 de la
+  batterie ; `scripts/essai-gaspard.mjs` dans la liste de la section 55.
+
+Vérifié : `npm run typecheck` (interface et passerelle) ; i18n 100 % dans les huit langues
+(interface et passerelle ; les textes natifs des menus et de la pastille, en neuf langues, sont
+dans `electron/assistant.cjs`) ; `node scripts/essai-gaspard.mjs` (24 essais : placement aux bords,
+aux coins, sur un second écran à coordonnées négatives et sur un écran trop petit ; position
+retenue invalide ; nom vide, 32 caractères, caractères invisibles, même règle des deux côtés ;
+filtre de l'appel avec Salut, Hello, Hey, nom renommé, accents, nom en deux mots, chinois et
+japonais collés ; détection de voix ; WAV reconnu par la dictée ; vue compacte servie par
+l'interface) ; la section 84 de la batterie lancée seule (14 contrôles), avec les contrôles déjà
+existants qui lisent `main.cjs` et `zoneNotification.cjs` ; `node --check` sur les fichiers
+d'Electron.
+Pas essayé : rien n'a été lancé à l'écran (application Electron non démarrée) : pastille
+(transparence, glisser, position retenue, plusieurs écrans, au-dessus des applications en plein
+écran), fenêtre compacte (placement réel, glisser par l'en-tête, réduction), menu d'application
+et icône de barre des menus sous macOS, zone de notification sous Windows et Linux, réveil vocal
+avec un vrai micro (seuils, latence, consommation réelle), « Écouter la réponse », l'onglet
+dans un navigateur ou sous Docker ; `npm run securite` complet, `npm run build`.

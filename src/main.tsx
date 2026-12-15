@@ -2,6 +2,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles/index.css";
 import App from "./App";
+import { AppAssistant } from "./pages/VueAssistant";
+import { estVueAssistant } from "./lib/assistantBureau";
 import { startSync } from "./lib/store/sync";
 import { appliquerReprise, reprendreAnciensSecrets } from "./lib/coffre";
 import { suivreModaliteSaisie } from "./lib/modaliteSaisie";
@@ -18,6 +20,14 @@ if (new URLSearchParams(window.location.search).has("desktop")) {
 if (new URLSearchParams(window.location.search).get("titre") === "flottant") {
   document.documentElement.dataset.titre = "flottant";
 }
+
+/*
+ * Vue compacte de l'assistant de bureau (15/12/2026) : la fenêtre ouverte par
+ * la pastille (electron/assistant.cjs), ou un onglet dans un navigateur. Même
+ * interface, même séance ; seul l'écran change (pages/VueAssistant.tsx).
+ */
+const vueAssistant = estVueAssistant();
+if (vueAssistant) document.documentElement.dataset.vue = "assistant";
 
 // Le cadre de focus seulement au clavier (lib/modaliteSaisie.ts).
 suivreModaliteSaisie();
@@ -45,6 +55,6 @@ void startSync();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    {vueAssistant ? <AppAssistant /> : <App />}
   </StrictMode>,
 );

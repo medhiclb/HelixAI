@@ -56,6 +56,14 @@ export interface UserProfile {
    */
   voixCoupeLecture?: boolean;
   /**
+   * Assistant de bureau (15/12/2026, lib/appelVocal.ts) : son nom, 32
+   * caractères au plus ; absent ou vide, « Gaspard ». Le réveil vocal répond
+   * à ce nom.
+   */
+  nomAssistant?: string;
+  /** « Écouter la réponse » dans la fenêtre de l'assistant : chaque réponse finie est lue à voix haute. Éteint par défaut. */
+  assistantLecture?: boolean;
+  /**
    * RTK dans l'écran Code (gateway/src/rtk.ts, 28/09/2026) : « cloud » (défaut,
    * seulement avec un modèle cloud), « toujours » (modèles locaux compris),
    * « jamais ». Envoyé avec chaque demande, décidé par la passerelle.

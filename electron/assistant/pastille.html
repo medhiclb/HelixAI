@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <!--
+      Pastille de l'assistant de bureau (15/12/2026, electron/assistant.cjs).
+      Une page du disque, sans réseau : ni requête, ni script en ligne, ni style
+      en ligne. Elle ne voit que deux fonctions du préchargement minimal
+      (pastillePreload.cjs) : ouvrir ou réduire l'assistant, et recevoir son nom
+      et l'état de l'écoute.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file:; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <link rel="stylesheet" href="pastille.css" />
+  </head>
+  <body>
+    <div id="poignee" class="poignee"><span></span></div>
+    <button id="portrait" type="button" class="portrait">
+      <img src="gaspard.svg" alt="" draggable="false" />
+      <span id="ecoute" class="ecoute" hidden></span>
+    </button>
+    <script src="pastille.js"></script>
+  </body>
+</html>

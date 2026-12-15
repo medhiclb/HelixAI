@@ -1,0 +1,90 @@
+/*
+ * Pastille de l'assistant de bureau (15/12/2026). Fenêtre transparente : seuls
+ * la poignée et le portrait se voient. Couleurs reprises de
+ * src/styles/tokens.css (une page du disque ne lit pas ses variables).
+ */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body {
+  width: 60px;
+  height: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+/* La poignée déplace la fenêtre ; le portrait, lui, reçoit le clic. */
+.poignee {
+  -webkit-app-region: drag;
+  width: 36px;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+}
+.poignee span {
+  width: 22px;
+  height: 5px;
+  border-radius: 9999px;
+  background: hsl(240 12% 18% / 0.55);
+  box-shadow: 0 0 0 1px hsl(40 22% 97% / 0.8);
+}
+.portrait {
+  -webkit-app-region: no-drag;
+  position: relative;
+  width: 48px;
+  height: 48px;
+  margin-top: 2px;
+  padding: 0;
+  border: 2px solid hsl(40 22% 97%);
+  border-radius: 9999px;
+  background: hsl(162 70% 38%);
+  box-shadow: 0 2px 8px hsl(240 10% 10% / 0.28);
+  cursor: pointer;
+  overflow: visible;
+}
+.portrait img {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  display: block;
+}
+.portrait:focus-visible {
+  outline: 2px solid hsl(221 83% 53%);
+  outline-offset: 2px;
+}
+.portrait.ouverte {
+  border-color: hsl(162 70% 38%);
+}
+/* Le micro est ouvert (réveil vocal) : un point rouge et un anneau qui le disent. */
+.ecoute {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: hsl(0 84% 60%);
+  border: 2px solid hsl(40 22% 97%);
+}
+.portrait.ecoute-active {
+  box-shadow: 0 0 0 3px hsl(0 84% 60% / 0.55), 0 2px 8px hsl(240 10% 10% / 0.28);
+  animation: battre 1.6s ease-in-out infinite;
+}
+@keyframes battre {
+  50% {
+    box-shadow: 0 0 0 6px hsl(0 84% 60% / 0.2), 0 2px 8px hsl(240 10% 10% / 0.28);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portrait.ecoute-active {
+    animation: none;
+  }
+}
