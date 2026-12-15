@@ -386,7 +386,12 @@ async function preparer(utilisateur) {
   );
 
   // La clé Mistral factice : la passerelle croit parler à api.mistral.ai, le module préalable la renvoie au faux modèle.
-  await api("/helix/fournisseurs", { fournisseur: "mistral", cle: "captures-cle-factice-0000", modeles: scene.modelesMistral, portee: "moi" });
+  // Les écrans des outils métier n'en ont pas besoin : pour eux seuls, un Mistral factice qui ne répond pas n'arrête pas la scène (15/12/2026).
+  const sansMistral = SEULEMENT.every((n) => n.startsWith("outil"));
+  await api("/helix/fournisseurs", { fournisseur: "mistral", cle: "captures-cle-factice-0000", modeles: scene.modelesMistral, portee: "moi" }).catch((e) => {
+    if (!sansMistral) throw e;
+    journal(`Mistral factice laissé de côté : ${e instanceof Error ? e.message : e}`);
+  });
 
   // Le jeu d'exemples de l'entraînement.
   const projet = await api("/helix/entrainement/projets", { nom: scene.entrainement.nom });
@@ -664,7 +669,7 @@ try {
   const compte = await api("/helix/auth/create", { fullName: scene.personne.nom, email: scene.personne.email, password: scene.personne.motDePasse });
   SEANCE = compte.session?.token ?? "";
   const ids = await preparer(compte.account);
-  await questionMistral();
+  if (!SEULEMENT.every((n) => n.startsWith("outil"))) await questionMistral();
   journal("données de la scène prêtes");
   await nouveauChrome();
 
@@ -809,6 +814,29 @@ try {
     })()`);
     await pause(800);
     await prendre("usage");
+  });
+
+  /*
+   * Les outils métier (15/12/2026), hors de la série du README : seulement à la
+   * demande (`--seulement outils,outil-medecin`), pour une publication.
+   */
+  await etape("outils", async () => {
+    await chrome.aller(`${V}/services/outils-metier`);
+    await chrome.attendreTexte(T("Des outils prêts pour votre métier."));
+    await pause(1500);
+    await prendre("outils");
+  });
+  await etape("outil-medecin", async () => {
+    await chrome.aller(`${V}/services/outils-metier`);
+    await chrome.attendreTexte(T("Des outils prêts pour votre métier."));
+    await pause(1200);
+    await chrome.eval(`(() => {
+      const b = [...document.querySelectorAll("button, [role=button], a, article")].find((e) => /confr[eè]re/i.test(e.textContent || "") && e.textContent.length < 400);
+      b?.click();
+    })()`);
+    await chrome.attendreTexte(T("Ce qui sera installé"));
+    await pause(1200);
+    await prendre("outil-medecin");
   });
 
   /*
