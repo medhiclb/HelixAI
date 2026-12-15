@@ -9542,7 +9542,7 @@ automatique qui se déclenche, STARTTLS sur une boîte personnelle, PostgreSQL,
 Demande de Medhi : un assistant de bureau dans l'esprit de celui d'Actelyo (l'idée seulement :
 aucun code, texte ni image repris ; Actelyo est propriétaire), nommé **Gaspard** et renommable.
 
-- **Pastille** : portrait rond (SVG dessiné pour Helix, `electron/assistant/gaspard.svg`, couleurs
+- **Pastille** : portrait rond (portrait 3D généré pour Helix le 15/12 au soir avec FLUX.2 klein 4B, Apache 2.0, choisi par Medhi parmi huit, `electron/assistant/gaspard.png` ; avant, un SVG dessiné, couleurs
   en hsl), au-dessus des autres fenêtres, en bas à droite (au quart de la hauteur jusqu'au 15/12 au soir, déplacée à la demande de Medhi), poignée pour la
   déplacer, transparente, hors de la barre des tâches. Un clic ouvre la fenêtre compacte, un
   second la réduit. Affichée ou masquée depuis l'icône de la barre des menus (macOS) ou de la
