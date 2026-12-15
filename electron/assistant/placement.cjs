@@ -17,13 +17,15 @@ const ECART = 8;
 const borner = (v, min, max) => Math.round(max < min ? min : Math.min(Math.max(v, min), max));
 
 /**
- * Place la pastille au premier lancement : côté droit de la zone utile, au
- * quart de sa hauteur.
+ * Place la pastille au premier lancement : en bas à droite de la zone utile
+ * (au-dessus du Dock ou de la barre des tâches, que `workArea` exclut déjà),
+ * à 16 points des bords. Choix de Medhi du 15/12/2026 ; la fenêtre compacte
+ * s'ouvre alors au-dessus d'elle.
  */
 function positionParDefaut(zone, taille = PASTILLE) {
   return {
     x: Math.round(zone.x + zone.width - taille.width - 16),
-    y: Math.round(zone.y + zone.height / 4),
+    y: Math.round(zone.y + zone.height - taille.height - 16),
   };
 }
 

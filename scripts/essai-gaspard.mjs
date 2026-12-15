@@ -44,11 +44,18 @@ const P = placement.PASTILLE;
 const dedans = (r, z) => r.x >= z.x && r.y >= z.y && r.x + r.width <= z.x + z.width && r.y + r.height <= z.y + z.height;
 const chevauche = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-ok("pastille par défaut : côté droit, au quart de la hauteur, entière à l'écran", () => {
+ok("pastille par défaut : en bas à droite, entière à l'écran", () => {
   const p = placement.positionParDefaut(ECRAN);
   assert.equal(p.x, ECRAN.x + ECRAN.width - P.width - 16);
-  assert.equal(p.y, Math.round(ECRAN.y + ECRAN.height / 4));
+  assert.equal(p.y, ECRAN.y + ECRAN.height - P.height - 16);
   assert.ok(dedans({ ...p, ...P }, ECRAN));
+});
+
+ok("fenêtre compacte : au-dessus de la pastille à sa position par défaut, en bas à droite", () => {
+  const pastille = { ...placement.positionParDefaut(ECRAN), ...P };
+  const f = placement.placerFenetre(pastille, ECRAN);
+  assert.equal(f.cote, "dessus");
+  assert.ok(dedans(f, ECRAN) && !chevauche(f, pastille));
 });
 
 ok("position retenue : gardée si la pastille tient sur un écran branché, oubliée sinon", () => {
@@ -70,8 +77,8 @@ ok("fenêtre compacte : au-dessus de la pastille quand la place y est, alignée 
   assert.ok(dedans(f, ECRAN) && !chevauche(f, pastille));
 });
 
-ok("fenêtre compacte : en dessous quand la pastille est en haut (position par défaut, au quart de la hauteur)", () => {
-  const pastille = { ...placement.positionParDefaut(ECRAN), ...P };
+ok("fenêtre compacte : en dessous quand la pastille est en haut de l'écran", () => {
+  const pastille = { x: ECRAN.x + ECRAN.width - P.width - 16, y: Math.round(ECRAN.y + ECRAN.height / 4), ...P };
   const f = placement.placerFenetre(pastille, ECRAN);
   assert.equal(f.cote, "dessous");
   assert.equal(f.y, pastille.y + pastille.height + placement.ECART);

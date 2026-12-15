@@ -9543,7 +9543,7 @@ Demande de Medhi : un assistant de bureau dans l'esprit de celui d'Actelyo (l'id
 aucun code, texte ni image repris ; Actelyo est propriétaire), nommé **Gaspard** et renommable.
 
 - **Pastille** : portrait rond (SVG dessiné pour Helix, `electron/assistant/gaspard.svg`, couleurs
-  en hsl), au-dessus des autres fenêtres, côté droit au quart de la hauteur, poignée pour la
+  en hsl), au-dessus des autres fenêtres, en bas à droite (au quart de la hauteur jusqu'au 15/12 au soir, déplacée à la demande de Medhi), poignée pour la
   déplacer, transparente, hors de la barre des tâches. Un clic ouvre la fenêtre compacte, un
   second la réduit. Affichée ou masquée depuis l'icône de la barre des menus (macOS) ou de la
   zone de notification (Windows, Linux) et depuis Préférences ; case « Afficher la pastille au
