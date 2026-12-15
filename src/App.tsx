@@ -33,6 +33,7 @@ import { TachesPage } from "@/pages/TachesPage";
 import { ModelesPage } from "@/pages/ModelesPage";
 import { OutilsMetierPage } from "@/pages/OutilsMetierPage";
 import { DocumentsTypesPage } from "@/pages/DocumentsTypesPage";
+import { BoiteReceptionPage } from "@/pages/BoiteReceptionPage";
 import { SettingsLayout } from "@/components/settings/SettingsShell";
 import { CompetencesSettings } from "@/components/settings/CompetencesReglages";
 import { ConsignesSettings } from "@/components/settings/ConsignesReglages";
@@ -112,6 +113,7 @@ const router = creerRouteur([
       { path: "/services/outils-metier", element: <OutilsMetierPage /> },
       // Documents types remplis (15/12/2026, gateway/src/documentsTypes.ts).
       { path: "/services/documents-types", element: <DocumentsTypesPage /> },
+      { path: "/services/boite-reception", element: <BoiteReceptionPage /> },
       { path: "/videos", element: <VideosPage /> },
       {
         path: "/parametres",

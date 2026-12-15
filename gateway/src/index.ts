@@ -115,6 +115,7 @@ import * as anonymisation from "./anonymisation.ts";
 import * as modelesMetier from "./modelesMetier.ts";
 import * as documentsTypes from "./documentsTypes.ts";
 import * as arene from "./arene.ts";
+import * as boiteReception from "./boiteReception.ts";
 import * as sousAgentsCode from "./sousAgentsCode.ts";
 import * as connaissances from "./connaissances.ts";
 import * as reunions from "./reunions.ts";
@@ -2455,6 +2456,8 @@ const routeModelesMetier = (chemin: string) => chemin === "/helix/modeles-metier
 const routeAnonymisation = (chemin: string) => chemin === "/helix/anonymisation" || chemin.startsWith("/helix/anonymisation/");
 // Documents types remplis (15/12/2026) : chacun ne voit que les siens et ceux partagés par un administrateur.
 const routeDocumentsTypes = (chemin: string) => chemin === "/helix/documents-types" || chemin.startsWith("/helix/documents-types/");
+// Boîte de réception (15/12/2026) : chacun ne lit, ne règle et ne relève que la sienne.
+const routeBoiteReception = (chemin: string) => chemin === "/helix/boite-reception" || chemin.startsWith("/helix/boite-reception/");
 
 // Arène de modèles (14/12/2026) : les votes de qui demande, et l'agrégat pour l'administrateur.
 const routeArene = (chemin: string) => chemin === "/helix/arene" || chemin.startsWith("/helix/arene/");
@@ -2495,6 +2498,7 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeConsignes(chemin) ||
   routeModelesMetier(chemin) ||
   routeDocumentsTypes(chemin) ||
+  routeBoiteReception(chemin) ||
   routeArene(chemin) ||
   routeAnonymisation(chemin) ||
   routeSousAgentsCode(chemin) ||
@@ -6070,6 +6074,43 @@ async function handleDocumentsTypes(req: http.IncomingMessage, res: http.ServerR
   res.end(r.valeur.docx);
 }
 
+/* ------------------------------ boîte de réception ------------------------------ */
+
+/**
+ * Boîte de réception (boiteReception.ts, 15/12/2026). Séance exigée sur tout
+ * le préfixe ; la personne est celle de la séance, jamais un identifiant
+ * envoyé : chacun ne voit, ne règle, ne relève que sa boîte. La boîte commune
+ * est réservée aux administrateurs, revérifié dans le module à chaque action.
+ * Corps bornés avant d'être lus en entier : 8 Ko pour brancher ou régler,
+ * 64 Ko pour un brouillon relu.
+ */
+async function handleBoiteReception(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const moi = { userId: qui.userId, admin: await estAdministrateur(qui.userId) };
+  if (req.method === "GET" && path === "/helix/boite-reception") return send(res, 200, await boiteReception.etat(moi));
+  const actions = ["brancher", "retirer", "reglages", "relever", "brouillon"] as const;
+  const action = actions.find((a) => path === `/helix/boite-reception/${a}`);
+  if (!action || req.method !== "POST") return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+  const b = await readJson(req, action === "brouillon" ? 64 * 1024 : 8 * 1024).catch((err: Error) => (/volumineux/.test(err.message) ? "trop" : null));
+  if (b === "trop") return send(res, 413, { error: { message: t("Demande trop volumineuse.") } });
+  const corps = b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : {};
+  if (action === "retirer") {
+    await boiteReception.retirer(moi);
+    return send(res, 200, await boiteReception.etat(moi));
+  }
+  if (action === "relever") {
+    const r = await boiteReception.relever(moi);
+    return r.ok ? send(res, 200, { ...r.valeur, etat: await boiteReception.etat(moi) }) : send(res, r.statut, { error: { message: r.message } });
+  }
+  if (action === "brouillon") {
+    const r = await boiteReception.deposerBrouillon(corps, moi);
+    return r.ok ? send(res, 200, r.valeur) : send(res, r.statut, { error: { message: r.message } });
+  }
+  const r = action === "brancher" ? await boiteReception.brancher(corps, moi) : await boiteReception.regler(corps, moi);
+  return r.ok ? send(res, 200, r.valeur) : send(res, r.statut, { error: { message: r.message } });
+}
+
 /* ------------------------------------ arène ------------------------------------ */
 
 /**
@@ -7416,6 +7457,7 @@ const traiter = (
     if (routeConsignes(path)) return handleConsignes(req, res, url, path);
     if (routeModelesMetier(path)) return handleModelesMetier(req, res, url, path);
     if (routeDocumentsTypes(path)) return handleDocumentsTypes(req, res, url, path);
+    if (routeBoiteReception(path)) return handleBoiteReception(req, res, url, path);
     if (routeArene(path)) return handleArene(req, res, url, path);
     if (routeAnonymisation(path)) return handleAnonymisation(req, res, url, path);
     if (routeSousAgentsCode(path)) return handleSousAgentsCode(req, res, url, path);
@@ -7667,6 +7709,8 @@ async function preparerMagasin(): Promise<void> {
   await chargerChoixMoteur();
   // Le masquage avant l'envoi imposé par l'administrateur (anonymisation.ts) : connu avant la première demande.
   await anonymisation.chargerReglagesAnonymisation();
+  // La boîte de réception masque aussi ce qu'elle envoie à un modèle distant (15/12/2026).
+  boiteReception.brancherMasquage(anonymisation.masquerPourBoite);
   await optimisation.chargerOptimisation();
   await chargerContextesModeles();
   // Mode « machine de l'agent » choisi : elle démarre avec l'instance, sans attendre la première demande.
@@ -7914,6 +7958,8 @@ async function demarrerEmployes(): Promise<void> {
   demarrerTachesProgrammees(url);
   // Missions « à chaque mail reçu » : la boîte est relevée même si aucune n'existe encore (le tour ne lit rien alors).
   employes.demarrerDeclencheurCourrier();
+  // Boîte de réception (15/12/2026) : ne relève que les boîtes dont la personne a demandé une relève automatique.
+  boiteReception.demarrerReleveAutomatique();
   // Réunions dont la transcription a été interrompue par un arrêt : elles reprennent.
   void reunions.reprendreAuDemarrage().catch(() => undefined);
   // Rendez-vous : une rédaction interrompue se dit ; la préparation de la veille (désactivée par défaut) se regarde tous les quarts d'heure.

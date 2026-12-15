@@ -260,6 +260,12 @@ export type AuditAction =
   | "document_type.supprime"
   | "document_type.propose"
   | "document_type.rempli"
+  /** Boîte de réception (boiteReception.ts, 15/12/2026) : quelle source, combien de messages ; jamais d'adresse, d'objet ni de texte. */
+  | "boite_reception.branchee"
+  | "boite_reception.retiree"
+  | "boite_reception.relevee"
+  | "boite_reception.reglee"
+  | "boite_reception.brouillon"
   /** Bibliothèque : ce qui entre, change de visibilité, part, et qui consulte le document d'un autre. */
   | "bibliotheque.dossier_cree"
   | "bibliotheque.importe"

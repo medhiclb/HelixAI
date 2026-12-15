@@ -150,6 +150,19 @@ async function nomsDesComptes(): Promise<string[]> {
   }
 }
 
+/**
+ * Un tableau neuf pour un texte qui part hors d'une demande du Chat : la
+ * boîte de réception, quand la personne a choisi un modèle distant
+ * (boiteReception.ts, branché au démarrage, 15/12/2026). Même listes et
+ * mêmes règles que le Chat ; les vraies valeurs sont remises dans la réponse
+ * (JSON du tri : valeurs échappées).
+ */
+export async function masquerPourBoite(texte: string, userId: string): Promise<{ texte: string; retablir: (sortie: string) => string }> {
+  const masque = new Masque([...(await nomsDe(userId)), ...(await nomsDesComptes())]);
+  if (reglages.detectionLocale) masque.ajouterNoms(await nomsParModeleLocal([texte]));
+  return { texte: masque.masquer(texte), retablir: (sortie) => masque.restaurer(sortie, true) };
+}
+
 /** Ce que les règles et les listes masqueraient dans un texte : l'aperçu de l'écran, avant l'envoi. */
 export async function apercuPour(userId: string, texte: string): Promise<{ elements: ElementMasque[] }> {
   const noms = [...(await nomsDe(userId)), ...(await nomsDesComptes())];
