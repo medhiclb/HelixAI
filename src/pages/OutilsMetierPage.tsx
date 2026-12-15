@@ -31,6 +31,8 @@ import { SearchInput } from "@/components/ui/SearchInput";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { langue, t, tf } from "@/lib/i18n";
 import { nomDeLangue } from "@/lib/catalogueCompetences";
+import { ChoixMetier } from "@/components/onboarding/ChoixMetier";
+import { listerDocumentsTypes, type DocumentType } from "@/lib/documentsTypes";
 import {
   chargerOutils,
   desinstallerOutil,
@@ -121,6 +123,9 @@ export function OutilsMetierPage() {
             {t("Pour les professions tenues au secret ou qui manient des données sensibles : les textes restent sur votre instance tant que vous utilisez un modèle local et aucun connecteur extérieur.")}
           </p>
         </header>
+
+        {/* Démarrage guidé par métier (15/12/2026) : le choix fait à l'accueil se change ici. */}
+        <ChoixMetier mode="page" />
 
         <div className="space-y-3">
           <div className="max-w-md">
@@ -225,6 +230,13 @@ function FicheOutil({ outil, admin, onClose, onChange }: { outil: OutilMetier; a
   const [bilan, setBilan] = useState<{ ton: "info" | "warning"; texte: string } | null>(null);
   const installe = outil.installe[portee];
   const Icone = ICONES[outil.icone] ?? Boxes;
+  // Documents types rattachés à cet outil (15/12/2026, documentsTypes.ts).
+  const [modelesDoc, setModelesDoc] = useState<DocumentType[]>([]);
+  useEffect(() => {
+    void listerDocumentsTypes()
+      .then((l) => setModelesDoc(l.documents.filter((d) => d.outil === outil.id)))
+      .catch(() => undefined);
+  }, [outil.id]);
 
   const agir = async (quoi: "installer" | "desinstaller") => {
     setOccupe(true);
@@ -280,6 +292,18 @@ function FicheOutil({ outil, admin, onClose, onChange }: { outil: OutilMetier; a
               <Element key={c.cle} icone={MessageSquareText} titre={tf("Consigne : {0}", c.titre)} sousTitre={t("À rappeler dans le Chat en tapant « / »")} texte={c.texte} />
             ))}
           </ul>
+        </section>
+
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold">{t("Documents types")}</h3>
+          <p className="text-xs text-muted-foreground">
+            {modelesDoc.length > 0
+              ? tf("Modèles Word suggérés pour cet outil : {0}.", modelesDoc.map((d) => d.nom).join(", "))
+              : t("Déposez vos modèles Word (lettre, devis, attestation…) : leurs champs se remplissent depuis un Chat ou une fiche.")}{" "}
+            <Link to={`/services/documents-types?outil=${encodeURIComponent(outil.id)}`} className="font-medium underline underline-offset-2 hover:text-foreground">
+              {t("Ouvrir les documents types")}
+            </Link>
+          </p>
         </section>
 
         {outil.connecteurs.length > 0 && (

@@ -176,6 +176,14 @@ export const COLLECTIONS_INTERNES = [
    */
   "sousAgentsCode",
   /*
+   * Documents types remplis (documentsTypes.ts, 15/12/2026) : nom, auteur,
+   * partage et champs de chaque modèle déposé ; le fichier est à part,
+   * chiffré. Interne : un modèle privé ne regarde que son auteur.
+   */
+  "documentsTypes",
+  // Le métier choisi au démarrage guidé (modelesMetier.ts, 15/12/2026) : une préférence de chacun, lue par ses routes.
+  "metiers",
+  /*
    * Outils métier installés (modelesMetier.ts, 14/12/2026) : quel outil, pour
    * qui, et les identifiants et empreintes de ce qu'il a posé. Interne : ce
    * suivi ne sert qu'à l'instance, pour réinstaller sans doublon et ne retirer

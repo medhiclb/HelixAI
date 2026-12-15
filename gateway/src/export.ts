@@ -18,7 +18,8 @@ import { consignesDe } from "./consignes.ts";
 import { nomsDe as nomsMasquesDe } from "./anonymisation.ts";
 import { votesDe } from "./arene.ts";
 import { sousAgentsDe } from "./sousAgentsCode.ts";
-import { modelesMetierDe } from "./modelesMetier.ts";
+import { metierDe, modelesMetierDe } from "./modelesMetier.ts";
+import { documentsTypesDe } from "./documentsTypes.ts";
 import { lister as tachesProgrammeesDe } from "./tachesProgrammees.ts";
 
 /**
@@ -83,6 +84,9 @@ export interface ExportDonnees {
   sousAgentsCode: unknown[];
   /** Les outils métier qu'elle a installés (modelesMetier.ts) : lequel, pour qui, quand ; ce qu'ils ont posé est dans les rubriques ci-dessus. */
   outilsMetier: unknown[];
+  /** Le métier choisi au démarrage guidé, et ses documents types (15/12/2026). */
+  metier: string | null;
+  documentsTypes: unknown[];
   /** Groupes dont elle est membre, et si elle en est responsable. */
   groupes: { nom: string; description: string; responsable: boolean; membres: number }[];
   /** Ses dossiers et documents de la bibliothèque (le contenu se télécharge depuis l'écran). */
@@ -188,6 +192,8 @@ export async function exporterDonnees(qui: Demandeur): Promise<ExportDonnees> {
     arene: await votesDe(qui.userId),
     sousAgentsCode: await sousAgentsDe(qui.userId),
     outilsMetier: await modelesMetierDe(qui.userId),
+    metier: await metierDe(qui.userId),
+    documentsTypes: await documentsTypesDe(qui.userId),
     groupes,
     bibliotheque,
     reunions: (await reunionsDe(qui.userId)).map(({ reunion, segments }) => ({ ...reunion, transcription: segments })),

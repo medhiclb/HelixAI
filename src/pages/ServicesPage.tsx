@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Boxes, Film, Mic, Search, Grid2X2, Calendar, FolderOpen, GraduationCap } from "lucide-react";
+import { ArrowUpRight, Boxes, FileText, Film, Mic, Search, Grid2X2, Calendar, FolderOpen, GraduationCap } from "lucide-react";
 import { features } from "@/config/branding";
 import { Input } from "@/components/ui/Field";
 import { t } from "@/lib/i18n";
@@ -11,6 +11,8 @@ export function ServicesPage(){
  const services=[
   // Outils métier (14/12/2026) : un agent, des compétences et des consignes posés d'un coup.
   {id:'outils-metier',titre:t("Outils métier"),description:t("Devis, e-mails clients, RH, relances, comptes rendus : des outils prêts à installer en un clic, puis à adapter."),categorie:t("Travail"),chemin:'/services/outils-metier',icone:Boxes},
+  // Documents types remplis (15/12/2026) : un modèle Word et ses champs, remplis puis relus.
+  {id:'documents-types',titre:t("Documents types"),description:t("Déposez vos modèles Word : les champs sont remplis depuis un Chat, une fiche ou vos réponses, puis relus avant d'écrire le document."),categorie:t("Travail"),chemin:'/services/documents-types',icone:FileText},
   {id:'video',titre:t("Studio vidéo"),description:t("De l'idée au montage : scènes, images, clips, titres et bande sonore."),categorie:t("Création"),chemin:'/videos',icone:Film},
   {id:'cours',titre:t("Prof particulier"),description:t("Vos cours, un prof à votre rythme et des exercices corrigés pour progresser."),categorie:t("Apprentissage"),chemin:'/services/cours',icone:GraduationCap},
   {id:'entretien',titre:t("Simulations d'entretien"),description:t("Préparez votre poste, entraînez vos réponses à l'oral et recevez un bilan personnalisé."),categorie:t("Entraînement"),chemin:'/services/entretiens',icone:Mic},

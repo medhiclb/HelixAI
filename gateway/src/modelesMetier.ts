@@ -5,7 +5,7 @@ import { publicAccounts } from "./accounts.ts";
 import { competenceAcceptable } from "./competencesRegles.ts";
 import * as consignes from "./consignes.ts";
 import { langue, t, tf } from "./langue.ts";
-import { BORNES_MODELE, langueDuModele, problemeModele, identifiantModeleValide, type ModeleMetier } from "./modelesMetierRegles.ts";
+import { BORNES_MODELE, langueDuModele, problemeModele, identifiantModeleValide, PROFESSIONS_MODELES, type ModeleMetier } from "./modelesMetierRegles.ts";
 import assistantRh from "../../catalogue/modeles/assistant-rh.json" with { type: "json" };
 import compteRenduReunion from "../../catalogue/modeles/compte-rendu-reunion.json" with { type: "json" };
 import courrielsClients from "../../catalogue/modeles/courriels-clients.json" with { type: "json" };
@@ -509,6 +509,97 @@ export function oublierModelesMetierDe(userId: string): Promise<number> {
     const liste = await charger();
     const reste = liste.filter((i) => i.ownerId !== userId);
     if (reste.length !== liste.length) await db().write(COLLECTION, reste);
+    return liste.length - reste.length;
+  });
+}
+
+/* ---- Démarrage guidé par métier (15/12/2026) ------------------------------- */
+
+/*
+ * « Quel est votre métier ? » : une étape du démarrage, passable, que l'on
+ * retrouve ensuite dans la page des outils métier. Le choix ne pose rien :
+ * il range les outils à proposer (ceux de la profession, puis quelques outils
+ * généraux utiles à ce métier), que l'écran montre avant toute installation ;
+ * installer reste l'appel ordinaire `installer`, outil par outil, au clic de
+ * la personne. Le modèle conseillé pour la machine vient de la mise en route
+ * (provision.ts, `conseilPourLaMachine`) : rien n'est téléchargé d'ici.
+ *
+ * Le métier est une préférence de chacun (collection interne `metiers`),
+ * jamais synchronisée, rendue dans l'export et effacée avec le compte. « passe »
+ * retient que la personne a passé l'étape, pour ne plus la lui montrer.
+ */
+
+export const METIERS = [...PROFESSIONS_MODELES, "autre"] as const;
+export type Metier = (typeof METIERS)[number];
+
+/** Les outils généraux proposés en plus de ceux de la profession : ce qui sert vraiment à ce métier. */
+const GENERAUX_PAR_METIER: Record<Metier, string[]> = {
+  architecte: ["compte-rendu-reunion", "devis-factures", "courriels-clients"],
+  /*
+   * Rien qui suggère un connecteur extérieur pour un cabinet médical
+   * (SECURITE.md § 83) : chaque outil général en nomme au moins un. Les
+   * quatre outils des médecins seulement.
+   */
+  medecin: [],
+  avocat: ["compte-rendu-reunion", "courriels-clients"],
+  "expert-comptable": ["devis-factures", "courriels-clients", "compte-rendu-reunion"],
+  immobilier: ["courriels-clients", "suivi-commercial"],
+  artisan: ["devis-factures", "courriels-clients"],
+  autre: ["courriels-clients", "devis-factures", "compte-rendu-reunion"],
+};
+
+/** Les identifiants proposés pour un métier : la profession d'abord, puis les généraux ; seulement des outils acceptés. */
+export function propositionPourMetier(metier: Metier): string[] {
+  const acceptes = modelesMetier();
+  const deLaProfession = acceptes.filter((m) => metier !== "autre" && m.profession === metier).map((m) => m.id);
+  const generaux = GENERAUX_PAR_METIER[metier].filter((id) => acceptes.some((m) => m.id === id && !m.profession));
+  return [...deLaProfession, ...generaux];
+}
+
+const COLLECTION_METIERS = "metiers";
+interface ChoixMetier {
+  userId: string;
+  metier: Metier | "passe";
+  choisiLe: string;
+}
+
+async function chargerMetiers(): Promise<ChoixMetier[]> {
+  const v = await db().read(COLLECTION_METIERS);
+  return Array.isArray(v) ? (v as ChoixMetier[]).filter((x) => x && typeof x.userId === "string" && typeof x.metier === "string") : [];
+}
+
+/** Le métier choisi par une personne, « passe » si elle a passé l'étape, `null` si on ne lui a encore rien demandé. */
+export async function metierDe(userId: string): Promise<string | null> {
+  return (await chargerMetiers()).find((c) => c.userId === userId)?.metier ?? null;
+}
+
+/** Ce que l'écran du démarrage montre : le choix de la personne et, pour chaque métier, les outils proposés. */
+export async function demarrage(qui: Qui) {
+  return {
+    metier: await metierDe(qui.userId),
+    metiers: METIERS.map((cle) => ({ cle, outils: propositionPourMetier(cle) })),
+  };
+}
+
+/** Retient un métier, « passe », ou `null` pour oublier le choix (l'étape sera reproposée). Rien n'est installé. */
+export function choisirMetier(brut: Record<string, unknown>, qui: Qui): Promise<Resultat<{ metier: string | null; outils: string[] }>> {
+  return enFileDeCollection(COLLECTION_METIERS, async () => {
+    const v = brut.metier;
+    if (v !== null && v !== "passe" && !(METIERS as readonly unknown[]).includes(v)) return { ok: false, statut: 400, message: t("Métier inconnu.") };
+    const liste = (await chargerMetiers()).filter((c) => c.userId !== qui.userId);
+    if (v !== null) liste.push({ userId: qui.userId, metier: v as Metier | "passe", choisiLe: new Date().toISOString() });
+    await db().write(COLLECTION_METIERS, liste);
+    journaliser("modele_metier.metier", qui.userId, { metier: v });
+    return { ok: true, valeur: { metier: v as string | null, outils: v === null || v === "passe" ? [] : propositionPourMetier(v as Metier) } };
+  });
+}
+
+/** Effacement d'un compte : son choix part. */
+export function oublierMetierDe(userId: string): Promise<number> {
+  return enFileDeCollection(COLLECTION_METIERS, async () => {
+    const liste = await chargerMetiers();
+    const reste = liste.filter((c) => c.userId !== userId);
+    if (reste.length !== liste.length) await db().write(COLLECTION_METIERS, reste);
     return liste.length - reste.length;
   });
 }

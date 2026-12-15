@@ -253,6 +253,13 @@ export type AuditAction =
   /** Outils métier (modelesMetier.ts) : quel outil, pour qui, combien d'éléments posés ou retirés ; jamais leur texte. */
   | "modele_metier.installe"
   | "modele_metier.desinstalle"
+  /** Métier choisi au démarrage guidé (15/12/2026) : la clé du métier, rien d'autre. */
+  | "modele_metier.metier"
+  /** Documents types (documentsTypes.ts, 15/12/2026) : identifiants, tailles, nombres de champs ; jamais une valeur ni la source. */
+  | "document_type.depose"
+  | "document_type.supprime"
+  | "document_type.propose"
+  | "document_type.rempli"
   /** Bibliothèque : ce qui entre, change de visibilité, part, et qui consulte le document d'un autre. */
   | "bibliotheque.dossier_cree"
   | "bibliotheque.importe"

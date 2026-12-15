@@ -168,3 +168,28 @@ export function noteSection(s: SectionOutils): string {
       return "";
   }
 }
+
+/* ---- Démarrage guidé par métier (15/12/2026) ------------------------------- */
+
+/** Les métiers proposés : les professions du catalogue, puis « autre ». */
+export const METIERS = ["architecte", "medecin", "avocat", "expert-comptable", "immobilier", "artisan", "autre"] as const;
+export type Metier = (typeof METIERS)[number];
+
+export interface Demarrage {
+  /** Le métier choisi, « passe » si l'étape a été passée, `null` si rien n'a encore été demandé. */
+  metier: string | null;
+  metiers: { cle: string; outils: string[] }[];
+}
+
+export async function lireDemarrage(): Promise<Demarrage> {
+  return lire<Demarrage>(await apiFetch("/helix/modeles-metier/demarrage"));
+}
+
+/** Retient le métier (ou « passe », ou `null` pour reposer la question). N'installe rien. */
+export async function retenirMetier(metier: Metier | "passe" | null): Promise<{ metier: string | null; outils: string[] }> {
+  return lire(await poster("/helix/modeles-metier/demarrage", { metier }));
+}
+
+export function nomMetier(cle: string): string {
+  return cle === "autre" ? t("Autre métier") : nomSection((SECTIONS_OUTILS as readonly string[]).includes(cle) ? (cle as SectionOutils) : "tous");
+}
