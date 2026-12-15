@@ -122,6 +122,8 @@ const serveur = http.createServer((req, res) => {
     };
     if (req.headers.authorization !== attendu) return json({ error: "unauthorized" }, 401);
 
+    // La sonde de démarrage de la passerelle (opencode.ts, `attendrePret`) : sans elle, l'étape Code attendait une minute puis échouait.
+    if (chemin === "/global/health") return json({ healthy: true, version: "1.18.32" });
     if (chemin === "/api/session") return json([]);
     if (chemin === "/event") {
       res.writeHead(200, { "Content-Type": "text/event-stream" });

@@ -879,12 +879,70 @@ async function chauffer(sur: number, dossier: string): Promise<void> {
   }
 }
 
+/** Un serveur lancé, pas encore prêt au bout de sa minute (voir `ensureServer`). */
+let lent: { proc: ChildProcess; port: number; dossier: string; etat: { sorti: boolean; pret: boolean } } | null = null;
+
+/**
+ * Attend, une minute au plus, que le serveur lancé réponde « healthy », puis
+ * le chauffe et l'adopte. Faux s'il s'est arrêté ou n'a pas répondu à temps.
+ */
+async function attendrePret(proc: ChildProcess, sur: number, dir: string, etat: { sorti: boolean; pret: boolean }): Promise<boolean> {
+  const finDemarrage = Date.now() + 60_000;
+  for (let attempt = 0; attempt < 120 && Date.now() < finDemarrage; attempt++) {
+    await new Promise((r) => setTimeout(r, 500));
+    // Notre serveur est mort (port pris entre-temps, binaire cassé) : ce qui
+    // répondrait sur ce port n'est pas lui.
+    if (etat.sorti) return false;
+    try {
+      const res = await fetch(`http://127.0.0.1:${sur}/global/health`, {
+        // Depuis que le serveur exige un mot de passe, une sonde sans en-tête
+        // reçoit 401 : le serveur serait déclaré « jamais prêt ».
+        headers: { Authorization: enteteServeur() },
+        signal: AbortSignal.timeout(1500),
+      });
+      const sante = res.ok ? ((await res.json().catch(() => null)) as { healthy?: boolean } | null) : null;
+      if (res.ok && sante?.healthy === true) {
+        await chauffer(sur, dir);
+        if (etat.sorti) return false;
+        etat.pret = true;
+        child = proc;
+        port = sur;
+        lastError = undefined;
+        console.log(`[opencode] prêt sur le port ${sur} (projet : ${dir})`);
+        return true;
+      }
+    } catch {
+      /* pas encore prêt */
+    }
+  }
+  return false;
+}
+
 /** Démarre le serveur OpenCode s'il ne tourne pas déjà. */
 export async function ensureServer(): Promise<number | null> {
   if (port && child && !child.killed) return port;
   if (starting) return starting;
 
   starting = (async () => {
+    /*
+     * Un serveur lancé par une tentative précédente, encore en vie mais pas
+     * prêt au bout de sa minute : on continue de l'attendre plutôt que d'en
+     * relancer un (voir `lent`).
+     */
+    if (lent && !lent.etat.sorti) {
+      const repris = lent;
+      console.log(`[opencode] démarrage lent : on continue d'attendre le serveur du port ${repris.port}.`);
+      if (await attendrePret(repris.proc, repris.port, repris.dossier, repris.etat)) {
+        lent = null;
+        return repris.port;
+      }
+      if (!repris.etat.sorti) {
+        lastError ??= t("Le moteur de Code n'a pas répondu après une minute. Réessayez après avoir fermé les autres applications lourdes ; si cela persiste, consultez les journaux dans Réglages.");
+        return null;
+      }
+      lent = null;
+    }
+
     const binary = await locate();
     if (!binary) {
       lastError = "OpenCode n'est pas installé sur cette machine.";
@@ -919,13 +977,12 @@ export async function ensureServer(): Promise<number | null> {
       const text = b.toString().trim();
       if (text) console.error("[opencode]", text);
     });
-    let sorti = false;
-    let pret = false;
+    const etat = { sorti: false, pret: false };
     lastError = undefined;
     // 08/11/2026 : un refus de création du processus (Windows compris) émet
     // « error », pas forcément « exit ». Ne pas laisser la passerelle tomber.
     proc.on("error", (erreur) => {
-      sorti = true;
+      etat.sorti = true;
       lastError = tf("Le moteur de Code n'a pas pu démarrer ({0}). Consultez les journaux dans Réglages.", (erreur as NodeJS.ErrnoException).code ?? "processus");
       console.error("[opencode] lancement refusé :", erreur.message);
       if (child === proc) {
@@ -934,8 +991,9 @@ export async function ensureServer(): Promise<number | null> {
       }
     });
     proc.on("exit", (code) => {
-      sorti = true;
-      if (!pret) lastError ??= tf("Le moteur de Code s'est arrêté pendant son démarrage (code {0}). Consultez les journaux dans Réglages.", code ?? "inconnu");
+      etat.sorti = true;
+      if (lent?.proc === proc) lent = null;
+      if (!etat.pret) lastError ??= tf("Le moteur de Code s'est arrêté pendant son démarrage (code {0}). Consultez les journaux dans Réglages.", code ?? "inconnu");
       console.log(`[opencode] serveur arrêté (code ${code})`);
       // Seulement si c'est bien lui qui tournait : un ancien serveur arrêté
       // après un redémarrage ne doit pas faire oublier le nouveau.
@@ -945,37 +1003,24 @@ export async function ensureServer(): Promise<number | null> {
       }
     });
 
-    // Attend que le serveur réponde.
-    const finDemarrage = Date.now() + 60_000;
-    for (let attempt = 0; attempt < 120 && Date.now() < finDemarrage; attempt++) {
-      await new Promise((r) => setTimeout(r, 500));
-      // Notre serveur est mort (port pris entre-temps, binaire cassé) : ce qui
-      // répondrait sur ce port n'est pas lui.
-      if (sorti) break;
-      try {
-        const res = await fetch(`http://127.0.0.1:${chosen}/global/health`, {
-          // Depuis que le serveur exige un mot de passe, une sonde sans en-tête
-          // reçoit 401 : le serveur serait déclaré « jamais prêt ».
-          headers: { Authorization: enteteServeur() },
-          signal: AbortSignal.timeout(1500),
-        });
-        const sante = res.ok ? await res.json().catch(() => null) as { healthy?: boolean } | null : null;
-        if (res.ok && sante?.healthy === true) {
-          await chauffer(chosen, dir);
-          if (sorti) break;
-          pret = true;
-          child = proc;
-          port = chosen;
-          lastError = undefined;
-          console.log(`[opencode] prêt sur le port ${chosen} (projet : ${dir})`);
-          return chosen;
-        }
-      } catch {
-        /* pas encore prêt */
-      }
+    if (await attendrePret(proc, chosen, dir, etat)) return chosen;
+    /*
+     * Pas prêt au bout d'une minute, mais toujours en vie : gardé tel quel
+     * (15/12/2026). Signalé par une personne sous Linux (paquet .deb) :
+     * « Le moteur de Code n'a pas répondu après une minute », à chaque essai.
+     * Avant, le serveur était arrêté à la minute, et chaque nouvel essai
+     * repartait de zéro : sur une machine lente ou occupée (un modèle de 20
+     * milliards en mémoire), un premier démarrage plus long qu'une minute
+     * n'aboutissait donc jamais. Mesuré sur un Mac M-série, dossier neuf :
+     * 5,8 s. Le prochain essai reprend l'attente de ce même serveur.
+     */
+    if (!etat.sorti) {
+      lent = { proc, port: chosen, dossier: dir, etat };
+      console.warn(`[opencode] pas prêt après une minute sur le port ${chosen} : gardé, le prochain essai continue de l'attendre.`);
+    } else {
+      // Sorti ou refusé : ménage de ce qu'il aurait pu lancer (essai-reprise-code.mjs).
+      arreterArbre(proc);
     }
-
-    arreterArbre(proc);
     lastError ??= t("Le moteur de Code n'a pas répondu après une minute. Réessayez après avoir fermé les autres applications lourdes ; si cela persiste, consultez les journaux dans Réglages.");
     return null;
   })();
@@ -1057,6 +1102,8 @@ export async function opencodeEnFond(): Promise<VerdictOpencodeEnFond> {
 }
 
 export function stopServer(): void {
+  if (lent) arreterArbre(lent.proc);
+  lent = null;
   arreterArbre(child);
   child = null;
   port = null;

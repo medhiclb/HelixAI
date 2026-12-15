@@ -25,7 +25,7 @@ for(const [reponses,attendu,redemarrages] of [
  api:async()=>{if(lectures++)throw Error('connexion coupée après absence confirmée');return {ok:true,json:async()=>({providers:[{id:'helix',models:{}}]})}}});
  assert.equal(await mod.exports.assurerModele('modele'),false);
 }
-const demarrage=await compiler('export async function ensureServer()', '/**\n * Le serveur tourne-t-il');
+const demarrage=await compiler('/** Un serveur lancé, pas encore prêt', '/**\n * Le serveur tourne-t-il');
 {
  const mod={exports:{}};let preparations=0;
  vm.runInNewContext(demarrage,{module:mod,exports:mod.exports,port:null,child:null,starting:null,locate:async()=>'/opencode',

@@ -8738,3 +8738,31 @@ notification sous Windows et Linux, ni le réveil vocal avec un vrai micro et Wh
 la détection de voix, transcription, consommation réelle), ni « Écouter la réponse », ni l'onglet
 « Ouvrir Gaspard » dans un navigateur. `npm run securite` complet et `npm run build` non lancés ;
 la section 84 l'a été seule, et `scripts/essai-gaspard.mjs` (24 essais).
+
+## 90. Code : appels d'outils écrits rattrapés sur le relais, démarrage lent d'OpenCode (15 décembre 2026)
+
+Signalé par une personne sous Linux (paquet .deb, 2026.1215.6) : « Le moteur de Code n'a pas
+répondu après une minute », et des modèles locaux (gpt-oss 20B, d'autres plus petits) qui
+« n'arrivent pas à utiliser les outils » dans OpenCode.
+
+- **Rattrapage des appels écrits** (`gateway/src/rattrapageAppels.ts`, branché dans le relais de
+  `chat.ts`) : seulement pour un modèle de la machine et une demande qui porte des outils du client.
+  Le flux part toujours tel quel, sauf `data: [DONE]`, retenu jusqu'à la fin. Si le moteur n'a fait
+  aucun vrai appel et que sa réponse (ou, réponse vide, sa réflexion) en écrit un, il est rendu au
+  client comme un vrai appel, **vers un outil que le client a lui-même proposé** (`reparerNomOutil`),
+  jamais vers un autre. Un appel qui recopie un appel écrit dans ce que le modèle a lu (résultat
+  d'outil, fichier, demande) n'est pas lancé (`appelsLus`, même garde que § 41). L'appel rendu
+  passe ensuite par la barrière d'approbation d'OpenCode et le greffon de Helix comme tout appel du
+  modèle : il n'obtient aucun droit de plus. Pas de rattrapage avec le masquage (§ 86) ni pour une
+  réponse non diffusée (clé d'API sans `stream`). Essai : `scripts/essai-rattrapage-appels.mjs`
+  (8 essais, dont l'appel recopié et l'outil non proposé).
+- **Démarrage lent** (`opencode.ts`, `attendrePret` et `lent`) : un serveur OpenCode toujours en vie
+  mais pas prêt après une minute n'est plus arrêté ; le prochain essai reprend son attente au lieu
+  d'en lancer un autre. Avant, chaque essai repartait de zéro, et un premier démarrage de plus d'une
+  minute n'aboutissait jamais. `stopServer` l'arrête aussi. Mesuré sur le Mac M4, dossier neuf :
+  5,8 s, rien de plus long reproduit ici.
+- Le faux OpenCode des captures répond désormais à `/global/health` : l'étape « code » échouait à la
+  minute depuis l'arrivée de cette sonde.
+
+Pas essayé : la machine Linux de la personne (cause exacte de la lenteur inconnue, son journal n'a
+pas été lu), le rattrapage avec un vrai gpt-oss 20B ou Qwen3.5 dans OpenCode.

@@ -85,6 +85,7 @@ import {
   type Correction,
 } from "./modelesCloud.ts";
 import * as petits from "./petitsModeles.ts";
+import { RattrapageAppels } from "./rattrapageAppels.ts";
 import * as rechercheWeb from "./rechercheWeb.ts";
 import * as rechercheApprofondie from "./rechercheApprofondie.ts";
 
@@ -1880,6 +1881,18 @@ async function traiterDemandeChat(
          */
         const masqueRelais = anonymisation.masqueCourant();
         const reecriture = masqueRelais && !reponse ? new RestaurationSSE(masqueRelais) : null;
+        /*
+         * Un modèle de la machine qui écrit son appel d'outil au lieu de le
+         * faire (rattrapageAppels.ts, 15/12/2026) : rattrapé à la fin du flux,
+         * vers un outil proposé par le client seulement.
+         */
+        const rattrapage =
+          !reponse && !reecriture && Array.isArray(payload.tools) && payload.tools.length > 0 && moteurDeLaMachine(model.backendKind)
+            ? new RattrapageAppels(
+                (payload.tools as { function?: { name?: unknown } }[]).map((o) => o.function?.name).filter((n): n is string => typeof n === "string"),
+                fil,
+              )
+            : null;
         const decodeur = new TextDecoder();
         for (;;) {
           // Même délai de silence que pour l'écran (`lireOuSilence`, 08/12/2026).
@@ -1894,6 +1907,7 @@ async function traiterDemandeChat(
           recuUnMorceau = true;
           attente?.premierMorceau();
           if (reecriture) res.write(reecriture.pousser(decodeur.decode(value, { stream: true })));
+          else if (rattrapage) res.write(rattrapage.pousser(decodeur.decode(value, { stream: true })));
           else if (!reponse) res.write(value);
           lire(value);
           if (degenere) {
@@ -1902,6 +1916,12 @@ async function traiterDemandeChat(
           }
         }
         if (reecriture && !degenere && !silence) res.write(reecriture.finir());
+        if (rattrapage && !degenere && !silence) {
+          res.write(rattrapage.finir());
+          if (rattrapage.rattrapes.length > 0) {
+            console.log(`[code] ${rattrapage.rattrapes.length} appel(s) d'outil écrit(s) dans le texte par ${model.id} (${rattrapage.rattrapes.join(", ")}) : rendu(s) à l'agent comme de vrais appels.`);
+          }
+        }
         if (degenere) {
           signalerErreur(await noterBoucle(model, degenere, !body.model));
         } else if (silence) {
