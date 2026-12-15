@@ -182,6 +182,8 @@ const LIBELLES: Record<string, string> = {
   "boite_reception.relevee": t("Boîte de réception relevée"),
   "boite_reception.reglee": t("Boîte de réception réglée"),
   "boite_reception.brouillon": t("Brouillon déposé dans la messagerie"),
+  "anonymisation.reglage_instance": t("Masquage avant l'envoi réglé pour l'instance"),
+  "anonymisation.noms_modifies": t("Liste des noms à masquer modifiée"),
   "bibliotheque.dossier_cree": t("Dossier créé dans Fichiers"),
   "bibliotheque.importe": t("Document ajouté à Fichiers"),
   "bibliotheque.modifie": t("Document de Fichiers modifié"),

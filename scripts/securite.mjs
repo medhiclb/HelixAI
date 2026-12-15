@@ -10711,7 +10711,7 @@ console.log("\n52. Compétences : personnelles isolées, import sans exécution,
     "competences : ajoutées seulement pour l'écran qui les demande ou pour un employé (organisation seule), et `competences` ne part jamais chez le moteur",
     /\(interfaceHelix && qui && \(body as \{ competences\?: unknown \}\)\.competences === true\) \|\| \(!interfaceHelix && employeDemandeur\)/.test(chatSrc) &&
       /interfaceHelix \? qui! : null/.test(chatSrc) &&
-      /memoire: _mem, competences: _comp, \.\.\.rest/.test(chatSrc) &&
+      /memoire: _mem, competences: _comp, (masquer: _masq, )?\.\.\.rest/.test(chatSrc) &&
       /if \(userId === null\) return liste\.filter\(\(c\) => c\.visibilite === "organisation" && c\.active !== false\)/.test(src("gateway", "src", "competences.ts")),
     "chat.ts, competences.ts",
   );
@@ -11569,7 +11569,7 @@ console.log("\n83. Outils métier : des fichiers du dépôt relus, des briques o
   );
   verifier(
     "outils métier : suivi interne à l'instance (jamais synchronisé), installation et retrait journalisés sans texte",
-    /"modelesMetier",\s*\] as const;/.test(dbSrc) && !/export const COLLECTIONS = \[[^\]]*"modelesMetier"/.test(dbSrc) &&
+    /export const COLLECTIONS_INTERNES = \[[^\]]*"modelesMetier"/.test(dbSrc) && !/export const COLLECTIONS = \[[^\]]*"modelesMetier"/.test(dbSrc) &&
       /journaliser\("modele_metier\.installe", qui\.userId, \{ modele: modele\.id, version: modele\.version, portee: p, \.\.\.bilan/.test(mm) &&
       /journaliser\("modele_metier\.desinstalle", qui\.userId, \{ modele: modele\.id, portee: p, retires:/.test(mm),
     "db.ts, modelesMetier.ts",
@@ -11721,7 +11721,7 @@ console.log("\n85. Masquage avant l'envoi à un modèle distant : le tableau res
     /routeAnonymisation\(chemin\) \|\|/.test(indexSrc) &&
       /async function handleAnonymisation[\s\S]{0,200}const qui = await demandeur\(req, url\);\s*if \(!qui\) return send\(res, 401, sansSeance\(\)\);/.test(indexSrc) &&
       /if \(!admin\) return send\(res, 403,/.test(indexSrc.slice(indexSrc.indexOf("async function handleAnonymisation"))) &&
-      /"anonymisation",\s*\] as const;/.test(dbSrc) && !/export const COLLECTIONS = \[[^\]]*"anonymisation"/.test(dbSrc),
+      /export const COLLECTIONS_INTERNES = \[[^\]]*"anonymisation"/.test(dbSrc) && !/export const COLLECTIONS = \[[^\]]*"anonymisation"/.test(dbSrc),
     "index.ts, db.ts",
   );
   try {
@@ -11989,7 +11989,7 @@ console.log("\n88. Boîte de réception : tri local sans outil, rien ne part san
   );
   verifier(
     "boîte de réception : séance exigée sur tout le préfixe, la personne est celle de la séance, corps bornés",
-    /routeModelesMetier\(chemin\) \|\|\s*routeBoiteReception\(chemin\) \|\|/.test(indexSrc) &&
+    /routeModelesMetier\(chemin\) \|\|(\s*route\w+\(chemin\) \|\|)*\s*routeBoiteReception\(chemin\) \|\|/.test(indexSrc) &&
       /async function handleBoiteReception[\s\S]{0,200}const qui = await demandeur\(req, url\);\s*if \(!qui\) return send\(res, 401, sansSeance\(\)\);/.test(indexSrc) &&
       /readJson\(req, action === "brouillon" \? 64 \* 1024 : 8 \* 1024\)/.test(indexSrc) && !/handleBoiteReception[\s\S]{0,1500}(userId|accountId) ?: ?corps\./.test(indexSrc),
     "index.ts",
@@ -11998,6 +11998,7 @@ console.log("\n88. Boîte de réception : tri local sans outil, rien ne part san
 
 {
   // Boîte de réception et masquage, fusionnés le 15/12/2026 : un modèle distant reçoit le courrier masqué.
+  const lire = (...p) => readFileSync(join(RACINE, ...p), "utf8");
   const idx = lire("gateway", "src", "index.ts");
   const ano = lire("gateway", "src", "anonymisation.ts");
   verifier(
