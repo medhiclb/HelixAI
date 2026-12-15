@@ -69,6 +69,13 @@ export interface UserProfile {
    */
   memoireAutresChats?: boolean;
   /**
+   * « Masquer les noms et coordonnées avant l'envoi » (15/12/2026,
+   * gateway/src/anonymisation.ts) : la valeur de l'interrupteur au début de
+   * chaque Chat sur un modèle en ligne. Éteint par défaut ; l'administrateur
+   * peut l'imposer pour toute l'instance.
+   */
+  masquerAvantEnvoi?: boolean;
+  /**
    * Compétences partagées par un collègue que cette personne a éteintes pour
    * elle seule (23/10/2026, store/competences.ts). L'interrupteur `active` de
    * la compétence est à son autrice ; celui-ci est à chacun. L'instance le lit

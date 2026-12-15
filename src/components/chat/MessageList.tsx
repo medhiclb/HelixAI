@@ -22,6 +22,7 @@ import {
   Copy,
   RotateCcw,
   Pencil,
+  EyeOff,
 } from "lucide-react";
 import { exporterDocx, exporterPdf } from "@/lib/pdf";
 import { dureeCourte, dureeMesuree, useMaintenant } from "@/lib/durees";
@@ -407,6 +408,28 @@ function CompetencesUtilisees({ message }: { message: Message }) {
 }
 
 /**
+ * Masquage avant l'envoi (15/12/2026, gateway/src/anonymisation.ts) : une
+ * ligne discrète, comme les compétences, qui dit combien de valeurs sont
+ * parties masquées chez le modèle distant. Le nombre seul : les valeurs
+ * restent dans la réponse, à leur place.
+ */
+function MasquageUtilise({ message }: { message: Message }) {
+  const m = message.masquage;
+  if (!m) return null;
+  return (
+    <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground" title={t("La détection automatique peut manquer des éléments : relisez avant d'envoyer un texte très sensible.")}>
+      <EyeOff size={13} strokeWidth={1.75} className="shrink-0" />
+      {m.nombre === 0
+        ? t("Masquage actif : aucun nom ni coordonnée trouvé à masquer")
+        : m.nombre === 1
+          ? t("1 élément masqué avant l'envoi")
+          : tf("{0} éléments masqués avant l'envoi", m.nombre)}
+      {m.impose ? ` · ${t("imposé par l'administrateur")}` : ""}
+    </p>
+  );
+}
+
+/**
  * Sources de la recherche sur le web, sous la réponse (28/09/2026), sur le
  * modèle des citations des bases de connaissances : en avant, celles que la
  * réponse cite par leur numéro ([3]) ; les autres, repliées et dites pour ce
@@ -656,6 +679,7 @@ const Bubble = memo(function Bubble({
         <SourcesWeb message={message} />
         <MemoireUtilisee message={message} />
         <CompetencesUtilisees message={message} />
+        <MasquageUtilise message={message} />
         {message.error && (
           <p
             role="alert"

@@ -182,6 +182,13 @@ export const COLLECTIONS_INTERNES = [
    * que ce qui n'a pas été modifié.
    */
   "modelesMetier",
+  /*
+   * Masquage avant l'envoi à un modèle distant (anonymisation.ts, 15/12/2026) :
+   * la liste « toujours masquer » de chacun, des noms de clients ou de
+   * patients. Interne : elle ne regarde que son autrice, et sert à l'instance
+   * seule, au moment de l'envoi.
+   */
+  "anonymisation",
 ] as const;
 
 export type StoredCollection = Collection | (typeof COLLECTIONS_INTERNES)[number];

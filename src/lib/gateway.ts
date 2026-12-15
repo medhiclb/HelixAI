@@ -152,6 +152,12 @@ export type HelixEvent =
   /* Les compétences données en entier au modèle pour cette demande (gateway/src/competences.ts, 23/10/2026). */
   | { type: "competences"; noms: string[] }
   /*
+   * Masquage avant l'envoi à un modèle distant (gateway/src/anonymisation.ts,
+   * 15/12/2026) : combien de valeurs différentes sont parties masquées, par
+   * sorte ; jamais les valeurs. `impose` : par l'administrateur.
+   */
+  | { type: "masquage"; nombre: number; categories?: Record<string, number>; impose?: boolean }
+  /*
    * La réponse s'est arrêtée par sa longueur, sans place pour la suite
    * (gateway/src/chat.ts, 16/10/2026) : ce qui est écrit reste une réponse,
    * l'écran le dit et propose « Continuer ».
@@ -354,6 +360,8 @@ export async function streamChat(
     memoire?: { chat: string; autresChats: boolean };
     /** Ajouter les compétences de la personne (gateway/src/competences.ts, 23/10/2026) : Chat, Cowork, tâches. */
     competences?: boolean;
+    /** Masquer noms et coordonnées avant l'envoi à un modèle distant (gateway/src/anonymisation.ts, 15/12/2026). */
+    masquer?: boolean;
     /**
      * Écran d'où part la demande, pour le tableau d'usage (gateway/src/usage.ts,
      * 14/12/2026) : un compteur de plus, rien d'autre. Absent : le Chat.
@@ -379,6 +387,7 @@ export async function streamChat(
       ...(opts.approfondie ? { approfondie: true } : {}),
       ...(opts.memoire ? { memoire: opts.memoire } : {}),
       ...(opts.competences ? { competences: true } : {}),
+      ...(opts.masquer ? { masquer: true } : {}),
       ...(opts.surface && opts.surface !== "chat" ? { surface: opts.surface } : {}),
       stream: true,
     }),

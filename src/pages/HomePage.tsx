@@ -10,6 +10,8 @@ import { useProjects } from "@/hooks/useProjects";
 import { ImageChip } from "@/components/chat/ImageChip";
 import { RechercheWebChip } from "@/components/chat/RechercheWebChip";
 import { RechercheApprofondieChip } from "@/components/chat/RechercheApprofondieChip";
+import { MasquageChip } from "@/components/chat/MasquageChip";
+import { etatMasquage, modeleEnLigne } from "@/lib/anonymisation";
 import { etatRechercheWeb, type EtatRechercheWeb } from "@/lib/rechercheWeb";
 import type { Format } from "@/lib/images";
 import { InfoBox } from "@/components/ui/InfoBox";
@@ -29,7 +31,7 @@ import { arreterReponse, useChat } from "@/hooks/useChat";
 import { useProfile } from "@/hooks/useProfile";
 import { useAttachments } from "@/hooks/useAttachments";
 import { useModels } from "@/hooks/useModels";
-import { buildSystemPrompt, type NiveauRaisonnement } from "@/lib/store/profile";
+import { buildSystemPrompt, loadProfile, type NiveauRaisonnement } from "@/lib/store/profile";
 import { estCowork, getSession, memoriserAgent, memoriserConnaissances, rattacherProjet } from "@/lib/store/sessions";
 import { currentUser } from "@/lib/store/identity";
 import { useSessions, notifySessionsChanged } from "@/hooks/useSessions";
@@ -133,6 +135,21 @@ export function HomePage() {
     () => [...new Set([...basesChoisies, ...basesHeritees.map((h) => h.id)])],
     [basesChoisies, basesHeritees],
   );
+
+  /*
+   * Masquage avant l'envoi (15/12/2026, gateway/src/anonymisation.ts) : un
+   * interrupteur par Chat, qui part de la valeur par défaut du profil, et que
+   * l'administrateur peut imposer. La puce ne se montre que pour un modèle en
+   * ligne (choisi, ou « Auto » quand l'instance a des modèles du prestataire) :
+   * un modèle de l'instance n'en a pas besoin, le texte ne sort pas.
+   */
+  const [masquer, setMasquer] = useState(profile.masquerAvantEnvoi === true);
+  const [masquageImpose, setMasquageImpose] = useState(false);
+  useEffect(() => {
+    void etatMasquage().then((e) => setMasquageImpose(e.impose), () => undefined);
+  }, []);
+  const modeleChoisi = models.find((m) => m.uid === modelUid);
+  const masquageUtile = modelUid ? modeleEnLigne(modeleChoisi) : models.some((m) => m.origine === "agence");
   const chat = useChat({
     model: modelUid,
     effort,
@@ -142,6 +159,7 @@ export function HomePage() {
     connaissances,
     web: webActif,
     approfondie: approfondieActive,
+    masquer: masquer || masquageImpose,
     // Les compétences valent aussi dans le Chat : l'instance les ajoute, selon la place du modèle (gateway/src/competences.ts).
     competences: true,
     ...(agent.id !== DEFAULT_AGENT.id ? { agent: agent.id } : {}),
@@ -179,6 +197,8 @@ export function HomePage() {
     // Ouvrir ou recommencer une conversation efface le choix en attente :
     // il visait le chat neuf, pas celui qu'on rouvre.
     setProjetNeuf(sessionId ? null : projetDemande);
+    // L'interrupteur « Masquer » repart de la valeur par défaut du profil, à chaque Chat ouvert ou neuf.
+    setMasquer(loadProfile(currentUser().id).masquerAvantEnvoi === true);
     if (!sessionId) {
       reset();
       // Un Chat neuf repart sans les bases cochées du précédent (celles de l'agent et du projet suivent d'elles-mêmes).
@@ -694,6 +714,9 @@ export function HomePage() {
             autorise={toolsAllowed}
             nomAgent={agent.name}
           />
+          {masquageUtile && (
+            <MasquageChip actif={masquer} onChange={setMasquer} impose={masquageImpose} brouillon={draft} />
+          )}
           <ConnaissancesChip
             choisies={basesChoisies}
             onChange={setBasesChoisies}
