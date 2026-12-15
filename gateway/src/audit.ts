@@ -273,6 +273,8 @@ export type AuditAction =
   | "reunion.partagee"
   | "reunion.consultee"
   | "reunion.supprimee"
+  | "reunion.reprise"
+  | "reunion.audio_efface"
   | "openclaw.installe"
   | "openclaw.mis_a_jour"
   | "openclaw.installation_echouee"

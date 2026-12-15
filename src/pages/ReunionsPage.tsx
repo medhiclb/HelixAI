@@ -35,9 +35,11 @@ import { Field, Input } from "@/components/ui/Field";
 import { InfoBox } from "@/components/ui/InfoBox";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { SearchInput } from "@/components/ui/SearchInput";
+import { Select } from "@/components/ui/Select";
+import { fetchModels, type GatewayModel } from "@/lib/gateway";
 import { branding } from "@/config/branding";
 import { cn } from "@/lib/cn";
-import { formaterDateHeure } from "@/lib/formats";
+import { formaterDate, formaterDateHeure } from "@/lib/formats";
 import { useGroupes, type Groupe } from "@/lib/groupes";
 import { installer as installerTranscription, messageErreurMicro, type ProgresDictee } from "@/lib/dictee";
 import { createTask } from "@/lib/store/tasks";
@@ -52,7 +54,17 @@ import {
   chargerReunions,
   creerReunion,
   dureePlaisante,
+  descriptionGabarit,
+  effacerAudio,
   envoyerSon,
+  GABARITS,
+  LANGUES,
+  nomGabarit,
+  nomLangue,
+  nouvellePiste,
+  titreRubrique,
+  type Gabarit,
+  type Langue,
   horodatage,
   lireAudio,
   lireReunion,
@@ -96,6 +108,8 @@ export function ReunionsPage() {
   };
   const [bots, setBots] = useState<BotEnCours[]>([]);
   const [import_, setImport] = useState<{ nom: string; pourcent: number } | null>(null);
+  const [nouvelle, setNouvelle] = useState<{ mode: "micro" } | { mode: "import"; fichier: File } | null>(null);
+  const [survol, setSurvol] = useState(false);
   const choixFichier = useRef<HTMLInputElement>(null);
   const pont = pontBot();
 
@@ -140,11 +154,11 @@ export function ReunionsPage() {
     return () => window.removeEventListener("beforeunload", avant);
   }, [enregistrement]);
 
-  const demarrerMicro = async () => {
+  const demarrerMicro = async (o: OptionsNouvelle = {}) => {
     setErreur(null);
     let r: Reunion | null = null;
     try {
-      r = await creerReunion({ source: "micro" });
+      r = await creerReunion({ source: "micro", ...o });
       const e = new EnregistreurReunion(r.id);
       await e.demarrer();
       setEnregistrement(e);
@@ -155,7 +169,25 @@ export function ReunionsPage() {
     }
   };
 
-  const importer = async (f: File) => {
+  /*
+   * Reprendre un enregistrement resté ouvert (application fermée en pleine
+   * réunion, 15/12/2026) : une nouvelle partie commence ; le son déjà reçu
+   * reste, et les deux parties sont transcrites à la suite.
+   */
+  const continuer = async (r: Reunion) => {
+    setErreur(null);
+    try {
+      await nouvellePiste(r.id);
+      const e = new EnregistreurReunion(r.id);
+      await e.demarrer();
+      setEnregistrement(e);
+      await charger();
+    } catch (err) {
+      setErreur(err instanceof DOMException ? messageErreurMicro(err) : message(err));
+    }
+  };
+
+  const importer = async (f: File, o: OptionsNouvelle = {}) => {
     setErreur(null);
     if (f.size > IMPORT_MAX) {
       setErreur(tf("« {0} » dépasse 2 Go.", f.name));
@@ -163,8 +195,8 @@ export function ReunionsPage() {
     }
     try {
       setImport({ nom: f.name, pourcent: 0 });
-      const titre = f.name.replace(/\.[^.]+$/, "");
-      const r = await creerReunion({ source: "import", titre });
+      const titre = o.titre?.trim() || f.name.replace(/\.[^.]+$/, "");
+      const r = await creerReunion({ source: "import", ...o, titre });
       // Par tranches de 8 Mo : l'avancement se voit, et une coupure ne repart pas de zéro.
       const tranche = 8 * 1024 * 1024;
       for (let debut = 0; debut < f.size; debut += tranche) {
@@ -185,9 +217,49 @@ export function ReunionsPage() {
   }
 
   const reunions = etat?.reunions ?? [];
+  // Enregistrements au micro restés ouverts sans enregistreur sur ce poste : rien reçu depuis 30 secondes.
+  const interrompus = reunions.filter(
+    (r) =>
+      r.source === "micro" &&
+      r.statut === "enregistrement" &&
+      r.estProprietaire &&
+      r.id !== enregistrement?.reunionId &&
+      Date.now() - Date.parse(r.updatedAt) > 30_000,
+  );
+  const deposer = (f: File | undefined) => {
+    if (!f || !etat || import_) return;
+    if (!/^(audio|video)\//.test(f.type) && !/\.(mp3|m4a|mp4|wav|webm|ogg|oga|opus|aiff?|flac|mov)$/i.test(f.name)) {
+      setErreur(tf("« {0} » n'est pas un fichier audio ou vidéo.", f.name));
+      return;
+    }
+    setNouvelle({ mode: "import", fichier: f });
+  };
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto px-8 py-7">
+    <div
+      className={cn("relative flex h-full flex-col overflow-y-auto px-8 py-7", survol && "bg-muted/40")}
+      onDragOver={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setSurvol(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setSurvol(false);
+      }}
+      onDrop={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setSurvol(false);
+        deposer(e.dataTransfer.files?.[0]);
+      }}
+    >
+      {survol && (
+        <p className="pointer-events-none absolute inset-x-8 top-3 rounded-xl border border-dashed border-primary bg-card px-4 py-2 text-center text-sm text-foreground">
+          {t("Déposez le fichier audio : il sera transcrit sur la machine de l'instance.")}
+        </p>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-2.5">
           <Calendar size={26} strokeWidth={1.75} className="mt-0.5 text-foreground" />
@@ -205,7 +277,7 @@ export function ReunionsPage() {
           >
             {t("Envoyer le bot")}
           </Button>
-          <Button variant="secondary" icon={Mic} onClick={() => void demarrerMicro()} disabled={Boolean(enregistrement) || !etat}>
+          <Button variant="secondary" icon={Mic} onClick={() => setNouvelle({ mode: "micro" })} disabled={Boolean(enregistrement) || !etat}>
             {/* Pas « Enregistrer » seul : cette phrase sert aux boutons de sauvegarde, et se lisait « Save », « Speichern », « حفظ » ici (30/09/2026). */}
             {t("Enregistrer au micro")}
           </Button>
@@ -220,7 +292,7 @@ export function ReunionsPage() {
             onChange={(e) => {
               const f = e.target.files?.[0];
               e.target.value = "";
-              if (f) void importer(f);
+              if (f) setNouvelle({ mode: "import", fichier: f });
             }}
           />
           <IconButton icon={Settings} label={t("Réglages des réunions")} onClick={() => navigate("/parametres/bot-recorder")} />
@@ -242,6 +314,24 @@ export function ReunionsPage() {
           {erreur}
         </InfoBox>
       )}
+
+      {interrompus.map((r) => (
+        <InfoBox key={r.id} tone="warning" className="mt-4" leading={<Mic size={15} strokeWidth={1.75} />}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>
+              {tf("L'enregistrement « {0} » s'est arrêté ({1} reçues, dernier son le {2}).", r.titre, tailleLisible(r.audio.octets), formaterDateHeure(r.updatedAt))}
+            </span>
+            <span className="flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" icon={Mic} disabled={Boolean(enregistrement)} onClick={() => void continuer(r)}>
+                {t("Continuer l'enregistrement")}
+              </Button>
+              <Button size="sm" icon={Square} onClick={() => void terminerReunion(r.id).then(charger).catch((err) => setErreur(message(err)))}>
+                {t("Terminer et transcrire")}
+              </Button>
+            </span>
+          </div>
+        </InfoBox>
+      ))}
 
       {enregistrement && (
         <PanneauEnregistrement
@@ -286,8 +376,11 @@ export function ReunionsPage() {
             <p className="max-w-md text-sm text-muted-foreground">
               {t("Enregistrez une réunion au micro, importez un enregistrement, ou envoyez le bot dans une réunion Google Meet. Vous obtenez la transcription et un compte rendu avec les décisions et les tâches.")}
             </p>
+            <p className="max-w-md text-xs text-muted-foreground">
+              {t("Un rendez-vous ou une consultation aussi : déposez ici un fichier audio, ou enregistrez au micro, et choisissez le compte rendu voulu.")}
+            </p>
             <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
-              <Button icon={Mic} onClick={() => void demarrerMicro()}>
+              <Button icon={Mic} onClick={() => setNouvelle({ mode: "micro" })}>
                 {t("Enregistrer avec le micro")}
               </Button>
               {pont && (
@@ -306,6 +399,21 @@ export function ReunionsPage() {
         </ul>
       )}
 
+      {nouvelle && etat && (
+        <ModalNouvelle
+          fichier={nouvelle.mode === "import" ? nouvelle.fichier : null}
+          gabaritParDefaut={etat.reglages.gabarit ?? "reunion"}
+          langueParDefaut={etat.reglages.langue}
+          onFermer={() => setNouvelle(null)}
+          onCommencer={(o) => {
+            const n = nouvelle;
+            setNouvelle(null);
+            if (n.mode === "import") void importer(n.fichier, o);
+            else void demarrerMicro(o);
+          }}
+        />
+      )}
+
       {modalBot && etat && (
         <ModalBot
           nomBot={nomDuBot(etat.reglages, branding.name)}
@@ -321,6 +429,76 @@ export function ReunionsPage() {
 }
 
 /* ------------------------------------------------------------------ */
+
+type OptionsNouvelle = { titre?: string; gabarit?: Gabarit; langue?: Langue };
+
+function tailleLisible(octets: number): string {
+  return octets >= 1024 * 1024 ? tf("{0} Mo", (octets / (1024 * 1024)).toFixed(1)) : tf("{0} Ko", Math.max(1, Math.round(octets / 1024)));
+}
+
+/** Phrase de consentement, la même partout où l'on enregistre (15/12/2026). Pas de conseil juridique au-delà. */
+function RappelConsentement() {
+  return <>{t("Avant d'enregistrer, informez les personnes présentes que la conversation est enregistrée et transcrite.")}</>;
+}
+
+/**
+ * Nouvel enregistrement, au micro ou depuis un fichier (15/12/2026) : le
+ * titre, le compte rendu voulu (réunion, consultation, rendez-vous client),
+ * la langue, et le rappel d'informer les personnes enregistrées.
+ */
+function ModalNouvelle({
+  fichier,
+  gabaritParDefaut,
+  langueParDefaut,
+  onFermer,
+  onCommencer,
+}: {
+  fichier: File | null;
+  gabaritParDefaut: Gabarit;
+  langueParDefaut: Langue;
+  onFermer: () => void;
+  onCommencer: (o: OptionsNouvelle) => void;
+}) {
+  const [titre, setTitre] = useState(fichier ? fichier.name.replace(/\.[^.]+$/, "") : "");
+  const [gabarit, setGabarit] = useState<Gabarit>(gabaritParDefaut);
+  const [langue, setLangue] = useState<Langue>(langueParDefaut);
+  return (
+    <Modal open onClose={onFermer} size="md">
+      <h2 className="pe-8 text-lg font-semibold text-foreground">{fichier ? t("Transcrire un fichier audio") : t("Nouvel enregistrement au micro")}</h2>
+      {fichier && <p className="mt-1 truncate text-sm text-muted-foreground">{fichier.name}</p>}
+      <form
+        className="mt-5 space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onCommencer({ ...(titre.trim() ? { titre: titre.trim() } : {}), gabarit, langue });
+        }}
+      >
+        <Field label={t("Titre")}>
+          <Input value={titre} maxLength={120} autoFocus placeholder={t("Ex : Rendez-vous avec M. Martin")} onChange={(e) => setTitre(e.target.value)} />
+        </Field>
+        <Field label={t("Compte rendu")}>
+          <Select value={gabarit} onChange={(v) => setGabarit(v as Gabarit)} options={GABARITS.map((g) => ({ value: g, label: nomGabarit(g) }))} />
+          <p className="mt-1 text-xs text-muted-foreground">{descriptionGabarit(gabarit)}</p>
+        </Field>
+        <Field label={t("Langue parlée")}>
+          <Select value={langue} onChange={(v) => setLangue(v as Langue)} options={LANGUES.map((l) => ({ value: l, label: nomLangue(l) }))} />
+        </Field>
+        <InfoBox tone="muted">
+          <RappelConsentement />{" "}
+          {t("Le son est transcrit sur la machine de l'instance, jamais par un service extérieur, puis effacé une fois la transcription faite, sauf réglage contraire.")}
+        </InfoBox>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onFermer}>
+            {t("Annuler")}
+          </Button>
+          <Button type="submit" icon={fichier ? Upload : Mic}>
+            {fichier ? t("Envoyer et transcrire") : t("Commencer l'enregistrement")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 function IconeSource({ source }: { source: Reunion["source"] }) {
   const Icone = source === "bot" ? Bot : source === "import" ? FileAudio : Mic;
@@ -398,6 +576,9 @@ function PanneauEnregistrement({ enregistrement, onFini }: { enregistrement: Enr
           <div className="h-full bg-destructive/70 transition-[width] duration-100" style={{ width: `${Math.round((pause ? 0 : niveau) * 100)}%` }} />
         </div>
         {enregistrement.erreur && <p className="mt-1 text-xs text-destructive">{enregistrement.erreur}</p>}
+        <p className="mt-1 text-xs text-muted-foreground">
+          <RappelConsentement />{" "}{t("Si l'application se ferme, le son déjà envoyé est gardé et l'enregistrement peut reprendre.")}
+        </p>
       </div>
       <Button
         variant="secondary"
@@ -573,6 +754,7 @@ function DetailReunion({ id, onRetour }: { id: string; onRetour: () => void }) {
   const [confirmer, setConfirmer] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
   const [audio, setAudio] = useState<string | null>(null);
+  const [audioPiste, setAudioPiste] = useState(0);
   const { etat: groupes } = useGroupes();
 
   const charger = useCallback(async () => {
@@ -620,6 +802,8 @@ function DetailReunion({ id, onRetour }: { id: string; onRetour: () => void }) {
             "",
             cr.resume,
             "",
+            ...(cr.gabarit && cr.gabarit !== "reunion" ? [`_${avertissementGabarit(cr.gabarit)}_`, ""] : []),
+            ...(cr.rubriques ?? []).flatMap((x) => (x.elements.length ? [`## ${titreRubrique(x.cle)}`, "", ...x.elements.map((e) => `- ${e}`), ""] : [])),
             ...(cr.points.length ? [t("## Points clés"), "", ...cr.points.map((p) => `- ${p}`), ""] : []),
             ...(cr.decisions.length ? [t("## Décisions"), "", ...cr.decisions.map((d) => `- ${d}`), ""] : []),
             ...(cr.actions.length
@@ -682,6 +866,8 @@ function DetailReunion({ id, onRetour }: { id: string; onRetour: () => void }) {
                 formaterDateHeure(r.createdAt),
                 dureePlaisante(r.dureeSecondes),
                 r.source === "bot" ? t("Bot de réunion") : r.source === "import" ? t("Importée") : t("Micro"),
+                nomGabarit(r.gabarit ?? "reunion"),
+                r.langue === "auto" && r.langueDetectee ? tf("langue détectée : {0}", nomLangue(r.langueDetectee)) : nomLangue(r.langue),
               ])}
             </span>
             <span className="inline-flex items-center gap-1">
@@ -722,24 +908,54 @@ function DetailReunion({ id, onRetour }: { id: string; onRetour: () => void }) {
       </div>
 
       {r.audio.conserve && r.aTranscription && (
-        <div className="mt-4">
-          {audio ? (
-            <audio controls src={audio} className="w-full max-w-lg" />
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={Play}
-              onClick={() =>
-                void lireAudio(r.id)
-                  .then((b) => setAudio(URL.createObjectURL(b)))
-                  .catch((err) => setErreur(message(err)))
-              }
-            >
-              {t("Écouter l'enregistrement")}
-            </Button>
+        <div className="mt-4 space-y-2">
+          {Array.from({ length: Math.max(1, r.audio.pistes ?? 1) }, (_, piste) =>
+            audio && audioPiste === piste ? (
+              <audio key={piste} controls src={audio} className="w-full max-w-lg" />
+            ) : (
+              <Button
+                key={piste}
+                variant="ghost"
+                size="sm"
+                icon={Play}
+                onClick={() =>
+                  void lireAudio(r.id, piste)
+                    .then((b) => {
+                      setAudioPiste(piste);
+                      setAudio(URL.createObjectURL(b));
+                    })
+                    .catch((err) => setErreur(message(err)))
+                }
+              >
+                {(r.audio.pistes ?? 1) > 1 ? tf("Écouter la partie {0}", piste + 1) : t("Écouter l'enregistrement")}
+              </Button>
+            ),
           )}
+          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {r.audio.garderJusquA
+              ? tf("Audio gardé chiffré, effacé le {0}.", formaterDate(r.audio.garderJusquA))
+              : t("Audio gardé chiffré jusqu'à la suppression de la réunion.")}
+            {proprietaire && (
+              <button
+                type="button"
+                className="underline underline-offset-2 hover:text-foreground"
+                onClick={() =>
+                  void effacerAudio(r.id)
+                    .then(() => {
+                      setAudio(null);
+                      return charger();
+                    })
+                    .catch((err) => setErreur(message(err)))
+                }
+              >
+                {t("Effacer l'audio maintenant")}
+              </button>
+            )}
+          </p>
         </div>
+      )}
+      {!r.audio.conserve && r.audio.effaceLe && (
+        <p className="mt-3 text-xs text-muted-foreground">{tf("Audio effacé le {0} : il ne reste que le texte.", formaterDateHeure(r.audio.effaceLe))}</p>
       )}
 
       {erreur && <InfoBox tone="warning" className="mt-4">{erreur}</InfoBox>}
@@ -786,7 +1002,7 @@ function DetailReunion({ id, onRetour }: { id: string; onRetour: () => void }) {
             <CompteRenduVue
               reunion={r}
               proprietaire={proprietaire}
-              onResumer={() => void resumerReunion(r.id).then(charger).catch((err) => setErreur(message(err)))}
+              onResumer={(o) => void resumerReunion(r.id, o).then(charger).catch((err) => setErreur(message(err)))}
               onTaches={(n) => setInfo(n > 1 ? tf("{0} tâches ajoutées à Tâches.", n) : t("Tâche ajoutée à Tâches."))}
             />
           ) : (
@@ -834,16 +1050,27 @@ function CompteRenduVue({
 }: {
   reunion: Reunion;
   proprietaire: boolean;
-  onResumer: () => void;
+  onResumer: (o: { gabarit?: Gabarit; modele?: string }) => void;
   onTaches: (n: number) => void;
 }) {
   const moi = useUtilisateurCourant();
   const [ajoutees, setAjoutees] = useState<Set<number>>(new Set());
+  const [choix, setChoix] = useState(false);
   const cr = r.compteRendu;
+  const fenetre = choix && (
+    <ModalRediger
+      reunion={r}
+      onFermer={() => setChoix(false)}
+      onRediger={(o) => {
+        setChoix(false);
+        onResumer(o);
+      }}
+    />
+  );
   if (r.statut === "resume") {
     return (
       <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 size={15} className="animate-spin" />{" "}{t("Rédaction du compte rendu par le modèle de la machine…")}
+        <Loader2 size={15} className="animate-spin" />{" "}{r.modeleCompteRendu ? tf("Rédaction du compte rendu par {0}…", r.modeleCompteRendu) : t("Rédaction du compte rendu par le modèle de la machine…")}
       </p>
     );
   }
@@ -852,10 +1079,11 @@ function CompteRenduVue({
       <div className="mt-6 space-y-3">
         <p className="text-sm text-muted-foreground">{r.message ?? t("Pas encore de compte rendu pour cette réunion.")}</p>
         {proprietaire && (
-          <Button size="sm" icon={ClipboardList} onClick={onResumer}>
+          <Button size="sm" icon={ClipboardList} onClick={() => setChoix(true)}>
             {t("Rédiger le compte rendu")}
           </Button>
         )}
+        {fenetre}
       </div>
     );
   }
@@ -873,12 +1101,32 @@ function CompteRenduVue({
     onTaches(indices.length);
   };
   const restantes = cr.actions.map((_, i) => i).filter((i) => !ajoutees.has(i));
+  const gabarit = cr.gabarit ?? "reunion";
   return (
     <div className="mt-6 max-w-3xl space-y-6">
+      {gabarit !== "reunion" && (
+        <InfoBox tone="warning" leading={<TriangleAlert size={15} strokeWidth={1.75} />}>
+          {avertissementGabarit(gabarit)}
+        </InfoBox>
+      )}
       <section>
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t("Résumé")}</h2>
         <p className="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed text-foreground">{cr.resume}</p>
       </section>
+      {(cr.rubriques ?? []).map((x) => (
+        <section key={x.cle}>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{titreRubrique(x.cle)}</h2>
+          {x.elements.length === 0 ? (
+            <p className="mt-2 text-sm text-muted-foreground">{t("Rien de relevé dans la transcription.")}</p>
+          ) : (
+            <ul className="mt-2 list-disc space-y-1 ps-5 text-sm text-foreground">
+              {x.elements.map((e, i) => (
+                <li key={i}>{e}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
       {cr.points.length > 0 && (
         <section>
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t("Points clés")}</h2>
@@ -903,7 +1151,7 @@ function CompteRenduVue({
       )}
       <section>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{t("Actions")}</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{gabarit === "reunion" ? t("Actions") : t("Suites")}</h2>
           {restantes.length > 1 && (
             <Button variant="ghost" size="sm" icon={ListChecks} onClick={() => ajouter(restantes)}>
               {t("Tout ajouter aux tâches")}
@@ -911,7 +1159,7 @@ function CompteRenduVue({
           )}
         </div>
         {cr.actions.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">{t("Aucune action n'a été relevée dans cette réunion.")}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{gabarit === "reunion" ? t("Aucune action n'a été relevée dans cette réunion.") : t("Aucune suite n'a été relevée.")}</p>
         ) : (
           <ul className="mt-2 divide-y divide-border rounded-xl border border-border">
             {cr.actions.map((a, i) => (
@@ -942,12 +1190,85 @@ function CompteRenduVue({
       <p className="flex flex-wrap items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
         {t("Rédigé par")}{" "}{cr.modele}, {cr.origine === "local" ? t("sur la machine de l'instance") : cr.pays ? tf("chez le prestataire ({0})", nomDuPays(cr.pays)) : t("chez le prestataire")}{t(", à partir d'une transcription automatique : relisez avant de diffuser.")}
         {proprietaire && (
-          <button type="button" onClick={onResumer} className="underline underline-offset-2 hover:text-foreground">
+          <button type="button" onClick={() => setChoix(true)} className="underline underline-offset-2 hover:text-foreground">
             {t("Rédiger à nouveau")}
           </button>
         )}
       </p>
+      {fenetre}
     </div>
+  );
+}
+
+/** Ce que l'écran redit au-dessus d'un compte rendu de consultation ou de rendez-vous client. */
+function avertissementGabarit(g: Gabarit): string {
+  return g === "consultation"
+    ? t("Brouillon à relire et corriger par le médecin : rédigé par un modèle à partir d'une transcription automatique, il peut contenir des erreurs ou des oublis, et ne pose pas de diagnostic.")
+    : t("Brouillon à relire par le professionnel : rédigé par un modèle à partir d'une transcription automatique, ce n'est ni un avis juridique ni un avis comptable.");
+}
+
+/**
+ * Rédiger (ou rédiger à nouveau) le compte rendu (15/12/2026) : le gabarit,
+ * et le modèle. Par défaut, celui de la machine ; un modèle distant reçoit la
+ * transcription entière, et la fenêtre le dit avant.
+ */
+function ModalRediger({
+  reunion: r,
+  onFermer,
+  onRediger,
+}: {
+  reunion: Reunion;
+  onFermer: () => void;
+  onRediger: (o: { gabarit: Gabarit; modele: string }) => void;
+}) {
+  const [gabarit, setGabarit] = useState<Gabarit>(r.gabarit ?? "reunion");
+  const [modele, setModele] = useState(r.modeleCompteRendu ?? "");
+  const [modeles, setModeles] = useState<GatewayModel[] | null>(null);
+  useEffect(() => {
+    const controle = new AbortController();
+    void fetchModels(controle.signal)
+      .then((m) => setModeles(m.filter((x) => x.roles.includes("chat") && !x.entraine)))
+      .catch(() => setModeles([]));
+    return () => controle.abort();
+  }, []);
+  const choisi = modeles?.find((m) => m.uid === modele);
+  const distant = Boolean(choisi && (choisi.origine ?? "local") !== "local");
+  return (
+    <Modal open onClose={onFermer} size="md">
+      <h2 className="pe-8 text-lg font-semibold text-foreground">{t("Rédiger le compte rendu")}</h2>
+      <div className="mt-5 space-y-4">
+        <Field label={t("Compte rendu")}>
+          <Select value={gabarit} onChange={(v) => setGabarit(v as Gabarit)} options={GABARITS.map((g) => ({ value: g, label: nomGabarit(g) }))} />
+          <p className="mt-1 text-xs text-muted-foreground">{descriptionGabarit(gabarit)}</p>
+        </Field>
+        <Field label={t("Modèle")}>
+          <Select
+            value={modele}
+            onChange={setModele}
+            options={[
+              { value: "", label: t("Modèle de la machine (par défaut)") },
+              ...(modeles ?? []).map((m) => ({
+                value: m.uid,
+                label: (m.origine ?? "local") === "local" ? m.id : tf("{0} (distant : {1})", m.id, m.fournisseur ?? m.backendLabel),
+              })),
+            ]}
+          />
+        </Field>
+        {distant && (
+          <InfoBox tone="warning" leading={<TriangleAlert size={15} strokeWidth={1.75} />}>
+            {t("Ce modèle tourne chez un fournisseur : la transcription entière lui sera envoyée pour rédiger le compte rendu. L'audio, lui, reste sur la machine.")}
+          </InfoBox>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onFermer}>
+            {t("Annuler")}
+          </Button>
+          <Button icon={ClipboardList} onClick={() => onRediger({ gabarit, modele })}>
+            {t("Rédiger")}
+          </Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

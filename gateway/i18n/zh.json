@@ -889,6 +889,7 @@
   "L'atelier n'est pas encore installé : il n'y a rien à vérifier. Lancez d'abord la préparation.": "工作坊尚未安装：没有可检查的内容。请先运行准备步骤。",
   "L'audio de cette réunion n'a pas été conservé.": "此次会议的音频未被保留。",
   "L'audio n'est plus là : il n'y a rien à transcrire.": "音频已不存在：没有可转写的内容。",
+  "L'audio sert encore à la transcription.": "音频仍在用于转写。",
   "L'autorisation accordée ne couvre pas la lecture de l'agenda.": "所授予的授权不包括读取日历。",
   "L'autorisation accordée ne couvre pas la lecture du Drive.": "所授予的授权不包括读取云端硬盘。",
   "L'échange avec {0} a pris trop de temps.": "与 {0} 的交互耗时过长。",

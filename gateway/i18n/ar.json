@@ -889,6 +889,7 @@
   "L'atelier n'est pas encore installé : il n'y a rien à vérifier. Lancez d'abord la préparation.": "الورشة غير مثبّتة بعد: لا يوجد ما يُفحص. شغّل التحضير أولًا.",
   "L'audio de cette réunion n'a pas été conservé.": "لم يُحتفظ بصوت هذا الاجتماع.",
   "L'audio n'est plus là : il n'y a rien à transcrire.": "الصوت لم يعد موجودًا: لا يوجد ما يُفرَّغ نصيًا.",
+  "L'audio sert encore à la transcription.": "لا يزال الصوت مطلوبًا للتفريغ.",
   "L'autorisation accordée ne couvre pas la lecture de l'agenda.": "التفويض الممنوح لا يشمل قراءة التقويم.",
   "L'autorisation accordée ne couvre pas la lecture du Drive.": "التفويض الممنوح لا يشمل قراءة Drive.",
   "L'échange avec {0} a pris trop de temps.": "استغرق التبادل مع {0} وقتًا طويلًا جدًا.",

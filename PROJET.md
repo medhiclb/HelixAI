@@ -9278,3 +9278,61 @@ section 83 de la batterie lancée seule (16 contrôles).
 Pas essayé : la page par sections dans l'application, ce que répond un modèle local avec ces
 agents, la relecture des contenus par des gens du métier, `npm run securite` complet,
 `npm run build`.
+
+### 15/12/2026 : transcription locale d'un rendez-vous, compte rendu, audio effacé
+
+Demande de Medhi : enregistrer un rendez-vous ou une réunion de 30 à 90 minutes, le
+transcrire **sur la machine seulement**, en tirer un compte rendu selon le métier, et effacer
+l'audio. **Ce qui existait déjà** (0.16.0, page « Réunions », `gateway/src/reunions.ts`) et qui
+est réutilisé tel quel : enregistrement au micro par morceaux de dix secondes chiffrés un à un
+(`chiffrerOctets`), import d'un fichier (2 Go), pause et reprise, point rouge dans la barre
+latérale pendant l'enregistrement, transcription par Whisper (`faster-whisper`, le moteur de la
+dictée) dans le venv de l'instance, hors ligne (`environnementHorsLigne`, `local_files_only`),
+avec progression ; compte rendu par le modèle de la machine d'abord ; audio effacé après la
+transcription sauf réglage ; visibilité privée par défaut ; bot Google Meet.
+
+**Ajouté :**
+- **Gabarits** du compte rendu, choisis avant d'enregistrer et changeables ensuite : réunion
+  (résumé, décisions, actions, responsables, comme avant), consultation médicale (motif,
+  contexte et traitements cités, examen, conduite à tenir, points à vérifier, suites), rendez-vous
+  client d'avocat ou de comptable (faits, demande, pièces demandées, questions ouvertes, suites).
+  Consignes au modèle : pas de diagnostic, de médicament ni de posologie non dits ; aucun avis
+  juridique ou comptable ni référence non dite ; les rubriques sont une liste fermée (une clé
+  inventée par le modèle est écartée). L'écran met « Brouillon à relire » au-dessus. Les outils
+  métier du catalogue n'ont pas été branchés : leurs consignes servent le Chat, le gabarit est
+  un format de sortie, les deux restent séparés.
+- **Langue** : les neuf de l'interface plus l'italien, le portugais et le néerlandais, ou
+  détection ; la langue détectée est rendue et le compte rendu est rédigé dans cette langue.
+  **Locuteurs** : non, `faster-whisper` ne les distingue pas ; l'écran le dit déjà.
+- **Modèle du compte rendu** au choix (« Rédiger à nouveau ») : celui de la machine par défaut ;
+  un modèle distant prévient d'abord que la transcription entière lui sera envoyée (l'audio, jamais).
+  Ne dépend pas de l'anonymisation en préparation sur une autre branche.
+- **Reprise après une fermeture** : un enregistrement au micro resté ouvert attend une heure
+  (au lieu de cinq minutes) ; l'écran propose « Continuer l'enregistrement » ou « Terminer et
+  transcrire ». Continuer ouvre une **nouvelle partie** (`<id>.p1.audio`…) : le son d'un second
+  `MediaRecorder` ne peut pas se coller au premier (deux en-têtes WebM). Les parties sont
+  transcrites à la suite, horodatages décalés, et ce qui est fait est gardé (chiffré) avant la
+  partie suivante : une fermeture pendant la transcription reprend à la partie suivante.
+- **Effacement réel** : `effacerFichier` recouvre le fichier d'octets aléatoires, `fsync`, puis
+  le retire ; pour l'audio de toutes les parties, le temporaire en clair, la transcription à la
+  suppression et à l'effacement d'un compte. L'écran dit « Audio effacé le … ». Réglage : garder
+  l'audio 1, 7, 30 ou 90 jours, ou jusqu'à la suppression ; échéance purgée au démarrage puis
+  toutes les heures ; « Effacer l'audio maintenant » dans la réunion.
+- **Consentement** : « Avant d'enregistrer, informez les personnes présentes que la conversation
+  est enregistrée et transcrite. » dans la fenêtre de démarrage et pendant l'enregistrement, sans
+  conseil juridique au-delà.
+- Dépôt d'un fichier audio par glisser-déposer sur la page ; aide intégrée « reunions » réécrite ;
+  journal : `reunion.reprise`, `reunion.audio_efface` (motif : transcription, délai, demande).
+  SECURITE.md § 84 (numéro à revoir à la fusion avec la section de l'anonymisation).
+
+Vérifié : `npm run typecheck` ; i18n 100 % dans les huit langues (interface et passerelle) ;
+`node scripts/essai-transcription-rdv.mjs` (12 essais, instance jetable, faux Whisper posé dans
+un vrai venv, faux moteur de la machine et faux fournisseur distant, WAV généré : chiffrement
+au repos, droits de Bruno, arrêt net puis reprise en deuxième partie, transcription des deux
+parties, Whisper hors ligne, fournisseur distant muet par défaut, octets recouverts vus par un
+lien physique, gabarits consultation et client, modèle distant choisi puis retiré, effacement
+à la demande et à l'échéance, suppression) ; section 84 de la batterie lancée seule (10 contrôles).
+Pas essayé : l'écran dans l'application (fenêtre de démarrage, bandeau de reprise, dépôt de
+fichier, lecteurs par partie), le vrai Whisper sur un enregistrement de 30 à 90 minutes, une
+vraie fermeture de l'application pendant un enregistrement au micro, ce qu'un modèle local
+rédige vraiment avec les gabarits médical et client, `npm run securite` complet, `npm run build`.

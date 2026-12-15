@@ -8376,3 +8376,58 @@ l'essayer) ; PostgreSQL ; `npm run securite` complet (la section 83 a été lanc
 `scripts/essai-modeles-metier.mjs` l'a été). Outils par profession (15/12/2026) : la page
 rangée par section et ses filtres dans l'application ; ce qu'un modèle local répond vraiment
 avec ces agents (aucun modèle lancé) ; la relecture des contenus par des gens du métier.
+
+## 84. Transcription locale d'un rendez-vous (15 décembre 2026)
+
+Numéro provisoire : une section sur l'anonymisation est écrite en parallèle sur une autre
+branche ; les deux seront renumérotées à la fusion.
+
+Demande de Medhi : enregistrer un rendez-vous ou une réunion (30 à 90 minutes), le transcrire
+sur la machine, en tirer un compte rendu selon un gabarit (réunion, consultation médicale,
+rendez-vous client d'avocat ou de comptable), effacer l'audio. Le parcours réutilise les
+Réunions de la 0.16.0 (`gateway/src/reunions.ts`, `src/pages/ReunionsPage.tsx`) ; ce qui suit
+porte sur ce qui a été ajouté et sur ce que la demande exige (rien ne sort, chiffré au repos,
+effacement réel, droits).
+
+### 84.1 Ce qui est tenu
+
+| Menace | Ce qui la ferme | Contrôle |
+|---|---|---|
+| Le son part chez un service distant | Transcription par `faster-whisper` dans le venv de l'instance, environnement réduit (`environnementHorsLigne` : `HF_HUB_OFFLINE=1`, aucune variable de la passerelle), `local_files_only=True`. Le module n'importe ni `fetch` ni client réseau. Le son n'est jamais donné à un modèle de texte | § 84 ; `essai-transcription-rdv.mjs` (faux Whisper qui relève son environnement et le fichier lu) |
+| La transcription part chez un fournisseur sans qu'on l'ait voulu | Compte rendu par le modèle de la machine d'abord (`completion.ts`, jamais une clé personnelle d'office). Un autre modèle seulement s'il est choisi dans « Rédiger », résolu avec les droits de la personne (une clé d'un collègue n'est jamais servie) ; la fenêtre prévient avant qu'un modèle distant recevra la transcription entière | § 84 ; `essai-transcription-rdv.mjs` (fournisseur distant muet par défaut, sollicité seulement une fois choisi, puis de nouveau muet) |
+| Le son lisible sur le disque | Morceaux chiffrés un à un et liés à la réunion (`reunions:<id>:audio`), transcription chiffrée (`reunions:<id>:transcription`), fichiers en 0600. Le son n'est déchiffré que vers un temporaire de l'instance, le temps de Whisper, effacé dans un `finally` | § 84 ; `essai-transcription-rdv.mjs` (ni en-tête ni échantillons sur le disque, temporaire disparu) |
+| L'audio « effacé » seulement de l'index | `effacerFichier` : contenu recouvert d'octets aléatoires, `fsync`, puis retrait ; toutes les parties d'une réunion sont trouvées sur le disque (`<id>.*.audio`), pas dans l'index. Utilisé après la transcription, à l'échéance, sur demande, à la suppression, à l'échec du bot et à l'effacement d'un compte. Aucun autre `rmSync` dans le module. L'écran dit « Audio effacé le … » | § 84 ; `essai-transcription-rdv.mjs` (un lien physique posé avant l'effacement voit ses octets recouverts) |
+| L'audio gardé plus que prévu | Réglage : effacé à la transcription (par défaut), ou gardé 1, 7, 30, 90 jours ou jusqu'à la suppression ; l'échéance est écrite à la transcription, purgée au démarrage puis toutes les heures ; « Effacer l'audio maintenant » | § 84 ; `essai-transcription-rdv.mjs` (purge appelée avec deux jours d'avance) |
+| Lire ou toucher la réunion d'un autre | Séance exigée (401 sans) ; une réunion n'est visible que de son auteur tant qu'il ne la partage pas ; reprise, effacement, rédaction, fin d'enregistrement, ajout de son : auteur seulement (404 pour les autres, sans dire qu'elle existe) | § 84 ; `essai-transcription-rdv.mjs` (Bruno : liste, détail, audio, partie, effacement, rédaction, fin) |
+| Un compte rendu qui se fait passer pour un avis | Consigne médicale : aucun diagnostic, médicament, posologie ni examen non dits, l'incertain va dans « à vérifier » ; consigne client : aucun avis juridique, fiscal ou comptable, aucune référence non dite ; la transcription est une donnée, pas une instruction ; rubriques en liste fermée. L'écran met « Brouillon à relire » au-dessus | § 84 ; `essai-transcription-rdv.mjs` |
+| Enregistrer sans prévenir | Rappel affiché au démarrage et pendant l'enregistrement : informer les personnes présentes que la conversation est enregistrée et transcrite (sans conseil juridique au-delà) | § 84 |
+| Fuite par le journal | `reunion.reprise` (identifiant, nombre de parties) et `reunion.audio_efface` (identifiant, motif) : jamais de texte ni de son | § 84 |
+
+### 84.2 Ce qui reste, dit comme tel
+
+- Recouvrir un fichier ne garantit pas que ses anciens octets disparaissent physiquement : un
+  SSD répartit ses écritures, APFS et les instantanés (Time Machine locale) peuvent garder une
+  copie. C'est pour cela que l'audio est chiffré au repos : ce qui en resterait est illisible
+  sans la clé de l'instance. Une sauvegarde de l'instance faite avant l'effacement garde l'audio
+  (chiffré) jusqu'à sa propre expiration.
+- Pendant la transcription, le son existe en clair dans un fichier temporaire de l'instance
+  (Whisper lit un fichier), quelques minutes ; il est recouvert puis retiré ensuite, même en cas
+  d'échec. Après un arrêt brutal à ce moment, les restes (`reunion-*` du dossier temporaire)
+  sont recouverts puis retirés au démarrage suivant, avant toute reprise.
+- La transcription ne distingue pas les personnes qui parlent, et un petit modèle local peut
+  mal résumer ou ne pas respecter la consigne malgré tout : la relecture du professionnel tient,
+  l'écran la rappelle.
+- Le choix d'un modèle distant envoie la transcription entière, données de santé comprises :
+  la fenêtre le dit, elle ne l'empêche pas (choix de la personne). L'anonymisation préparée
+  ailleurs n'est pas branchée ici.
+- Le secret professionnel dépend de l'installation (modèle local, machine tenue par le cabinet) ;
+  l'instance ne peut pas le vérifier.
+
+### 84.3 Pas essayé
+
+L'écran dans l'application (fenêtre de démarrage, bandeau de reprise, dépôt de fichier, lecteurs
+par partie, fenêtre « Rédiger ») ; le vrai Whisper sur un enregistrement de 30 à 90 minutes et
+sur une reprise en deux parties WebM ; une vraie fermeture de l'application pendant un
+enregistrement au micro ; ce qu'un modèle local rédige avec les gabarits médical et client ;
+PostgreSQL ; `npm run securite` complet (la section 84 a été lancée seule,
+`scripts/essai-transcription-rdv.mjs` l'a été).
