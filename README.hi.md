@@ -50,7 +50,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/demo.gif" alt="एक Chat में पूछा गया सवाल, जिसके साथ किसी सप्लायर का कोटेशन संलग्न है; जवाब कंपनी की हैंडबुक के उन अंशों के साथ आता है जिनका वह हवाला देता है" width="900" />
+  <img src="docs/images/hi/demo.gif" alt="एक Chat में पूछा गया सवाल, जिसके साथ किसी सप्लायर का कोटेशन संलग्न है; जवाब कंपनी की हैंडबुक के उन अंशों के साथ आता है जिनका वह हवाला देता है" width="900" />
 </p>
 
 <p align="center"><sub>संलग्न सप्लायर कोटेशन के बारे में एक सवाल, जिसका जवाब कंपनी के नॉलेज बेस से, स्रोतों के साथ दिया गया है।</sub></p>
@@ -82,32 +82,32 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/chat.png" alt="नॉलेज बेस से जवाब देता एक Chat, जिसमें एक संलग्न PDF है और जवाब के नीचे उद्धृत स्रोत हैं" /></td>
-    <td width="50%"><img src="docs/images/home.png" alt="होम स्क्रीन, हाल के Chat और मशीन पर मौजूद मॉडल के साथ" /></td>
+    <td width="50%"><img src="docs/images/hi/chat.png" alt="नॉलेज बेस से जवाब देता एक Chat, जिसमें एक संलग्न PDF है और जवाब के नीचे उद्धृत स्रोत हैं" /></td>
+    <td width="50%"><img src="docs/images/hi/home.png" alt="होम स्क्रीन, हाल के Chat और मशीन पर मौजूद मॉडल के साथ" /></td>
   </tr>
   <tr>
     <td align="center">नॉलेज बेस, अटैचमेंट और उसके स्रोतों के साथ Chat</td>
     <td align="center">होम</td>
   </tr>
   <tr>
-    <td><img src="docs/images/code.png" alt="काम करता हुआ Helix Code: कार्यों की सूची, फ़ाइलें पढ़ना और संपादित करना, चलता हुआ एक टेस्ट कमांड" /></td>
-    <td><img src="docs/images/agents.png" alt="हमेशा चालू रहने वाला एक एजेंट और उसके शेड्यूल किए गए मिशनों की रिपोर्टें" /></td>
+    <td><img src="docs/images/hi/code.png" alt="काम करता हुआ Helix Code: कार्यों की सूची, फ़ाइलें पढ़ना और संपादित करना, चलता हुआ एक टेस्ट कमांड" /></td>
+    <td><img src="docs/images/hi/agents.png" alt="हमेशा चालू रहने वाला एक एजेंट और उसके शेड्यूल किए गए मिशनों की रिपोर्टें" /></td>
   </tr>
   <tr>
     <td align="center">काम करता हुआ Helix Code</td>
     <td align="center">हमेशा चालू रहने वाले एजेंट और उनकी मिशन रिपोर्टें</td>
   </tr>
   <tr>
-    <td><img src="docs/images/compare.png" alt="मॉडलों की तुलना करें: Epoch AI क्षमता स्कोर बनाम प्रकाशक की कीमत" /></td>
-    <td><img src="docs/images/usage.png" alt="मेरा उपयोग: हर मॉडल के अनुसार अनुरोध, टोकन और लागत, स्थानीय मॉडल पर कोई API शुल्क नहीं" /></td>
+    <td><img src="docs/images/hi/compare.png" alt="मॉडलों की तुलना करें: Epoch AI क्षमता स्कोर बनाम प्रकाशक की कीमत" /></td>
+    <td><img src="docs/images/hi/usage.png" alt="मेरा उपयोग: हर मॉडल के अनुसार अनुरोध, टोकन और लागत, स्थानीय मॉडल पर कोई API शुल्क नहीं" /></td>
   </tr>
   <tr>
     <td align="center">मॉडलों की तुलना करें (स्कोर बनाम कीमत)</td>
     <td align="center">मेरा उपयोग</td>
   </tr>
   <tr>
-    <td><img src="docs/images/knowledge.png" alt="एक नॉलेज बेस और उसके इंडेक्स किए गए दस्तावेज़" /></td>
-    <td><img src="docs/images/training.png" alt="मॉडल ट्रेन करें: सवाल और जवाब के उदाहरण" /></td>
+    <td><img src="docs/images/hi/knowledge.png" alt="एक नॉलेज बेस और उसके इंडेक्स किए गए दस्तावेज़" /></td>
+    <td><img src="docs/images/hi/training.png" alt="मॉडल ट्रेन करें: सवाल और जवाब के उदाहरण" /></td>
   </tr>
   <tr>
     <td align="center">नॉलेज बेस</td>

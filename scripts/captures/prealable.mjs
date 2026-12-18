@@ -22,6 +22,8 @@
 import { appendFileSync } from "node:fs";
 import dns from "node:dns/promises";
 import tls from "node:tls";
+import http from "node:http";
+import https from "node:https";
 import { syncBuiltinESMExports } from "node:module";
 
 const IMAP = process.env.HELIX_CAPTURES_IMAP ? JSON.parse(process.env.HELIX_CAPTURES_IMAP) : null;
@@ -51,6 +53,25 @@ if (IMAP) {
   };
 }
 syncBuiltinESMExports();
+
+/*
+ * La connexion fixée de la passerelle (sortieReseau.ts, `fetchFixe`, 08/12/2026) :
+ * un fournisseur ajouté par clé est joint par `https.request` sur l'adresse jugée,
+ * pas par `fetch`. Sans ce renvoi, le Mistral factice partait vers l'adresse de
+ * documentation et l'ajout échouait à 10 s (18/12/2026, captures russes).
+ */
+if (FAUX) {
+  const requeteOrigine = https.request;
+  https.request = (cible, ...reste) => {
+    const u = cible instanceof URL ? cible : typeof cible === "string" ? new URL(cible) : null;
+    if (u?.hostname !== "api.mistral.ai") return requeteOrigine(cible, ...reste);
+    const options = typeof reste[0] === "function" ? {} : { ...(reste[0] ?? {}) };
+    const rappel = typeof reste[0] === "function" ? reste[0] : reste[1];
+    delete options.lookup;
+    return http.request(new URL(`${FAUX}/mistral${u.pathname}${u.search}`), options, rappel);
+  };
+  syncBuiltinESMExports();
+}
 
 const fetchOrigine = globalThis.fetch;
 globalThis.fetch = async (entree, options) => {

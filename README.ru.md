@@ -50,7 +50,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/demo.gif" alt="Вопрос в Chat с приложенным коммерческим предложением поставщика; ответ приходит вместе с цитируемыми фрагментами справочника компании" width="900" />
+  <img src="docs/images/ru/demo.gif" alt="Вопрос в Chat с приложенным коммерческим предложением поставщика; ответ приходит вместе с цитируемыми фрагментами справочника компании" width="900" />
 </p>
 
 <p align="center"><sub>Вопрос о приложенном предложении поставщика: ответ из базы знаний компании, с источниками.</sub></p>
@@ -82,32 +82,32 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/chat.png" alt="Chat отвечает по базе знаний, с приложенным PDF и цитируемыми источниками под ответом" /></td>
-    <td width="50%"><img src="docs/images/home.png" alt="Главный экран с недавними Chat и моделью на машине" /></td>
+    <td width="50%"><img src="docs/images/ru/chat.png" alt="Chat отвечает по базе знаний, с приложенным PDF и цитируемыми источниками под ответом" /></td>
+    <td width="50%"><img src="docs/images/ru/home.png" alt="Главный экран с недавними Chat и моделью на машине" /></td>
   </tr>
   <tr>
     <td align="center">Chat с базой знаний, вложением и источниками</td>
     <td align="center">Главная</td>
   </tr>
   <tr>
-    <td><img src="docs/images/code.png" alt="Helix Code за работой: список задач, чтение и правка файлов, выполнение тестовой команды" /></td>
-    <td><img src="docs/images/agents.png" alt="Постоянно работающий агент и отчёты о его запланированных заданиях" /></td>
+    <td><img src="docs/images/ru/code.png" alt="Helix Code за работой: список задач, чтение и правка файлов, выполнение тестовой команды" /></td>
+    <td><img src="docs/images/ru/agents.png" alt="Постоянно работающий агент и отчёты о его запланированных заданиях" /></td>
   </tr>
   <tr>
     <td align="center">Helix Code за работой</td>
     <td align="center">Постоянно работающие агенты и отчёты об их заданиях</td>
   </tr>
   <tr>
-    <td><img src="docs/images/compare.png" alt="Сравнение моделей: оценка возможностей Epoch AI в сопоставлении с ценой издателя" /></td>
-    <td><img src="docs/images/usage.png" alt="Моё использование: запросы, токены и стоимость по моделям, локальные модели без оплаты API" /></td>
+    <td><img src="docs/images/ru/compare.png" alt="Сравнение моделей: оценка возможностей Epoch AI в сопоставлении с ценой издателя" /></td>
+    <td><img src="docs/images/ru/usage.png" alt="Моё использование: запросы, токены и стоимость по моделям, локальные модели без оплаты API" /></td>
   </tr>
   <tr>
     <td align="center">Сравнение моделей (оценка и цена)</td>
     <td align="center">Моё использование</td>
   </tr>
   <tr>
-    <td><img src="docs/images/knowledge.png" alt="База знаний и её проиндексированные документы" /></td>
-    <td><img src="docs/images/training.png" alt="Обучение модели: примеры вопросов и ответов" /></td>
+    <td><img src="docs/images/ru/knowledge.png" alt="База знаний и её проиндексированные документы" /></td>
+    <td><img src="docs/images/ru/training.png" alt="Обучение модели: примеры вопросов и ответов" /></td>
   </tr>
   <tr>
     <td align="center">Базы знаний</td>

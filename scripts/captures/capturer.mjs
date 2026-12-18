@@ -62,7 +62,7 @@ const arg = (nom, defaut) => {
   return i > 0 ? process.argv[i + 1] : defaut;
 };
 const LANGUE = arg("langue", "en");
-const LANGUES = ["en", "fr", "zh", "ja", "es", "de", "ar"];
+const LANGUES = ["en", "fr", "zh", "ja", "es", "de", "ar", "ru", "hi"];
 if (!LANGUES.includes(LANGUE)) throw new Error(`Langue inconnue : ${LANGUE} (${LANGUES.join(", ")})`);
 const SORTIE = arg("sortie", join(RACINE, "docs", "images", ...(LANGUE === "en" ? [] : [LANGUE])));
 const TOUTES = ["home", "chat", "compare", "knowledge", "agents", "code", "training", "usage", "demo"];
