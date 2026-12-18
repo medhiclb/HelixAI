@@ -13,7 +13,9 @@
  *    règle que le processus principal, electron/assistant/placement.cjs) ;
  *  - une phrase entendue ne compte que si elle **commence** par l'appel : une
  *    salutation (« salut », « hello », « hey »…) suivie du nom. Tout le reste
- *    est ignoré. Seule la demande qui suit l'appel part, comme un message écrit.
+ *    est ignoré. Seule la demande qui suit l'appel part, comme un message écrit ;
+ *  - l'appel seul fait répondre « Oui ? » et écouter la phrase suivante
+ *    (`lireEntendu`, 19/12/2026).
  */
 
 export const NOM_ASSISTANT_DEFAUT = "Gaspard";
@@ -146,6 +148,30 @@ export function extraireDemande(texte: string, nomBrut?: string | null): string 
     if (Array.from(recolle).length > Array.from(nom).length + tolere) break;
   }
   return null;
+}
+
+/** Temps laissé pour la phrase qui suit l'appel seul (« Salut Gaspard. » … « Oui ? »). */
+export const SUITE_MS = 8000;
+
+export type Entendu = { genre: "ignore" } | { genre: "appel" } | { genre: "demande"; demande: string };
+
+/**
+ * Ce que vaut une phrase entendue (19/12/2026, demandé par Medhi) : l'appel
+ * seul (« Salut Gaspard. ») fait répondre « Oui ? » et écouter la phrase
+ * suivante, comme un assistant à qui l'on parle en deux temps. Pendant ce
+ * temps (`suiteAttendue`), une phrase sans appel est la demande ; une phrase
+ * avec appel vaut comme d'ordinaire. Hors de ce temps, seule une phrase qui
+ * commence par l'appel compte.
+ */
+export function lireEntendu(texte: string, nomBrut: string | null | undefined, suiteAttendue: boolean): Entendu {
+  const demande = extraireDemande(texte, nomBrut);
+  if (demande === "") return { genre: "appel" };
+  if (demande) return { genre: "demande", demande };
+  if (!suiteAttendue || typeof texte !== "string") return { genre: "ignore" };
+  const net = texte.replace(/\s+/g, " ").trim();
+  // Un bruit transcrit (« … », « [Musique] ») n'est pas une demande.
+  if (!/[\p{L}\p{N}]/u.test(net) || /^[\[(].*[\])]$/u.test(net)) return { genre: "ignore" };
+  return { genre: "demande", demande: net };
 }
 
 /* ---------------------------- détection de voix --------------------------- */

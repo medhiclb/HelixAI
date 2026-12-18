@@ -12124,8 +12124,12 @@ console.log("\n89. Assistant de bureau : pastille au préchargement minimal, fen
     "useReveilVocal.ts, appelVocal.ts, dictee.ts",
   );
   verifier(
-    "réveil vocal : seule la demande après l'appel part, une phrase sans l'appel est ignorée",
-    /const demande = extraireDemande\(resultat\.texte, nomRef\.current\);\s*if \(demande === null\) return;/.test(reveil) && /if \(mots\.length < 2 \|\| !SALUTATIONS\.has\(mots\[0\]\.norme\)\) return null;/.test(appel),
+    // 19/12/2026 : l'appel seul fait répondre « Oui ? » ; la phrase suivante, dite dans les SUITE_MS, est la demande (lireEntendu).
+    "réveil vocal : seule la demande après l'appel part ; une phrase sans l'appel n'est prise que juste après l'appel seul, sinon ignorée",
+    /const entendu = lireEntendu\(resultat\.texte, nomRef\.current, dansLaSuite\);\s*if \(entendu\.genre === "ignore"\) return;/.test(reveil) &&
+      /segmentDansLaSuite = performance\.now\(\) < suiteJusqua;/.test(reveil) && /suiteJusqua = performance\.now\(\) \+ SUITE_MS;/.test(reveil) &&
+      /if \(!suiteAttendue \|\| typeof texte !== "string"\) return \{ genre: "ignore" \};/.test(appel) && /export const SUITE_MS = (\d+);/.test(appel) && Number(appel.match(/export const SUITE_MS = (\d+);/)[1]) <= 15000 &&
+      /if \(mots\.length < 2 \|\| !SALUTATIONS\.has\(mots\[0\]\.norme\)\) return null;/.test(appel),
     "useReveilVocal.ts, appelVocal.ts",
   );
   verifier(

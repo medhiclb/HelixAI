@@ -28,7 +28,7 @@ const placement = exiger(join(RACINE, "electron", "assistant", "placement.cjs"))
 const code = (await transform(lire("src", "lib", "appelVocal.ts"), { loader: "ts", format: "cjs" })).code;
 const m = { exports: {} };
 vm.runInNewContext(code, { module: m, exports: m.exports, DataView, Uint8Array, Float32Array, Math, Array });
-const { nomAssistant, extraireDemande, DetecteurVoix, niveau, encoderWav, reechantillonner, NOM_ASSISTANT_DEFAUT } = m.exports;
+const { nomAssistant, extraireDemande, lireEntendu, SUITE_MS, DetecteurVoix, niveau, encoderWav, reechantillonner, NOM_ASSISTANT_DEFAUT } = m.exports;
 
 let n = 0;
 const ok = (nom, f) => {
@@ -326,6 +326,21 @@ ok("commandes rapides : nouveau Chat, réduire ; tout le reste part au modèle",
   assert.deepEqual(R("new chat"), { type: "nouveau_chat" });
   assert.deepEqual(R("réduis-toi"), { type: "reduire" });
   for (const p of ["descends dans le tableau et lis la ligne 3", "résume ce mail", "", "x".repeat(90), "Quelle heure est-il ?"]) assert.equal(R(p), null, p);
+});
+
+const lu = (...a) => JSON.parse(JSON.stringify(lireEntendu(...a)));
+ok("appel seul : « Oui ? », puis la phrase suivante est la demande (19/12/2026)", () => {
+  assert.deepEqual(lu("Salut Gaspard.", "", false), { genre: "appel" });
+  assert.deepEqual(lu("Salut Gaspard, quelle heure est-il ?", "", false), { genre: "demande", demande: "quelle heure est-il ?" });
+  // Hors de l'attente, une phrase sans appel est ignorée ; pendant l'attente, elle est la demande.
+  assert.deepEqual(lu("Quelle heure est-il ?", "", false), { genre: "ignore" });
+  assert.deepEqual(lu("  Quelle heure   est-il ? ", "", true), { genre: "demande", demande: "Quelle heure est-il ?" });
+  // Pendant l'attente, un nouvel appel vaut comme d'ordinaire.
+  assert.deepEqual(lu("Salut Gaspard, ouvre Mail", "", true), { genre: "demande", demande: "ouvre Mail" });
+  assert.deepEqual(lu("Hey Gaspard", "", true), { genre: "appel" });
+  // Un bruit transcrit n'est pas une demande.
+  for (const bruit of ["…", "[Musique]", "(applaudissements)", "", "  "]) assert.deepEqual(lu(bruit, "", true), { genre: "ignore" }, bruit);
+  assert.ok(SUITE_MS >= 5000 && SUITE_MS <= 15000);
 });
 
 console.log(`\n${n} essais réussis.`);

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import * as dictee from "@/lib/dictee";
-import { langue } from "@/lib/i18n";
-import { DetecteurVoix, encoderWav, extraireDemande, niveau, reechantillonner } from "@/lib/appelVocal";
+import { langue, t } from "@/lib/i18n";
+import { DetecteurVoix, SUITE_MS, encoderWav, lireEntendu, niveau, reechantillonner } from "@/lib/appelVocal";
+import { LecteurVoix, choisirVoix } from "@/lib/voixChat";
 import { pontAssistant } from "@/lib/assistantBureau";
 import { instance } from "@/lib/instance";
 
@@ -54,6 +55,8 @@ export function useReveilVocal({
   const [visible, setVisible] = useState(true);
   const [etat, setEtat] = useState<EtatReveil>("eteint");
   const [erreur, setErreur] = useState<string | null>(null);
+  /** L'appel seul a été entendu : « Oui ? », et la phrase suivante est attendue (`lireEntendu`). */
+  const [suite, setSuite] = useState(false);
   const [diag, setDiag] = useState<dictee.DiagnosticDictee | null | undefined>(undefined);
 
   const nomRef = useRef(nom);
@@ -103,8 +106,49 @@ export function useReveilVocal({
     let segment: Float32Array[] | null = null;
     let tailleAvant = 0;
     let occupe = false;
+    /*
+     * L'appel seul (19/12/2026) : jusqu'à `suiteJusqua`, la phrase suivante
+     * est la demande, sans redire l'appel. Le « Oui ? » dit à voix haute ne
+     * doit pas être pris pour cette phrase : rien n'est écouté pendant qu'il
+     * est dit, ni un court instant après (`muetJusqua`).
+     */
+    let suiteJusqua = 0;
+    let segmentDansLaSuite = false;
+    let parle = false;
+    let muetJusqua = 0;
+    let minuterieSuite: ReturnType<typeof setTimeout> | null = null;
+    const finirSuite = () => {
+      suiteJusqua = 0;
+      if (minuterieSuite) clearTimeout(minuterieSuite);
+      minuterieSuite = null;
+      setSuite(false);
+    };
+    /*
+     * « Oui ? » à voix haute, par la voix locale du Chat (voixChat.ts, jamais
+     * une voix en ligne). Pendant l'écoute, la fenêtre est cachée : sans
+     * aucune voix sur le poste, personne ne saurait que Gaspard attend. La
+     * fenêtre s'ouvre alors, comme avant, pour écrire la demande.
+     */
+    const direOui = async () => {
+      parle = true;
+      try {
+        const choix = await choisirVoix(langue());
+        if (!("source" in choix)) throw new Error("aucune voix");
+        const lecteur = new LecteurVoix(choix.source, () => undefined);
+        lecteur.ajouter([t("Oui ?")]);
+        await lecteur.terminer();
+      } catch {
+        if (!arrete && suiteJusqua) {
+          finirSuite();
+          pont?.ouvrir();
+        }
+      } finally {
+        parle = false;
+        muetJusqua = performance.now() + 300;
+      }
+    };
 
-    const traiter = async (blocs: Float32Array[], frequence: number, avant: number) => {
+    const traiter = async (blocs: Float32Array[], frequence: number, avant: number, dansLaSuite: boolean) => {
       const total = blocs.reduce((n, b) => n + b.length, 0);
       // Sans la pré-écoute ni le silence de fin : la voix seule.
       if ((total - avant) / frequence - detecteur.silenceFinMs / 1000 < VOIX_MIN_S) return;
@@ -122,10 +166,26 @@ export function useReveilVocal({
         const resultat = await dictee.transcrire(new Blob([wav.buffer as ArrayBuffer], { type: "audio/wav" }), LANGUES_DICTEE.has(l) ? l : "fr");
         // Coupée entre-temps (bouton, menu) : rien ne part.
         if (!actifRef.current) return;
-        const demande = extraireDemande(resultat.texte, nomRef.current);
-        if (demande === null) return;
+        const entendu = lireEntendu(resultat.texte, nomRef.current, dansLaSuite);
+        if (entendu.genre === "ignore") return;
+        if (entendu.genre === "appel") {
+          // « Salut Gaspard. » tout seul : « Oui ? », et la phrase suivante est écoutée.
+          finirSuite();
+          suiteJusqua = performance.now() + SUITE_MS;
+          setSuite(true);
+          // Rien de plus dans le temps imparti : la fenêtre s'ouvre, comme avant, pour écrire.
+          minuterieSuite = setTimeout(() => {
+            minuterieSuite = null;
+            if (occupe || segment) return;
+            finirSuite();
+            pont?.ouvrir();
+          }, SUITE_MS);
+          void direOui();
+          return;
+        }
+        finirSuite();
         pont?.ouvrir();
-        if (demande) envoyerRef.current(demande.slice(0, 6000));
+        envoyerRef.current(entendu.demande.slice(0, 6000));
       } catch {
         // Une transcription manquée (instance occupée, bruit illisible) : on continue d'écouter.
       } finally {
@@ -158,6 +218,11 @@ export function useReveilVocal({
         const maxPre = Math.ceil((PRE_ECOUTE_S * frequence) / 4096);
         noeud.onaudioprocess = (e) => {
           const bloc = new Float32Array(e.inputBuffer.getChannelData(0));
+          if ((parle || performance.now() < muetJusqua) && !segment) {
+            detecteur.remettre();
+            preEcoute = [];
+            return;
+          }
           const evenement = detecteur.observer(niveau(bloc), performance.now());
           if (segment) segment.push(bloc);
           else {
@@ -170,12 +235,13 @@ export function useReveilVocal({
               return;
             }
             segment = preEcoute;
+            segmentDansLaSuite = performance.now() < suiteJusqua;
             tailleAvant = Math.max(0, preEcoute.length - 2) * 4096;
             preEcoute = [];
           } else if (evenement === "fin" && segment) {
             const fini = segment;
             segment = null;
-            void traiter(fini, frequence, tailleAvant);
+            void traiter(fini, frequence, tailleAvant, segmentDansLaSuite);
           }
         };
         source.connect(noeud);
@@ -194,6 +260,7 @@ export function useReveilVocal({
 
     return () => {
       arrete = true;
+      finirSuite();
       if (noeud) noeud.onaudioprocess = null;
       noeud?.disconnect();
       source?.disconnect();
@@ -217,5 +284,5 @@ export function useReveilVocal({
     });
   };
 
-  return { disponible, distante, dicteePrete, diag, actif, etat, erreur, basculer };
+  return { disponible, distante, dicteePrete, diag, actif, etat, erreur, suite, basculer };
 }
