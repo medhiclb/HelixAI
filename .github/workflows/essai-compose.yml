@@ -1,0 +1,76 @@
+# docker-compose.yml lancé pour de vrai (19/12/2026), sur une machine Linux jetable de GitHub :
+# Helix et le service Ollama (profil « ollama »), tels qu'une personne les lance. Né du durcissement
+# de l'audit CybeDefend (cap_drop, no-new-privileges, healthcheck d'Ollama) : vérifier que les deux
+# services démarrent, deviennent « healthy », que Helix joint Ollama, et que le durcissement est
+# bien appliqué aux conteneurs. Aucun modèle n'est téléchargé, rien n'est publié.
+name: Essai docker compose
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "docker-compose.yml"
+      - "Dockerfile"
+      - ".github/workflows/essai-compose.yml"
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Configuration valide
+        run: docker compose --profile ollama config -q
+
+      - name: Démarrer Helix et Ollama
+        run: docker compose --profile ollama up -d --build
+
+      - name: Les deux services deviennent « healthy »
+        run: |
+          for i in $(seq 1 60); do
+            h=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q helix)")
+            o=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q ollama)")
+            echo "helix=$h ollama=$o"
+            if [ "$h" = healthy ] && [ "$o" = healthy ]; then exit 0; fi
+            sleep 5
+          done
+          docker compose logs --tail 80
+          exit 1
+
+      - name: Helix répond et joint Ollama
+        run: |
+          curl -fsk https://127.0.0.1:8787/health
+          curl -fsk https://127.0.0.1:8787/ | grep -q '<div id="root">'
+          docker compose exec -T helix node -e 'fetch("http://ollama:11434/api/version").then(r=>r.json()).then(j=>{console.log("ollama",j.version);process.exit(j.version?0:1)}).catch(e=>{console.error(e.message);process.exit(1)})'
+
+      - name: Durcissement appliqué aux conteneurs
+        run: |
+          h=$(docker compose ps -q helix); o=$(docker compose ps -q ollama)
+          docker inspect -f 'helix CapDrop={{.HostConfig.CapDrop}} SecurityOpt={{.HostConfig.SecurityOpt}} User={{.Config.User}}' "$h"
+          docker inspect -f 'ollama SecurityOpt={{.HostConfig.SecurityOpt}}' "$o"
+          docker inspect -f '{{.HostConfig.CapDrop}}' "$h" | grep -q ALL
+          docker inspect -f '{{.HostConfig.SecurityOpt}}' "$h" | grep -q no-new-privileges
+          docker inspect -f '{{.HostConfig.SecurityOpt}}' "$o" | grep -q no-new-privileges
+          test "$(docker compose exec -T helix sh -c 'grep CapEff /proc/1/status | tr -d "[:space:]"')" = "CapEff:0000000000000000"
+          docker compose exec -T helix sh -c 'grep NoNewPrivs /proc/1/status' | grep -q '1$'
+
+      - name: Redémarrage, données gardées
+        run: |
+          docker compose --profile ollama restart
+          for i in $(seq 1 40); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q helix)")" = healthy ] && break
+            sleep 5
+          done
+          curl -fsk https://127.0.0.1:8787/health
+
+      - name: Journaux
+        if: always()
+        run: docker compose --profile ollama logs --tail 60
+
+      - name: Arrêt
+        if: always()
+        run: docker compose --profile ollama down -v
