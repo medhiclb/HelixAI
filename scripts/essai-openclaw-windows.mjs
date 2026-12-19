@@ -582,7 +582,13 @@ if (process.argv.includes("--installation")) {
             rapport.push(`${m.slice(dependances.length)} : ${c.status === 0 ? "se charge" : `ne se charge pas (${String(c.stderr).trim().split(/\r?\n/).find((l) => /Error|module/i.test(l)) ?? c.status})`}`);
             return c.status === 0;
           });
-          verifier("sans VCRUNTIME140.dll : les modules d'OpenClaw qui l'importent ne se chargent plus", modulesVc.length > 0 && charges.every((c) => !c), rapport.join(" | "));
+          /*
+           * 19/12/2026, OpenClaw 2026.12.16 : `@openclaw/fs-safe` 0.28.2 se
+           * charge désormais sans la DLL (bibliothèque C liée dans le module),
+           * `@ubjs/node` 0.31 non. Il suffit qu'un module en ait besoin pour
+           * que Helix doive poser Visual C++ : c'est ce qui est vérifié.
+           */
+          verifier("sans VCRUNTIME140.dll : un module d'OpenClaw qui l'importe ne se charge plus (Visual C++ reste nécessaire)", modulesVc.length > 0 && charges.some((c) => !c), rapport.join(" | "));
           const v = spawnSync(lancement.fichier, [...lancement.prefixe, "--version"], { env: envOc, encoding: "utf8", timeout: 120_000, windowsHide: true });
           rapport.push(`openclaw --version : code ${v.status}, ${String(v.stdout).trim().slice(0, 80)} ${String(v.stderr).trim().split(/\r?\n/).slice(0, 3).join(" | ").slice(0, 400)}`);
           const g = spawn(lancement.fichier, [...lancement.prefixe, "gateway", "run", "--port", String(port)], { env: envOc, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
