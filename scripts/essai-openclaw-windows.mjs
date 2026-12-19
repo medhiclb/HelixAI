@@ -57,7 +57,7 @@ console.log("A. Node officiel pour Windows");
   const mac = P.archiveNode({ platform: "darwin", arch: "arm64", release: "25.0.0" });
   verifier("macOS inchangé : 13.5 au moins, archive tar.gz", "erreur" in vieuxMac && mac.dossier === "darwin-arm64" && mac.extension === ".tar.gz", JSON.stringify([vieuxMac, mac]));
   const source = lire("gateway", "src", "installationOpenClaw.ts");
-  // La version épinglée, lue dans le code : le contrôle suit ses montées (24.22.1 le 24/10/2026).
+  // La version épinglée, lue dans le code : le contrôle suit ses montées (24.24.0 le 19/12/2026).
   const epingle = source.match(/const NODE_EPINGLE = "([\d.]+)"/)?.[1] ?? "?";
   const empreinte = (nom) => new RegExp(`"node-v${epingle.replace(/\./g, "\\.")}-${nom}\\.zip": "[0-9a-f]{64}"`).test(source);
   verifier(`les deux archives Windows de Node ${epingle} ont leur empreinte SHA-256 écrite dans le code`, empreinte("win-x64") && empreinte("win-arm64"), "empreinte manquante");
@@ -373,7 +373,7 @@ if (process.argv.includes("--installation")) {
   console.log(`  (installation : ${Math.round((Date.now() - debutInstallation) / 1000)} s)`);
   const etat = JSON.parse(/ETAT (.*)/.exec(sortie)?.[1] ?? "null");
   const lancement = JSON.parse(/LANCEMENT (.*)/.exec(sortie)?.[1] ?? "null");
-  // La version que Helix installe, lue dans le code (2026.11.4 depuis le 19/12/2026).
+  // La version que Helix installe, lue dans le code (2026.12.16 depuis le 19/12/2026).
   const eprouvee = lire("gateway", "src", "installationOpenClaw.ts").match(/VERSION_OPENCLAW_EPROUVEE = "([\d.]+)"/)?.[1] ?? "?";
   const reussie = etat?.etape === "termine" && etat.version === eprouvee;
   if (vcAbsent) {

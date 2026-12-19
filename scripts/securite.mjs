@@ -6513,6 +6513,24 @@ console.log("\n14 bis. Seconde tournée de l'audit : dépendances npm à date fi
       /if \(options\.avant\) args\.push\(`--before=\$\{options\.avant\}`\)/.test(sansCommentaires(src("gateway", "src", "plateformeOpenClaw.ts"))),
     "--before absent",
   );
+  {
+    // 19/12/2026 : OpenClaw 2026.11.5 et suivantes refusent l'ancienne forme de configuration (SECURITE.md § 91).
+    const emp = sansCommentaires(src("gateway", "src", "employes.ts"));
+    verifier(
+      "OpenClaw : configuration écrite selon la version (atelier coupé aux deux places, battement seulement avant 2026.11.5)",
+      /const FORME_RECENTE = \[2026, 11, 5\];/.test(emp) &&
+        /extensions\["skill-workshop"\] = \{ \.\.\.objet\(extensions\["skill-workshop"\]\), enabled: true, config: \{ autonomous: \{ mode: "off" \} \} \};/.test(emp) &&
+        /cfg\.skills = \{ allowBundled: \[\], workshop: \{ autonomous: \{ mode: "off" \} \} \};/.test(emp) &&
+        /: \{ heartbeat: \{ every: "0m" \} \}\)/.test(emp) &&
+        /appliquerConfiguration\(employes, moteur\.version,/.test(emp),
+      "forme unique",
+    );
+    verifier(
+      "OpenClaw : la bibliothèque de procédures (skill_library) refusée à tous les employés, comme l'atelier",
+      /const TOUJOURS_REFUSES = \[[^\]]*"skill_workshop", "skill_library"/.test(emp),
+      "skill_library permis",
+    );
+  }
   // Et ce que fait vraiment le lancement : un faux npx relève son environnement.
   {
     const bac = mkdtempSync(join(tmpdir(), "helix-npx-"));
@@ -10307,7 +10325,7 @@ console.log("\n48. Conversations coupées : place du modèle, réponses coupées
   const employesSrc = src("gateway", "src", "employes.ts");
   verifier(
     "employés : la taille de conversation du modèle est dite à OpenClaw (`contextWindow`), qui sinon compte sur 200 000 jetons et ne résume jamais",
-    /models: \[\{ id: e\.modele, name: e\.modele, \.\.\.\(taille \? \{ contextWindow: taille \} : \{\}\) \}\]/.test(employesSrc) && (employesSrc.match(/appliquerConfiguration\(employes, await taillesDesModeles\(employes\)\)/g) ?? []).length === 2,
+    /models: \[\{ id: e\.modele, name: e\.modele, \.\.\.\(taille \? \{ contextWindow: taille \} : \{\}\) \}\]/.test(employesSrc) && (employesSrc.match(/appliquerConfiguration\(employes, moteur\.version, await taillesDesModeles\(employes\)\)/g) ?? []).length === 2,
     "employes.ts",
   );
   const aide = src("src", "lib", "aide.ts");

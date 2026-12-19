@@ -30,7 +30,7 @@ import { detecterVisualCpp, installerVisualCpp } from "./visualCpp.ts";
  * (`install-cli.sh`, docs.openclaw.ai/install/installer), refait ici pas à pas
  * plutôt que d'exécuter un script téléchargé :
  *
- *  1. un Node officiel (24.22.1 LTS, épinglé avec ses empreintes, ou la version
+ *  1. un Node officiel (24.24.0 LTS, épinglé avec ses empreintes, ou la version
  *     du profil), dont l'archive est vérifiée avant d'être ouverte ;
  *  2. OpenClaw installé par le npm de ce Node, dans ce même dossier, à la
  *     version qu'Helix a éprouvée (ou celle du profil), sans aucun script
@@ -73,8 +73,12 @@ import { detecterVisualCpp, installerVisualCpp } from "./visualCpp.ts";
  * `agents.defaults.heartbeat`). Essayée avec un employé réel : installation
  * neuve, il répond ; mise à jour depuis 2026.10.7 par `crochetsMiseAJour`,
  * réussie, employé gardé.
+ * Plus tard le même soir : 2026.12.16, la dernière parue, une fois la
+ * configuration de Helix adaptée à la forme de 2026.11.5 et suivantes
+ * (`formeRecente` dans employes.ts). Démarrage avec un employé essayé sur
+ * 2026.10.7, 10.35, 11.4, 11.5, 11.33 et 12.16.
  */
-export const VERSION_OPENCLAW_EPROUVEE = "2026.11.4";
+export const VERSION_OPENCLAW_EPROUVEE = "2026.12.16";
 
 /**
  * Les dépendances que npm résout pour OpenClaw et pour les serveurs d'outils
@@ -98,7 +102,7 @@ export const VERSION_OPENCLAW_EPROUVEE = "2026.11.4";
  * l'essai** : une version publiée après elle est refusée (`ETARGET … with a
  * date before`), et le contrôle 14 bis de `npm run securite` le rappelle.
  */
-export const DEPENDANCES_NPM_AVANT = "2026-11-16T08:00:00.000Z";
+export const DEPENDANCES_NPM_AVANT = "2026-12-19T12:00:00.000Z";
 
 const racine = () =>
   join(process.env.HELIX_DATA_DIR ?? join(homedir(), ".helix", "data"), "openclaw-moteur");
@@ -220,19 +224,21 @@ async function telecharger(url: string, delaiMs: number): Promise<Response> {
  * Node épinglé, avec l'empreinte SHA-256 de chaque archive écrite ici (revue
  * de sécurité du 27/09/2026, relevées ce jour-là dans `SHASUMS256.txt` de
  * nodejs.org ; 24.22.1 le 24/10/2026, correctif de sécurité des certificats
- * compromis d'octobre 2026, exigé par OpenClaw depuis sa 2026.10.6) : avant, Helix prenait la dernière 24 LTS publiée et son
+ * compromis d'octobre 2026, exigé par OpenClaw depuis sa 2026.10.6 ; 24.24.0
+ * le 19/12/2026, correctifs de sécurité de Node du 9 décembre, qu'OpenClaw
+ * 2026.12.16 réclame au démarrage) : avant, Helix prenait la dernière 24 LTS publiée et son
  * empreinte sur le même serveur. Une version imposée par le profil
  * (`openclaw.node`) reste possible : c'est alors l'exploitant qui la choisit,
  * et son empreinte est lue dans `SHASUMS256.txt`.
  */
-const NODE_EPINGLE = "24.22.1";
+const NODE_EPINGLE = "24.24.0";
 const EMPREINTES_NODE: Record<string, string> = {
-  "node-v24.22.1-darwin-arm64.tar.gz": "89c682593d76cd44233fa53b1563264e7de9cbb189cad169135c5b4fadfbc0a7",
-  "node-v24.22.1-darwin-x64.tar.gz": "d132557e7ee2b85af08b0c8c34338e65c6430f2238d01f727728ef42dc83b035",
-  "node-v24.22.1-linux-x64.tar.gz": "eb6728e77c576a35162c122c45ccadf224d89ff00abc8dae46cc2897c6002d7c",
-  "node-v24.22.1-linux-arm64.tar.gz": "33c37be234ba8bee041961047b19160f4d7d0f164e8e246f78bdd10feff148b3",
-  "node-v24.22.1-win-x64.zip": "d2046d28c2c3dcd211ac5145c0bf30e2047ef9dfb306693c8c6e2eccd8b95fa5",
-  "node-v24.22.1-win-arm64.zip": "a0c807319fede24c4a0d8f84564c82a619bd313b16b10c007c383c2609e99171",
+  "node-v24.24.0-darwin-arm64.tar.gz": "a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14",
+  "node-v24.24.0-darwin-x64.tar.gz": "584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272",
+  "node-v24.24.0-linux-x64.tar.gz": "dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937",
+  "node-v24.24.0-linux-arm64.tar.gz": "b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8",
+  "node-v24.24.0-win-x64.zip": "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
+  "node-v24.24.0-win-arm64.zip": "e182bd1026a6811c5ef22d8380dcc0bbb78006f752ee911f830f9b418e0da22f",
 };
 
 const versionNode = (): string => deployment().openclaw?.node?.replace(/^v/, "") || NODE_EPINGLE;

@@ -8836,5 +8836,22 @@ répond avec qwen3-8b (« 12 fois 3 font 36. ») ; mise à jour 2026.10.7 → 20
 moteur) ; puis les deux rejouées par le chemin exact des personnes (version épinglée,
 `DEPENDANCES_NPM_AVANT` au 2026-11-16T08:00Z), sans configuration refusée. La réponse de l'employé
 après la mise à jour n'a pas pu être lue : des bancs d'essai d'Actelyo tournaient sur ce Mac et
-déchargeaient tout autre modèle de LM Studio. Au-delà de 2026.11.4 : adapter `appliquerConfiguration`.
+déchargeaient tout autre modèle de LM Studio.
+
+**OpenClaw 2026.12.16 et Node 24.24.0** (2026.1219.5, même soir). `appliquerConfiguration` écrit
+désormais la configuration selon la version du moteur (`formeRecente`, seuil 2026.11.5), dans la
+forme qu'OpenClaw 2026.12.16 produit lui-même par `doctor --fix` à partir de celle de Helix :
+l'atelier de procédures coupé sous `plugins.entries.skill-workshop.config` (au lieu de
+`skills.workshop`), plus de battement (`heartbeat`, retiré), un modèle principal nommé (celui du
+premier employé ; « ownership: explicit » le laisse inutilisé). Nouvel outil `skill_library`
+(bibliothèque de procédures personnelles) ajouté aux refus de tous les paliers, comme
+`skill_workshop`. Node privé passé à 24.24.0 (correctifs de sécurité du 9 décembre, réclamés par
+OpenClaw 2026.12.16 au démarrage ; empreintes lues dans `SHASUMS256.txt` de nodejs.org). Essayé
+par les modules de Helix, dossiers jetables, vrai compte : installation neuve et déploiement d'un
+employé sans configuration refusée sur 2026.10.7, 10.35, 11.4, 11.5, 11.33 et 12.16 ; installation
+neuve par le chemin exact des personnes (12.16, Node 24.24.0) ; mise à jour d'une instance de la
+2026.1219.4 (11.4, Node 24.22.1) par le nouveau code, employé gardé, configuration passée à la
+nouvelle forme ; puis l'employé répond sur 12.16, la demande traversant OpenClaw jusqu'au modèle
+et retour. Pour cette dernière, le modèle était un serveur factice au format OpenAI : les bancs
+d'Actelyo déchargeaient les modèles de LM Studio (réponse d'un vrai modèle lue sur 2026.11.4).
 

@@ -582,6 +582,19 @@ const auMoins = (v: number[], min: number[]) => {
   return true;
 };
 
+/**
+ * Forme de configuration d'OpenClaw 2026.11.5 et suivantes (19/12/2026). Lue
+ * dans ce qu'OpenClaw 2026.12.16 écrit lui-même (`doctor --fix`) à partir de
+ * la configuration de Helix : `agents.defaults.heartbeat` n'existe plus,
+ * `skills.workshop` passe à `plugins.entries.skill-workshop.config`, et un
+ * modèle principal doit être nommé (`agents.defaults.model.primary`).
+ * Jusqu'à 2026.11.4 (et la ligne de maintenance 2026.10.x, dont 10.35),
+ * l'ancienne forme, qu'elles seules acceptent : un profil de déploiement peut
+ * en épingler une.
+ */
+const FORME_RECENTE = [2026, 11, 5];
+export const formeRecente = (version: string): boolean => auMoins(versionNum(version), FORME_RECENTE);
+
 export interface Moteur {
   /** Le lanceur trouvé : ce qui l'identifie (`binaireGere()`, `openclaw.chemin` du profil). */
   bin: string;
@@ -888,7 +901,8 @@ const OUTILS_DE_BASE = [
  * procédures, les appareils appairés, l'écran et le terminal. Un employé ne
  * défait pas lui-même le verrouillage qu'Helix lui a posé.
  */
-const TOUJOURS_REFUSES = ["gateway", "plugins", "skill_workshop", "group:nodes", "screen", "terminal", "canvas"];
+// `skill_library` (19/12/2026) : la bibliothèque de procédures personnelles, séparée de l'atelier depuis OpenClaw 2026.11.5.
+const TOUJOURS_REFUSES = ["gateway", "plugins", "skill_workshop", "skill_library", "group:nodes", "screen", "terminal", "canvas"];
 
 /**
  * Ce que les personnes qui écrivent sur un canal ne peuvent pas lui faire
@@ -1016,7 +1030,8 @@ async function taillesDesModeles(employes: Employe[]): Promise<Map<string, numbe
   return tailles;
 }
 
-function appliquerConfiguration(employes: Employe[], tailles?: Map<string, number>): void {
+function appliquerConfiguration(employes: Employe[], version: string, tailles?: Map<string, number>): void {
+  const recente = formeRecente(version);
   if (!passerelle) throw new Error(t("La passerelle n'est pas encore prête."));
   const cfg = lireConfig();
 
@@ -1059,8 +1074,15 @@ function appliquerConfiguration(employes: Employe[], tailles?: Map<string, numbe
   }
   cfg.models = { mode: "replace", catalogRefresh: { enabled: false }, providers: fournisseurs };
 
-  cfg.skills = { allowBundled: [], workshop: { autonomous: { mode: "off" } } };
   const extensions = objet(objet(cfg.plugins).entries);
+  // L'atelier de procédures : rien de lui-même, et l'outil reste refusé (TOUJOURS_REFUSES). Sa place dépend de la version.
+  if (recente) {
+    cfg.skills = { allowBundled: [] };
+    extensions["skill-workshop"] = { ...objet(extensions["skill-workshop"]), enabled: true, config: { autonomous: { mode: "off" } } };
+  } else {
+    cfg.skills = { allowBundled: [], workshop: { autonomous: { mode: "off" } } };
+    delete extensions["skill-workshop"];
+  }
   // Le navigateur ne s'allume que si un employé a un palier qui s'en sert.
   const navigateur = employes.some((e) => (e.liberte ?? "encadre") !== "encadre");
   for (const p of EXTENSIONS_COUPEES) {
@@ -1197,11 +1219,22 @@ function appliquerConfiguration(employes: Employe[], tailles?: Map<string, numbe
   }
   const defauts = objet(agents.defaults);
   delete defauts.model;
+  delete defauts.heartbeat;
   cfg.agents = {
     ...agents,
     // Plusieurs employés, aucun « par défaut » : chacun est toujours désigné par son nom (OpenClaw l'exige).
     ownership: "explicit",
-    defaults: { ...defauts, workspace: join(dossier(), "employes", "_defaut"), heartbeat: { every: "0m" } },
+    /*
+     * Battement (« heartbeat ») coupé jusqu'à 2026.11.4 ; retiré d'OpenClaw
+     * ensuite. Depuis 2026.11.5, un modèle principal est exigé : celui du
+     * premier employé, comme l'écrit `doctor --fix`. Il ne sert à personne
+     * (« ownership: explicit » : chacun est désigné par son nom, avec son modèle).
+     */
+    defaults: {
+      ...defauts,
+      workspace: join(dossier(), "employes", "_defaut"),
+      ...(recente ? (employes[0] ? { model: { primary: `${nomOpenClaw(employes[0].id)}/${employes[0].modele}` } } : {}) : { heartbeat: { every: "0m" } }),
+    },
     entries: entrees,
   };
 
@@ -1649,7 +1682,7 @@ export async function assurerMarche(): Promise<void> {
   if (premierAppel) {
     await chargerSecretsCanaux();
     for (const e of employes) ecrireEspace(e);
-    appliquerConfiguration(employes, await taillesDesModeles(employes));
+    appliquerConfiguration(employes, moteur.version, await taillesDesModeles(employes));
     configurationFaite = true;
   }
   await demarrerProcessus(moteur);
@@ -1710,7 +1743,7 @@ async function reconfigurer(employes: Employe[], forcerRedemarrage = false): Pro
   const { moteur, raison } = await detecterMoteur();
   if (!moteur) throw new Error(raison);
   const nouvelleExtension = await preparerExtensions(employes);
-  appliquerConfiguration(employes, await taillesDesModeles(employes));
+  appliquerConfiguration(employes, moteur.version, await taillesDesModeles(employes));
   configurationFaite = true;
   // Une extension installée ou un canal branché ne se chargent qu'au démarrage d'OpenClaw.
   if (processus && (nouvelleExtension || forcerRedemarrage)) await arreterProcessus();
