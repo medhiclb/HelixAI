@@ -8807,13 +8807,22 @@ valeurs internes) ; les « secrets » de `scripts/marques/sources.json` (emprein
 logos) et le lien public du kit de marque de Dropbox ; le port 8787 ouvert au réseau et les
 volumes nommés de `docker-compose.yml` (voulus, documentés dans le fichier).
 
-**OpenClaw 2026.10.7 → 2026.11.33** (ligne « extended-stable » d'OpenClaw, du 14/12, MIT ; pas
-« latest », publiée le matin même). Les personnes ne choisissent pas leur version, seul le profil
-de déploiement le peut : Helix la tient à jour. `DEPENDANCES_NPM_AVANT` passe au
-2026-12-19T08:00Z (arbres npm d'OpenClaw et des serveurs `npx`). Essayé sur ce Mac, dossiers
-jetables : installation réelle (`essai-openclaw-windows.mjs --installation`, 70/70, port ouvert en
-7 s) ; mise à jour d'une instance 2026.10.7 avec un agent : `doctor --fix --non-interactive` sans
-erreur, passerelle qui répond, agent conservé, aucune erreur de schéma.
+**OpenClaw : 2026.11.33 dans 2026.1219.2, retirée dans 2026.1219.3.** Publiée sur la foi d'une
+installation qui ouvre son port (Mac, et Windows x64, accents et arm64 sur GitHub) et d'une mise à
+jour d'instance faite à la main. L'essai avec un vrai employé, par les modules de Helix (dossier
+jetable, qwen3-8b de LM Studio), a montré le contraire :
+- sur 2026.10.7, l'employé répond (« 12 fois 3 font 36. ») ;
+- installation neuve en 2026.11.33 : l'instance refuse de démarrer, « OpenClaw config is invalid » :
+  `agents.defaults.heartbeat` retiré, `skills.workshop` déplacé vers
+  `plugins.entries.skill-workshop.config`, un modèle principal à nommer explicitement, l'outil
+  `skill_library` absent des politiques d'outils ; le déploiement d'un employé échoue ;
+- mise à jour 2026.10.7 → 2026.11.33 par `crochetsMiseAJour` : `doctor --fix` ne finit pas
+  (automatisation de l'agent `-courrier` sans agent configuré), l'instance ne repart pas, et le
+  retour à 2026.10.7 se fait comme prévu, données intactes. Le `spawn … ENOENT` du journal vient de
+  la relance automatique pendant la réinstallation de l'ancienne version.
 
-Pas essayé : un employé qui répond avec un vrai modèle sur 2026.11.33, la mise à jour sous
-Windows et Linux, le docker-compose durci lancé pour de vrai.
+Version éprouvée remise à 2026.10.7 (et `DEPENDANCES_NPM_AVANT` au 2026-10-24). Passer à 2026.11.33
+demande d'adapter `appliquerConfiguration` aux quatre changements, sans casser 2026.10.7 (gardée par
+les profils qui l'épinglent), puis de refaire cet essai d'employé réel. Leçon : une version
+d'OpenClaw ne change plus sans un employé qui répond dessus.
+

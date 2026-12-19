@@ -58,12 +58,17 @@ import { detecterVisualCpp, installerVisualCpp } from "./visualCpp.ts";
 
 /**
  * Version d'OpenClaw sur laquelle la configuration écrite par Helix a été éprouvée.
- * 19/12/2026 : 2026.11.33, la ligne « extended-stable » d'OpenClaw (celle qu'il
- * maintient pour les installations épinglées), plutôt que « latest » publiée le
- * matin même. Les personnes ne choisissent pas leur version (seul le profil de
- * déploiement le peut, `openclaw.version`) : Helix la tient donc à jour.
+ * 19/12/2026 : passée à 2026.11.33 dans la version 2026.1219.2, puis remise à
+ * 2026.10.7 le soir même (2026.1219.3). Essai avec un vrai employé : 2026.11.33
+ * refuse de démarrer sur la configuration de Helix (« agents.defaults:
+ * Unrecognized key: heartbeat », « skills: Unrecognized key: workshop », un
+ * modèle principal à nommer, l'outil skill_library hors des politiques), et la
+ * mise à jour revenait en arrière. Les personnes ne choisissent pas leur
+ * version (seul le profil de déploiement le peut) : Helix ne la change
+ * qu'après un essai d'employé réel sur la nouvelle, pas seulement une
+ * installation qui ouvre son port. SECURITE.md § 91.
  */
-export const VERSION_OPENCLAW_EPROUVEE = "2026.11.33";
+export const VERSION_OPENCLAW_EPROUVEE = "2026.10.7";
 
 /**
  * Les dépendances que npm résout pour OpenClaw et pour les serveurs d'outils
@@ -87,7 +92,7 @@ export const VERSION_OPENCLAW_EPROUVEE = "2026.11.33";
  * l'essai** : une version publiée après elle est refusée (`ETARGET … with a
  * date before`), et le contrôle 14 bis de `npm run securite` le rappelle.
  */
-export const DEPENDANCES_NPM_AVANT = "2026-12-19T08:00:00.000Z";
+export const DEPENDANCES_NPM_AVANT = "2026-10-24T08:00:00.000Z";
 
 const racine = () =>
   join(process.env.HELIX_DATA_DIR ?? join(homedir(), ".helix", "data"), "openclaw-moteur");

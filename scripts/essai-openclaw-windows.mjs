@@ -373,7 +373,7 @@ if (process.argv.includes("--installation")) {
   console.log(`  (installation : ${Math.round((Date.now() - debutInstallation) / 1000)} s)`);
   const etat = JSON.parse(/ETAT (.*)/.exec(sortie)?.[1] ?? "null");
   const lancement = JSON.parse(/LANCEMENT (.*)/.exec(sortie)?.[1] ?? "null");
-  // La version que Helix installe, lue dans le code (2026.11.33 depuis le 19/12/2026).
+  // La version que Helix installe, lue dans le code (2026.10.7 depuis le 24/10/2026, revenue le 19/12/2026).
   const eprouvee = lire("gateway", "src", "installationOpenClaw.ts").match(/VERSION_OPENCLAW_EPROUVEE = "([\d.]+)"/)?.[1] ?? "?";
   const reussie = etat?.etape === "termine" && etat.version === eprouvee;
   if (vcAbsent) {
