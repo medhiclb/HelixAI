@@ -67,8 +67,14 @@ import { detecterVisualCpp, installerVisualCpp } from "./visualCpp.ts";
  * version (seul le profil de déploiement le peut) : Helix ne la change
  * qu'après un essai d'employé réel sur la nouvelle, pas seulement une
  * installation qui ouvre son port. SECURITE.md § 91.
+ * Même soir : 2026.11.4, la plus récente qui accepte la configuration de
+ * Helix (`openclaw config validate` sur celle qu'écrit Helix : 2026.11.1 à
+ * 11.4 passent, 11.5 et suivantes refusent `skills.workshop`, puis
+ * `agents.defaults.heartbeat`). Essayée avec un employé réel : installation
+ * neuve, il répond ; mise à jour depuis 2026.10.7 par `crochetsMiseAJour`,
+ * réussie, employé gardé.
  */
-export const VERSION_OPENCLAW_EPROUVEE = "2026.10.7";
+export const VERSION_OPENCLAW_EPROUVEE = "2026.11.4";
 
 /**
  * Les dépendances que npm résout pour OpenClaw et pour les serveurs d'outils
@@ -92,7 +98,7 @@ export const VERSION_OPENCLAW_EPROUVEE = "2026.10.7";
  * l'essai** : une version publiée après elle est refusée (`ETARGET … with a
  * date before`), et le contrôle 14 bis de `npm run securite` le rappelle.
  */
-export const DEPENDANCES_NPM_AVANT = "2026-10-24T08:00:00.000Z";
+export const DEPENDANCES_NPM_AVANT = "2026-11-16T08:00:00.000Z";
 
 const racine = () =>
   join(process.env.HELIX_DATA_DIR ?? join(homedir(), ".helix", "data"), "openclaw-moteur");

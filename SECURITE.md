@@ -8826,3 +8826,15 @@ demande d'adapter `appliquerConfiguration` aux quatre changements, sans casser 2
 les profils qui l'épinglent), puis de refaire cet essai d'employé réel. Leçon : une version
 d'OpenClaw ne change plus sans un employé qui répond dessus.
 
+**OpenClaw 2026.11.4** (2026.1219.4, même soir). La plus récente qui accepte la configuration de
+Helix : `openclaw config validate` sur la configuration qu'écrit Helix (un employé déployé), version
+par version dans un préfixe jetable : 2026.10.7, 10.35, 11.1 à 11.4 passent ; 11.5, 11.6, 11.7,
+11.33, 12.1 et 12.16 refusent (`skills.workshop` dès 11.5, puis `agents.defaults.heartbeat`).
+Essayée par les modules de Helix (dossier jetable, vrai compte) : installation neuve, l'employé
+répond avec qwen3-8b (« 12 fois 3 font 36. ») ; mise à jour 2026.10.7 → 2026.11.4 par
+`crochetsMiseAJour`, réussie (`doctor --fix`, relance, employé gardé, demande arrivée jusqu'au
+moteur) ; puis les deux rejouées par le chemin exact des personnes (version épinglée,
+`DEPENDANCES_NPM_AVANT` au 2026-11-16T08:00Z), sans configuration refusée. La réponse de l'employé
+après la mise à jour n'a pas pu être lue : des bancs d'essai d'Actelyo tournaient sur ce Mac et
+déchargeaient tout autre modèle de LM Studio. Au-delà de 2026.11.4 : adapter `appliquerConfiguration`.
+
