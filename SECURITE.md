@@ -8775,3 +8775,45 @@ répondu après une minute », et des modèles locaux (gpt-oss 20B, d'autres plu
 
 Pas essayé : la machine Linux de la personne (cause exacte de la lenteur inconnue, son journal n'a
 pas été lu), le rattrapage avec un vrai gpt-oss 20B ou Qwen3.5 dans OpenCode.
+
+## 91. Audit CybeDefend par Better Call Régis, OpenClaw 2026.11.33 (19 décembre 2026)
+
+Audit du dépôt `main` (version 2026.1219.1) lancé depuis Better Call Régis : 58 alertes CybeDefend
+(SAST 42, IaC 10, secrets 5, dépendances 2), relues une à une dans le code.
+
+Corrigé :
+- **Dépendances.** vite 6.4.5 → 6.4.6 (serveur de développement exposé au réseau, CVE-2026-140097 ;
+  seulement `npm run dev`, rien de livré) ; semver 6.3.1 → 6.3.2 et 7.x → 7.8.6 (ReDoS sur une
+  plage de versions). Le semver qu'electron-updater livre dans l'application était figé à 7.7.4 :
+  `overrides` de `package.json` le porte à 7.8.6. `npm ls --omit=dev` : plus aucune alerte dans
+  ce qui est livré. Restent glob, minimatch et tar dans electron-builder (construction des paquets
+  sur nos propres fichiers, correctif seulement dans une version majeure) : laissés.
+- **Caractères invisibles dans le code.** Les expressions qui retirent les caractères de direction
+  (U+202A–202E, U+2066–2069) et les espaces de largeur nulle les contenaient en clair : 23 fichiers
+  les écrivent désormais en `\uXXXX`, même sens, et plus aucun caractère invisible dans le source.
+- **docker-compose.yml.** Service `helix` : `cap_drop: ALL` et `no-new-privileges` (utilisateur
+  non root, port au-dessus de 1024 : aucune capacité nécessaire) ; service `ollama` :
+  `no-new-privileges` et un `healthcheck` (`ollama list`). `docker compose config` valide ; pas
+  lancé ici (essais Docker et disque du 27/09).
+- **Extension VS Code** : un message sans la forme attendue est ignoré par la vue du Chat.
+- `employes.ts` : le nom d'agent est échappé dans l'expression qui relit ses sessions, comme
+  ailleurs dans le fichier.
+
+Fausses alertes, relues : les « RegExp dynamiques » (entrée échappée par `echapperRegex`, ou
+restreinte à `[\w-]`, à une liste fermée, à un nombre) ; le `postMessage` vers `*` de l'aperçu
+HTML (cadre `sandbox` d'origine opaque, `e.source` vérifié, seule cible possible) ; les
+`Object.assign` (clés écrites par le code) ; les « chaînes de format » (`console.warn` sur des
+valeurs internes) ; les « secrets » de `scripts/marques/sources.json` (empreintes SHA-256 de
+logos) et le lien public du kit de marque de Dropbox ; le port 8787 ouvert au réseau et les
+volumes nommés de `docker-compose.yml` (voulus, documentés dans le fichier).
+
+**OpenClaw 2026.10.7 → 2026.11.33** (ligne « extended-stable » d'OpenClaw, du 14/12, MIT ; pas
+« latest », publiée le matin même). Les personnes ne choisissent pas leur version, seul le profil
+de déploiement le peut : Helix la tient à jour. `DEPENDANCES_NPM_AVANT` passe au
+2026-12-19T08:00Z (arbres npm d'OpenClaw et des serveurs `npx`). Essayé sur ce Mac, dossiers
+jetables : installation réelle (`essai-openclaw-windows.mjs --installation`, 70/70, port ouvert en
+7 s) ; mise à jour d'une instance 2026.10.7 avec un agent : `doctor --fix --non-interactive` sans
+erreur, passerelle qui répond, agent conservé, aucune erreur de schéma.
+
+Pas essayé : un employé qui répond avec un vrai modèle sur 2026.11.33, la mise à jour sous
+Windows et Linux, le docker-compose durci lancé pour de vrai.

@@ -489,7 +489,7 @@ async function demanderAuCode(contexte, etat, texte, surEvenement, signal) {
  * l'ordre d'affichage (même règle que la ligne de commande, cli/helix.mjs).
  * @param {unknown} v
  */
-const propre = (v) => String(v ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F‪-‮⁦-⁩]/g, "");
+const propre = (v) => String(v ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u202a-\u202e\u2066-\u2069]/g, "");
 
 /**
  * Les demandes d'accord de Helix Code pour la personne connectée, posées dans

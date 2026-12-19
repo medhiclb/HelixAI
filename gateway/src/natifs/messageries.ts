@@ -526,7 +526,7 @@ const whatsapp = (methode: DemandeHttps["methode"], chemin: string, corps?: Reco
 
 /** Retire ce qui ne s'affiche pas, ou s'affiche autrement : contrôles, et inversions de sens de lecture. */
 const nettoyer = (v: unknown, max = LIMITES.texteGarde) =>
-  typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F‎‏‪-‮⁦-⁩]/g, "").trim().slice(0, max) : "";
+  typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").trim().slice(0, max) : "";
 
 function conversationsDe(id: IdMessagerie): Record<string, Conversation> {
   return (magasin!.conversations[id] ??= {});

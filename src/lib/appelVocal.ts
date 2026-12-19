@@ -22,7 +22,7 @@ export const NOM_ASSISTANT_DEFAUT = "Gaspard";
 export const NOM_ASSISTANT_MAX = 32;
 
 // eslint-disable-next-line no-control-regex
-const INVISIBLES = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿]/g;
+const INVISIBLES = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
 
 /** Le nom à afficher et à appeler. */
 export function nomAssistant(brut?: string | null): string {

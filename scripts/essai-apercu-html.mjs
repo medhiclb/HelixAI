@@ -55,7 +55,7 @@ try {
   const meta = `<meta http-equiv="Content-Security-Policy" content="${POLITIQUE}">`;
   assert.equal(D.pageApercuHtml("<h1>x</h1>"), `${meta}<h1>x</h1>`);
   assert.equal(D.pageApercuHtml("<!DOCTYPE html>\n<html><head><script>1</script></head></html>"), `<!DOCTYPE html>${meta}\n<html><head><script>1</script></head></html>`);
-  assert.equal(D.pageApercuHtml("﻿  <!doctype html><p>"), `  <!doctype html>${meta}<p>`);
+  assert.equal(D.pageApercuHtml("\ufeff  <!doctype html><p>"), `  <!doctype html>${meta}<p>`);
   // Une page qui pose sa propre politique, plus large : la nôtre passe avant, et les deux se cumulent.
   const large = D.pageApercuHtml('<meta http-equiv="Content-Security-Policy" content="default-src *"><script>fetch("https://x")</script>');
   assert.ok(large.startsWith(meta));

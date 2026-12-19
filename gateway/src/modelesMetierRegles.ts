@@ -109,7 +109,7 @@ const INTERDITS: [RegExp, string][] = [
   [/https?:|\bwww\.|mailto:|ftp:|file:|data:|javascript:|vbscript:/i, "adresse"],
   [/[`<>]/, "bloc de code ou chevron"],
   [/[—–]/, "tiret cadratin ou demi-cadratin"],
-  [/[\u0000-\u0009\u000b-\u001f\u007f‪-‮⁦-⁩]/, "caractère de contrôle"],
+  [/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/, "caractère de contrôle"],
   [/\b(sudo|curl|wget|powershell|bash|chmod|rm -rf|npm install|pip install|eval)\b/i, "commande"],
 ];
 

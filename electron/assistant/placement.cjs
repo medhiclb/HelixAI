@@ -93,7 +93,7 @@ function nomPropre(brut) {
   if (typeof brut !== "string") return NOM_PAR_DEFAUT;
   const net = brut
     // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿]/g, "")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "")
     .replace(/\s+/g, " ")
     .trim();
   const coupe = Array.from(net).slice(0, 32).join("").trim();

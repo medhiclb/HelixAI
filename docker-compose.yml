@@ -15,6 +15,12 @@ services:
     build: .
     image: helixai:local
     restart: unless-stopped
+    # Durcissement (19/12/2026, audit CybeDefend) : la passerelle tourne sous
+    # l'utilisateur « helix », sur un port au-dessus de 1024 ; elle n'a besoin
+    # d'aucune capacité Linux, ni de gagner des droits en cours de route.
+    # L'état de santé est vérifié par l'image (HEALTHCHECK, sante.mjs).
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
     ports:
       # Ouvert aux machines du réseau, en https (certificat auto-signé par défaut).
       # « 127.0.0.1:8787:8787 » le réserve à l'hôte, derrière un reverse proxy.
@@ -41,6 +47,13 @@ services:
     image: ollama/ollama
     profiles: ["ollama"]
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
     volumes:
       - ollama-modeles:/root/.ollama
     # Carte NVIDIA (NVIDIA Container Toolkit installé sur l'hôte) :

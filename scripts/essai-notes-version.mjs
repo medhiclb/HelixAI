@@ -76,7 +76,7 @@ const piege = [
   "- [données](data:text/html;base64,PHNjcmlwdD4=)",
   "- [bon](https://github.com/medhiclb/HelixAI/releases)",
   "- ![image](https://exemple.test/i.png)",
-  "- direction ‮esrever‬ et ⁦isolé⁩, contrôle \u0007",
+  "- direction \u202eesrever\u202c et \u2066isolé\u2069, contrôle \u0007",
 ].join("\n");
 const p = n.extraireNouveautes(piege);
 verifier("<script>, <style>, commentaires et balises retirés", !/<|alert\('a'\)|x\.js|display:none|caché|onerror/i.test(p), p);
@@ -84,7 +84,7 @@ verifier("le texte d'une balise ordinaire reste", /plus/.test(p) && /texte gard�
 verifier("liens javascript:, file:, data: réduits à leur texte", /- cliquer$/m.test(p) && /- fichier$/m.test(p) && /- données$/m.test(p) && !/javascript:|file:|data:/i.test(p), p);
 verifier("lien https gardé", /\[bon\]\(https:\/\/github\.com\/medhiclb\/HelixAI\/releases\)/.test(p), p);
 verifier("image réduite à son texte, sans adresse", /- image$/m.test(p) && !/i\.png/.test(p), p);
-verifier("caractères de direction et de contrôle retirés", !/[‪-‮⁦-⁩\u0007]/.test(p) && /esrever/.test(p), JSON.stringify(p));
+verifier("caractères de direction et de contrôle retirés", !/[\u202a-\u202e\u2066-\u2069\u0007]/.test(p) && /esrever/.test(p), JSON.stringify(p));
 
 // Taille bornée, et en temps linéaire même sur une note hostile.
 const enorme = `## What's new\n\n${"- une ligne de nouveautés assez longue pour remplir\n".repeat(40_000)}`;

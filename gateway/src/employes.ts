@@ -1694,7 +1694,7 @@ async function balayer(employes: Employe[]): Promise<void> {
   for (const e of employes) {
     const agent = nomOpenClaw(e.id);
     const sortie = (await oc(["sessions", "--agent", agent, "--json", "--limit", "all"])).sortie;
-    const cles = new Set(sortie.match(new RegExp(`agent:${agent}:helix-[0-9a-f]{24}(?![\\w-])`, "g")) ?? []);
+    const cles = new Set(sortie.match(new RegExp(`agent:${echapper(agent)}:helix-[0-9a-f]{24}(?![\\w-])`, "g")) ?? []);
     for (const cle of cles) {
       if (actives.has(cle.slice(`agent:${agent}:`.length))) continue;
       await oc(["sessions", "delete", cle, "--agent", agent, "--yes", "--json"]);

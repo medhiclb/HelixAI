@@ -126,7 +126,7 @@ function etiquette(langue: string): string {
   return langue.includes("-") ? langue : (ETIQUETTES[langue] ?? langue);
 }
 
-const LETTRE_RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/u;
+const LETTRE_RTL = /[֐-ࣿיִ-﷿ﹰ-\ufeff]/u;
 
 /**
  * Le sens d'un paragraphe d'après sa première lettre, comme `dir="auto"` en

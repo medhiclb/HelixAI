@@ -156,5 +156,5 @@ export function lister(noms: readonly (string | false | null | undefined)[]): st
   const courante = langue();
   const dits = noms.filter((n): n is string => Boolean(n));
   const virgule = VIRGULE[courante] ?? ", ";
-  return courante === "ar" ? dits.map((n) => `⁨${n}⁩`).join(virgule) : dits.join(virgule);
+  return courante === "ar" ? dits.map((n) => `\u2068${n}\u2069`).join(virgule) : dits.join(virgule);
 }

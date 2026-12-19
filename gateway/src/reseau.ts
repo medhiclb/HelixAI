@@ -123,7 +123,7 @@ export function genreDAdresse(carte: string, ip: string): GenreDAdresse {
  * résolu nulle part. On rend donc plusieurs candidats, du plus durable au
  * plus fragile :
  *
- *  1. le nom Bonjour/mDNS (`…​.local`) : il suit la machine, même si son
+ *  1. le nom Bonjour/mDNS (`…\u200b.local`) : il suit la machine, même si son
  *     adresse change ;
  *  2. les adresses IPv4 du réseau local : elles marchent toujours, mais
  *     peuvent changer au prochain bail DHCP.

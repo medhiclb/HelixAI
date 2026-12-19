@@ -321,7 +321,7 @@ try {
   assert.match(csv.headers.get("content-disposition") ?? "", /attachment; filename="usage-instance-/);
   // BOM gardé : `text()` le retirerait sans rien dire.
   const csvTexte = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await csv.arrayBuffer());
-  assert.ok(csvTexte.startsWith("﻿jour,personne,compte,modele,origine,surface,demandes"), csvTexte.slice(0, 120));
+  assert.ok(csvTexte.startsWith("\ufeffjour,personne,compte,modele,origine,surface,demandes"), csvTexte.slice(0, 120));
   assert.ok(csvTexte.includes(",Bruno,") && csvTexte.includes(",cowork,") && csvTexte.includes(",api,"));
   assert.ok(csvTexte.includes(`"'=HYPERLINK(""http://x.test"")"`), "la formule est neutralisée par une apostrophe");
   for (const s of [SECRET_QUESTION, SECRET_REPONSE, SECRET_FICHIER]) assert.ok(!csvTexte.includes(s));

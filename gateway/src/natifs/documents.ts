@@ -303,7 +303,7 @@ function fenetre(entete: string, tout: string, brut: unknown, outil: string): st
  * `nettoyer`) : les envoyer ferait lire au document autre chose que ce que la
  * carte a montré (le même écart est relevé pour les posts, SECURITE.md § 41.3).
  */
-const texteDocument = (v: string) => v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F‪-‮⁦-⁩]/g, "");
+const texteDocument = (v: string) => v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202a-\u202e\u2066-\u2069]/g, "");
 
 /* ------------------------------ Google Docs ------------------------------- */
 
@@ -663,7 +663,7 @@ async function dropboxLire(args: Record<string, unknown>): Promise<Resultat> {
   } catch {
     return refus(`« ${nom} » n'est pas un texte en UTF-8 : il ne se lit pas ici.`);
   }
-  contenu = contenu.replace(/^﻿/, "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+  contenu = contenu.replace(/^\ufeff/, "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
   if (!contenu.trim()) return { ok: true, content: `Le fichier ${texte(m.json.path_display, 1000) || nom} est vide.` };
   return { ok: true, content: fenetre(`Fichier ${texte(m.json.path_display, 1000) || nom} du Dropbox (${taille(octets)}, modifié le ${quand(m.json.server_modified)}) :`, contenu, args.a_partir_de, "dropbox__lire") };
 }

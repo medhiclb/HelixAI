@@ -132,7 +132,7 @@ ok("fenêtre compacte : réduite à l'écran quand il est plus petit qu'elle", (
 /* ---------------------------------- nom ----------------------------------- */
 
 ok("nom : vide ou blanc → Gaspard, des deux côtés", () => {
-  for (const vide of [undefined, null, "", "   ", "‏‮", "\n\t"]) {
+  for (const vide of [undefined, null, "", "   ", "\u200f\u202e", "\n\t"]) {
     assert.equal(nomAssistant(vide), "Gaspard");
     assert.equal(placement.nomPropre(vide), "Gaspard");
   }
@@ -140,13 +140,13 @@ ok("nom : vide ou blanc → Gaspard, des deux côtés", () => {
 });
 
 ok("nom : 32 caractères au plus, espaces resserrés, caractères invisibles et de direction retirés, même résultat des deux côtés", () => {
-  const essais = ["  Léa  ", "Marie   Claire", "x".repeat(40), "Éloïse‮", "a\u0000b", "ガスパール", "😀".repeat(40), "Jean-Luc"];
+  const essais = ["  Léa  ", "Marie   Claire", "x".repeat(40), "Éloïse\u202e", "a\u0000b", "ガスパール", "😀".repeat(40), "Jean-Luc"];
   for (const e of essais) assert.equal(nomAssistant(e), placement.nomPropre(e), e);
   assert.equal(nomAssistant("  Léa  "), "Léa");
   assert.equal(nomAssistant("Marie   Claire"), "Marie Claire");
   assert.equal(Array.from(nomAssistant("x".repeat(40))).length, 32);
   assert.equal(Array.from(nomAssistant("😀".repeat(40))).length, 32, "compté en caractères, pas en unités UTF-16");
-  assert.equal(nomAssistant("Éloïse‮"), "Éloïse");
+  assert.equal(nomAssistant("Éloïse\u202e"), "Éloïse");
 });
 
 /* ------------------------------ appel vocal ------------------------------- */

@@ -166,7 +166,7 @@ empreintes, est dans `gateway/src/atelier-paquets.json`, `gateway/src/entraineme
 | mammoth (atelier) | BSD-2-Clause | Oui | |
 | jszip (atelier) | MIT ou GPL-3.0, au choix | Oui | Pris sous MIT. |
 | llmster 0.0.25-1 (moteur de LM Studio) | conditions d'Element Labs, propriétaires | Sans objet : jamais redistribué | Acceptées par la personne à l'installation. |
-| OpenCode 1.18.32, Node 24.22.1, OpenClaw 2026.10.7 | MIT (npm : Artistic-2.0) | Oui | |
+| OpenCode 1.18.32, Node 24.22.1, OpenClaw 2026.11.33 | MIT (npm : Artistic-2.0) | Oui | |
 | Microsoft Visual C++ Redistributable 14.51.36247.0, x64 et arm64 (`gateway/src/visualCpp.ts`, Windows) | Conditions de licence de Microsoft (logiciel fermé, gratuit ; https://visualstudio.microsoft.com/license-terms/) | Sans objet : jamais redistribué | Téléchargé par Helix chez Microsoft (download.visualstudio.microsoft.com, adresse versionnée, empreinte SHA-256 et signature Authenticode de Microsoft vérifiées), seulement quand les bibliothèques manquent sur le PC, puis installé par Windows avec l'autorisation d'administrateur de la personne ; ni l'application ni ce dépôt ne le contiennent. Accepté par Medhi le 29/09/2026 (PROJET.md § 3.9) ; SECURITE.md § 64. |
 | RTK 0.50.0 (`gateway/src/rtk.ts`, Helix Code) | Apache-2.0 (© RTK AI Labs, github.com/rtk-ai/rtk) | Oui | Archive officielle de la publication, empreinte SHA-256 écrite dans le code, posée dans les données de Helix (macOS et Linux). Télémétrie coupée à chaque appel (`RTK_TELEMETRY_DISABLED=1`) ; SECURITE.md § 50. |
 | llama.cpp b13171 (Mac Intel) et b13267 (Mac à puce Apple, pour les modèles lus en partie depuis le disque) (`gateway/src/llamaCpp.ts`) | MIT (© The ggml authors, github.com/ggml-org/llama.cpp) | Oui | Archives officielles des publications (`llama-b13171-bin-macos-x64.tar.gz`, `llama-b13267-bin-macos-arm64.tar.gz`), empreintes SHA-256 écrites dans le code, posées dans les données de Helix ; leur fichier LICENSE est posé avec elles. SECURITE.md § 54 et § 82. |
@@ -1695,7 +1695,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-#### vite 6.4.5 (MIT)
+#### vite 6.4.6 (MIT)
 
 `LICENSE.md` :
 
@@ -1739,7 +1739,7 @@ SOFTWARE.
 | ajv-formats | 3.0.1 | MIT |
 | argparse | 2.0.1 | Python-2.0 |
 | body-parser | 2.4.0 | MIT |
-| builder-util-runtime | 9.7.0 | MIT |
+| builder-util-runtime | 9.7.1 | MIT |
 | bytes | 3.1.2 | MIT |
 | call-bind-apply-helpers | 1.0.2 | MIT |
 | call-bound | 1.0.4 | MIT |
@@ -1755,7 +1755,7 @@ SOFTWARE.
 | depd | 2.0.0 | MIT |
 | dunder-proto | 1.0.1 | MIT |
 | ee-first | 1.1.1 | MIT |
-| electron-updater | 6.8.11 | MIT |
+| electron-updater | 6.8.12 | MIT |
 | encodeurl | 2.0.0 | MIT |
 | es-define-property | 1.0.1 | MIT |
 | es-errors | 1.3.0 | MIT |
@@ -1824,9 +1824,9 @@ SOFTWARE.
 | require-from-string | 2.0.2 | MIT |
 | router | 2.2.0 | MIT |
 | safer-buffer | 2.1.2 | MIT |
-| sax | 1.6.1 | BlueOak-1.0.0 |
+| sax | 1.8.1 | BlueOak-1.0.0 |
 | scheduler | 0.23.2 | MIT |
-| semver | 7.7.4 | ISC |
+| semver | 7.8.6 | ISC |
 | send | 1.2.1 | MIT |
 | serve-static | 2.2.1 | MIT |
 | set-cookie-parser | 2.7.3 | MIT |

@@ -80,6 +80,8 @@
   });
 
   window.addEventListener("message", ({ data: m }) => {
+    // Seule l'extension parle à cette vue (VS Code n'y laisse entrer aucune autre page) ; un message sans la bonne forme est ignoré.
+    if (!m || typeof m !== "object" || typeof m.type !== "string") return;
     if (m.type === "question") {
       // Mise en forme comme les réponses : le code d'une question (« Améliorer la sélection ») garde son indentation.
       ajouter("personne", rendu(m.texte) + (m.fichier ? `<span class="piece">${echapper(m.fichier)}</span>` : ""));

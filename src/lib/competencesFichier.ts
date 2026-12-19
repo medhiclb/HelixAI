@@ -98,7 +98,7 @@ function nomDepuisIdentifiant(id: string): string {
 /** Lit le texte d'un SKILL.md (ou de tout Markdown). */
 export function lireSkillMd(texte: string): LectureCompetence {
   const avertissements: string[] = [];
-  let corps = texte.replace(/^﻿/, "");
+  let corps = texte.replace(/^\ufeff/, "");
   let entete: Record<string, string> = {};
   const m = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(corps);
   if (m) {

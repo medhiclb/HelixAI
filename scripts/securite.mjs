@@ -1241,7 +1241,7 @@ console.log("\n6 ter. Helix Code : la session à sa propriétaire, les outils d'
     }
     return undefined;
   };
-  const p1 = await permission({ permission: "bash", patterns: ["echo ok"], metadata: { command: "echo \u001b[2K\rrien ‮ ok" } });
+  const p1 = await permission({ permission: "bash", patterns: ["echo ok"], metadata: { command: "echo \u001b[2K\rrien \u202e ok" } });
   const carte = await carteDe(avecSeance);
   const carteB = await (await appel("/helix/approbation", { headers: avecSeanceB })).json().catch(() => ({}));
   verifier("une commande d'OpenCode devient une carte chez la propriétaire de la session, pas chez B", Boolean(carte) && !(carteB.enAttente ?? []).some((d) => d.detail?.surface === "code"), JSON.stringify(carte ?? {}).slice(0, 120));

@@ -125,7 +125,7 @@ const TELECHARGER_PUIS_LANCER =
 export function problemeTexte(texte: string): string | null {
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(texte)) return "caractère de contrôle (fichier binaire ?)";
   if (texte.includes("�")) return "texte qui n'est pas en UTF-8 valide";
-  if (/[‪-‮⁦-⁩]/.test(texte)) return "caractère de réordonnancement bidirectionnel (peut cacher du texte)";
+  if (/[\u202a-\u202e\u2066-\u2069]/.test(texte)) return "caractère de réordonnancement bidirectionnel (peut cacher du texte)";
   const lien = LIEN_EXECUTABLE.exec(texte);
   if (lien) return `lien vers un exécutable ou une archive : ${lien[0].slice(0, 120)}`;
   if (SCHEMA_DANGEREUX.test(texte)) return "adresse javascript:, vbscript:, data: ou file:";

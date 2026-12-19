@@ -529,7 +529,7 @@
     var cellule = function (t) { return '"' + String(t == null ? "" : t).replace(/"/g, '""') + '"'; };
     var lignes = [m.champs.map(function (c) { return cellule(c.libelle); }).join(sep)];
     liste.forEach(function (f) { lignes.push(m.champs.map(function (c) { return cellule(texteBrut(c, f[c.cle])); }).join(sep)); });
-    var blob = new Blob(["﻿" + lignes.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    var blob = new Blob(["\ufeff" + lignes.join("\r\n")], { type: "text/csv;charset=utf-8" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = m.cle + ".csv";

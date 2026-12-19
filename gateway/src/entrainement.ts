@@ -1193,7 +1193,7 @@ const COLONNES_REPONSE = ["reponse", "reponses", "answer", "completion", "output
  * conversation `messages`). Ce qui n'est pas compris est compté, pas inventé.
  */
 export function lireFichierExemples(contenu: unknown, nomFichier: unknown): { exemples: Exemple[]; ignorees: number } {
-  const texte = typeof contenu === "string" ? contenu.replace(/^﻿/, "").slice(0, 20 * 1024 * 1024) : "";
+  const texte = typeof contenu === "string" ? contenu.replace(/^\ufeff/, "").slice(0, 20 * 1024 * 1024) : "";
   if (!texte.trim()) throw new ErreurEntrainement(400, t("Le fichier est vide."));
   const nom = typeof nomFichier === "string" ? nomFichier.toLowerCase() : "";
   const bruts: { question?: unknown; reponse?: unknown }[] = [];

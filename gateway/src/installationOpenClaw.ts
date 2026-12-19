@@ -56,8 +56,14 @@ import { detecterVisualCpp, installerVisualCpp } from "./visualCpp.ts";
  * openclaw.mjs`, jamais par son `.cmd`.
  */
 
-/** Version d'OpenClaw sur laquelle la configuration écrite par Helix a été éprouvée. */
-export const VERSION_OPENCLAW_EPROUVEE = "2026.10.7";
+/**
+ * Version d'OpenClaw sur laquelle la configuration écrite par Helix a été éprouvée.
+ * 19/12/2026 : 2026.11.33, la ligne « extended-stable » d'OpenClaw (celle qu'il
+ * maintient pour les installations épinglées), plutôt que « latest » publiée le
+ * matin même. Les personnes ne choisissent pas leur version (seul le profil de
+ * déploiement le peut, `openclaw.version`) : Helix la tient donc à jour.
+ */
+export const VERSION_OPENCLAW_EPROUVEE = "2026.11.33";
 
 /**
  * Les dépendances que npm résout pour OpenClaw et pour les serveurs d'outils
@@ -81,7 +87,7 @@ export const VERSION_OPENCLAW_EPROUVEE = "2026.10.7";
  * l'essai** : une version publiée après elle est refusée (`ETARGET … with a
  * date before`), et le contrôle 14 bis de `npm run securite` le rappelle.
  */
-export const DEPENDANCES_NPM_AVANT = "2026-10-24T08:00:00.000Z";
+export const DEPENDANCES_NPM_AVANT = "2026-12-19T08:00:00.000Z";
 
 const racine = () =>
   join(process.env.HELIX_DATA_DIR ?? join(homedir(), ".helix", "data"), "openclaw-moteur");

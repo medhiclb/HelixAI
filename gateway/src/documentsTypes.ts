@@ -107,7 +107,7 @@ export async function lister(qui: Qui) {
 function nomPropre(brut: unknown): string | null {
   if (typeof brut !== "string") return null;
   const n = brut
-    .replace(/[\u0000-\u001f\u007f‎‏‪-‮⁦-⁩]/g, "")
+    .replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
     .replace(/[\\/]/g, " ")
     .replace(/\s+/g, " ")
     .trim()

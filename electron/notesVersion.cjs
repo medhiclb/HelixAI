@@ -83,7 +83,7 @@ function assainir(brut) {
   if (s.length > TAILLE_BRUTE_MAX) s = s.slice(0, TAILLE_BRUTE_MAX);
   s = s.replace(/\r\n?/g, "\n");
   // Contrôles (sauf saut de ligne et tabulation) et marques de direction : une note ne retourne pas l'écran.
-  s = s.replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F‎‏‪-‮⁦-⁩﻿]/g, "");
+  s = s.replace(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, "");
   s = retirerEntre(s, "<!--", "-->");
   s = retirerEntre(s, "<script", "</script>");
   s = retirerEntre(s, "<style", "</style>");

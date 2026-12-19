@@ -62,7 +62,7 @@ function auteurDe(message: StoredMessage, session: Session, moi: string): string
 /** Le Chat en Markdown, prêt à enregistrer ou à mettre en page. */
 export function chatEnMarkdown(session: Session, moi: string, maintenant = new Date()): string {
   const titre = surUneLigne(session.title) || t("Chat");
-  const quand = formaterDateHeure(maintenant).replace(/[⁦-⁩]/g, "");
+  const quand = formaterDateHeure(maintenant).replace(/[\u2066-\u2069]/g, "");
   const blocs: string[] = [`# ${titre}`, `_${tf("Chat exporté le {0}", quand)}_`];
   for (const m of session.messages) {
     const texte = m.role === "assistant" ? sansReflexion(m.content ?? "") : (m.content ?? "").trim();

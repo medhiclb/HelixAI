@@ -243,7 +243,7 @@ export function estPageHtml(v: Pick<VersionDocument, "texte" | "genre" | "langag
  */
 export function pageApercuHtml(texte: string): string {
   const meta = `<meta http-equiv="Content-Security-Policy" content="${POLITIQUE_APERCU_HTML}">`;
-  const t = texte.replace(/^﻿/, "");
+  const t = texte.replace(/^\ufeff/, "");
   const doctype = /^\s*<!doctype[^>]*>/i.exec(t);
   return doctype ? `${doctype[0]}${meta}${t.slice(doctype[0].length)}` : `${meta}${t}`;
 }
