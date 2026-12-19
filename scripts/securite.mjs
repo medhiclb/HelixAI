@@ -12124,6 +12124,16 @@ console.log("\n89. Assistant de bureau : pastille au préchargement minimal, fen
     "useReveilVocal.ts, appelVocal.ts, dictee.ts",
   );
   verifier(
+    "réveil vocal : la personne peut couper la réponse ; le détecteur de coupure est plus exigeant que l'écoute (sa propre voix ne le déclenche pas), et la réponse s'arrête",
+    (() => {
+      const m = reveil.match(/const detecteurCoupure = new DetecteurVoix\(([\d.]+), (\d+),/);
+      return Boolean(m) && Number(m[1]) > 0.02 && Number(m[2]) > 150 &&
+        /const couperLaParole = \(\) => \{[\s\S]{0,200}lecteurEnCours\?\.arreter\(\);/.test(reveil) &&
+        /if \(detecteurCoupure\.observer\(niveau\(bloc\), performance\.now\(\)\) === "debut"\) couperLaParole\(\);/.test(reveil);
+    })(),
+    "useReveilVocal.ts",
+  );
+  verifier(
     // 19/12/2026 : l'appel seul fait répondre « Oui ? » ; la phrase suivante, dite dans les SUITE_MS, est la demande (lireEntendu).
     "réveil vocal : seule la demande après l'appel part ; une phrase sans l'appel n'est prise que juste après l'appel seul, sinon ignorée",
     /const entendu = lireEntendu\(resultat\.texte, nomRef\.current, dansLaSuite\);\s*if \(entendu\.genre === "ignore"\) return;/.test(reveil) &&

@@ -8692,11 +8692,16 @@ section 84 de `npm run securite`, et `scripts/essai-gaspard.mjs` (section 55).
   autre envoi réseau dans le code du réveil (contrôlé).
 - **Seule la demande part.** Une phrase qui ne commence pas par une salutation suivie du nom est
   jetée ; la demande après l'appel part comme un message écrit, avec les mêmes approbations que
-  le Chat. Depuis le 19/12/2026, l'appel seul fait répondre « Oui ? » (voix locale du Chat,
+  le Chat. Depuis le 19/12/2026, l'appel seul fait répondre « Oui, comment puis-je vous aider ? » (voix locale du Chat,
   jamais une voix en ligne ; rien n'est écouté pendant qu'il est dit) et la phrase dite dans les
-  8 secondes qui suivent est la demande, sans redire l'appel (`lireEntendu`, `SUITE_MS`) ; rien
+  8 secondes qui suivent la fin de cette réponse est la demande, sans redire l'appel (`lireEntendu`, `SUITE_MS`) ; rien
   de plus : la fenêtre s'ouvre sans rien envoyer, comme avant. Sans aucune voix sur le poste, la
   fenêtre s'ouvre tout de suite. Un bruit transcrit (« … », « [Musique] ») n'est pas une demande.
+  La personne peut couper la réponse : pendant qu'elle est dite, un second détecteur, plus
+  exigeant que l'écoute (niveau 0,06 au lieu de 0,02, 300 ms de voix au lieu de 150), guette
+  une voix ; il arrête la lecture et l'écoute reprend avec le début de la phrase. Plus exigeant
+  pour que la réponse renvoyée par le haut-parleur ne se coupe pas elle-même (l'annulation
+  d'écho du micro en retire l'essentiel). Seuils non mesurés sur un vrai poste.
 - **Navigateur et Docker** : pas de pastille ; la tête en bas à droite de la fenêtre ouvre la
   même vue compacte dans un onglet (`noopener`), soumise à la même CSP et à la même session.
 - **Une tête dans la fenêtre** (15/12/2026, comme Bernard dans Actelyo) : en bas à droite de

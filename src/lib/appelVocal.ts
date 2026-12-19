@@ -14,7 +14,7 @@
  *  - une phrase entendue ne compte que si elle **commence** par l'appel : une
  *    salutation (« salut », « hello », « hey »…) suivie du nom. Tout le reste
  *    est ignoré. Seule la demande qui suit l'appel part, comme un message écrit ;
- *  - l'appel seul fait répondre « Oui ? » et écouter la phrase suivante
+ *  - l'appel seul fait répondre « Oui, comment puis-je vous aider ? » et écouter la phrase suivante
  *    (`lireEntendu`, 19/12/2026).
  */
 
@@ -150,14 +150,14 @@ export function extraireDemande(texte: string, nomBrut?: string | null): string 
   return null;
 }
 
-/** Temps laissé pour la phrase qui suit l'appel seul (« Salut Gaspard. » … « Oui ? »). */
+/** Temps laissé pour la phrase qui suit l'appel seul (« Salut Gaspard. » … « Oui, comment puis-je vous aider ? »), comptées depuis la fin de cette réponse. */
 export const SUITE_MS = 8000;
 
 export type Entendu = { genre: "ignore" } | { genre: "appel" } | { genre: "demande"; demande: string };
 
 /**
  * Ce que vaut une phrase entendue (19/12/2026, demandé par Medhi) : l'appel
- * seul (« Salut Gaspard. ») fait répondre « Oui ? » et écouter la phrase
+ * seul (« Salut Gaspard. ») fait répondre « Oui, comment puis-je vous aider ? » et écouter la phrase
  * suivante, comme un assistant à qui l'on parle en deux temps. Pendant ce
  * temps (`suiteAttendue`), une phrase sans appel est la demande ; une phrase
  * avec appel vaut comme d'ordinaire. Hors de ce temps, seule une phrase qui

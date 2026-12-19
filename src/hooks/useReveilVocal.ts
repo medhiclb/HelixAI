@@ -55,7 +55,7 @@ export function useReveilVocal({
   const [visible, setVisible] = useState(true);
   const [etat, setEtat] = useState<EtatReveil>("eteint");
   const [erreur, setErreur] = useState<string | null>(null);
-  /** L'appel seul a été entendu : « Oui ? », et la phrase suivante est attendue (`lireEntendu`). */
+  /** L'appel seul a été entendu : « Oui, comment puis-je vous aider ? », et la phrase suivante est attendue (`lireEntendu`). */
   const [suite, setSuite] = useState(false);
   const [diag, setDiag] = useState<dictee.DiagnosticDictee | null | undefined>(undefined);
 
@@ -108,7 +108,7 @@ export function useReveilVocal({
     let occupe = false;
     /*
      * L'appel seul (19/12/2026) : jusqu'à `suiteJusqua`, la phrase suivante
-     * est la demande, sans redire l'appel. Le « Oui ? » dit à voix haute ne
+     * est la demande, sans redire l'appel. Le « Oui, comment puis-je vous aider ? » dit à voix haute ne
      * doit pas être pris pour cette phrase : rien n'est écouté pendant qu'il
      * est dit, ni un court instant après (`muetJusqua`).
      */
@@ -116,6 +116,19 @@ export function useReveilVocal({
     let segmentDansLaSuite = false;
     let parle = false;
     let muetJusqua = 0;
+    /** La réponse en cours de lecture, pour la couper si la personne parle par-dessus. */
+    let lecteurEnCours: LecteurVoix | null = null;
+    let coupee = false;
+    /*
+     * Couper la parole (19/12/2026, demandé par Medhi) : pendant la réponse,
+     * un second détecteur, plus exigeant, guette une voix. Plus fort et plus
+     * long que le premier, pour ne pas prendre pour une voix ce que le haut-
+     * parleur renvoie dans le micro de sa propre réponse (l'annulation d'écho
+     * du micro en retire déjà l'essentiel).
+     */
+    const detecteurCoupure = new DetecteurVoix(0.06, 300, 1100, 12_000);
+    /** Blocs gardés quand la personne coupe : le début de sa phrase, pas la fin de la réponse. */
+    const BLOCS_COUPURE = 4;
     let minuterieSuite: ReturnType<typeof setTimeout> | null = null;
     const finirSuite = () => {
       suiteJusqua = 0;
@@ -123,29 +136,62 @@ export function useReveilVocal({
       minuterieSuite = null;
       setSuite(false);
     };
+    /** Les SUITE_MS d'écoute de la phrase suivante, comptées depuis maintenant ; rien de plus : la fenêtre s'ouvre. */
+    const armerSuite = () => {
+      if (minuterieSuite) clearTimeout(minuterieSuite);
+      suiteJusqua = performance.now() + SUITE_MS;
+      minuterieSuite = setTimeout(() => {
+        minuterieSuite = null;
+        if (occupe || segment) return;
+        finirSuite();
+        pont?.ouvrir();
+      }, SUITE_MS);
+    };
     /*
-     * « Oui ? » à voix haute, par la voix locale du Chat (voixChat.ts, jamais
-     * une voix en ligne). Pendant l'écoute, la fenêtre est cachée : sans
-     * aucune voix sur le poste, personne ne saurait que Gaspard attend. La
-     * fenêtre s'ouvre alors, comme avant, pour écrire la demande.
+     * « Oui, comment puis-je vous aider ? » à voix haute, par la voix locale
+     * du Chat (voixChat.ts, jamais une voix en ligne). Pendant l'écoute, la
+     * fenêtre est cachée : sans aucune voix sur le poste, personne ne saurait
+     * que Gaspard attend. La fenêtre s'ouvre alors, comme avant, pour écrire.
      */
     const direOui = async () => {
       parle = true;
+      coupee = false;
+      detecteurCoupure.remettre();
       try {
         const choix = await choisirVoix(langue());
         if (!("source" in choix)) throw new Error("aucune voix");
+        if (coupee) return;
         const lecteur = new LecteurVoix(choix.source, () => undefined);
-        lecteur.ajouter([t("Oui ?")]);
+        lecteurEnCours = lecteur;
+        lecteur.ajouter([t("Oui, comment puis-je vous aider ?")]);
         await lecteur.terminer();
+        // Le temps de la phrase suivante part de la fin de la réponse, pas de son début.
+        if (!arrete && suiteJusqua) armerSuite();
       } catch {
+        // Coupée par la personne : elle parle, on l'écoute.
+        if (coupee) return;
         if (!arrete && suiteJusqua) {
           finirSuite();
           pont?.ouvrir();
         }
       } finally {
-        parle = false;
-        muetJusqua = performance.now() + 300;
+        lecteurEnCours = null;
+        if (!coupee) {
+          parle = false;
+          muetJusqua = performance.now() + 300;
+        }
       }
+    };
+    /** La personne parle par-dessus la réponse : elle se tait, et l'écoute commence avec le début de sa phrase. */
+    const couperLaParole = () => {
+      coupee = true;
+      parle = false;
+      muetJusqua = 0;
+      lecteurEnCours?.arreter();
+      lecteurEnCours = null;
+      if (suiteJusqua) armerSuite();
+      preEcoute = preEcoute.slice(-BLOCS_COUPURE);
+      detecteur.remettre();
     };
 
     const traiter = async (blocs: Float32Array[], frequence: number, avant: number, dansLaSuite: boolean) => {
@@ -169,17 +215,11 @@ export function useReveilVocal({
         const entendu = lireEntendu(resultat.texte, nomRef.current, dansLaSuite);
         if (entendu.genre === "ignore") return;
         if (entendu.genre === "appel") {
-          // « Salut Gaspard. » tout seul : « Oui ? », et la phrase suivante est écoutée.
+          // « Salut Gaspard. » tout seul : « Oui, comment puis-je vous aider ? », et la phrase suivante est écoutée.
           finirSuite();
-          suiteJusqua = performance.now() + SUITE_MS;
           setSuite(true);
           // Rien de plus dans le temps imparti : la fenêtre s'ouvre, comme avant, pour écrire.
-          minuterieSuite = setTimeout(() => {
-            minuterieSuite = null;
-            if (occupe || segment) return;
-            finirSuite();
-            pont?.ouvrir();
-          }, SUITE_MS);
+          armerSuite();
           void direOui();
           return;
         }
@@ -218,7 +258,15 @@ export function useReveilVocal({
         const maxPre = Math.ceil((PRE_ECOUTE_S * frequence) / 4096);
         noeud.onaudioprocess = (e) => {
           const bloc = new Float32Array(e.inputBuffer.getChannelData(0));
-          if ((parle || performance.now() < muetJusqua) && !segment) {
+          if (parle && !segment) {
+            // Pendant la réponse : on garde le son, au cas où la personne couperait.
+            preEcoute.push(bloc);
+            if (preEcoute.length > maxPre) preEcoute.shift();
+            if (detecteurCoupure.observer(niveau(bloc), performance.now()) === "debut") couperLaParole();
+            else detecteur.remettre();
+            return;
+          }
+          if (performance.now() < muetJusqua && !segment) {
             detecteur.remettre();
             preEcoute = [];
             return;
@@ -260,6 +308,7 @@ export function useReveilVocal({
 
     return () => {
       arrete = true;
+      lecteurEnCours?.arreter();
       finirSuite();
       if (noeud) noeud.onaudioprocess = null;
       noeud?.disconnect();
