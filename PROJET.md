@@ -10,8 +10,9 @@ refaite à l'envers.
 
 | | |
 |---|---|
-| Version | 2026.1219.5 (`package.json`), publiée sur GitHub |
+| Version | 2026.1222.1 (`package.json`), publiée sur GitHub |
 | Dernière mise à jour | 19 décembre 2026 |
+| Vérifié | 2026.1222.1 (Code : quand le moteur s'arrête pendant son démarrage, le message donne la dernière ligne de sa sortie d'erreur ; essayé avec un faux moteur qui sort en code 1 ; panne vue par Medhi sur un autre poste le 21/12, cause pas encore connue, pas reproduite sur le Mac où le moteur démarre) : batterie complète 3 084 réussis, 0 échec. |
 | Vérifié | 2026.1219.5 (OpenClaw 2026.12.16 et Node 24.24.0 : configuration écrite selon la version d'OpenClaw, formeRecente dès 2026.11.5, skill_library refusé ; déploiement sans refus sur 10.7, 10.35, 11.4, 11.5, 11.33, 12.16 ; mise à jour d'une instance 2026.1219.4 gardant son employé ; employé qui répond sur 12.16, modèle factice au format OpenAI ; SECURITE § 91) : batterie complète 3 083 réussis, 0 échec. Pas lu : un vrai modèle sur 12.16 (bancs d'Actelyo qui déchargeaient LM Studio). |
 | Vérifié | 2026.1219.4 (OpenClaw 2026.11.4, la plus récente qui accepte la configuration de Helix : config validate version par version, 11.5 et suivantes refusent ; employé réel en installation neuve, il répond ; mise à jour depuis 2026.10.7 réussie, employé gardé ; chemin exact des personnes rejoué ; SECURITE § 91) : batterie complète 3 080 réussis, 0 échec. Pas lu : la réponse de l'employé après la mise à jour (bancs d'Actelyo qui déchargeaient les modèles). Au-delà de 11.4 : adapter appliquerConfiguration. |
 | Vérifié | 2026.1219.3 (correctif : OpenClaw remis à 2026.10.7. Essai d'employé réel par les modules de Helix, qwen3-8b de LM Studio, dossier jetable : sur 2026.10.7 l'employé répond ; en 2026.11.33, installation neuve refusée (« OpenClaw config is invalid » : heartbeat, skills.workshop, modèle principal, skill_library) et mise à jour revenue en arrière, données intactes ; SECURITE § 91) : batterie complète 3 080 réussis, 0 échec. À faire : adapter appliquerConfiguration à 2026.11.33 sans casser 2026.10.7, puis refaire l'essai d'employé réel. |

@@ -1890,5 +1890,6 @@
   "Wix": "Wix",
   "WooCommerce refuse cette clé : vérifiez la clé, le secret, et qu'elle a au moins l'autorisation « Lecture ». Si le site est derrière un pare-feu applicatif, l'en-tête Authorization peut être retiré en route.": "WooCommerce rechaza esta clave: comprueba la clave, el secreto, y que tenga al menos el permiso «Lectura». Si el sitio está detrás de un cortafuegos de aplicaciones, la cabecera Authorization puede eliminarse por el camino.",
   "X refuse de lire le compte (code 402, paiement requis) : l'application X de l'organisation n'a probablement pas de crédits. Achetez-en dans la console de X (console.x.com), puis reconnectez-vous. Rien n'a été enregistré.": "X se niega a leer la cuenta (código 402, pago requerido): la aplicación de X de la organización probablemente no tiene créditos. Cómpralos en la consola de X (console.x.com) y vuelve a conectarte. No se ha guardado nada.",
-  "Zoom": "Zoom"
+  "Zoom": "Zoom",
+  "Le moteur de Code s'est arrêté pendant son démarrage (code {0}) : {1}": "El motor de Code se detuvo durante el arranque (código {0}): {1}"
 }

@@ -973,9 +973,17 @@ export async function ensureServer(): Promise<number | null> {
     });
 
     proc.stdout?.on("data", (b: Buffer) => console.log("[opencode]", b.toString().trim()));
+    /*
+     * 22/12/2026 : « arrêté pendant son démarrage (code 1) » ne disait pas
+     * pourquoi, et la personne n'a pas forcément les journaux sous la main.
+     * La dernière ligne utile de sa sortie d'erreur est gardée pour le message.
+     */
+    let derniereErreur = "";
     proc.stderr?.on("data", (b: Buffer) => {
       const text = b.toString().trim();
       if (text) console.error("[opencode]", text);
+      const lignes = text.split(/\r?\n/).map((l) => l.replace(/\x1b\[[0-9;]*m/g, "").trim()).filter((l) => l && !/^at\s/.test(l));
+      if (lignes.length > 0) derniereErreur = lignes[lignes.length - 1]!.slice(0, 300);
     });
     const etat = { sorti: false, pret: false };
     lastError = undefined;
@@ -993,7 +1001,10 @@ export async function ensureServer(): Promise<number | null> {
     proc.on("exit", (code) => {
       etat.sorti = true;
       if (lent?.proc === proc) lent = null;
-      if (!etat.pret) lastError ??= tf("Le moteur de Code s'est arrêté pendant son démarrage (code {0}). Consultez les journaux dans Réglages.", code ?? "inconnu");
+      if (!etat.pret)
+        lastError ??= derniereErreur
+          ? tf("Le moteur de Code s'est arrêté pendant son démarrage (code {0}) : {1}", code ?? "inconnu", derniereErreur)
+          : tf("Le moteur de Code s'est arrêté pendant son démarrage (code {0}). Consultez les journaux dans Réglages.", code ?? "inconnu");
       console.log(`[opencode] serveur arrêté (code ${code})`);
       // Seulement si c'est bien lui qui tournait : un ancien serveur arrêté
       // après un redémarrage ne doit pas faire oublier le nouveau.

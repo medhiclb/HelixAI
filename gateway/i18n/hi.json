@@ -1890,5 +1890,6 @@
   "Wix": "Wix",
   "WooCommerce refuse cette clé : vérifiez la clé, le secret, et qu'elle a au moins l'autorisation « Lecture ». Si le site est derrière un pare-feu applicatif, l'en-tête Authorization peut être retiré en route.": "WooCommerce इस कुंजी को अस्वीकार करता है: कुंजी, सीक्रेट, और यह जाँचें कि इसके पास कम से कम \"Read\" अनुमति है। यदि साइट किसी वेब एप्लिकेशन फ़ायरवॉल के पीछे है, तो रास्ते में Authorization हेडर हटाया जा सकता है।",
   "X refuse de lire le compte (code 402, paiement requis) : l'application X de l'organisation n'a probablement pas de crédits. Achetez-en dans la console de X (console.x.com), puis reconnectez-vous. Rien n'a été enregistré.": "X खाता पढ़ने से इनकार करता है (कोड 402, भुगतान आवश्यक): आपके संगठन के X ऐप में शायद कोई क्रेडिट नहीं है। X कंसोल (console.x.com) में कुछ खरीदें, फिर फिर से कनेक्ट करें। कुछ भी सेव नहीं किया गया।",
-  "Zoom": "Zoom"
+  "Zoom": "Zoom",
+  "Le moteur de Code s'est arrêté pendant son démarrage (code {0}) : {1}": "Code इंजन शुरू होते समय रुक गया (कोड {0}): {1}"
 }
