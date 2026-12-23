@@ -603,6 +603,47 @@ async function writeConfig(dir: string): Promise<void> {
   }
   noterAgentsEcrits(personnels);
   ecrireGreffonEnvironnement();
+  // Ses deux dossiers de réglages (`environnementOpenCode`) : chacun déclenchait son propre téléchargement.
+  for (const dossier of [dossierConfig(), join(dossierPrive("global"), "opencode")]) eviterTelechargementGreffons(dossier);
+}
+
+/** Le paquet qu'OpenCode installe dans chacun de ses dossiers de réglages, pour les greffons qui s'en servent. */
+const PAQUET_GREFFONS = "@opencode-ai/plugin";
+
+/**
+ * Évite à OpenCode de télécharger ce paquet avant la première session (23/12/2026).
+ *
+ * Pour chaque dossier de réglages, OpenCode 1.18.32 installe depuis npm
+ * `@opencode-ai/plugin` et ses dépendances, et l'ouverture d'une session en
+ * attend la fin. Mesuré sur une installation neuve : 209 s sur une machine
+ * Linux de GitHub, plus de quatre minutes sur un Mac, 2,4 Go de mémoire, pour
+ * rien : le seul greffon chargé ici est celui de Helix, qui n'importe que des
+ * modules intégrés.
+ *
+ * Lu dans son code (`Npm.install`) : rien n'est installé si `node_modules`
+ * existe et si `package-lock.json` cite le paquet à sa racine. On pose donc
+ * les deux, vides. Un dossier déjà installé est laissé tel quel ; une
+ * installation interrompue (dossier sans verrou) n'est plus reprise. Si une
+ * autre version d'OpenCode décidait autrement, elle téléchargerait comme avant.
+ */
+export function eviterTelechargementGreffons(dossier: string): void {
+  const verrou = join(dossier, "package-lock.json");
+  try {
+    mkdirSync(join(dossier, "node_modules"), { recursive: true });
+    if (existsSync(verrou)) {
+      try {
+        const lu = JSON.parse(readFileSync(verrou, "utf8")) as { packages?: Record<string, { dependencies?: Record<string, string> }> } | null;
+        if (lu?.packages?.[""]?.dependencies?.[PAQUET_GREFFONS]) return;
+      } catch {
+        /* écrit à moitié : remplacé, ce dossier est à Helix */
+      }
+    }
+    const contenu = { name: "helix-opencode", lockfileVersion: 3, requires: true, packages: { "": { dependencies: { [PAQUET_GREFFONS]: "*" } } } };
+    writeFileSync(verrou, `${JSON.stringify(contenu, null, 2)}\n`, "utf8");
+  } catch (err) {
+    // Sans lui, OpenCode démarre quand même, seulement plus lentement.
+    console.warn(`[opencode] téléchargement des greffons non évité dans ${dossier} : ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
 /**

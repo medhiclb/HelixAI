@@ -4275,6 +4275,8 @@ async function handleCodeEvents(
     return send(res, 502, { error: { message: t("Flux d'événements indisponible.") } });
   }
   res.writeHead(200, entetesFlux(req));
+  // Sans cela, Node garde les en-têtes jusqu'au premier évènement : un client qui attend l'ouverture du flux avant d'envoyer sa demande restait bloqué 20 s, jusqu'à la première veille (23/12/2026).
+  res.flushHeaders();
   /*
    * Un commentaire SSE toutes les vingt secondes : invisible pour l'écran,
    * mais une connexion morte se révèle à l'écriture au lieu de passer pour

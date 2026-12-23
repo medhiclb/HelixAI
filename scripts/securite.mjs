@@ -10561,7 +10561,18 @@ console.log("\n51. Outils choisis quand la place manque ; chemins hors du dossie
         greffon: f.erreurOutil("Error: This path is outside the project folder: /app/PLAN.md. The project folder is P.", { filePath: "/app/PLAN.md" }),
         autre: f.erreurOutil("File not found: a.js", { filePath: "a.js" }),
       };
-      console.log(JSON.stringify({ roblox: noms(roblox), robloxUtiles: roblox.utilesRetires, neutre: noms(neutre), deja: noms(deja), petit: { gardes: noms(petit), utiles: petit.utilesRetires }, nommes, place32, questionConversation, questionFichiers, questionApresOutil, simple: p.estQuestionSimple("Quel est mon mot secret ?"), greffon, erreurs }));
+      // Dossiers de réglages d'OpenCode (23/12/2026) : neuf, déjà installé, verrou coupé en plein milieu.
+      const { mkdirSync, readFileSync, readdirSync } = await import("node:fs");
+      const D = (nom) => join(${JSON.stringify(ici)}, "reglages-" + nom);
+      const installe = JSON.stringify({ lockfileVersion: 3, packages: { "": { dependencies: { "@opencode-ai/plugin": "1.18.32" } }, "node_modules/zod": {} } });
+      for (const [nom, contenu] of [["installe", installe], ["coupe", '{"packages":']]) {
+        mkdirSync(D(nom));
+        writeFileSync(join(D(nom), "package-lock.json"), contenu);
+      }
+      for (const nom of ["neuf", "installe", "coupe"]) o.eviterTelechargementGreffons(D(nom));
+      const cite = (nom) => Boolean(JSON.parse(readFileSync(join(D(nom), "package-lock.json"), "utf8")).packages[""].dependencies["@opencode-ai/plugin"]);
+      const reglages = { neuf: cite("neuf") && readdirSync(join(D("neuf"), "node_modules")).length === 0, installe: readFileSync(join(D("installe"), "package-lock.json"), "utf8") === installe, coupe: cite("coupe") };
+      console.log(JSON.stringify({ reglages, roblox: noms(roblox), robloxUtiles: roblox.utilesRetires, neutre: noms(neutre), deja: noms(deja), petit: { gardes: noms(petit), utiles: petit.utilesRetires }, nommes, place32, questionConversation, questionFichiers, questionApresOutil, simple: p.estQuestionSimple("Quel est mon mot secret ?"), greffon, erreurs }));
       `,
     ],
     { cwd: RACINE, encoding: "utf8", timeout: 60_000, env: { ...process.env, HELIX_DATA_DIR: join(ici, "donnees"), HELIX_CONFIG: join(ici, "absent.json") } },
@@ -10615,6 +10626,11 @@ console.log("\n51. Outils choisis quand la place manque ; chemins hors du dossie
     "greffon de Code, chemins de Windows : /app/metier.js (C:\\app) refusé ; le projet accepté, même écrit en minuscules ; tool-output d'OpenCode laissé",
     /outside the project folder: \/app\/metier\.js\. The project folder is C:\\Users\\Amine\\projet\./.test(G.winApp ?? "") && G.winDedans === null && G.winCasse === null && G.winSortie === null,
     JSON.stringify({ winApp: G.winApp, winDedans: G.winDedans, winCasse: G.winCasse, winSortie: G.winSortie }),
+  );
+  verifier(
+    "réglages d'OpenCode : dossier neuf ou verrou coupé, rien à télécharger avant la première session ; un dossier déjà installé n'est pas touché",
+    v.reglages?.neuf === true && v.reglages?.installe === true && v.reglages?.coupe === true,
+    JSON.stringify(v.reglages ?? v.erreur),
   );
   const E = v.erreurs ?? {};
   verifier(

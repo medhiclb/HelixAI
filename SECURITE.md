@@ -8939,3 +8939,29 @@ Demandé par Medhi : tout corriger. `npm audit` rend zéro faille, dans l'applic
   7.8.6, imposés par `overrides` ; à retirer quand electron-builder les demandera lui-même.
 - **CodeQL** : deux échappements d'expression régulière incomplets (`docxChamps.ts`,
   `anonymisationRegles.ts`, sur des noms fixes, pas exploitables) et cinq dans des scripts d'essai.
+
+## 95. Un téléchargement npm de moins, et 3 à 4 minutes de gagnées dans Code (23 décembre 2026)
+
+À la première session, OpenCode 1.18.32 installait `@opencode-ai/plugin` et ses dépendances depuis
+`registry.npmjs.org`, à la fois dans son dossier de configuration et dans le dossier privé qui
+remplace `~/.config/opencode`. Des paquets non épinglés par Helix, dont le greffon d'environnement
+n'a pas besoin (il n'importe que des modules intégrés). `docs/GUIDE.md` annonçait cet appel, mais
+l'attribuait à l'adaptateur `@ai-sdk/openai-compatible`, qui est livré dans OpenCode.
+
+`eviterTelechargementGreffons` (`opencode.ts`) pose un `node_modules` vide et un `package-lock.json`
+qui cite le paquet : OpenCode n'installe plus rien. Les installations existantes ne sont pas touchées.
+
+| Installation neuve | Avant | Après |
+|---|---|---|
+| Ouverture de la première session, Mac M4 16 Go | plus de 4 min (arrêté là) | 1,9 s |
+| Ouverture de la première session, Linux de GitHub | 209 s | voir le job `code-linux` |
+| Mémoire d'OpenCode, Mac | 2,4 Go relevés | 0,54 Go |
+| Connexions hors de la machine, relevé toutes les 2 s, Mac | une quarantaine | aucune |
+
+Corrigé aussi : `GET /helix/code/events` n'envoyait ses en-têtes qu'au premier évènement, jusqu'à
+20 s plus tard. L'écran n'en souffrait pas (il n'attend pas l'ouverture du flux), un client qui
+l'attend, si.
+
+Contrôlé par `scripts/essai-code-ci.mjs` (durée, dossiers vides, ouverture du flux) et la section 51
+de la batterie. **Pas établi** : que ce téléchargement explique le « code 1 » signalé (issue 34) ; il
+peut expliquer un premier démarrage très long ou un manque de mémoire.

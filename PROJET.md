@@ -61,9 +61,10 @@ Fait le 23/12 (2026.1223.1, SECURITE § 92) :
 - **Failles** (SECURITE § 94) : `npm audit` à zéro dans l'application et `agence/crm`, alertes
   Dependabot et CodeQL de GitHub à zéro.
 - **Publiée** le 23/12 : 23 fichiers, 13 empreintes relues.
-- **Première session de Code sous Linux** : 175 à 273 s sur les machines de GitHub (déjà le cas le
-  15/12), OpenCode occupant 1 à 3,4 Go pendant ce temps. Cause pas cherchée. Deux essais y ont été
-  coupés par un arrêt de la machine ; six autres, mémoire relevée (10 Go libres au moins), ont réussi.
+- **Première session de Code** (SECURITE § 95) : 3 à 4 minutes sur toute installation neuve, pas
+  seulement sous Linux. OpenCode installait un paquet npm inutile avant d'ouvrir la session. Évité :
+  1,9 s sur le Mac. Corrigé après la 2026.1223.1, donc dans la **prochaine version**.
+- **Issue 34** : précision postée le 23/12 (l'écran Journaux date de la 2026.1223.1), réponse attendue.
 
 Fait du 19 au 22/12 :
 

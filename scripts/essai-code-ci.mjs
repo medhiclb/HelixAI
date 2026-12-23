@@ -21,7 +21,7 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
-import { chmodSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -203,8 +203,21 @@ try {
   else verifier("la session s'ouvre (200, un identifiant)", session.statut === 200 && Boolean(id), `${session.statut} ${session.texte}`);
 
   if (id) {
+    /*
+     * 23/12/2026 : la première session attendait qu'OpenCode installe un paquet
+     * npm inutile dans ses deux dossiers de réglages (3 à 4 minutes, 2,4 Go).
+     * Une minute laisse de la marge à une machine lente ; les dossiers vides
+     * disent la vraie cause si cela revient (eviterTelechargementGreffons).
+     */
+    const duree = Date.now() - t0;
+    verifier("la première session s'ouvre en moins d'une minute", duree < 60_000, `${duree} ms`);
+    const poses = [join(DONNEES, "opencode"), join(DONNEES, "opencode", "prive", "global", "opencode")].flatMap((d) => (existsSync(join(d, "node_modules")) ? readdirSync(join(d, "node_modules")) : ["dossier absent"]));
+    verifier("OpenCode n'a installé aucun paquet npm", poses.length === 0, poses.slice(0, 8).join(", "));
+
     dire("6. Une demande dans la session");
+    const tFlux = Date.now();
     const flux = await fetch(`${G}/helix/code/events?sessionID=${encodeURIComponent(id)}`, { headers: entetes(), signal: AbortSignal.timeout(120_000) }).catch((e) => e);
+    verifier("le flux de la session s'ouvre sans attendre un évènement", flux instanceof Response && Date.now() - tFlux < 5_000, `${Date.now() - tFlux} ms`);
     const demande = await lireJson(await fetch(`${G}/helix/code/prompt`, { method: "POST", headers: entetes(), body: JSON.stringify({ sessionID: id, text: "Dis bonjour en une phrase.", model: modele, effort: "moyen" }) }));
     dire(`   demande : ${demande.statut} ${demande.texte.slice(0, 300)}`);
     verifier("la demande est acceptée", demande.statut >= 200 && demande.statut < 300, `${demande.statut} ${demande.texte}`);

@@ -889,7 +889,6 @@ C'est le cœur de la promesse Helix, et il vaut mieux le dire exactement.
 | `huggingface.co` (dictée) | Installation de la dictée | Le modèle Whisper, à une révision épinglée ; l'empreinte de chaque fichier est vérifiée après le téléchargement |
 | `nodejs.org` | Atelier sans npm sur la machine, ou premier serveur d'outils sans `npx` | Le même Node officiel que pour OpenClaw, archive vérifiée par son empreinte |
 | Catalogue de modèles de LM Studio (HuggingFace) | Téléchargement d'un modèle (`lms get`) | Récupérer les poids. Ce trafic est le fait de LM Studio, que Helix pilote en ligne de commande |
-| `registry.npmjs.org`, via OpenCode | Premier usage de l'écran Code | OpenCode charge l'adaptateur `@ai-sdk/openai-compatible` déclaré dans la configuration écrite par Helix |
 | `pypi.org` et `registry.npmjs.org` | Bouton « Préparer l'atelier » de Cowork | Télécharger les bibliothèques bureautiques (Word, Excel, PowerPoint, PDF). La liste des paquets est figée dans le code de la passerelle, l'utilisateur la voit avant d'accepter |
 | `pypi.org` et `huggingface.co` | Installation de la dictée ou de la transcription des réunions, sur demande | Le moteur de transcription, puis le modèle Whisper adapté à la machine, à une révision figée. Ensuite, la transcription tourne hors ligne |
 | `registry.npmjs.org` | Page Agents, au plus deux fois par jour | Lire le numéro de la dernière version publiée d'OpenClaw, pour la dire à l'écran. Rien n'est envoyé |
