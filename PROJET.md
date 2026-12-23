@@ -10,7 +10,7 @@ refaite à l'envers.
 
 | | |
 |---|---|
-| Version | 2026.1223.1 (`package.json`) |
+| Version | 2026.1223.2 (`package.json`) |
 | Dernière mise à jour | 23 décembre 2026 |
 | Vérifié | 2026.1223.1 (journaux et réparation du moteur de Code, recherche dans les Chats, Chats épinglés, carnet des tâches et travail long, Chats passés pour Gaspard ; SECURITE § 92 et § 93) : batterie complète 3 084 réussis, 0 échec ; travail long lu avec Qwen3 8B (six contrats sur six, reprise après une instance tuée) ; écrans Tâches, Journaux et Préférences regardés dans le navigateur. Pas lu : un travail mené au bout en plusieurs passages par un vrai modèle ; l'application installée sous Windows et Linux ; que la panne « code 1 » signalée par un utilisateur vienne bien des données OpenCode. |
 | Vérifié | 2026.1222.1 (Code : quand le moteur s'arrête pendant son démarrage, le message donne la dernière ligne de sa sortie d'erreur ; essayé avec un faux moteur qui sort en code 1 ; panne vue par Medhi sur un autre poste le 21/12, cause pas encore connue, pas reproduite sur le Mac où le moteur démarre) : batterie complète 3 084 réussis, 0 échec. |
@@ -63,7 +63,7 @@ Fait le 23/12 (2026.1223.1, SECURITE § 92) :
 - **Publiée** le 23/12 : 23 fichiers, 13 empreintes relues.
 - **Première session de Code** (SECURITE § 95) : 3 à 4 minutes sur toute installation neuve, pas
   seulement sous Linux. OpenCode installait un paquet npm inutile avant d'ouvrir la session. Évité :
-  1,9 s sur le Mac, 4,2 s sous Linux (GitHub). Corrigé après la 2026.1223.1, donc dans la **prochaine version**.
+  1,9 s sur le Mac, 4,2 s sous Linux (GitHub). Version **2026.1223.2**.
 - **Issue 34** : précision postée le 23/12 (l'écran Journaux date de la 2026.1223.1), réponse attendue.
 
 Fait du 19 au 22/12 :
