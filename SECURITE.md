@@ -8954,7 +8954,7 @@ qui cite le paquet : OpenCode n'installe plus rien. Les installations existantes
 | Installation neuve | Avant | Après |
 |---|---|---|
 | Ouverture de la première session, Mac M4 16 Go | plus de 4 min (arrêté là) | 1,9 s |
-| Ouverture de la première session, Linux de GitHub | 209 s | voir le job `code-linux` |
+| Ouverture de la première session, Linux de GitHub | 209 s | 4,2 s |
 | Mémoire d'OpenCode, Mac | 2,4 Go relevés | 0,54 Go |
 | Connexions hors de la machine, relevé toutes les 2 s, Mac | une quarantaine | aucune |
 
