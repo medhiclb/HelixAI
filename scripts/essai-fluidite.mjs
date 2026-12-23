@@ -165,6 +165,11 @@ try {
     verifier("et se ferme avec Échap", await chrome.eval(`!document.querySelector("[role=dialog]")`), "encore ouverte");
   }
   if (CAPTURE) writeFileSync(CAPTURE, await chrome.capture());
+  // La vue compacte de l'assistant passe par le même démarrage.
+  await chrome.eval(`location.search = "?vue=assistant"`);
+  await chrome.attendreQue(`document.documentElement.dataset.vue === "assistant" && document.querySelector("textarea, input[type=text]")`, { quoi: "la vue compacte" });
+  verifier("la vue compacte de l'assistant s'ouvre, sans la barre latérale", await chrome.eval(`!document.querySelector("aside, nav")`), "barre latérale présente");
+  if (CAPTURE) writeFileSync(CAPTURE.replace(/\.png$/, "-assistant.png"), await chrome.capture());
 } catch (err) {
   echecs++;
   console.error(`arrêt : ${err instanceof Error ? err.message : err}\n${journal.slice(-1500)}`);

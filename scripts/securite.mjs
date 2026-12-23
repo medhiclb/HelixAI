@@ -12184,8 +12184,8 @@ console.log("\n89. Assistant de bureau : pastille au préchargement minimal, fen
     "vue compacte : le préchargement commun ne gagne que l'assistant, sur ses seuls canaux helix:assistant-*",
     /assistant: \{\s*etat: \(\) => ipcRenderer\.invoke\("helix:assistant-etat"\),/.test(preload) &&
       [...(preload.slice(preload.indexOf("  assistant: {"), preload.indexOf("  bot: {")).matchAll(/"(helix:[^"]+)"/g))].every((x) => /^helix:assistant-/.test(x[1])) &&
-      /AppAssistant/.test(lire("src", "main.tsx")) && /<MemoryRouter>/.test(vue),
-    "preload.cjs, main.tsx, VueAssistant.tsx",
+      /AppAssistant/.test(lire("src", "demarrage.tsx")) && /<MemoryRouter>/.test(vue),
+    "preload.cjs, demarrage.tsx, VueAssistant.tsx",
   );
   const { createRequire: exigerAssistant } = await import("node:module");
   const { TEXTES } = (() => {

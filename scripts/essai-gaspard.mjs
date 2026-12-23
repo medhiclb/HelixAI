@@ -269,7 +269,7 @@ ok("son : ramené à 16 kHz et écrit en WAV mono 16 bits que la dictée reconna
 /* ------------------------ mode compact et fenêtres ------------------------ */
 
 ok("mode compact servi par l'interface : `?vue=assistant` rend la vue compacte, chargée par la fenêtre de l'assistant", () => {
-  const principal = lire("src", "main.tsx");
+  const principal = lire("src", "demarrage.tsx");
   const pont = lire("src", "lib", "assistantBureau.ts");
   const vue = lire("src", "pages", "VueAssistant.tsx");
   const assistant = lire("electron", "assistant.cjs");
