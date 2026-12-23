@@ -39,6 +39,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+/** La sortie de l'essai, prise avant que console.log ne soit détourné vers le journal contrôlé. */
+const dire = console.log.bind(console);
+
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SANS_RESEAU = process.argv.includes("--sans-reseau");
 
@@ -47,10 +50,10 @@ const echecs = [];
 function verifier(nom, condition, obtenu) {
   if (condition) {
     reussis++;
-    console.log(`  ✓ ${nom}`);
+    dire(`  ✓ ${nom}`);
   } else {
     echecs.push(nom);
-    console.log(`  ✗ ${nom}  —  obtenu : ${String(typeof obtenu === "string" ? obtenu : JSON.stringify(obtenu)).slice(0, 500)}`);
+    dire(`  ✗ ${nom}  —  obtenu : ${String(typeof obtenu === "string" ? obtenu : JSON.stringify(obtenu)).slice(0, 500)}`);
   }
 }
 const portLibre = () =>
@@ -184,15 +187,15 @@ Object.assign(process.env, { HELIX_DATA_DIR: DONNEES_A, HELIX_WORKSPACE: ESPACE_
 // Ce que le gestionnaire écrit sur la sortie d'erreur (les lignes des serveurs y passent, masquées).
 const journalA = [];
 const erreurOrigine = console.error;
-const logOrigine = console.log;
 console.error = (...a) => journalA.push(a.map(String).join(" "));
 // Les lignes « [mcp] … démarré » du gestionnaire, importé ici, ne se mêlent pas au compte rendu.
-console.log = (...a) => (/^\[mcp[\]:]/.test(String(a[0])) ? journalA.push(a.map(String).join(" ")) : logOrigine(...a));
+// Tout va au journal, rien à l'écran : ce qu'un serveur recopie peut porter un secret. L'essai, lui, parle par `dire`.
+console.log = (...a) => journalA.push(a.map(String).join(" "));
 const mcp = await import(pathToFileURL(join(RACINE, "gateway", "src", "mcp.ts")).href);
 const statut = (id) => mcp.status().find((s) => s.id === id);
 const nomsModele = (id) => mcp.toolsForModel().map((o) => o.function.name).filter((n) => n.startsWith(`${id}__`));
 
-console.log("\nA. Le gestionnaire MCP contre de faux serveurs stdio");
+dire("\nA. Le gestionnaire MCP contre de faux serveurs stdio");
 try {
   mcp.declarer({ id: "pages", label: "Pages", description: "", ...faux("pages"), autoStart: false });
   const rp = await mcp.startServer("pages");
@@ -404,9 +407,9 @@ async function arreterNpx(p) {
 }
 
 if (SANS_RESEAU) {
-  console.log("\nB. Serveurs de référence : sautés (--sans-reseau)");
+  dire("\nB. Serveurs de référence : sautés (--sans-reseau)");
 } else {
-  console.log("\nB. Les serveurs de référence (server-everything, server-memory), en stdio, HTTP « streamable » et SSE");
+  dire("\nB. Les serveurs de référence (server-everything, server-memory), en stdio, HTTP « streamable » et SSE");
   const aArreter = [];
   try {
     mcp.declarer({ id: "everything", label: "Everything", description: "", command: "npx", args: ["-y", EVERYTHING, "stdio"], autoStart: false });
@@ -494,7 +497,7 @@ if (SANS_RESEAU) {
   for (const p of aArreter) await arreterNpx(p).catch(() => undefined);
 }
 console.error = erreurOrigine;
-console.log = logOrigine;
+console.log = dire;
 
 /* ------------------------------------------------------------------------- */
 /* Le faux web : serveur d'autorisation, MCP protégé, modèle                  */
@@ -820,7 +823,7 @@ if (!seance) verifier("la passerelle d'essai démarre et ouvre une séance", fal
 /* C. MCP distant avec OAuth                                                  */
 /* ------------------------------------------------------------------------- */
 
-console.log("\nC. MCP distant avec OAuth (faux Linear, faux serveur d'autorisation)");
+dire("\nC. MCP distant avec OAuth (faux Linear, faux serveur d'autorisation)");
 try {
   const r = await api(passerelle, "/helix/connecteurs/connecter", { id: "linear" });
   const adresse = r.adresse ? new URL(r.adresse) : null;
@@ -935,7 +938,7 @@ try {
 /* D. Un MCP personnalisé, comme l'écran s'en sert                            */
 /* ------------------------------------------------------------------------- */
 
-console.log("\nD. Un MCP personnalisé : ajouté, en ligne, utilisé dans un Chat, carte d'approbation, retiré");
+dire("\nD. Un MCP personnalisé : ajouté, en ligne, utilisé dans un Chat, carte d'approbation, retiré");
 try {
   const CARNET = join(AUX, "carnet.txt");
   const TRACE = join(AUX, "carnet-trace.txt");
@@ -994,9 +997,9 @@ try {
 /* ------------------------------------------------------------------------- */
 
 if (SANS_RESEAU) {
-  console.log("\nE. Connecteurs intégrés : sautés (--sans-reseau, ils sont tirés par npx)");
+  dire("\nE. Connecteurs intégrés : sautés (--sans-reseau, ils sont tirés par npx)");
 } else {
-  console.log("\nE. Connecteurs intégrés sans compte : fichiers, mémoire de travail, réflexion");
+  dire("\nE. Connecteurs intégrés sans compte : fichiers, mémoire de travail, réflexion");
   try {
     const DEHORS = mkdtempSync(join(tmpdir(), "helix-essai-mcp-dehors-"));
     writeFileSync(join(DEHORS, "secret.txt"), "CONTENU-HORS-ESPACE");
@@ -1032,7 +1035,7 @@ if (SANS_RESEAU) {
 /* Arrêt de la passerelle : aucun orphelin                                    */
 /* ------------------------------------------------------------------------- */
 
-console.log("\nF. Arrêt de la passerelle");
+dire("\nF. Arrêt de la passerelle");
 try {
   const TRACE_O = join(AUX, "orphelin-passerelle");
   const r = await api(passerelle, "/helix/connecteurs/ajouter", { id: "orphelin", command: process.execPath, args: [FAUX, "orphelin", TRACE_O] });
@@ -1058,6 +1061,6 @@ if (passerelle.processus.exitCode === null && passerelle.processus.signalCode ==
   await attendre(1500);
 }
 fauxWeb.close();
-console.log(`\n${reussis} vérification(s) réussie(s), ${echecs.length} échec(s).`);
-if (echecs.length) console.log(`Échecs :\n - ${echecs.join("\n - ")}`);
+dire(`\n${reussis} vérification(s) réussie(s), ${echecs.length} échec(s).`);
+if (echecs.length) dire(`Échecs :\n - ${echecs.join("\n - ")}`);
 process.exit(echecs.length ? 1 : 0);

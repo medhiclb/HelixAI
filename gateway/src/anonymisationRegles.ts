@@ -181,7 +181,7 @@ const DOSSIER = new RegExp(
 );
 
 /** « Rue » ou « rue », « Avenue » ou « avenue » : la première lettre seulement, sans changer de casse ailleurs. */
-const initialeLibre = (mot: string) => `[${mot[0]!.toUpperCase()}${mot[0]!.toLowerCase()}]${mot.slice(1).replace(/\./g, "\\.")}`;
+const initialeLibre = (mot: string) => `[${mot[0]!.toUpperCase()}${mot[0]!.toLowerCase()}]${mot.slice(1).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`;
 const VOIES = [
   "rue", "avenue", "av.", "boulevard", "bd", "bld", "place", "allée", "allee", "impasse", "chemin", "route", "quai",
   "cours", "square", "passage", "faubourg", "rond-point", "voie", "résidence", "residence", "lieu-dit", "hameau",

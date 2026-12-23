@@ -213,7 +213,7 @@ const decoder = (s: string) =>
   });
 
 const attribut = (balise: string, nom: string): string | null => {
-  const m = new RegExp(`\\s${nom.replace(/[.:]/g, "\\$&")}\\s*=\\s*("([^"]*)"|'([^']*)')`).exec(balise);
+  const m = new RegExp(`\\s${nom.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*=\\s*("([^"]*)"|'([^']*)')`).exec(balise);
   return m ? decoder(m[2] ?? m[3] ?? "") : null;
 };
 

@@ -8926,3 +8926,16 @@ après trois passages et attend la personne. Instance tuée en plein passage : l
 faites sont au carnet (écrites une à une, plus à la fin), le travail repart seul, écrit sa première
 ligne et annonce les cinq contrats restants ; essai arrêté là. **Pas lu** : un travail mené au bout
 en plusieurs passages par un vrai modèle (vu seulement avec un modèle factice).
+
+## 94. Dépendances et alertes GitHub (23 décembre 2026)
+
+Demandé par Medhi : tout corriger. `npm audit` rend zéro faille, dans l'application comme dans
+`agence/crm`, outils de fabrication compris.
+
+- **CRM** : `domutils` (deux failles graves : un mail HTML fabriqué pouvait bloquer la lecture).
+  `mailparser` en tire une ancienne version ; `overrides` impose `htmlparser2` 12 et `domutils` 4.1.
+  59 tests réussis, un mail HTML relu, un mail de 20 000 balises imbriquées traité sans blocage.
+- **Application** : `hono` 4.13.28. **Fabrication** : `tar` 8, `minimatch` 11, `plist` 5, `semver`
+  7.8.6, imposés par `overrides` ; à retirer quand electron-builder les demandera lui-même.
+- **CodeQL** : deux échappements d'expression régulière incomplets (`docxChamps.ts`,
+  `anonymisationRegles.ts`, sur des noms fixes, pas exploitables) et cinq dans des scripts d'essai.

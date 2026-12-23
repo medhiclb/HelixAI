@@ -77,6 +77,7 @@ const recuesDe = (hote) => recues.filter((r) => r.hote === hote);
 /** Requêtes « frein » déjà servies : la première reçoit le défi anti-robot. */
 const freins = new Map();
 
+const enHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const resultatDdg = (adresse, titre, extrait) =>
   `<div class="result results_links web-result"><h2 class="result__title"><a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=${encodeURIComponent(adresse)}&amp;rut=essai">${titre}</a></h2>` +
   `<a class="result__snippet" href="//duckduckgo.com/l/?uddg=${encodeURIComponent(adresse)}">${extrait}</a></div>`;
@@ -98,7 +99,7 @@ function fauxWeb(req, res, hote, url) {
       return res.end(`<html><body>${[0, 1, 2].map((i) => resultatDdg(`${PAGES}/lente/${s}-${i}`, `Page lente ${i}`, "Longue à venir.")).join("")}</body></html>`);
     }
     const s = slug(q);
-    return res.end(`<html><body>${[0, 1, 2, 3, 4, 5].map((i) => resultatDdg(`${PAGES}/p/${s}-${i}`, `Résultat ${i} sur ${q}`, `Extrait ${i}.`)).join("")}</body></html>`);
+    return res.end(`<html><body>${[0, 1, 2, 3, 4, 5].map((i) => resultatDdg(`${PAGES}/p/${s}-${i}`, `Résultat ${i} sur ${enHtml(q)}`, `Extrait ${i}.`)).join("")}</body></html>`);
   }
   if (hote === "pages.essai.example") {
     if (p.startsWith("/p/")) {

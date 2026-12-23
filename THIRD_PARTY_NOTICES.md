@@ -699,7 +699,7 @@ The complete list of contributors can be found at:
 - https://github.com/garycourt/uri-js/graphs/contributors
 ```
 
-#### hono 4.13.18 (MIT)
+#### hono 4.13.28 (MIT)
 
 `LICENSE` :
 
@@ -1779,7 +1779,7 @@ SOFTWARE.
 | graceful-fs | 4.2.11 | ISC |
 | has-symbols | 1.1.0 | MIT |
 | hasown | 2.0.4 | MIT |
-| hono | 4.13.18 | MIT |
+| hono | 4.13.28 | MIT |
 | http-errors | 2.0.1 | MIT |
 | iconv-lite | 0.7.3 | MIT |
 | inherits | 2.0.4 | ISC |

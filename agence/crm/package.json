@@ -21,6 +21,12 @@
     "tsdav": "2.5.0",
     "vite": "7.3.8"
   },
+  "overrides": {
+    "mailparser": {
+      "htmlparser2": "12.0.0",
+      "domutils": "^4.1.2"
+    }
+  },
   "engines": {
     "node": ">=22.12.0"
   },

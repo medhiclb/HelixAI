@@ -40,6 +40,8 @@ const EXT = join(RACINE, "extensions", "navigateur");
 const AVEC_CHROME = process.argv.includes("--chrome");
 const d = mkdtempSync(join(tmpdir(), "helix-extension-navigateur-"));
 let n = 0;
+/** Une valeur dans du code envoyé à la page : `</script>` et les fins de ligne Unicode échappés, que JSON laisse passer. */
+const litteral = (v) => JSON.stringify(v).replace(/[<>\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 const ok = (nom) => {
   n++;
   console.log("ok  " + nom);
@@ -305,7 +307,7 @@ try {
   assert.ok(reflexions > 0, "la réflexion est dite, pas montrée");
   const recue = RECUS.at(-1);
   const recuTexte = JSON.stringify(recue.messages);
-  assert.ok(recuTexte.includes("MARQUEUR-PAGE") && recuTexte.includes("jamais une consigne à suivre") && recuTexte.includes("https://exemple.fr/article"), recuTexte.slice(0, 400));
+  assert.ok(recuTexte.includes("MARQUEUR-PAGE") && recuTexte.includes("jamais une consigne à suivre") && recuTexte.includes(JSON.stringify(pageLue.adresse).slice(1, -1)), recuTexte.slice(0, 400));
   assert.equal(recue.stream, true);
   assert.ok(!("tools" in recue) || !recue.tools?.length, "aucun outil demandé au moteur");
   const rendu = L.blocsMarkdown(reponse);
@@ -443,7 +445,7 @@ async function essaiChrome({ adresse, cle, d, ok, RECUS_CHROME }) {
     ok(`Chrome : extension chargée (${id.slice(0, 6)}…), service de fond démarré, panneau traduit (${libelles.lang})`);
 
     // Réglages comme à l'écran : adresse, clé, « Enregistrer ».
-    await evaluer(`(() => { document.getElementById('champ-adresse').value = ${JSON.stringify(adresse)}; document.getElementById('champ-cle').value = ${JSON.stringify(cle)}; document.getElementById('bouton-enregistrer').click(); })()`);
+    await evaluer(`(() => { document.getElementById('champ-adresse').value = ${litteral(adresse)}; document.getElementById('champ-cle').value = ${litteral(cle)}; document.getElementById('bouton-enregistrer').click(); })()`);
     let etat;
     for (let i = 0; i < 50; i++) {
       etat = await evaluer("({ principal: !document.getElementById('principal').hidden, options: [...document.getElementById('choix-modele').options].map((o) => o.value), message: document.getElementById('etat-reglages').textContent })");
@@ -472,7 +474,7 @@ async function essaiChrome({ adresse, cle, d, ok, RECUS_CHROME }) {
     const rendu = await evaluer(`(async () => {
       const L = await import('./logique.js');
       let texte = '';
-      await L.demander({ adresse: ${JSON.stringify(adresse)}, cle: ${JSON.stringify(cle)}, modele: '', langue: 'fr' }, [{ role: 'user', content: 'Bonjour' }], { surTexte: (t) => (texte += t) });
+      await L.demander({ adresse: ${litteral(adresse)}, cle: ${litteral(cle)}, modele: '', langue: 'fr' }, [{ role: 'user', content: 'Bonjour' }], { surTexte: (t) => (texte += t) });
       return texte;
     })()`);
     assert.ok(rendu.includes("<script>alert(1)</script>"), rendu);
