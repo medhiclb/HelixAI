@@ -400,20 +400,27 @@ try {
      * petit, trop petit pour la marge d'un gigaoctet, et un grand, creux
      * (l'image ne prend sur le disque que ce qui y est écrit).
      */
-    const monter = (nom, taille) => {
+    const monter = async (nom, taille) => {
       try {
         const image = join(TMP, `${nom}.sparseimage`);
         execFileSync("/usr/bin/hdiutil", ["create", "-type", "SPARSE", "-size", taille, "-fs", "HFS+", "-volname", `${nom}${process.pid}`, image], { stdio: "ignore" });
         const sortie = execFileSync("/usr/bin/hdiutil", ["attach", "-nobrowse", "-noverify", "-noautoopen", image], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
         const point = sortie.trim().split("\n").pop().split("\t").pop().trim();
         volumes.push(point);
+        /*
+         * `hdiutil` bloque cet essai : au-delà de 5 s (disque occupé), la
+         * passerelle a fermé la connexion au repos, et l'appel suivant partait
+         * dessus : « fetch failed » (vu et reproduit le 23/12/2026). Un instant
+         * pour que `fetch` apprenne la fermeture.
+         */
+        await new Promise((r) => setTimeout(r, 100));
         return existsSync(point) ? point : null;
       } catch (err) {
         console.log(`  (pas de volume d'essai : ${err instanceof Error ? err.message.split("\n")[0] : err})`);
         return null;
       }
     };
-    const petit = monter("HelixPetit", "64m");
+    const petit = await monter("HelixPetit", "64m");
     if (petit) {
       const dp = await choisir(s, petit);
       const finp = await suivre();
@@ -423,7 +430,7 @@ try {
         `${dp.statut} ${JSON.stringify(finp)}`,
       );
     }
-    volume = monter("HelixEssai", "3g");
+    volume = await monter("HelixEssai", "3g");
     if (volume) {
       const modelesV = join(volume, "modeles-llamacpp");
       const d2 = await choisir(s, volume);
