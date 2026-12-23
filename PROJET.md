@@ -83,6 +83,10 @@ Fait le 23/12 (2026.1223.1, SECURITE § 92) :
 - **Chat** : les tableaux du modèle s'affichent en tableaux, un bloc de code dit son langage et se
   copie d'un clic, trois tirets font une séparation. Toujours aucun HTML interprété.
 - **En arabe, la tête de Gaspard** couvrait le bouton du compte : elle est maintenant en bas à gauche.
+- **2026.1223.3 publiée** le 23/12/2026 (23 fichiers, empreintes relues sur GitHub, essais Windows,
+  Linux et Docker verts). Avant-dernière batterie : 3 072 réussis, 2 échecs dus à un essai fragile
+  (connexion fermée pendant `hdiutil`), corrigé et repassé seul, 58 sur 58. Pas essayé : les
+  applications installées, sur aucun des trois systèmes.
 - **2026.1223.2** : fabriquée, jamais publiée ; son contenu est dans la 2026.1223.3.
 - **Issue 34** : précision postée le 23/12 (l'écran Journaux date de la 2026.1223.1), réponse attendue.
 
