@@ -78,8 +78,6 @@ const XCD_MACOS = Buffer.from(
     "</oor:data>\n",
 ).toString("base64");
 
-/** Mémoire donnée à la machine, dans ce que l'image prévoit déjà. */
-export const MEMOIRE_MACOS_GO = 8;
 /** Place à prévoir : image d'environ 23 Go, disque de la machine qui grandit à l'usage. */
 export const DISQUE_MACOS_GO = 60;
 

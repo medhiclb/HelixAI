@@ -411,6 +411,15 @@ const ARTICLES: Article[] = [
     corps: t("Une tâche programmée, c'est une consigne et un rythme : l'instance l'exécute avec vos outils (mails, agenda, fichiers), même fenêtre fermée, puis en garde le compte rendu.\n\n- Où : Tâches, rubrique « Programmées », « Nouvelle tâche programmée ». Ou dans un Chat : « Tous les lundis à 8 h, résume mes mails de la semaine ». Une carte vous la montre avant qu'elle soit créée.\n- Rythme : chaque jour, du lundi au vendredi, chaque semaine (un jour choisi), chaque mois (un jour du mois, ou le dernier), et l'heure.\n- Fait par : l'agent du Chat, ou l'un de vos agents, avec ses instructions, son modèle et ses bases de connaissances.\n- Chaque exécution laisse un compte rendu, qui s'ouvre dans un Chat pour y répondre.\n- Rapport PDF : cochez « Enregistrer le résultat en PDF » et choisissez un dossier parmi ceux ouverts à l'agent. Chaque exécution réussie y laisse un fichier au nom de la tâche suivi de la date, sans jamais écraser un rapport existant ; il se télécharge aussi depuis le compte rendu. Avec Outlook branché pour envoyer, l'administrateur peut le faire partir par mail : une carte d'accord le montre à chaque envoi. L'option demande l'application ouverte sur la machine de l'instance.\n\nPersonne n'est devant l'écran quand elle tourne : ce qui modifie quelque chose attend votre accord, et sans réponse la carte expire, sauf au niveau « Tout approuver ». Une machine éteinte à l'heure dite fait la tâche au démarrage suivant, une seule fois."),
   },
   {
+    // Carnet des tâches et Chats récents (23/12/2026, gateway/src/tachesProgrammees.ts, memoireConversation.ts).
+    id: "travail-long",
+    titre: t("Confier un travail long"),
+    resume: t("Un travail mené par passages, qui garde son avancement."),
+    motsCles: ["long", "travail", "passage", "avancement", "reprendre", "suite", "carnet", "memoire", "souvenir", "gaspard", "assistant", "bout", "heures"],
+    lien: "/taches",
+    corps: t("Un travail trop gros pour une seule réponse (relire quarante contrats, trier un dossier entier) se confie dans Tâches, rubrique « Programmées », avec le rythme « Une fois, jusqu'au bout ». Ou dans un Chat, ou à l'assistant de bureau : « Relis tous les contrats du dossier Baux et relève les échéances, prends le temps qu'il faut ».\n\n- Il avance par passages courts, même fenêtre fermée. Votre consigne est relue mot pour mot à chaque passage.\n- Son carnet garde le dernier compte rendu et les actions que l'instance a relevées elle-même. Il se relit et se vide sous la tâche.\n- Une réponse demandée dans un Chat passe avant lui.\n- Il s'arrête quand c'est terminé, quand il a besoin de vous, ou après trois passages sans avancer. « Reprendre » le relance là où il en était.\n- Pour savoir où il en est, demandez-le dans un Chat.\n\nLes tâches régulières ont le même carnet : elles signalent ce qui a changé depuis la fois d'avant. « Ne plus se souvenir » le coupe.\n\nL'assistant de bureau retrouve aussi ce qui a été dit dans vos Chats des trois derniers mois, avec un modèle de la machine. Le réglage est dans Préférences, « Assistant de bureau »."),
+  },
+  {
     id: "images-videos",
     titre: t("Créer une image ou une vidéo"),
     resume: t("Sur votre machine, avec un modèle ouvert, selon sa puissance."),
@@ -649,6 +658,23 @@ const ARTICLES: Article[] = [
     motsCles: ["donnees", "desinstaller", "supprimer", "effacer", "dossier", "repartir de zero", "reinitialiser", "helix-ancien", "reinstaller"],
     lien: "/parametres/securite",
     corps: t("Désinstaller l'application ne supprime pas vos données : en la réinstallant, vous retrouvez vos comptes et vos Chats. Elles sont dans deux dossiers de votre session :\n- le dossier .helix de votre dossier personnel (~/.helix sur Mac et Linux, C:\\Users\\<vous>\\.helix sous Windows) : comptes, Chats, réglages, journal, outils installés par l'application ;\n- le dossier du profil de l'application, qui porte son nom : dans ~/Library/Application Support sur Mac, dans %APPDATA% sous Windows, dans ~/.config sous Linux.\n\nPour les retirer pour de bon : quittez l'application (y compris dans la barre des menus ou la zone de notification), puis mettez ces deux dossiers à la corbeille et videz-la. Sur Mac, le dossier .helix est caché : dans le Finder, menu Aller, « Aller au dossier », tapez ~/.helix. Sur Mac, la clé de chiffrement reste dans le trousseau de votre session ; sans les dossiers, elle ne donne accès à rien.\n\nRepartir de zéro sans rien perdre : sur l'écran de connexion, « Mot de passe oublié ? », puis « Je ne m'en sors pas : repartir de zéro sur cet ordinateur ». L'ordinateur vous reconnaît, vous tapez le mot demandé, et les deux dossiers sont renommés à côté d'eux (par exemple ~/.helix-ancien-2026-10-23-1430) avant que l'application redémarre comme au premier lancement. Rien n'est supprimé : l'écran donne leurs noms exacts. Pour revenir en arrière, quittez l'application, supprimez les nouveaux dossiers et rendez aux anciens leur nom.\n\nNi l'une ni l'autre ne touche à LM Studio, à ses modèles (~/.lmstudio), à OpenClaw ni à vos documents. LM Studio se désinstalle à part."),
+  },
+  {
+    // Barre latérale (23/12/2026) : Sidebar.tsx, src/lib/rechercheChats.ts.
+    id: "retrouver-chat",
+    titre: t("Retrouver un Chat : recherche et épingles"),
+    resume: t("Chercher dans vos messages, garder un Chat en tête de liste."),
+    motsCles: ["recherche", "chercher", "retrouver", "epingle", "epingler", "chat", "archive", "liste"],
+    corps: t("Le champ de recherche de la barre latérale cherche dans les titres, puis dans les messages dès trois lettres. Les accents et les majuscules ne comptent pas. Quand vos mots sont dans un message, le passage s'affiche sous le titre ; un Chat archivé qui répond s'affiche aussi. La recherche se fait sur votre poste.\n\nPour garder un Chat en tête de liste, survolez-le et cliquez sur l'épingle. L'épingle n'est que pour vous : un Chat partagé ne remonte pas chez les autres."),
+  },
+  {
+    // Réglages, Journaux (23/12/2026) : JournauxReglages.tsx, gateway/src/journal.ts, donneesMoteurCode.ts.
+    id: "journaux",
+    titre: t("Journaux et réparation du moteur de Code"),
+    resume: t("Comprendre une panne, remettre l'écran Code en marche."),
+    motsCles: ["journaux", "journal", "log", "erreur", "panne", "moteur de code", "opencode", "reparer", "diagnostic"],
+    lien: "/parametres/journaux",
+    corps: t("Réglages, Journaux, pour l'administrateur de l'instance.\n\n- « Vérifier et réparer » démarre le moteur de l'écran Code. S'il s'arrête, il est réinstallé puis relancé. Un moteur qui travaille n'est pas interrompu.\n- Si les données d'OpenCode présentes sur la machine l'empêchent de démarrer, il passe à un dossier à part. Les anciennes données ne sont pas modifiées.\n- Le journal montre les dernières lignes écrites depuis le démarrage. Filtrez-les par niveau ou par mot, puis « Copier » pour les joindre à un signalement. Les clés, les jetons et les adresses mail y sont masqués ; relisez avant de publier."),
   },
   {
     // Réglages, Préférences : apparence et formats (29/09/2026) : Apparence.tsx, src/lib/formats.ts.

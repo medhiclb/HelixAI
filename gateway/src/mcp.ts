@@ -211,9 +211,6 @@ export const workspace = (): string => espaceCourant;
  */
 export const workspaces = (): string[] => espacesCourants;
 
-/** Conservé pour les appels existants ; préférez `workspace()`. */
-export const WORKSPACE = espaceCourant;
-
 /*
  * Au tout premier lancement, le dossier de travail n'existe pas encore et le
  * serveur de fichiers refuserait de démarrer. On le crée : l'utilisateur ne
@@ -797,7 +794,14 @@ async function demarrer(id: string, entry: Live): Promise<{ ok: boolean; error?:
     // justement celles qui disent pourquoi un démarrage échoue, sont perdues.
     transport.stderr?.on("data", (morceau: Buffer) => {
       const texte = masquer(morceau.toString("utf8"), entry.config.env, entry.config.entetes).trimEnd();
-      if (texte) console.error(`[mcp:${id}] ${texte}`);
+      if (!texte) return;
+      /*
+       * Un serveur MCP réserve sa sortie ordinaire au protocole et écrit tout le
+       * reste ici, son message de bienvenue compris : au journal de Réglages, tout
+       * paraissait en erreur (23/12/2026). Seul ce qui en parle l'est.
+       */
+      const enErreur = /\b(error|erreur|exception|fatal|failed|denied|refused|traceback)\b/i.test(texte);
+      (enErreur ? console.error : console.log)(`[mcp:${id}] ${texte}`);
     });
 
     const client = nouveauClient(id);

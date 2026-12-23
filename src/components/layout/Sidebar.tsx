@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { ENREGISTREMENT_CHANGE, enregistrementCourant } from "@/lib/reunions";
 import { NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { SessionsCodeListe } from "@/components/code/SessionsCode";
@@ -24,11 +24,14 @@ import {
   Eraser,
   Check,
   Download,
+  Pin,
+  PinOff,
 } from "lucide-react";
+import { chercherDansLesChats } from "@/lib/rechercheChats";
 import { effacerMemoireDuChat } from "@/lib/memoireConversation";
 import { CHATS_EN_COURS, arreterReponse, chatEnCours } from "@/hooks/useChat";
 import { useSessions, notifySessionsChanged } from "@/hooks/useSessions";
-import type { Session } from "@/lib/store/sessions";
+import { estEpinglee, type Session } from "@/lib/store/sessions";
 import { LogoHome } from "@/components/ui/Logo";
 import { Avatar } from "@/components/ui/Avatar";
 import { IconButton } from "@/components/ui/IconButton";
@@ -57,12 +60,20 @@ function LigneSession({
   onSupprimer,
   onRenommer,
   libelleNom = t("Nom du chat"),
+  epinglee = false,
+  onEpingler,
+  extrait,
 }: {
   session: Session;
   /** Nom du champ de renommage, pour les lecteurs d'écran : « chat » ou « session ». */
   libelleNom?: string;
   actif: boolean;
   archivee: boolean;
+  epinglee?: boolean;
+  /** Absent pour un Chat archivé : on ne garde pas en tête ce qu'on a rangé. */
+  onEpingler?: () => void;
+  /** Le passage où la recherche a trouvé ses mots, quand ce n'est pas dans le titre. */
+  extrait?: string;
   onOuvrir: () => void;
   onPartager: () => void;
   /** « Exporter le Chat » en Markdown, PDF ou Word (14/12/2026). */
@@ -160,12 +171,29 @@ function LigneSession({
          * son début (« …t in English please, with », vu le 30/09/2026). Il reste
          * rangé du côté où commence la liste.
          */}
-        <span dir="auto" className="min-w-0 flex-1 truncate ltr:text-left rtl:text-right">{session.title}</span>
+        <span className="min-w-0 flex-1">
+          <span dir="auto" className="block truncate ltr:text-left rtl:text-right">{session.title}</span>
+          {extrait && (
+            <span dir="auto" className="block truncate text-xs font-normal text-muted-foreground ltr:text-left rtl:text-right">{extrait}</span>
+          )}
+        </span>
+        {epinglee && <Pin size={13} strokeWidth={1.75} className="shrink-0 text-muted-foreground" aria-label={t("Épinglé")} />}
         {(session.visibility !== "prive" || (session.sharedWith ?? []).length > 0) && (
           <Users2 size={13} strokeWidth={1.75} className="shrink-0 text-accent" aria-label={t("Partagé")} />
         )}
       </button>
       <span className="absolute end-1 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-md bg-muted group-hover:flex">
+        {onEpingler && (
+          <button
+            type="button"
+            aria-label={epinglee ? tf("Désépingler {0}", session.title) : tf("Épingler {0}", session.title)}
+            title={epinglee ? t("Désépingler") : t("Épingler en tête de liste")}
+            onClick={onEpingler}
+            className="rounded p-1 text-muted-foreground transition-colors hover:text-foreground"
+          >
+            {epinglee ? <PinOff size={13} strokeWidth={1.75} /> : <Pin size={13} strokeWidth={1.75} />}
+          </button>
+        )}
         {renommer && (
           <button
             type="button"
@@ -248,7 +276,7 @@ function LigneSession({
  * (store/sessions.ts, `surface`).
  */
 function SessionList({ recherche = "", surface = "chat" }: { recherche?: string; surface?: "chat" | "cowork" }) {
-  const { sessions, archivees, remove, archiver, renommer, refresh } = useSessions(surface);
+  const { sessions, archivees, remove, archiver, epingler, renommer, refresh } = useSessions(surface);
   const cowork = surface === "cowork";
   const base = cowork ? "/cowork" : "/";
   const navigate = useNavigate();
@@ -258,13 +286,19 @@ function SessionList({ recherche = "", surface = "chat" }: { recherche?: string;
   const [exportant, setExportant] = useState<string | null>(null);
   const [archivesOuvertes, setArchivesOuvertes] = useState(false);
 
-  // Le champ de recherche de la barre latérale ne servait à rien : il filtre
-  // désormais la liste juste en dessous de lui, qui est ce qu'il désigne.
-  const terme = recherche.trim().toLowerCase();
-  const filtrer = (liste: Session[]) =>
-    terme ? liste.filter((s) => s.title.toLowerCase().includes(terme)) : liste;
-  const visibles = filtrer(sessions);
-  const archivesVisibles = filtrer(archivees);
+  /*
+   * Cherche dans les titres et dans les messages (23/12/2026) : on se souvient
+   * d'une phrase plus souvent que du titre donné au Chat. Différé : sur des
+   * centaines de Chats, la frappe passe avant le résultat.
+   */
+  const terme = useDeferredValue(recherche.trim());
+  const trouves = useMemo(() => chercherDansLesChats(sessions, terme), [sessions, terme]);
+  const archivesTrouvees = useMemo(() => chercherDansLesChats(archivees, terme), [archivees, terme]);
+  // Un passage trouvé dans un Chat archivé se montre, même si les archives sont repliées.
+  const archivesMontrees = archivesOuvertes || (terme !== "" && archivesTrouvees.length > 0);
+  const moi = currentUser();
+  // Les épinglés d'abord ; le reste garde son ordre.
+  const visibles = [...trouves.filter((r) => estEpinglee(r.session, moi)), ...trouves.filter((r) => !estEpinglee(r.session, moi))];
 
   const supprimer = (s: Session) => {
     /*
@@ -321,9 +355,12 @@ function SessionList({ recherche = "", surface = "chat" }: { recherche?: string;
         </p>
       )}
       <ul className="space-y-0.5">
-        {visibles.map((s) => (
+        {visibles.map(({ session: s, extrait }) => (
           <LigneSession
             key={s.id}
+            extrait={extrait}
+            epinglee={estEpinglee(s, moi)}
+            onEpingler={() => epingler(s.id, !estEpinglee(s, moi))}
             session={s}
             actif={s.id === activeId}
             archivee={false}
@@ -343,29 +380,30 @@ function SessionList({ recherche = "", surface = "chat" }: { recherche?: string;
           <button
             type="button"
             onClick={() => setArchivesOuvertes((v) => !v)}
-            aria-expanded={archivesOuvertes}
+            aria-expanded={archivesMontrees}
             className="flex w-full items-center gap-1.5 rounded px-1 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
           >
             <ChevronRight
               size={12}
               strokeWidth={2}
-              className={cn("transition-transform", archivesOuvertes && "rotate-90")}
+              className={cn("transition-transform", archivesMontrees && "rotate-90")}
             />
             <span>{t("Archivés")}</span>
             <span className="font-normal normal-case tracking-normal">({archivees.length})</span>
           </button>
-          {archivesOuvertes && (
+          {archivesMontrees && (
             <ul className="space-y-0.5 pt-0.5">
-              {archivesVisibles.length === 0 && (
+              {archivesTrouvees.length === 0 && (
                 <li className="px-1 py-1 text-xs text-muted-foreground">
                   {cowork
                     ? t("Aucune session archivée ne correspond à votre recherche.")
                     : t("Aucun chat archivé ne correspond à votre recherche.")}
                 </li>
               )}
-              {archivesVisibles.map((s) => (
+              {archivesTrouvees.map(({ session: s, extrait }) => (
                 <LigneSession
                   key={s.id}
+                  extrait={extrait}
                   session={s}
                   actif={s.id === activeId}
                   archivee

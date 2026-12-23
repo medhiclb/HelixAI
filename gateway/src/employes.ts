@@ -2732,11 +2732,6 @@ export async function echanges(qui: string, id: string): Promise<Echange[]> {
   return (await tousLesEchanges())[qui]?.[id] ?? [];
 }
 
-/** Tous les échanges d'une personne, pour l'export RGPD. */
-export async function echangesDe(qui: string): Promise<Record<string, Echange[]>> {
-  return (await tousLesEchanges())[qui] ?? {};
-}
-
 /**
  * Effacement d'un compte : ce que la personne a échangé avec les employés
  * (chez Helix, et la conversation chez OpenClaw, mémoire indexée comprise), et
@@ -3067,11 +3062,6 @@ async function employeDuProprietaire(id: string, qui: string): Promise<Resultat<
   if (!e) return { ok: false, statut: 404, message: t("Agent introuvable.") };
   if (e.ownerId !== qui) return { ok: false, statut: 403, message: t("Seule la personne qui l'a créé peut gérer ses canaux.") };
   return { ok: true, valeur: { liste, e } };
-}
-
-/** Ce que l'écran peut savoir des canaux d'un employé : jamais les jetons. */
-export function vueCanaux(e: Employe): (CanalEmploye & { nom: string })[] {
-  return (e.canaux ?? []).map((c) => ({ ...c, nom: CANAUX[c.type].nom }));
 }
 
 /**

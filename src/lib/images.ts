@@ -78,7 +78,6 @@ async function action(chemin: string, modele?: IdModele): Promise<void> {
 
 export const installerImages = (modele: IdModele) => action("/helix/images/installer", modele);
 export const choisirModeleImage = (modele: IdModele) => action("/helix/images/choisir", modele);
-export const retirerModeleImage = (modele: IdModele) => action("/helix/images/desinstaller", modele);
 
 /**
  * Crée une image et suit la création jusqu'au bout. `suivre` reçoit chaque
@@ -125,7 +124,6 @@ export async function etatVideos(): Promise<EtatImages | null> {
 }
 export const installerVideos = (modele: string) => action("/helix/videos/installer", modele as IdModele);
 export const choisirModeleVideo = (modele: string) => action("/helix/videos/choisir", modele as IdModele);
-export const retirerModeleVideo = (modele: string) => action("/helix/videos/desinstaller", modele as IdModele);
 
 /** Crée une vidéo et suit sa création, comme une image. */
 export async function creerVideo(

@@ -34,9 +34,6 @@ function pont(): PontCoffre | undefined {
 /** Copie de travail : le pont ne rend l'état du disque qu'au démarrage. */
 const valeurs: Record<string, string> = { ...(pont()?.valeurs ?? {}) };
 
-/** Le trousseau du système est-il réellement utilisé sur ce poste ? */
-export const coffreSysteme = (): boolean => pont() !== undefined;
-
 export function lireSecret(cle: string): string | undefined {
   if (pont()) {
     const v = valeurs[cle];

@@ -51,10 +51,6 @@ const derniersConnus = new Map<Collection, unknown>();
 /** Collections que ce poste vient d'écrire : on ignore l'écho du serveur. */
 const pushing = new Set<Collection>();
 
-export function isOnline(): boolean {
-  return online;
-}
-
 /** Nom de la clé locale correspondant à une collection. */
 function localKey(collection: Collection): string {
   // Les profils sont stockés par utilisateur : « profile:<id> ».

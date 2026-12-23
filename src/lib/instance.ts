@@ -95,10 +95,6 @@ export function setInstance(config: InstanceConfig): void {
   ecrireSecret(KEY, JSON.stringify(config));
 }
 
-export function clearInstance(): void {
-  ecrireSecret(KEY, null);
-}
-
 /** Le poste a-t-il déjà été configuré ? */
 /**
  * L'interface tourne-t-elle dans l'application de bureau ?

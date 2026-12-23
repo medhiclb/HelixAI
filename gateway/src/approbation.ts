@@ -594,8 +594,8 @@ export function resumerOutil(outil: string, args: Record<string, unknown>): stri
   if (outil === "taches__lister") return "consulter vos tâches programmées";
   if (outil === "taches__programmer") {
     const titre = typeof args.titre === "string" && args.titre.trim() ? ` « ${args.titre.trim().slice(0, 80)} »` : "";
-    const rythme = ({ "chaque-jour": "chaque jour", "jours-ouvres": "du lundi au vendredi", "chaque-semaine": "chaque semaine", "chaque-mois": "chaque mois" } as Record<string, string>)[String(args.rythme)] ?? "régulièrement";
-    const heure = typeof args.heure === "string" ? ` à ${args.heure.slice(0, 5)}` : "";
+    const rythme = ({ "chaque-jour": "chaque jour", "jours-ouvres": "du lundi au vendredi", "chaque-semaine": "chaque semaine", "chaque-mois": "chaque mois", "jusqu-au-bout": "par passages jusqu'au bout" } as Record<string, string>)[String(args.rythme)] ?? "régulièrement";
+    const heure = typeof args.heure === "string" && args.rythme !== "jusqu-au-bout" ? ` à ${args.heure.slice(0, 5)}` : "";
     // La consigne entière : c'est elle qui tournera seule, chaque fois (la carte la montre aussi dans son détail).
     const consigne = typeof args.consigne === "string" && args.consigne.trim() ? ` : « ${args.consigne.trim()} »` : "";
     const agent = typeof args.agent === "string" && args.agent.trim() ? ` par l'agent « ${args.agent.trim().slice(0, 60)} »` : "";

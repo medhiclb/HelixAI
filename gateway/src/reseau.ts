@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { homedir, hostname, networkInterfaces } from "node:os";
 import { dirname, join } from "node:path";
@@ -221,6 +221,3 @@ export function adressePourLesCollegues(port: number, chiffre: boolean): string 
   const [premiere] = adressesPourLesCollegues(port, chiffre);
   return premiere ?? `${chiffre ? "https" : "http"}://${hostname()}:${port}`;
 }
-
-/** Le fichier existe-t-il déjà ? Sert à ne rien dire de faux au premier lancement. */
-export const reglageEcrit = (): boolean => existsSync(fichier());

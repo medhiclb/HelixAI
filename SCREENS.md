@@ -194,15 +194,12 @@ téléchargement par LM Studio, et les modèles ajoutés ce jour-là chargés av
 
 Ce qui reste fictif sur cet écran :
 
-- les **suggestions** de l'état vide (`src/data/mock/suggestions.ts`) ;
-- les **libellés de comportement** Auto / Rapide / Approfondi
-  (`behaviors` dans `src/data/mock/models.ts`). Le niveau choisi est bien
-  transmis à la passerelle sous forme d'`effort`, mais les textes descriptifs
-  sont écrits en dur ;
+- plus rien depuis le 23/12/2026 : le dossier `src/data/mock/` n'était plus lu
+  par aucun écran, il a été retiré ;
 - (corrigé : le micro fonctionne depuis longtemps, dictée Whisper sur la machine.)
 
 ⚠ La liste de modèles de la capture 5 (Qwen 3.5 397B, Claude, Mistral…) n'est
-plus utilisée : `models` dans `src/data/mock/models.ts` est du code mort. Le
+plus utilisée. Le
 sélecteur affiche les modèles réellement servis par la passerelle.
 
 Ajouté le 27/09/2026 : **« Créer une vidéo »** dans le même menu, avec la même pastille

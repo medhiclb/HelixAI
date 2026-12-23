@@ -164,7 +164,7 @@ function forme(v: unknown): string {
 }
 
 /** Ce qu'une personne qui n'est pas propriétaire a le droit de changer à un Chat qu'elle voit. */
-const CHAMPS_PERSONNELS = ["sharedWith", "archivedBy", "modifieLe"] as const;
+const CHAMPS_PERSONNELS = ["sharedWith", "archivedBy", "pinnedBy", "modifieLe"] as const;
 
 /**
  * Un Chat d'autrui, en lecture seule (14/12/2026).
@@ -177,7 +177,7 @@ const CHAMPS_PERSONNELS = ["sharedWith", "archivedBy", "modifieLe"] as const;
  *    de plus. Les autres invités, les groupes et la visibilité restent ceux de
  *    la propriétaire (revue du 26/09/2026 : un invité pouvait ouvrir le Chat à
  *    un autre groupe, ou en retirer les autres) ;
- *  - **ses archives** (`archivedBy`) : elle s'y ajoute ou s'en retire, sans
+ *  - **ses archives et ses épingles** (`archivedBy`, `pinnedBy`) : elle s'y ajoute ou s'en retire, sans
  *    toucher à celles des autres ;
  *  - la date de ces rangements (`modifieLe`), pour la synchronisation.
  *
@@ -212,19 +212,26 @@ function lectureSeule(
       : p,
   );
 
-  const autres = (Array.isArray(avant.archivedBy) ? avant.archivedBy : []).filter((u) => u !== qui.userId);
-  const archivee = Array.isArray(envoye.archivedBy) && envoye.archivedBy.includes(qui.userId);
-  const archives = archivee ? [...autres, qui.userId] : autres;
+  // Ses archives et ses épingles : elle s'y ajoute ou s'en retire, sans toucher à celles des autres.
+  const sienne = (champ: "archivedBy" | "pinnedBy") => {
+    const anciennes = Array.isArray(avant[champ]) ? avant[champ] : [];
+    const autres = anciennes.filter((u) => u !== qui.userId);
+    const voulue = envoye[champ];
+    const suite = Array.isArray(voulue) && voulue.includes(qui.userId) ? [...autres, qui.userId] : autres;
+    return { suite, change: forme(suite) !== forme(anciennes), presente: suite.length > 0 || avant[champ] !== undefined };
+  };
+  const archives = sienne("archivedBy");
+  const epingles = sienne("pinnedBy");
 
-  const { archivedBy: _a, modifieLe: _m, ...reste } = avant;
-  const personnelChange =
-    forme(partages) !== forme(anciens) || forme(archives) !== forme(Array.isArray(avant.archivedBy) ? avant.archivedBy : []);
+  const { archivedBy: _a, pinnedBy: _p, modifieLe: _m, ...reste } = avant;
+  const personnelChange = forme(partages) !== forme(anciens) || archives.change || epingles.change;
   const modifieLe = personnelChange && typeof envoye.modifieLe === "string" ? envoye.modifieLe : avant.modifieLe;
   return {
     valeur: {
       ...reste,
       ...(avant.sharedWith !== undefined ? { sharedWith: partages } : {}),
-      ...(archives.length > 0 || avant.archivedBy !== undefined ? { archivedBy: archives } : {}),
+      ...(archives.presente ? { archivedBy: archives.suite } : {}),
+      ...(epingles.presente ? { pinnedBy: epingles.suite } : {}),
       ...(modifieLe !== undefined ? { modifieLe } : {}),
     },
     refuse,

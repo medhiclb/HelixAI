@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Select } from "@/components/ui/Select";
 import { useNavigate } from "react-router-dom";
-import { Bot, CalendarClock, Check, ChevronDown, ChevronRight, FileText, Loader2, MessageSquare, Pause, Play, Plus, ShieldAlert, Trash2 } from "lucide-react";
+import { Bot, BookMarked, CalendarClock, Check, ChevronDown, ChevronRight, CircleCheck, CircleX, FileText, Loader2, MessageSquare, Pause, Play, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import {
   creerTache,
   decrireRythme,
@@ -44,7 +44,7 @@ type TypeRythme = Rythme["type"];
 type Rapport = { actif: boolean; dossier: string; envoyerA: string };
 const sansRapport: Rapport = { actif: false, dossier: "", envoyerA: "" };
 
-const vide = { titre: "", consigne: "", type: "jour" as TypeRythme, jourSemaine: 1, jourMois: 1, heure: "08:00", outils: true, agentId: "", rapport: sansRapport };
+const vide = { titre: "", consigne: "", type: "jour" as TypeRythme, jourSemaine: 1, jourMois: 1, heure: "08:00", outils: true, memoire: true, agentId: "", rapport: sansRapport };
 
 /** Ce qui part vers l'instance : `null` retire le rapport. */
 const rapportEnvoye = (r: Rapport) => (r.actif ? { dossier: r.dossier.trim(), ...(r.envoyerA.trim() ? { envoyerA: r.envoyerA } : {}) } : null);
@@ -156,6 +156,54 @@ function RapportExecution({ tache, e, onErreur }: { tache: TacheProgrammee; e: E
   );
 }
 
+/**
+ * Le carnet d'une tâche (23/12/2026) : ce qu'elle retient d'une fois sur
+ * l'autre. Les actions viennent de l'instance, pas de l'agent : la personne
+ * peut comparer ce qu'il raconte à ce qui a été fait. Le compte rendu, lui,
+ * est déjà affiché juste en dessous.
+ */
+function CarnetDeTache({ tache, occupe, onMemoire, onOublier }: { tache: TacheProgrammee; occupe: boolean; onMemoire: (v: boolean) => void; onOublier: () => void }) {
+  const [ouvert, setOuvert] = useState(false);
+  const faits = tache.carnet?.faits ?? [];
+  const long = tache.rythme.type === "jusqu-au-bout";
+  return (
+    <div className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <button type="button" className="flex min-w-0 items-center gap-1.5 text-start" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}>
+          {ouvert ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          <BookMarked size={13} strokeWidth={1.75} className="shrink-0" />
+          {tache.memoire ? tf("Carnet : {0} action(s) relevée(s)", faits.length) : t("Sans mémoire d'une fois sur l'autre")}
+        </button>
+        {!long && (
+          <button type="button" className="text-foreground underline-offset-2 hover:underline disabled:opacity-50" disabled={occupe} onClick={() => onMemoire(!tache.memoire)}>
+            {tache.memoire ? t("Ne plus se souvenir") : t("Se souvenir")}
+          </button>
+        )}
+        {tache.carnet && (
+          <button type="button" className="text-foreground underline-offset-2 hover:underline disabled:opacity-50" disabled={occupe} onClick={onOublier}>
+            {t("Vider le carnet")}
+          </button>
+        )}
+      </div>
+      {ouvert && (
+        <div className="mt-2 space-y-1">
+          <p>{t("Ce que l'instance a relevé elle-même pendant les exécutions. L'agent le relit, avec son dernier compte rendu, mais ne peut pas l'écrire.")}</p>
+          {faits.length === 0 && <p>{t("Aucune action relevée pour l'instant.")}</p>}
+          <ul className="max-h-60 space-y-1 overflow-y-auto">
+            {[...faits].reverse().map((f, i) => (
+              <li key={`${f.le}-${i}`} className="flex min-w-0 items-start gap-1.5">
+                {f.ok ? <CircleCheck size={13} strokeWidth={1.75} className="mt-0.5 shrink-0 text-success" /> : <CircleX size={13} strokeWidth={1.75} className="mt-0.5 shrink-0 text-warning" />}
+                <span className="shrink-0">{formaterDate(new Date(f.le))}</span>
+                <span className="min-w-0 break-words text-foreground" dir="auto">{f.texte}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function TachesProgrammees() {
   const navigate = useNavigate();
   const [taches, setTaches] = useState<TacheProgrammee[] | null>(null);
@@ -193,7 +241,7 @@ export function TachesProgrammees() {
     setErreur(null);
     setEnCours("creation");
     const rapport = rapportEnvoye(formulaire.rapport);
-    const r = await creerTache({ titre: formulaire.titre, consigne: formulaire.consigne, rythme: rythmeDe(formulaire), heure: formulaire.heure, outils: formulaire.outils, ...(formulaire.agentId ? { agentId: formulaire.agentId } : {}), ...(rapport ? { rapport } : {}) });
+    const r = await creerTache({ titre: formulaire.titre, consigne: formulaire.consigne, rythme: rythmeDe(formulaire), heure: formulaire.heure, outils: formulaire.outils, memoire: formulaire.memoire, ...(formulaire.agentId ? { agentId: formulaire.agentId } : {}), ...(rapport ? { rapport } : {}) });
     setEnCours(null);
     if (!r.ok) return setErreur(r.message);
     setFormulaire(null);
@@ -234,7 +282,7 @@ export function TachesProgrammees() {
           </p>
         </div>
         {!formulaire && (
-          <Button icon={Plus} onClick={() => setFormulaire({ ...vide })}>
+          <Button icon={Plus} className="shrink-0 whitespace-nowrap" onClick={() => setFormulaire({ ...vide })}>
             {t("Nouvelle tâche programmée")}
           </Button>
         )}
@@ -271,6 +319,7 @@ export function TachesProgrammees() {
                     { value: "jours-ouvres", label: t("Du lundi au vendredi") },
                     { value: "semaine", label: t("Chaque semaine") },
                     { value: "mois", label: t("Chaque mois") },
+                    { value: "jusqu-au-bout", label: t("Une fois, jusqu'au bout") },
                   ]}
                 />
               </Field>
@@ -294,13 +343,28 @@ export function TachesProgrammees() {
                   />
                 </Field>
               )}
-              <Field label={t("Heure")}>
-                <Input type="time" value={formulaire.heure} onChange={(e) => setFormulaire({ ...formulaire, heure: e.target.value })} />
-              </Field>
+              {formulaire.type !== "jusqu-au-bout" && (
+                <Field label={t("Heure")}>
+                  <Input type="time" value={formulaire.heure} onChange={(e) => setFormulaire({ ...formulaire, heure: e.target.value })} />
+                </Field>
+              )}
               <Field label={t("Fait par")}>
                 <ChoixAgent agents={agents} valeur={formulaire.agentId} onChange={(agentId) => setFormulaire({ ...formulaire, agentId })} />
               </Field>
             </div>
+            {formulaire.type === "jusqu-au-bout" ? (
+              <p className="text-xs text-muted-foreground">
+                {t("Pour un travail trop gros pour une seule réponse. Il commence tout de suite et avance par passages : la consigne est relue mot pour mot à chaque fois, l'avancement est gardé, et une réponse demandée dans un Chat passe avant lui. Il s'arrête quand c'est fini, ou quand il a besoin de vous.")}
+              </p>
+            ) : (
+              <label className="flex items-start gap-2 text-sm text-foreground">
+                <input type="checkbox" className="mt-1" checked={formulaire.memoire} onChange={(e) => setFormulaire({ ...formulaire, memoire: e.target.checked })} />
+                <span>
+                  {t("Se souvenir d'une fois sur l'autre.")}{" "}
+                  <span className="text-muted-foreground">{t("Le dernier compte rendu et les actions faites sont relus à l'exécution suivante, pour signaler ce qui a changé.")}</span>
+                </span>
+              </label>
+            )}
             {agents.length === 0 && (
               <p className="text-xs text-muted-foreground">{t("Pour confier la tâche à un agent qui a ses propres instructions, créez-le d'abord dans l'écran Agents.")}</p>
             )}
@@ -348,12 +412,23 @@ export function TachesProgrammees() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-foreground">
                     {x.titre}
-                    {!x.active && <span className="ms-2 text-xs text-muted-foreground">{t("en pause")}</span>}
+                    {!x.active && (
+                      <span className={x.etat === "terminee" ? "ms-2 text-xs text-success" : x.etat === "attente" ? "ms-2 text-xs text-warning" : "ms-2 text-xs text-muted-foreground"}>
+                        {x.etat === "terminee" ? t("terminé") : x.etat === "attente" ? t("vous attend") : t("en pause")}
+                      </span>
+                    )}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {decrireRythme(x.rythme, x.heure)}
-                    {x.active ? ` · ${tf("prochaine fois : {0}", quandLisible(x.prochaine))}` : ""}
+                    {x.rythme.type === "jusqu-au-bout"
+                      ? x.passages
+                        ? ` · ${tf("{0} passage(s)", x.passages)}`
+                        : ""
+                      : x.active
+                        ? ` · ${tf("prochaine fois : {0}", quandLisible(x.prochaine))}`
+                        : ""}
                   </p>
+                  {x.etat === "attente" && x.raison && <p className="mt-1 text-xs text-warning">{x.raison}</p>}
                   <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Bot size={13} strokeWidth={1.75} className="shrink-0" />
                     <span className="shrink-0">{t("Fait par")}</span>
@@ -426,6 +501,12 @@ export function TachesProgrammees() {
                   </div>
                 </div>
               )}
+              <CarnetDeTache
+                tache={x}
+                occupe={Boolean(enCours) || Boolean(x.enCours)}
+                onMemoire={(memoire) => void action(x.id, () => modifierTache(x.id, { memoire }))}
+                onOublier={() => void action(x.id, () => modifierTache(x.id, { carnet: null }))}
+              />
               {derniere && (
                 <div className="mt-3 border-t border-border pt-3">
                   <button type="button" className="flex w-full items-center gap-1.5 text-start text-xs text-muted-foreground" onClick={() => setOuverte(deplie ? null : x.id)}>

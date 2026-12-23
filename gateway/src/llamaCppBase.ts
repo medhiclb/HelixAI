@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 
@@ -81,9 +81,6 @@ export function cleLlamaCpp(): string {
 }
 
 export const fichierCleLlamaCpp = (): string => join(racineLlamaCpp(), "cle");
-
-/** La clé existe-t-elle déjà (sans la tirer) ? */
-export const cleLlamaCppPresente = (): boolean => existsSync(fichierCleLlamaCpp());
 
 /* ── L'emplacement des modèles (28/09/2026) ─────────────────────────────── */
 

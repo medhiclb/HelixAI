@@ -286,14 +286,6 @@ async function charger(): Promise<void> {
   return chargement;
 }
 
-/** Pour les essais : oublie ce qui a été lu ; la lecture suivante repart du magasin. */
-export function oublierLecture(): void {
-  registre = null;
-  tarifs = null;
-  illisible = { registre: false, tarifs: false };
-  chargement = null;
-}
-
 /*
  * Écritures coalescées.
  *
@@ -395,10 +387,6 @@ export function nouveauSuivi(surface: Surface, compte?: string): Suivi {
 /** Exécute `f` sous ce suivi : les appels au moteur qu'elle fait lui sont rattachés. */
 export function sousSuivi<T>(suivi: Suivi, f: () => Promise<T>): Promise<T> {
   return enCours.run(suivi, f);
-}
-
-export function suiviCourant(): Suivi | undefined {
-  return enCours.getStore();
 }
 
 /** Une erreur a été dite au client pendant la demande en cours. */
@@ -714,12 +702,6 @@ export function avecMesure(
       ? (payload.stream_options as Record<string, unknown>)
       : {};
   return { ...payload, stream_options: { ...existant, include_usage: true } };
-}
-
-/** Le même corps, sans `stream_options` : pour le second essai. */
-export function sansMesure(payload: Record<string, unknown>): Record<string, unknown> {
-  const { stream_options: _retire, ...sans } = payload;
-  return sans;
 }
 
 /**
@@ -1391,8 +1373,6 @@ export async function tableau(
 
 /** Compte rangé sans séance (jeton d'instance seul) : nommé par l'écran, jamais attribué à quelqu'un. */
 export const COMPTE_SANS_SEANCE = SANS_SEANCE;
-/** Modèle d'une demande refusée avant tout choix de modèle. */
-export const MODELE_AUCUN = SANS_MODELE;
 
 /**
  * Le détail en CSV (séparateur virgule, UTF-8 avec BOM pour les tableurs).

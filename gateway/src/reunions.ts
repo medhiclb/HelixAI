@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { appendFileSync, closeSync, existsSync, fsyncSync, fstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, fsyncSync, fstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { availableParallelism, homedir } from "node:os";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
@@ -1382,15 +1382,4 @@ export function oublierPersonneReunions(userId: string): Promise<number> {
     }
     return siennes.length;
   });
-}
-
-/** Taille de l'audio sur disque, pour le diagnostic. */
-export function tailleAudio(id: string): number {
-  return fichiersAudio(id).reduce((n, f) => {
-    try {
-      return n + statSync(f).size;
-    } catch {
-      return n;
-    }
-  }, 0);
 }

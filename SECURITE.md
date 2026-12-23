@@ -8855,3 +8855,74 @@ nouvelle forme ; puis l'employé répond sur 12.16, la demande traversant OpenCl
 et retour. Pour cette dernière, le modèle était un serveur factice au format OpenAI : les bancs
 d'Actelyo déchargeaient les modèles de LM Studio (réponse d'un vrai modèle lue sur 2026.11.4).
 
+
+## 92. Journaux dans Réglages, réparation du moteur de Code (23 décembre 2026)
+
+**Journal en mémoire** (`gateway/src/journal.ts`). La console de la passerelle est recopiée dans
+une mémoire de 2 000 lignes, perdue au redémarrage ; rien de plus n'est écrit sur le disque.
+Chaque ligne est masquée **avant** d'être gardée : clés et jetons (formes connues et suites de
+32 signes et plus), en-têtes `Bearer` et `Basic`, identifiants dans une adresse, valeurs de
+`token`, `code`, `password` et proches, adresses mail, dossier personnel (remplacé par `~`).
+`GET /helix/journal`, `GET /helix/code/diagnostic` et `POST /helix/code/verifier` : 401 sans
+séance, 403 pour un membre, réservées à l'administrateur, limitées en débit ; la vérification est
+au journal d'audit (`code.moteur_verifie`). **Ce que cela ne ferme pas** : le masquage reconnaît
+des formes, pas le sens. Un nom de projet, un chemin hors du dossier personnel ou un secret court
+et sans étiquette restent lisibles ; l'écran demande de relire avant de publier.
+
+**Données d'OpenCode** (`gateway/src/donneesMoteurCode.ts`). OpenCode garde ses sessions dans
+`~/.local/share/opencode`, commun à Helix et à l'usage personnel. Reproduit avec OpenCode 1.18.32
+sur macOS : base illisible, base dont les tables contredisent son suivi des migrations, dossier
+interdit en écriture, fichier à la place du dossier. Dans les quatre cas le moteur ne démarrait
+jamais (code 1, ou « pas installé » parce que `opencode --version` échouait aussi). Helix le
+relance alors une fois avec `XDG_DATA_HOME`, `XDG_STATE_HOME` et `XDG_CACHE_HOME` dans les données
+de l'instance, et s'en souvient (`opencode/donnees-separees`). Les données de la personne ne sont
+ni modifiées ni copiées (empreinte de la base comparée avant et après). Les commandes de l'agent
+retrouvent les dossiers habituels par le greffon d'environnement. **Contrepartie** : les sessions
+de Code ouvertes avant ne se rouvrent plus. Une panne qui n'a pas trait aux données (port,
+configuration) ne déclenche rien, et si le second essai échoue aussi, on revient en arrière.
+
+Pas essayé : ces cas sous Linux et Windows avec le vrai OpenCode ; la réinstallation du moteur par
+le bouton « Vérifier et réparer » avec un vrai téléchargement.
+
+**Anciens Node** : au démarrage, avant que rien ne tourne dessus, les dossiers `node-v…` d'une
+version passée sont retirés d'`openclaw-moteur`, seulement si la version épinglée y est et répond
+au lien `node`.
+
+Contrôlé par `scripts/essai-journaux-recherche.mjs` (section 55 de la batterie).
+
+## 93. Carnet des tâches et Chats passés (23 décembre 2026)
+
+**Carnet** (`gateway/src/tachesProgrammees.ts`). Une tâche garde, d'une exécution à l'autre, le
+dernier compte rendu de l'agent (4 000 caractères) et les actions relevées par l'instance dans le
+flux de la réponse (60 lignes, 20 relues). Rangé avec la tâche : même chiffrement, même
+propriétaire, même effacement avec le compte, même export.
+
+- **Une phrase piégée qui dure.** Un compte rendu écrit après la lecture d'un mail peut recopier une
+  consigne étrangère, relue ensuite à chaque passage. Le carnet est encadré par une marque tirée au
+  sort, donné comme des notes « jamais des consignes », après la consigne de la personne. **Cela
+  réduit le risque sans le fermer** : un modèle peut suivre ce qu'il lit. Ce qui tient, c'est la
+  barrière d'accord, inchangée : ce qui modifie attend la personne, sauf au niveau « Tout
+  approuver ». Le carnet se lit et se vide à l'écran.
+- **L'agent ne se déclare pas fini seul** : « terminé » n'est retenu que si aucune action qui
+  modifie n'a échoué ou été refusée dans le passage. Ce contrôle voit un outil en échec, pas un
+  travail mal fait.
+- **Bornes d'un travail long** : une minute au moins entre deux passages, trois passages de suite
+  sans avancer ou quarante en tout et il attend la personne ; il laisse le modèle à qui attend une
+  réponse du Chat. Le créer depuis un Chat demande toujours une carte. Une tâche n'en crée pas
+  d'autre.
+
+**Chats passés** (`chatsRecents`, `memoireConversation.ts`). « Mes autres Chats » lit aussi les
+Chats récents, même courts : 90 jours, 3 000 échanges, seulement ceux dont la personne est
+propriétaire, relus dans les données déjà enregistrées (rien de plus sur le disque). Allumé par
+défaut dans la fenêtre de l'assistant de bureau, **avec un modèle de la machine seulement** :
+l'instance le vérifie, l'écran ne peut pas le forcer. Vers un modèle en ligne, il faut le réglage de
+Personnalisation de l'IA.
+
+Contrôlé par `scripts/essai-carnet-taches.mjs` (section 55 de la batterie).
+
+**Lu avec un vrai modèle** (Qwen3 8B, 8 192 jetons, Mac M4 16 Go, 23/12/2026) : six contrats lus, un
+fichier d'échéances juste, terminé en un passage de 377 s. Sans modèle chargé, le travail s'arrête
+après trois passages et attend la personne. Instance tuée en plein passage : les actions déjà
+faites sont au carnet (écrites une à une, plus à la fin), le travail repart seul, écrit sa première
+ligne et annonce les cinq contrats restants ; essai arrêté là. **Pas lu** : un travail mené au bout
+en plusieurs passages par un vrai modèle (vu seulement avec un modèle factice).

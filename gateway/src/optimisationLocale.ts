@@ -12,7 +12,6 @@ import type { BackendConfig } from "./types.ts";
 export type ModeOptimisation = "automatique" | "standard";
 let mode: ModeOptimisation = "automatique";
 let occupe = false;
-export const modeOptimisation = () => mode;
 export async function chargerOptimisation() {
   try {
     const r = await db().read("reglages") as { optimisationLocale?: { mode?: unknown } } | null;

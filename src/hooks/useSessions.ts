@@ -3,6 +3,7 @@ import { currentUser } from "@/lib/store/identity";
 import {
   archiverSession,
   deleteSession,
+  epinglerSession,
   estArchivee,
   estCowork,
   renommerSession,
@@ -74,6 +75,14 @@ export function useSessions(surface: "chat" | "cowork" = "chat") {
     [refresh],
   );
 
+  const epingler = useCallback(
+    (id: string, epinglee: boolean) => {
+      epinglerSession(id, currentUser(), epinglee);
+      refresh();
+    },
+    [refresh],
+  );
+
   const renommer = useCallback(
     (id: string, titre: string) => {
       renommerSession(id, titre);
@@ -82,5 +91,5 @@ export function useSessions(surface: "chat" | "cowork" = "chat") {
     [refresh],
   );
 
-  return { sessions, archivees, refresh, remove, archiver, renommer };
+  return { sessions, archivees, refresh, remove, archiver, epingler, renommer };
 }

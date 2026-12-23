@@ -45,6 +45,16 @@ export function estVueAssistant(): boolean {
 }
 
 /**
+ * Faut-il chercher aussi dans les autres Chats de la personne ? Oui si elle
+ * l'a demandé ; dans la fenêtre de l'assistant, avec un modèle de la machine
+ * seulement (« machine », vérifié par l'instance), sauf si elle l'a éteint.
+ */
+export function chercherDansMesChats(profil: { memoireAutresChats?: boolean; assistantMemoire?: boolean }): boolean | "machine" {
+  if (profil.memoireAutresChats === true) return true;
+  return estVueAssistant() && profil.assistantMemoire !== false ? "machine" : false;
+}
+
+/**
  * Ouvre l'assistant : la fenêtre compacte dans l'application de bureau, un
  * onglet sur la vue compacte dans un navigateur. Même adresse, même origine :
  * l'onglet retrouve la séance de la personne.

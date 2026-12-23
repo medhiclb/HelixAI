@@ -1941,6 +1941,8 @@ Pour Code, la passerelle sert elle-même ses connecteurs à OpenCode, par MCP, s
 
 **Conséquences.** Aucune seconde boucle d'agent à maintenir. Sans personne devant l'écran, une carte expire et l'action est refusée, sauf au niveau « Tout approuver ».
 
+**Suite du 23/12/2026 : carnet et travail long.** Un modèle ne garde rien entre deux appels : l'instance tient un carnet par tâche (le dernier compte rendu de l'agent, et les actions qu'elle a relevées elle-même dans le flux), relu après la consigne, encadré comme des notes. Le rythme `jusqu-au-bout` enchaîne des passages courts, chacun dans une conversation neuve, sans le découpage du Chat (`x-helix-tache-passage`), et laisse le modèle à qui attend une réponse. Écarté : une seule conversation de plusieurs heures (la consigne sort de la place d'un petit modèle) et un outil d'avancement que l'agent devrait penser à appeler (un modèle de 8 milliards l'oublie ; son compte rendu, il l'écrit toujours).
+
 ### ADR-057 : Vidéos par le moteur des images ✅ implémenté (27/09/2026)
 
 **Décision.** `gateway/src/images.ts`, mode `vid_gen` de stable-diffusion.cpp (même version épinglée), qui écrit du WebM lu tel quel par l'interface. Modèles Wan (Apache 2.0) choisis selon la mémoire : Wan 2.1 1,3 milliard avec le décodeur allégé TAEHV (MIT) dès 16 Go, Wan 2.2 TI2V 5 milliards dès 32 Go ; jamais sur le processeur seul. Même registre, mêmes droits par Chat, même effacement et export que les images ; une seule création lourde à la fois ; plafond de 45 minutes.

@@ -64,6 +64,13 @@ export interface UserProfile {
   /** « Écouter la réponse » dans la fenêtre de l'assistant : chaque réponse finie est lue à voix haute. Éteint par défaut. */
   assistantLecture?: boolean;
   /**
+   * L'assistant de bureau se souvient des Chats passés (23/12/2026). Allumé par
+   * défaut, parce qu'un assistant qu'on appelle dix fois par jour ouvre dix
+   * Chats ; l'instance n'y répond qu'avec un modèle de la machine, sauf si
+   * `memoireAutresChats` est allumé.
+   */
+  assistantMemoire?: boolean;
+  /**
    * RTK dans l'écran Code (gateway/src/rtk.ts, 28/09/2026) : « cloud » (défaut,
    * seulement avec un modèle cloud), « toujours » (modèles locaux compris),
    * « jamais ». Envoyé avec chaque demande, décidé par la passerelle.

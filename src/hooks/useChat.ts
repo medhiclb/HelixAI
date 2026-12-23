@@ -6,6 +6,7 @@ import { currentUser } from "@/lib/store/identity";
 import { t, tf } from "@/lib/i18n";
 import { creerImage as creerSurLaMachine, creerVideo as creerVideoSurLaMachine, type Format, type ImageCreee } from "@/lib/images";
 import { loadProfile, type NiveauRaisonnement } from "@/lib/store/profile";
+import { chercherDansMesChats } from "@/lib/assistantBureau";
 import type { Citation } from "@/lib/connaissances";
 import type { SourceWeb } from "@/lib/rechercheWeb";
 import {
@@ -668,7 +669,7 @@ async function repondre(
          * La mémoire de ce Chat (16/10/2026) : ce qui sort de la place du
          * modèle y est rangé par l'instance, au nom de la personne de la séance.
          */
-        memoire: { chat: session.id, autresChats: loadProfile(currentUser().id).memoireAutresChats === true },
+        memoire: { chat: session.id, autresChats: chercherDansMesChats(loadProfile(currentUser().id)) },
         competences: options.competences === true,
         masquer: options.masquer === true,
         surface: options.surface,
@@ -1017,7 +1018,7 @@ async function comparer(
           agent: options.agent,
           web: false,
           approfondie: false,
-          memoire: { chat: session.id, autresChats: loadProfile(currentUser().id).memoireAutresChats === true },
+          memoire: { chat: session.id, autresChats: chercherDansMesChats(loadProfile(currentUser().id)) },
           competences: options.competences === true,
           signal: controller.signal,
         },

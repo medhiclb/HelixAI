@@ -265,6 +265,9 @@ Docker Compose : [docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docker).
 - **Tâches programmées** : une consigne et un rythme (chaque jour, du lundi au vendredi, un jour
   de la semaine ou du mois), exécutée avec vos outils, même fenêtre fermée, par l'agent de votre
   choix.
+- **Travail long** : ce qui est trop gros pour une seule réponse avance par passages jusqu'au bout,
+  même fenêtre fermée ; la consigne est relue mot pour mot à chaque passage et l'avancement est
+  gardé. Les tâches programmées signalent aussi ce qui a changé depuis la fois d'avant.
 - **Agents toujours actifs** : missions programmées, réponses aux mails reçus et aux messageries,
   avec leurs propres bases de connaissances et leur photo. Un mail reçu est traité avec des
   droits réduits : sur le web, l'agent n'ouvre que des adresses déjà vues.

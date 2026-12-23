@@ -65,11 +65,6 @@ export interface EntreeIndex {
   fichiers: FichierIndex[];
 }
 
-export interface IndexCatalogue {
-  format: 1;
-  competences: EntreeIndex[];
-}
-
 const objet = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 
 /** L'identifiant d'une compétence : son dossier, et son `name` dans SKILL.md. */

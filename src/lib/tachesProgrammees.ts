@@ -3,7 +3,16 @@ import { t, tf } from "@/lib/i18n";
 
 /** Les tâches programmées de la personne (gateway/src/tachesProgrammees.ts). */
 
-export type Rythme = { type: "jour" } | { type: "jours-ouvres" } | { type: "semaine"; jour: number } | { type: "mois"; jour: number };
+export type Rythme = { type: "jour" } | { type: "jours-ouvres" } | { type: "semaine"; jour: number } | { type: "mois"; jour: number }
+  /** Un travail long, mené par passages jusqu'à ce qu'il soit fini (23/12/2026). */
+  | { type: "jusqu-au-bout" };
+
+/** Ce que la tâche garde d'une exécution à l'autre : le récit de l'agent, et ce que l'instance a relevé elle-même. */
+export interface Carnet {
+  avancement: string;
+  le: string;
+  faits: { le: string; texte: string; ok: boolean }[];
+}
 
 export interface Execution {
   quand: string;
@@ -41,6 +50,13 @@ export interface TacheProgrammee {
   creeLe: string;
   prochaine: string;
   enCours?: boolean;
+  /** Se souvient d'une fois sur l'autre. Absent des tâches d'avant le 23/12/2026. */
+  memoire?: boolean;
+  carnet?: Carnet;
+  /** Un travail long arrêté : fini, ou en attente de la personne. */
+  etat?: "terminee" | "attente";
+  raison?: string;
+  passages?: number;
   executions: Execution[];
 }
 
@@ -57,7 +73,7 @@ async function appel<T>(chemin: string, init?: RequestInit): Promise<{ ok: true;
 const json = (corps: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
 
 /** Ce qu'on envoie : `agentId: null` rend la tâche à l'agent du Chat ; `rapport: null` retire le rapport PDF. */
-type Envoi = Partial<Omit<TacheProgrammee, "agentId" | "rapport">> & { agentId?: string | null; rapport?: { dossier: string; envoyerA?: string[] | string } | null };
+type Envoi = Partial<Omit<TacheProgrammee, "agentId" | "rapport" | "carnet">> & { carnet?: null; agentId?: string | null; rapport?: { dossier: string; envoyerA?: string[] | string } | null };
 
 /** Les agents que la personne peut charger d'une tâche, tels que l'instance les voit. */
 export interface AgentPossible {
@@ -120,6 +136,8 @@ export function decrireRythme(r: Rythme, heure: string): string {
       return tf("Du lundi au vendredi à {0}", a);
     case "semaine":
       return tf("Chaque {0} à {1}", JOURS()[r.jour] ?? "", a);
+    case "jusqu-au-bout":
+      return t("Travail long, par passages");
     case "mois":
       return r.jour === -1 ? tf("Le dernier jour de chaque mois à {0}", a) : tf("Le {0} de chaque mois à {1}", String(r.jour), a);
   }

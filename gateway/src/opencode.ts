@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { BACKEND_DISQUE } from "./llamaCppBase.ts";
 import { CONTEXTE_DISQUE } from "./moteurDisque.ts";
 import http from "node:http";
@@ -30,6 +30,7 @@ import { optionsDeChargement } from "./backends.ts";
 import { contientUneZone, estProtege } from "./zonesProtegees.ts";
 import type { ModelInfo } from "./types.ts";
 import { arreterArbre } from "./processus.ts";
+import { donneesSeparees, dossiersRendus, dossiersSepares, panneDeDonnees, reglerDonneesSeparees } from "./donneesMoteurCode.ts";
 import { codeGreffonRtk, ecrireEnveloppe, menageBases, rtkEnFond } from "./rtk.ts";
 
 /**
@@ -168,6 +169,7 @@ export interface CodeStatus {
 /** Après une installation : la prochaine recherche doit trouver le nouvel OpenCode, sans attendre. */
 export function oublierOpencode(): void {
   binaireConnu = null;
+  versionConnue = null;
   dernierEchec = 0;
 }
 
@@ -201,7 +203,12 @@ export function projectDir(userId?: string): string {
 async function chercherBinaire(): Promise<string | null> {
   for (const candidate of CANDIDATES) {
     try {
-      const probe = spawn(candidate, ["--version"], { stdio: "ignore" });
+      /*
+       * Sondé avec des dossiers à Helix (23/12/2026) : OpenCode crée les siens
+       * même pour dire sa version, et un `~/.local/share` où le compte ne peut
+       * pas écrire le faisait passer pour absent.
+       */
+      const probe = spawn(candidate, ["--version"], { stdio: "ignore", env: { ...process.env, ...dossiersSepares() } });
       const ok = await new Promise<boolean>((resolve) => {
         probe.on("close", (code) => resolve(code === 0));
         probe.on("error", () => resolve(false));
@@ -794,6 +801,8 @@ export function environnementOpenCode(): Record<string, string> {
      */
     XDG_CONFIG_HOME: dossierPrive("global"),
     OPENCODE_TEST_HOME: dossierPrive("maison"),
+    // Seulement si les données habituelles l'ont empêché de démarrer (donneesMoteurCode.ts).
+    ...(donneesSeparees() ? dossiersSepares() : {}),
   };
 }
 
@@ -814,6 +823,7 @@ function variablesRendues(): Record<string, string> {
   return {
     XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME || join(homedir(), ".config"),
     OPENCODE_TEST_HOME: "",
+    ...(donneesSeparees() ? dossiersRendus() : {}),
   };
 }
 
@@ -918,6 +928,91 @@ async function attendrePret(proc: ChildProcess, sur: number, dir: string, etat: 
   return false;
 }
 
+/** Lance un serveur OpenCode et attend qu'il réponde. `sortie` : ce qu'il a écrit en erreur avant d'être prêt. */
+async function lancerServeur(binary: string, dir: string): Promise<{ port: number | null; sorti: boolean; sortie: string }> {
+  /*
+   * Un port que le système garantit libre, plutôt qu'un tirage au hasard
+   * entre 4096 et 4596. Le tirage pouvait tomber sur un port occupé — 4096
+   * est justement celui qu'OpenCode prend par défaut quand la personne s'en
+   * sert elle-même : notre serveur échouait alors à démarrer, et la sonde
+   * ci-dessous pouvait obtenir sa réponse de **l'autre** serveur, sans mot de
+   * passe s'il n'en a pas, et y adosser l'écran Code.
+   */
+  const chosen = await portLibre();
+  const proc = spawn(binary, ["serve", "--port", String(chosen), "--hostname", "127.0.0.1"], {
+    cwd: dir,
+    stdio: ["ignore", "pipe", "pipe"],
+    // Une liste blanche, plus jamais tout `process.env` (voir `environnementOpenCode`).
+    env: environnementOpenCode(),
+  });
+
+  proc.stdout?.on("data", (b: Buffer) => console.log("[opencode]", b.toString().trim()));
+  const etat = { sorti: false, pret: false };
+  /*
+   * 22/12/2026 : « arrêté pendant son démarrage (code 1) » ne disait pas
+   * pourquoi, et la personne n'a pas forcément les journaux sous la main.
+   * La dernière ligne utile de sa sortie d'erreur est gardée pour le message.
+   */
+  let derniereErreur = "";
+  // Le début suffit à reconnaître une panne de données : la suite n'est que la pile d'appels.
+  let sortie = "";
+  proc.stderr?.on("data", (b: Buffer) => {
+    const text = b.toString().trim();
+    if (text) console.error("[opencode]", text);
+    if (!etat.pret && sortie.length < 8000) sortie += `${text}\n`;
+    const lignes = text.split(/\r?\n/).map((l) => l.replace(/\x1b\[[0-9;]*m/g, "").trim()).filter((l) => l && !/^at\s/.test(l));
+    if (lignes.length > 0) derniereErreur = lignes[lignes.length - 1]!.slice(0, 300);
+  });
+  lastError = undefined;
+  // 08/11/2026 : un refus de création du processus (Windows compris) émet
+  // « error », pas forcément « exit ». Ne pas laisser la passerelle tomber.
+  proc.on("error", (erreur) => {
+    etat.sorti = true;
+    lastError = tf("Le moteur de Code n'a pas pu démarrer ({0}). Consultez les journaux dans Réglages.", (erreur as NodeJS.ErrnoException).code ?? "processus");
+    console.error("[opencode] lancement refusé :", erreur.message);
+    if (child === proc) {
+      child = null;
+      port = null;
+    }
+  });
+  proc.on("exit", (code) => {
+    etat.sorti = true;
+    if (lent?.proc === proc) lent = null;
+    if (!etat.pret)
+      lastError ??= derniereErreur
+        ? tf("Le moteur de Code s'est arrêté pendant son démarrage (code {0}) : {1}", code ?? "inconnu", derniereErreur)
+        : tf("Le moteur de Code s'est arrêté pendant son démarrage (code {0}). Consultez les journaux dans Réglages.", code ?? "inconnu");
+    console.log(`[opencode] serveur arrêté (code ${code})`);
+    // Seulement si c'est bien lui qui tournait : un ancien serveur arrêté
+    // après un redémarrage ne doit pas faire oublier le nouveau.
+    if (child === proc) {
+      child = null;
+      port = null;
+    }
+  });
+
+  if (await attendrePret(proc, chosen, dir, etat)) return { port: chosen, sorti: false, sortie };
+  /*
+   * Pas prêt au bout d'une minute, mais toujours en vie : gardé tel quel
+   * (15/12/2026). Signalé par une personne sous Linux (paquet .deb) :
+   * « Le moteur de Code n'a pas répondu après une minute », à chaque essai.
+   * Avant, le serveur était arrêté à la minute, et chaque nouvel essai
+   * repartait de zéro : sur une machine lente ou occupée (un modèle de 20
+   * milliards en mémoire), un premier démarrage plus long qu'une minute
+   * n'aboutissait donc jamais. Mesuré sur un Mac M-série, dossier neuf :
+   * 5,8 s. Le prochain essai reprend l'attente de ce même serveur.
+   */
+  if (!etat.sorti) {
+    lent = { proc, port: chosen, dossier: dir, etat };
+    console.warn(`[opencode] pas prêt après une minute sur le port ${chosen} : gardé, le prochain essai continue de l'attendre.`);
+  } else {
+    // Sorti ou refusé : ménage de ce qu'il aurait pu lancer (essai-reprise-code.mjs).
+    arreterArbre(proc);
+  }
+  lastError ??= t("Le moteur de Code n'a pas répondu après une minute. Réessayez après avoir fermé les autres applications lourdes ; si cela persiste, consultez les journaux dans Réglages.");
+  return { port: null, sorti: etat.sorti, sortie };
+}
+
 /** Démarre le serveur OpenCode s'il ne tourne pas déjà. */
 export async function ensureServer(): Promise<number | null> {
   if (port && child && !child.killed) return port;
@@ -945,7 +1040,7 @@ export async function ensureServer(): Promise<number | null> {
 
     const binary = await locate();
     if (!binary) {
-      lastError = "OpenCode n'est pas installé sur cette machine.";
+      lastError = t("OpenCode n'est pas installé sur cette machine.");
       return null;
     }
 
@@ -956,84 +1051,25 @@ export async function ensureServer(): Promise<number | null> {
     menageBases();
     await writeConfig(dir);
 
-    /*
-     * Un port que le système garantit libre, plutôt qu'un tirage au hasard
-     * entre 4096 et 4596. Le tirage pouvait tomber sur un port occupé — 4096
-     * est justement celui qu'OpenCode prend par défaut quand la personne s'en
-     * sert elle-même : notre serveur échouait alors à démarrer, et la sonde
-     * ci-dessous pouvait obtenir sa réponse de **l'autre** serveur, sans mot de
-     * passe s'il n'en a pas, et y adosser l'écran Code.
-     */
-    const chosen = await portLibre();
-    const proc = spawn(binary, ["serve", "--port", String(chosen), "--hostname", "127.0.0.1"], {
-      cwd: dir,
-      stdio: ["ignore", "pipe", "pipe"],
-      // Une liste blanche, plus jamais tout `process.env` (voir `environnementOpenCode`).
-      env: environnementOpenCode(),
-    });
+    const premier = await lancerServeur(binary, dir);
+    if (premier.port !== null || donneesSeparees() || !panneDeDonnees(premier.sortie)) return premier.port;
 
-    proc.stdout?.on("data", (b: Buffer) => console.log("[opencode]", b.toString().trim()));
     /*
-     * 22/12/2026 : « arrêté pendant son démarrage (code 1) » ne disait pas
-     * pourquoi, et la personne n'a pas forcément les journaux sous la main.
-     * La dernière ligne utile de sa sortie d'erreur est gardée pour le message.
+     * Ses données l'empêchent de démarrer (23/12/2026) : un second essai, une
+     * seule fois, avec des données à Helix. La configuration est réécrite, car
+     * le greffon d'environnement rend aux commandes les dossiers de la personne.
      */
-    let derniereErreur = "";
-    proc.stderr?.on("data", (b: Buffer) => {
-      const text = b.toString().trim();
-      if (text) console.error("[opencode]", text);
-      const lignes = text.split(/\r?\n/).map((l) => l.replace(/\x1b\[[0-9;]*m/g, "").trim()).filter((l) => l && !/^at\s/.test(l));
-      if (lignes.length > 0) derniereErreur = lignes[lignes.length - 1]!.slice(0, 300);
-    });
-    const etat = { sorti: false, pret: false };
-    lastError = undefined;
-    // 08/11/2026 : un refus de création du processus (Windows compris) émet
-    // « error », pas forcément « exit ». Ne pas laisser la passerelle tomber.
-    proc.on("error", (erreur) => {
-      etat.sorti = true;
-      lastError = tf("Le moteur de Code n'a pas pu démarrer ({0}). Consultez les journaux dans Réglages.", (erreur as NodeJS.ErrnoException).code ?? "processus");
-      console.error("[opencode] lancement refusé :", erreur.message);
-      if (child === proc) {
-        child = null;
-        port = null;
-      }
-    });
-    proc.on("exit", (code) => {
-      etat.sorti = true;
-      if (lent?.proc === proc) lent = null;
-      if (!etat.pret)
-        lastError ??= derniereErreur
-          ? tf("Le moteur de Code s'est arrêté pendant son démarrage (code {0}) : {1}", code ?? "inconnu", derniereErreur)
-          : tf("Le moteur de Code s'est arrêté pendant son démarrage (code {0}). Consultez les journaux dans Réglages.", code ?? "inconnu");
-      console.log(`[opencode] serveur arrêté (code ${code})`);
-      // Seulement si c'est bien lui qui tournait : un ancien serveur arrêté
-      // après un redémarrage ne doit pas faire oublier le nouveau.
-      if (child === proc) {
-        child = null;
-        port = null;
-      }
-    });
-
-    if (await attendrePret(proc, chosen, dir, etat)) return chosen;
-    /*
-     * Pas prêt au bout d'une minute, mais toujours en vie : gardé tel quel
-     * (15/12/2026). Signalé par une personne sous Linux (paquet .deb) :
-     * « Le moteur de Code n'a pas répondu après une minute », à chaque essai.
-     * Avant, le serveur était arrêté à la minute, et chaque nouvel essai
-     * repartait de zéro : sur une machine lente ou occupée (un modèle de 20
-     * milliards en mémoire), un premier démarrage plus long qu'une minute
-     * n'aboutissait donc jamais. Mesuré sur un Mac M-série, dossier neuf :
-     * 5,8 s. Le prochain essai reprend l'attente de ce même serveur.
-     */
-    if (!etat.sorti) {
-      lent = { proc, port: chosen, dossier: dir, etat };
-      console.warn(`[opencode] pas prêt après une minute sur le port ${chosen} : gardé, le prochain essai continue de l'attendre.`);
-    } else {
-      // Sorti ou refusé : ménage de ce qu'il aurait pu lancer (essai-reprise-code.mjs).
-      arreterArbre(proc);
+    console.warn("[opencode] ses données habituelles l'empêchent de démarrer : nouvel essai avec des données propres à Helix, sans toucher aux premières.");
+    const premiereErreur = lastError;
+    reglerDonneesSeparees(true);
+    await writeConfig(dir);
+    const second = await lancerServeur(binary, dir);
+    // Pas mieux : ses données n'étaient pas en cause, on ne lui cache pas ses sessions pour rien.
+    if (second.port === null && second.sorti) {
+      reglerDonneesSeparees(false);
+      lastError = premiereErreur;
     }
-    lastError ??= t("Le moteur de Code n'a pas répondu après une minute. Réessayez après avoir fermé les autres applications lourdes ; si cela persiste, consultez les journaux dans Réglages.");
-    return null;
+    return second.port;
   })();
 
   try {
@@ -1110,6 +1146,83 @@ export async function opencodeEnFond(): Promise<VerdictOpencodeEnFond> {
     .then(() => oublierOpencode())
     .catch((err: unknown) => console.warn(`[helix] OpenCode non installé : ${err instanceof Error ? err.message : String(err)}`));
   return "lancee";
+}
+
+/** L'état du moteur de Code, pour Réglages, Journaux (23/12/2026). Pour l'administrateur : il dit des chemins de la machine. */
+export interface DiagnosticCode {
+  /** `null` : aucun OpenCode ne répond sur cette machine. */
+  chemin: string | null;
+  version: string | null;
+  /** Posé par Helix, imposé par le profil (`HELIX_OPENCODE_BIN`), ou installé par la personne. */
+  origine: "helix" | "profil" | "machine" | null;
+  enMarche: boolean;
+  donneesSeparees: boolean;
+  erreur: string | null;
+  installation: EtatInstallationOpencode;
+  verification: { enCours: boolean; resultat: "demarre" | "reinstalle" | "echec" | null };
+}
+
+const verification: DiagnosticCode["verification"] = { enCours: false, resultat: null };
+
+/** Gardée avec le binaire : l'écran relit le diagnostic toutes les deux secondes pendant une vérification. */
+let versionConnue: { binaire: string; version: string } | null = null;
+
+async function versionDe(binaire: string): Promise<string | null> {
+  if (versionConnue?.binaire === binaire) return versionConnue.version;
+  const version = await new Promise<string>((resolve) =>
+    execFile(binaire, ["--version"], { timeout: 30_000, env: { ...process.env, ...dossiersSepares() } }, (err, sortie) =>
+      resolve(err ? "" : String(sortie).trim().slice(0, 40)),
+    ),
+  );
+  if (version) versionConnue = { binaire, version };
+  return version || null;
+}
+
+export async function diagnosticCode(): Promise<DiagnosticCode> {
+  const binaire = await locate();
+  return {
+    chemin: binaire,
+    version: binaire ? await versionDe(binaire) : null,
+    origine: !binaire ? null : binaire === process.env.HELIX_OPENCODE_BIN ? "profil" : binaire === opencodeDeHelix() ? "helix" : "machine",
+    enMarche: enMarche(),
+    donneesSeparees: donneesSeparees(),
+    erreur: enMarche() ? null : (lastError ?? null),
+    installation: etatInstallationOpencode(),
+    verification: { ...verification },
+  };
+}
+
+/**
+ * Démarre le moteur et, s'il s'arrête, repose la version éprouvée par Helix
+ * puis réessaie. Un moteur déjà en marche n'est pas relancé : des sessions y
+ * travaillent peut-être. Un démarrage lent n'est pas une panne : rien n'est
+ * reposé. L'OpenCode d'un intégrateur (`HELIX_OPENCODE_BIN`) n'est jamais remplacé.
+ */
+export async function verifierMoteurCode(): Promise<void> {
+  if (verification.enCours) return;
+  Object.assign(verification, { enCours: true, resultat: null });
+  try {
+    if (await ensureServer()) {
+      verification.resultat = "demarre";
+      return;
+    }
+    const reposable = !lent && !process.env.HELIX_OPENCODE_BIN && autoProvisionEnabled() && opencodeInstallable() === null;
+    if (reposable) {
+      await installerOpencode(true);
+      oublierOpencode();
+      if (await ensureServer()) {
+        verification.resultat = "reinstalle";
+        return;
+      }
+    }
+    verification.resultat = "echec";
+  } catch (err) {
+    lastError = err instanceof Error ? err.message : String(err);
+    verification.resultat = "echec";
+    console.error("[opencode] vérification du moteur :", lastError);
+  } finally {
+    verification.enCours = false;
+  }
 }
 
 export function stopServer(): void {

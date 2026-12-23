@@ -10,8 +10,9 @@ refaite à l'envers.
 
 | | |
 |---|---|
-| Version | 2026.1222.1 (`package.json`), publiée sur GitHub |
-| Dernière mise à jour | 22 décembre 2026 |
+| Version | 2026.1223.1 (`package.json`) |
+| Dernière mise à jour | 23 décembre 2026 |
+| Vérifié | 2026.1223.1 (journaux et réparation du moteur de Code, recherche dans les Chats, Chats épinglés, carnet des tâches et travail long, Chats passés pour Gaspard ; SECURITE § 92 et § 93) : batterie complète 3 084 réussis, 0 échec ; travail long lu avec Qwen3 8B (six contrats sur six, reprise après une instance tuée) ; écrans Tâches, Journaux et Préférences regardés dans le navigateur. Pas lu : un travail mené au bout en plusieurs passages par un vrai modèle ; l'application installée sous Windows et Linux ; que la panne « code 1 » signalée par un utilisateur vienne bien des données OpenCode. |
 | Vérifié | 2026.1222.1 (Code : quand le moteur s'arrête pendant son démarrage, le message donne la dernière ligne de sa sortie d'erreur ; essayé avec un faux moteur qui sort en code 1 ; panne vue par Medhi sur un autre poste le 21/12, cause pas encore connue, pas reproduite sur le Mac où le moteur démarre) : batterie complète 3 084 réussis, 0 échec. |
 | Vérifié | 2026.1219.5 (OpenClaw 2026.12.16 et Node 24.24.0 : configuration écrite selon la version d'OpenClaw, formeRecente dès 2026.11.5, skill_library refusé ; déploiement sans refus sur 10.7, 10.35, 11.4, 11.5, 11.33, 12.16 ; mise à jour d'une instance 2026.1219.4 gardant son employé ; employé qui répond sur 12.16, modèle factice au format OpenAI ; SECURITE § 91) : batterie complète 3 083 réussis, 0 échec. Pas lu : un vrai modèle sur 12.16 (bancs d'Actelyo qui déchargeaient LM Studio). |
 | Vérifié | 2026.1219.4 (OpenClaw 2026.11.4, la plus récente qui accepte la configuration de Helix : config validate version par version, 11.5 et suivantes refusent ; employé réel en installation neuve, il répond ; mise à jour depuis 2026.10.7 réussie, employé gardé ; chemin exact des personnes rejoué ; SECURITE § 91) : batterie complète 3 080 réussis, 0 échec. Pas lu : la réponse de l'employé après la mise à jour (bancs d'Actelyo qui déchargeaient les modèles). Au-delà de 11.4 : adapter appliquerConfiguration. |
@@ -29,14 +30,33 @@ refaite à l'envers.
 | Vérifié | 2026.1214.1 : batterie complète 2 924 contrôles réussis, 1 échec qui ne vient pas de cette version (l'adresse de l'auteur des commits dans 9 fichiers de `agence/crm`, déjà publics : le contrôle ne se déclenchait pas tant que git n'avait pas d'adresse sur ce poste ; à traiter avec une migration du CRM avant de pousser) ; `essai-sous-agents-code.mjs` avec le vrai OpenCode lancé seul, 3 passages sur 3 (dans la batterie, sans sa partie OpenCode : bloquée sous la charge). Copier, régénérer, modifier une question vus dans le navigateur intégré contre une instance jetable et un faux moteur. Pas essayé : les écrans de l'arène, des consignes, du tableau d'usage, du mode « Rendu », de l'export, des sous-agents et du catalogue dans l'application ; l'extension par de vrais clics, Firefox ; l'image Docker sur un serveur Linux et avec un vrai moteur ; le catalogue lu sur GitHub (il n'existe qu'à partir de ce tag) ; deux modèles locaux de l'arène dans LM Studio. Étude du moteur lisant le modèle sur le SSD : docs/etude-moteur-ssd.md ; intégré sur la branche `moteur-ssd-option` (réglage désactivé par défaut, essai réel avec gpt-oss 20B : « 14/12/2026 : lire un modèle plus gros que la mémoire »). |
 | Décision du 14/12/2026 | L'adresse du propriétaire du CRM reste dans `agence/crm/` (migrations appliquées en production, essais) : c'est aussi l'auteur de chaque commit public, la retirer des fichiers ne la cacherait pas. Le contrôle du dépôt l'admet là seulement (`scripts/securite.mjs`). |
 | Reste à essayer | sur les vraies machines : § 5, « Ce qui reste à essayer sur les postes de Medhi » |
-| Reprise | voir « Où on en est au 22/12/2026 » juste sous ce tableau |
+| Reprise | voir « Où on en est au 23/12/2026 » juste sous ce tableau |
 | Documents liés | [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITE.md](SECURITE.md), [SCREENS.md](SCREENS.md), [SIGNATURE.md](SIGNATURE.md), [README.md](README.md), [docs/GUIDE.md](docs/GUIDE.md) |
 
-### Où on en est au 22/12/2026 (à lire en reprenant)
+### Où on en est au 23/12/2026 (à lire en reprenant)
 
-Dernière version publiée : **2026.1222.1** (`main` = `16a28dd` avant ce point, rien en
-attente, aucun brouillon de version sur GitHub). Le travail se fait dans le worktree
-`.claude/worktrees/reveil` (branche `reveil-oui`), poussé par `git push origin HEAD:main`.
+Le travail se fait dans le worktree `.claude/worktrees/reveil` (branche `reveil-oui`), poussé
+par `git push origin HEAD:main`.
+
+Fait le 23/12 (2026.1223.1, SECURITE § 92) :
+
+- **Réglages, Journaux** : plusieurs messages y renvoyaient alors que l'écran n'existait pas.
+  Journal de l'instance masqué, filtrable, copiable ; état du moteur de Code et « Vérifier et
+  réparer ».
+- **Moteur de Code** : des données OpenCode abîmées ou bloquées l'arrêtaient au démarrage avec le
+  code 1. Helix le relance avec des données à lui, sans toucher à celles de la personne.
+- **Chats** : recherche dans les messages, avec le passage trouvé ; Chats épinglés, pour soi seul.
+- **Mémoire des tâches et de Gaspard** (SECURITE § 93). Demandé par Medhi : « la mémoire de Gaspard,
+  regarde ce qu'on fait ailleurs avec Eve, Henri, etc., pour la durée dans le temps des tâches ».
+  Repris en idées, sans une ligne de leur code (celui d'Eve appartient à AMS) : la consigne relue
+  mot pour mot à chaque passage, un travail long en passages courts, ce que l'agent raconte séparé
+  de ce que le programme a constaté. Nouveau rythme « Une fois, jusqu'au bout », carnet pour les
+  tâches régulières (allumé pour les nouvelles, au choix pour les anciennes), et Gaspard retrouve
+  les Chats des trois derniers mois. **Pas repris** : la détection des promesses (« je vais… ») par
+  expressions régulières, fragile, et la veille qui prend l'initiative.
+- **Code relu** : 28 exports que rien n'employait et `src/data/mock/` retirés, 12 erreurs
+  ignorées sans un mot expliquées, onze fichiers écrits serré remis en forme (programme compilé
+  identique avant et après), anciens Node effacés du disque.
 
 Fait du 19 au 22/12 :
 
@@ -55,25 +75,21 @@ Fait du 19 au 22/12 :
 
 Ouvert, dans l'ordre :
 
-1. **Panne du moteur de Code chez un utilisateur** (« Le moteur de Code s'est arrêté pendant son
-   démarrage (code 1) », capture transmise par Medhi le 21/12). Cause inconnue, pas reproduite :
-   installation neuve sous Linux et Windows (GitHub), configuration de Medhi sur le Mac, base
-   d'OpenCode convertie par un OpenCode 1.19.6 installé à part, deux moteurs en même temps sur
-   les mêmes dossiers : tout démarre. Question posée sur l'issue 34 (cyprien63, Ubuntu) le
-   22/12 : installer 2026.1222.1 et envoyer le nouveau message, qui contient la cause. Corriger
-   dès sa réponse.
+1. **Panne du moteur de Code chez un utilisateur** (« … arrêté pendant son démarrage (code 1) »,
+   21/12). Une cause possible est trouvée et corrigée (données d'OpenCode abîmées ou bloquées),
+   mais rien ne dit que c'était la sienne. Démarrent aussi, relevés le 23/12 : neuf versions
+   d'OpenCode de 0.15.31 à 1.19.6, un `auth.json` illisible. Réponse de cyprien63 attendue sur
+   l'issue 34. **À y corriger** : le message du 22/12 l'envoyait dans « Réglages → Journaux »,
+   qui n'existe qu'à partir de la 2026.1223.1.
 2. **OpenClaw 2026.12.16 avec un vrai modèle** : l'employé a répondu de bout en bout, mais avec
    un modèle factice au format OpenAI ; un vrai modèle (qwen3-8b de LM Studio) n'a répondu que
    sur 2026.11.4. Cause : des bancs d'essai d'Actelyo tournaient sur le Mac et déchargeaient tout
    autre modèle de LM Studio en moins de 5 s. À refaire quand ils sont arrêtés (méthode dans
    SECURITE § 91 : modules de Helix, dossier jetable, vrai compte, `connaitrePasserelle` vers
    LM Studio). Ne jamais fermer LM Studio ni arrêter les bancs d'Actelyo soi-même.
-3. **Ancien Node privé laissé sur le disque** après la mise à jour d'OpenClaw : le dossier
-   `node-v24.22.1-…` reste à côté de `node-v24.24.0-…` dans `openclaw-moteur` (environ 200 Mo).
-   Petit ménage à ajouter dans `installationOpenClaw.ts`.
-4. **Relancer l'audit Régis** sur la 2026.1222.1 quand Medhi est reconnecté (sa session avait
+3. **Relancer l'audit Régis** sur la 2026.1222.1 quand Medhi est reconnecté (sa session avait
    expiré ; ne pas se connecter à sa place).
-5. OpenClaw au-delà de 2026.12.16 : refaire le relevé (`openclaw config validate` sur la
+4. OpenClaw au-delà de 2026.12.16 : refaire le relevé (`openclaw config validate` sur la
    configuration écrite par Helix, version par version, puis `doctor --fix` pour voir la forme
    attendue) avant tout changement d'épingle.
 

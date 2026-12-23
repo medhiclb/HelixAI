@@ -18,6 +18,7 @@ import * as connaissances from "./connaissances.ts";
 import * as anonymisation from "./anonymisation.ts";
 import { RestaurationSSE, restaurerReponse } from "./anonymisationRegles.ts";
 import * as memoire from "./memoireConversation.ts";
+import { db } from "./db.ts";
 import * as competences from "./competences.ts";
 import * as reunions from "./reunions.ts";
 import { groupesDe } from "./groupes.ts";
@@ -2038,12 +2039,22 @@ async function traiterDemandeChat(
   const memoireDemandee = (body as { memoire?: { chat?: unknown; autresChats?: unknown } }).memoire;
   const memoireChat =
     qui && !req.headers["x-helix-employe"] && memoireDemandee && memoire.chatValide(memoireDemandee.chat)
-      ? { chat: memoireDemandee.chat, autresChats: memoireDemandee.autresChats === true }
+      ? {
+          chat: memoireDemandee.chat,
+          /*
+           * « machine » (l'assistant de bureau, 23/12/2026) : ses autres Chats,
+           * mais seulement si le modèle tourne ici. Des échanges tenus avec un
+           * modèle local ne partent pas chez un fournisseur sans que la
+           * personne l'ait demandé par le réglage.
+           */
+          autresChats: memoireDemandee.autresChats === true || (memoireDemandee.autresChats === "machine" && moteurDeLaMachine(model.backendKind)),
+        }
       : null;
+  const recents = memoireChat?.autresChats && qui ? memoire.chatsRecents(await db().read("sessions").catch(() => null), qui, memoireChat.chat) : [];
   {
     let ajuste = tenirDansLaPlace(messages, budgetConversation);
     let avecExtraits = false;
-    if (memoireChat && qui && (ajuste.retires > 0 || memoire.existe(qui, memoireChat.chat, memoireChat.autresChats))) {
+    if (memoireChat && qui && (ajuste.retires > 0 || recents.length > 0 || memoire.existe(qui, memoireChat.chat, memoireChat.autresChats))) {
       /*
        * Une place réservée aux extraits : un cinquième de la place, 1 500
        * jetons au plus (cinq passages d'environ 300). La conversation est
@@ -2075,7 +2086,7 @@ async function traiterDemandeChat(
        */
       const question = derniere.length < 25 && precedente ? `${precedente}\n${derniere}` : derniere;
       const trouve = await memoire
-        .retrouver(userId, memoireChat.chat, question, { autresChats: memoireChat.autresChats, exclure: vus, maxJetons: reserve })
+        .retrouver(userId, memoireChat.chat, question, { autresChats: memoireChat.autresChats, recents, exclure: vus, maxJetons: reserve })
         .catch(() => null);
       if (trouve && trouve.extraits.length > 0) {
         ajuste = { ...ajuste, messages: avecConsigne(ajuste.messages, memoire.consigneDesExtraits(trouve.extraits)) };
@@ -2959,7 +2970,15 @@ async function traiterDemandeChat(
      * recherche.
      */
     const webSeul = Boolean(recherche) && (body.tools !== true || demandeApprofondie);
-    if (regime.decoupe && !webSeul && !avecImage && !avecDocuments && !pilotageEcran && demande.trim() && !estReplique(demande) && !(!avecOutils && estQuestionSimple(demande))) {
+    /*
+     * Pas de découpage dans un passage d'un travail long (tachesProgrammees.ts) :
+     * il est déjà découpé en passages. Mesuré le 23/12/2026 (qwen3-8b, Mac de
+     * 16 Go, six contrats à lire) : le plan reprenait toute la consigne, et le
+     * premier passage n'était pas fini au bout de neuf minutes, donc rien
+     * n'était encore au carnet.
+     */
+    const passageDeTravail = Boolean(options.tache) && req.headers["x-helix-tache-passage"] === "1";
+    if (regime.decoupe && !passageDeTravail && !webSeul && !avecImage && !avecDocuments && !pilotageEcran && demande.trim() && !estReplique(demande) && !(!avecOutils && estQuestionSimple(demande))) {
       emitHelix(res, { type: "plan_debut", regime: regime.raison });
       plan = lirePlan(
         await demanderAuModele(

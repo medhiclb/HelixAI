@@ -8,6 +8,7 @@ import { pipeline } from "node:stream/promises";
 import { t, tf } from "./langue.ts";
 import { renommer } from "./processus.ts";
 import { tarDuSysteme } from "./pythonPrive.ts";
+import { dossiersSepares } from "./donneesMoteurCode.ts";
 
 /**
  * OpenCode, le moteur de l'écran Code, posé par Helix.
@@ -98,9 +99,13 @@ export const etatInstallationOpencode = (): EtatInstallationOpencode => ({ ...et
 
 let enCours: Promise<string> | null = null;
 
-/** Pose OpenCode s'il ne l'est pas ; une installation à la fois. Rend l'exécutable. */
-export function installerOpencode(): Promise<string> {
-  if (existsSync(opencodeDeHelix())) return Promise.resolve(opencodeDeHelix());
+/**
+ * Pose OpenCode s'il ne l'est pas ; une installation à la fois. Rend l'exécutable.
+ * `reposer` : même s'il est déjà là (réparation). L'ancien n'est remplacé
+ * qu'une fois le nouveau vérifié : hors ligne, on ne perd rien.
+ */
+export function installerOpencode(reposer = false): Promise<string> {
+  if (!reposer && existsSync(opencodeDeHelix())) return Promise.resolve(opencodeDeHelix());
   if (!enCours) {
     Object.assign(etat, { enCours: true, pourcent: 0, erreur: null });
     enCours = installer()
@@ -194,7 +199,7 @@ async function poserVariante(attendu: Archive, tar: string, rang: number, total:
 
     // Vérifié avant d'être mis en place : il doit démarrer et dire sa version. Sinon, ce que le système a répondu.
     const essai = await new Promise<{ version: string; detail: string }>((resolve) =>
-      execFile(exe, ["--version"], { timeout: 60_000, windowsHide: true }, (err, o, e) =>
+      execFile(exe, ["--version"], { timeout: 60_000, windowsHide: true, env: { ...process.env, ...dossiersSepares() } }, (err, o, e) =>
         resolve(err ? { version: "", detail: String(e || err.message).trim().split("\n").slice(-2).join(" ") } : { version: String(o).trim(), detail: "" }),
       ),
     );

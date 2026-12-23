@@ -53,6 +53,15 @@ export function ReglagesAssistant() {
             onBlur={(e) => update({ nomAssistant: e.target.value.trim() })}
           />
         </Field>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-foreground">{t("Se souvenir de mes Chats passés")}</p>
+            <p className="text-xs text-muted-foreground">
+              {t("Il retrouve ce qui a été dit dans vos Chats des trois derniers mois quand votre question s'y rapporte. Avec un modèle de la machine seulement : pour un modèle en ligne, le réglage est dans Personnalisation de l'IA.")}
+            </p>
+          </div>
+          <Switch checked={profile.assistantMemoire !== false} label={t("Se souvenir de mes Chats passés")} onChange={(v) => update({ assistantMemoire: v })} />
+        </div>
         {pont && etat && (
           <>
             <div className="flex items-start justify-between gap-4">

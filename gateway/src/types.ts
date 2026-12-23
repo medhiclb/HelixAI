@@ -1,8 +1,6 @@
 /** Rôles fonctionnels exposés par la passerelle (cf. ADR-001). */
 export type Role = "chat" | "code" | "vision" | "gui" | "embed";
 
-export const ROLES: Role[] = ["chat", "code", "vision", "gui", "embed"];
-
 /** Type de backend d'inférence. */
 export type BackendKind = "lmstudio" | "llamacpp" | "exo" | "openai-compatible";
 

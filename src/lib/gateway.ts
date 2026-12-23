@@ -60,12 +60,6 @@ export interface HealthReport {
   modelCount: number;
 }
 
-export async function fetchHealth(): Promise<HealthReport> {
-  const res = await apiFetch(`/health`);
-  if (!res.ok) throw new Error(`Passerelle injoignable (${res.status})`);
-  return res.json();
-}
-
 export async function fetchModels(signal?: AbortSignal): Promise<GatewayModel[]> {
   const controle = new AbortController();
   const annuler = () => controle.abort();
@@ -357,7 +351,7 @@ export async function streamChat(
      * ce qui sort de la place du modèle y est rangé, et retrouvé. `autresChats` :
      * le réglage « Retrouver aussi ce qui a été dit dans mes autres Chats ».
      */
-    memoire?: { chat: string; autresChats: boolean };
+    memoire?: { chat: string; autresChats: boolean | "machine" };
     /** Ajouter les compétences de la personne (gateway/src/competences.ts, 23/10/2026) : Chat, Cowork, tâches. */
     competences?: boolean;
     /** Masquer noms et coordonnées avant l'envoi à un modèle distant (gateway/src/anonymisation.ts, 15/12/2026). */

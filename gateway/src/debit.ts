@@ -37,6 +37,11 @@ const REGLES: { methode: string; chemin: string; regle: Regle }[] = [
   { methode: "GET", chemin: "/helix/export", regle: { max: 3, fenetreMs: 60_000 } },
   // Relit et rehache le journal du jour, deux fois.
   { methode: "GET", chemin: "/helix/audit", regle: { max: 30, fenetreMs: 60_000 } },
+  // L'écran des journaux relit toutes les trois secondes ; le diagnostic lance `opencode --version`.
+  { methode: "GET", chemin: "/helix/journal", regle: { max: 60, fenetreMs: 60_000 } },
+  { methode: "GET", chemin: "/helix/code/diagnostic", regle: { max: 60, fenetreMs: 60_000 } },
+  // Peut retélécharger le moteur.
+  { methode: "POST", chemin: "/helix/code/verifier", regle: { max: 6, fenetreMs: 60_000 } },
   // Fait tourner un interpréteur sur un fichier son.
   { methode: "POST", chemin: "/helix/dictee", regle: { max: 30, fenetreMs: 60_000 } },
   /*

@@ -45,6 +45,7 @@ import { MoteurLmStudio } from "@/components/settings/MoteurLmStudio";
 import { MoteurDisque } from "@/components/settings/MoteurDisque";
 import { DeuxFacteurs } from "@/components/settings/DeuxFacteurs";
 import { SupprimerCompte } from "@/components/settings/SupprimerCompte";
+import { JournauxReglages } from "@/components/settings/JournauxReglages";
 import { SignalerProbleme } from "@/components/settings/SignalerProbleme";
 import { MiseAJour } from "@/components/settings/MiseAJour";
 import { ReglagesAssistant } from "@/components/assistant/ReglagesAssistant";
@@ -1889,6 +1890,20 @@ function Autorisation({ ok, titre, manque }: { ok: boolean; titre: string; manqu
         </span>
       </span>
     </div>
+  );
+}
+
+/* ----------------------------- Journaux ----------------------------- */
+
+/** Le journal de l'instance et l'état du moteur de Code (23/12/2026). */
+export function JournauxSettings() {
+  return (
+    <SettingsPage
+      title={t("Journaux")}
+      subtitle={t("Ce que l'instance a écrit depuis son démarrage, pour comprendre une panne ou joindre une trace à un signalement.")}
+    >
+      <JournauxReglages />
+    </SettingsPage>
   );
 }
 

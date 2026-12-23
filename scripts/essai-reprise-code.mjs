@@ -40,6 +40,7 @@ const demarrage=await compiler('/** Un serveur lancé, pas encore prêt', '/**\n
  vm.runInNewContext(demarrage,{module:mod,exports:mod.exports,port:null,child:null,starting:null,lastError:undefined,console:{log(){},error(){}},
  locate:async()=>'/opencode.exe',dossierParDefaut:()=>'/projet',rtkEnFond(){},menageBases(){},writeConfig:async()=>{},portLibre:async()=>1234,
  spawn:()=>proc,environnementOpenCode:()=>({}),tf:(texte,...valeurs)=>texte.replace(/\{(\d+)\}/g,(_,n)=>String(valeurs[Number(n)])),
+ donneesSeparees:()=>false,panneDeDonnees:()=>false,
  setTimeout(f){evenements.get('error')?.(Error('EACCES'));f()},arreterArbre(){arrete=true},});
  assert.equal(await mod.exports.ensureServer(),null);
  assert.equal(arrete,true,'le lancement refusé termine proprement sans sonde fantôme');

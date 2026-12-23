@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, readlinkSync, unlinkSync } from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, readlinkSync, unlinkSync } from "node:fs";
 import { homedir, release, platform, arch } from "node:os";
 import { join, resolve } from "node:path";
 import { Readable } from "node:stream";
@@ -338,6 +338,36 @@ async function installerNodeUneFois(): Promise<string> {
   }
   relier(lien, nom);
   return version;
+}
+
+/**
+ * Retire les Node d'avant la version en service (23/12/2026) : chaque
+ * changement de version laissait l'ancien, environ 200 Mo, pour toujours.
+ *
+ * Au démarrage de la passerelle seulement, avant qu'elle ait lancé quoi que ce
+ * soit : pendant une mise à jour, un serveur d'outils tourne peut-être encore
+ * dessus. Et seulement si la version voulue est posée et fonctionne comme lien :
+ * sinon, l'ancienne est la seule qui reste.
+ */
+export function retirerAnciensNode(): string[] {
+  const p = plateformeNode();
+  if ("erreur" in p) return [];
+  const courant = `node-v${versionNode()}-${p.dossier}`;
+  if (!existsSync(executableNode(join(racine(), courant))) || !existsSync(executableNode(join(racine(), "node")))) return [];
+  relier(join(racine(), "node"), courant);
+  const retires: string[] = [];
+  for (const nom of readdirSync(racine())) {
+    if (nom === courant || !/^node-v\d+\.\d+\.\d+-[a-z0-9-]+$/.test(nom)) continue;
+    try {
+      rmSync(join(racine(), nom), { recursive: true, force: true });
+      retires.push(nom);
+    } catch (err) {
+      // Sous Windows, un exécutable encore ouvert ne s'efface pas : au prochain démarrage.
+      console.warn(`[openclaw] ${nom} n'a pas pu être retiré :`, err instanceof Error ? err.message : err);
+    }
+  }
+  if (retires.length > 0) console.log(`[openclaw] ancien Node retiré : ${retires.join(", ")}.`);
+  return retires;
 }
 
 /** `<racine>/node` pointe sur la version installée : l'exécutable d'OpenClaw garde un chemin stable. */

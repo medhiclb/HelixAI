@@ -181,14 +181,14 @@ function resoudreJs(depuis: string, chemin: string): string | null {
     const c = base + e;
     try {
       if (statSync(c).isFile()) return c;
-    } catch {}
+    } catch { /* candidat absent : extension suivante */ }
   }
   // « ./x.js » écrit pour un fichier x.ts (usage de TypeScript).
   const sansExt = base.replace(/\.(m|c)?js$/, "");
   for (const e of [".ts", ".tsx", ".mts", ".cts"]) {
     try {
       if (statSync(sansExt + e).isFile()) return sansExt + e;
-    } catch {}
+    } catch { /* candidat absent : extension suivante */ }
   }
   return null;
 }
@@ -421,7 +421,7 @@ export async function controlerTourCode(
     let prepareeCeTour = false;
     try {
       prepareeCeTour = statSync(join(dossier, "app", "plan.js")).mtimeMs >= depuis;
-    } catch {}
+    } catch { /* pas de plan : le projet n'est pas une application métier préparée */ }
     for (const x of problemesMetier(dossier, prepareeCeTour)) if (!problemes.includes(x)) problemes.push(x);
   }
   const pages = touches.filter((f) => /\.html?$/i.test(f));

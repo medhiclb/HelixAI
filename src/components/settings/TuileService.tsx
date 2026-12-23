@@ -274,9 +274,4 @@ export function TuileService({
   );
 }
 
-/** Grille des tuiles : deux colonnes dès qu'il y a la place. */
-export function GrilleServices({ children }: { children: ReactNode }) {
-  return <div className="grid gap-2 cq-sm:grid-cols-2">{children}</div>;
-}
-
 export default TuileService;

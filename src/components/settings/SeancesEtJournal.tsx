@@ -84,6 +84,7 @@ const LIBELLES: Record<string, string> = {
   "moteur.optimisation": t("Réglages du moteur modifiés"),
   "moteur.contexte": t("Taille du contexte modifiée"),
   "code.opencode_installe": t("OpenCode installé (écran Code)"),
+  "code.moteur_verifie": t("Moteur de l'écran Code vérifié"),
   "donnees.exportees": t("Données exportées"),
   "ecran.mode_modifie": t("Contrôle de l'écran activé ou désactivé"),
   "drive.branche": t("Google Drive connecté"),

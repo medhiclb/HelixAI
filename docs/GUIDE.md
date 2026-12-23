@@ -752,6 +752,10 @@ par Outlook (`outlook__envoyer`), sous la carte d'accord de tout envoi Outlook, 
 dossier du dossier de travail. Routes `GET /helix/taches-programmees/rapports` et
 `GET /helix/taches-programmees/<id>/pdf?quand=` (séance exigée). Sans l'application
 (passerelle seule), l'option est grisée.
+Rythme « Une fois, jusqu'au bout » (`{ "type": "jusqu-au-bout" }`, 23/12/2026) : un travail long mené
+par passages, la consigne relue mot pour mot à chacun ; il s'arrête terminé ou en attente de la
+personne. Chaque tâche tient un carnet (dernier compte rendu, actions relevées par l'instance) ;
+`memoire: false` le coupe, `carnet: null` le vide, sur `POST /helix/taches-programmees/<id>`.
 
 **Vidéos** (`gateway/src/images.ts`) : routes `/helix/videos` (état, `installer`,
 `choisir`, `desinstaller`, `creer`) ; suivi et fichier par `/helix/images/travail/<id>` et
@@ -1245,7 +1249,6 @@ src/
     taskRunner.ts           Exécution d'une tâche par un agent
     atelier.ts              Atelier bureautique de Cowork, côté interface
     soleil.ts               Lever et coucher du soleil, calculés hors ligne
-  data/mock/                Ce qui reste fictif (libellés de comportement des modèles)
 gateway/src/                Passerelle : routage par rôle, outils, écran, données,
                             comptes, séances, chiffrement, audit, TLS, plan
                             d'étapes, atelier bureautique, agents OpenClaw,

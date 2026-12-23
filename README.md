@@ -248,6 +248,9 @@ Colleagues then join with their invitation code. Details, reverse proxy and Dock
   of its tools asks for approval, except those marked read-only.
 - **Scheduled tasks**: an instruction and a rhythm (every day, Monday to Friday, a day of the week
   or of the month), run with your tools, even with the window closed, by the agent you choose.
+- **Long jobs**: work too big for a single answer moves forward in passes until it is done, even with
+  the window closed; the instruction is read again word for word at each pass and progress is kept.
+  Scheduled tasks also point out what has changed since last time.
 - **Always-on agents**: scheduled missions, replies to incoming mail and messaging apps, with
   their own knowledge bases and photo. A received email is handled with reduced rights: on the
   web, the agent only opens addresses it has already seen.

@@ -224,8 +224,3 @@ export async function ecouteurPalmier(port = portPalmier()): Promise<VerdictEcou
   return { ok: true, pid: pids[0]! };
 }
 
-/** Pour mcp.ts : `null` si l'écouteur est reconnu, sinon la raison du refus. */
-export async function refusEcouteurPalmier(port: number): Promise<string | null> {
-  const v = await ecouteurPalmier(port);
-  return v.ok ? null : v.message;
-}

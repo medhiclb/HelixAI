@@ -70,8 +70,6 @@ function ecrire(liste: Notification[]): void {
 
 export const notifications = (): Notification[] => lire();
 
-export const nonLues = (): number => lire().filter((n) => !n.lue).length;
-
 export function abonnerNotifications(f: () => void): () => void {
   abonnes.add(f);
   return () => abonnes.delete(f);

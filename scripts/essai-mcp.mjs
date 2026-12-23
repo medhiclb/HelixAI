@@ -187,7 +187,7 @@ const erreurOrigine = console.error;
 const logOrigine = console.log;
 console.error = (...a) => journalA.push(a.map(String).join(" "));
 // Les lignes « [mcp] … démarré » du gestionnaire, importé ici, ne se mêlent pas au compte rendu.
-console.log = (...a) => (String(a[0]).startsWith("[mcp]") ? journalA.push(a.map(String).join(" ")) : logOrigine(...a));
+console.log = (...a) => (/^\[mcp[\]:]/.test(String(a[0])) ? journalA.push(a.map(String).join(" ")) : logOrigine(...a));
 const mcp = await import(pathToFileURL(join(RACINE, "gateway", "src", "mcp.ts")).href);
 const statut = (id) => mcp.status().find((s) => s.id === id);
 const nomsModele = (id) => mcp.toolsForModel().map((o) => o.function.name).filter((n) => n.startsWith(`${id}__`));

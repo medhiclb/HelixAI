@@ -72,7 +72,7 @@ function trouver(nom: string, preferes: string[] = []): string | null {
   for (const c of [...preferes, ...(process.env.PATH ?? "").split(delimiter).map((d) => join(d, nom))]) {
     try {
       if (c && statSync(c).isFile()) return realpathSync(c);
-    } catch {}
+    } catch { /* absent de ce dossier : le suivant */ }
   }
   return null;
 }
@@ -163,7 +163,7 @@ function copier(dossier: string, copie: string): { lectures: string[] } {
               symlinkSync(reel, c);
               lectures.push(reel);
             }
-          } catch {}
+          } catch { /* lien cassé dans le projet : l'essai se fait sans lui */ }
         }
         continue;
       }
@@ -176,7 +176,7 @@ function copier(dossier: string, copie: string): { lectures: string[] } {
         try {
           const reel = realpathSync(s);
           if (dansLeProjet(reel)) symlinkSync(join(copie, relative(racine, reel)), c);
-        } catch {}
+        } catch { /* lien cassé : ignoré, comme le ferait une copie */ }
         continue;
       }
       if (st.isDirectory()) {
@@ -209,7 +209,7 @@ function commandeDEssai(dossier: string): { exe: string; args: string[]; affiche
         if (statSync(p).isDirectory()) {
           if (profondeur > 0) parcourir(p, profondeur - 1);
         } else fichiers.push(relative(dossier, p));
-      } catch {}
+      } catch { /* fichier disparu entre la liste et la lecture */ }
     }
   };
   parcourir(dossier, 3);
@@ -218,7 +218,7 @@ function commandeDEssai(dossier: string): { exe: string; args: string[]; affiche
   let paquet: { scripts?: Record<string, string> } | null = null;
   try {
     paquet = JSON.parse(readFileSync(join(dossier, "package.json"), "utf8"));
-  } catch {}
+  } catch { /* pas de package.json lisible : pas d'essai npm */ }
   const node = trouver("node");
   const scriptTest = paquet?.scripts?.test;
   if (node && scriptTest && !/no test specified/.test(scriptTest)) {
@@ -238,7 +238,7 @@ function commandeDEssai(dossier: string): { exe: string; args: string[]; affiche
     try {
       execFileSync(python, ["-I", "-c", "import pytest"], { stdio: "ignore", timeout: 10_000 });
       pytest = true;
-    } catch {}
+    } catch { /* pytest absent : on se rabat sur unittest */ }
     // Les paquets d'un environnement Python du projet (.venv) : ajoutés au chemin, sans lancer son interpréteur.
     const amorce =
       "import sys, glob, runpy; sys.path[:0] = ['.'] + glob.glob('*venv*/lib/python*/site-packages'); " +
@@ -290,7 +290,7 @@ export async function essayerTests(dossier: string): Promise<ResultatEssai | { s
       const arreterGroupe = () => {
         try {
           if (enfant.pid) process.kill(-enfant.pid, "SIGKILL");
-        } catch {}
+        } catch { /* groupe déjà terminé */ }
       };
       let hors = false;
       const minuterie = setTimeout(() => {
@@ -319,6 +319,6 @@ export async function essayerTests(dossier: string): Promise<ResultatEssai | { s
   } finally {
     try {
       rmSync(copie, { recursive: true, force: true });
-    } catch {}
+    } catch { /* la copie est dans le dossier temporaire : le système la nettoiera */ }
   }
 }

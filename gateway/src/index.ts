@@ -1,3 +1,5 @@
+// Avant tout le reste : le journal de Réglages garde aussi ce qu'écrivent les modules en se chargeant (journal.ts).
+import { lireJournal } from "./journal.ts";
 import { ouvrirSessionCode } from "./creationSessionCode.ts";
 import { consigneModeTravail } from "./profilTravail.ts";
 import { chargerContextesModeles, contexteSouhaite, enregistrerContexte, tailleValide, delaiVeilleMinutes, enregistrerVeille, veilleValide } from "./contextesModeles.ts";
@@ -121,7 +123,7 @@ import * as connaissances from "./connaissances.ts";
 import * as reunions from "./reunions.ts";
 import * as rendezVous from "./rendezVous.ts";
 import { etat as etatAgenda } from "./agenda.ts";
-import { installerOpenClaw, etatInstallation, assurerNodePrive, reparerVisualCpp } from "./installationOpenClaw.ts";
+import { installerOpenClaw, etatInstallation, assurerNodePrive, reparerVisualCpp, retirerAnciensNode } from "./installationOpenClaw.ts";
 import { canalOuvert, ecouterLApplication, envoyerALApplication, surFinDuCanal } from "./canalApplication.ts";
 import { listerEspace, lireFichierEspace } from "./espace.ts";
 import { consommationDe } from "./usage.ts";
@@ -248,6 +250,8 @@ import {
   cleRelaisValide,
   appliquerSousAgents,
   sousAgentsEnAttente,
+  diagnosticCode,
+  verifierMoteurCode,
 } from "./opencode.ts";
 import {
   suivreSession as suivreSessionCode,
@@ -7138,6 +7142,31 @@ const traiter = (
         send(res, 202, { started: true });
       });
     }
+    /*
+     * Diagnostic du moteur de Code et journal de l'instance (23/12/2026).
+     * Administrateur seulement : ils disent des chemins de la machine et ce que
+     * l'instance fait pour tous.
+     */
+    if (req.method === "GET" && (path === "/helix/code/diagnostic" || path === "/helix/journal")) {
+      return avecSeance(req, res, url, async (qui) => {
+        if (!(await estAdministrateur(qui.userId))) {
+          return send(res, 403, { error: { message: t("Seul l'administrateur de l'instance peut lire ses journaux.") } });
+        }
+        if (path === "/helix/code/diagnostic") return send(res, 200, await diagnosticCode());
+        const depuis = Number(url.searchParams.get("depuis") ?? 0);
+        send(res, 200, { lignes: lireJournal(Number.isSafeInteger(depuis) ? depuis : 0) });
+      });
+    }
+    if (req.method === "POST" && path === "/helix/code/verifier") {
+      return avecSeance(req, res, url, async (qui) => {
+        if (!(await estAdministrateur(qui.userId))) {
+          return send(res, 403, { error: { message: t("Seul l'administrateur de l'instance installe le moteur de l'écran Code.") } });
+        }
+        journaliser("code.moteur_verifie", qui.userId, {});
+        void verifierMoteurCode();
+        send(res, 202, { started: true });
+      });
+    }
     if (req.method === "POST" && path === "/helix/code/interrupt")
       return handleCodeInterrupt(req, res);
     /*
@@ -7810,6 +7839,12 @@ void preparerMagasin().then(() => server.listen(PORT, HOST, () => {
   // Telegram, Discord, WhatsApp (natifs/messageries.ts) : même contrainte, et le relevé de Telegram reprend.
   void messageries.charger().catch(() => {});
   void commerce.charger().catch(() => {});
+  // Les Node des versions passées, avant que rien ne tourne dessus (23/12/2026).
+  try {
+    retirerAnciensNode();
+  } catch (err) {
+    console.warn("[openclaw] ménage des anciens Node :", err instanceof Error ? err.message : err);
+  }
   // OpenCode manquant : posé en arrière-plan, sans attendre personne (27/09/2026, opencodeEnFond).
   codeEnFond();
   /*
@@ -7893,11 +7928,12 @@ function demarrerTachesProgrammees(url: string): void {
         "x-helix-tache": ownerId,
         "x-helix-cle-tache": CLE_TACHES,
         ...(options.titre ? { "x-helix-tache-titre": encodeURIComponent(options.titre) } : {}),
+        ...(options.passage ? { "x-helix-tache-passage": "1" } : {}),
       },
       body: JSON.stringify({
         messages,
         role: "chat",
-        effort: "moyen",
+        effort: options.passage ? "faible" : "moyen",
         tools: options.outils,
         stream: true,
         ...(options.modele ? { model: options.modele } : {}),
@@ -7918,6 +7954,11 @@ function demarrerTachesProgrammees(url: string): void {
     let texte = "";
     // Une erreur du Chat arrive comme un évènement Helix : elle est la raison de l'échec, pas « rien répondu ».
     let erreurDuChat: string | null = null;
+    /*
+     * Les actions de l'agent, relevées dans le flux par l'instance : le carnet
+     * de la tâche dit ce qui a été fait, pas ce que le modèle raconte.
+     */
+    let libelle = "";
     for (;;) {
       const { done, value } = await lecteur.read();
       if (done) break;
@@ -7930,11 +7971,16 @@ function demarrerTachesProgrammees(url: string): void {
           const charge = ligne.slice(5).trim();
           if (!charge || charge === "[DONE]") continue;
           try {
-            const j = JSON.parse(charge) as { helix?: { type?: unknown; message?: unknown }; error?: { message?: unknown }; choices?: { delta?: { content?: unknown } }[] };
+            const j = JSON.parse(charge) as { helix?: { type?: unknown; message?: unknown; name?: unknown; args?: unknown; ok?: unknown }; error?: { message?: unknown }; choices?: { delta?: { content?: unknown } }[] };
             const c = j.choices?.[0]?.delta?.content;
             if (j.helix?.type === "error" && typeof j.helix.message === "string") erreurDuChat = j.helix.message;
             else if (typeof j.error?.message === "string") erreurDuChat = j.error.message;
-            else if (!j.helix && typeof c === "string") texte += c;
+            else if (j.helix?.type === "tool_start" && typeof j.helix.name === "string") {
+              libelle = approbation.resumerOutil(j.helix.name, (j.helix.args ?? {}) as Record<string, unknown>);
+            } else if (j.helix?.type === "tool_end" && typeof j.helix.name === "string") {
+              options.surAction?.({ texte: libelle || j.helix.name, ok: j.helix.ok === true, modifie: approbation.modifie(j.helix.name) });
+              libelle = "";
+            } else if (!j.helix && typeof c === "string") texte += c;
           } catch {
             /* ligne illisible : ignorée */
           }
@@ -7943,7 +7989,7 @@ function demarrerTachesProgrammees(url: string): void {
     }
     if (erreurDuChat) throw new Error(erreurDuChat);
     return texte;
-  });
+  }, memoireConversation.demandeEnCours);
 }
 
 async function demarrerEmployes(): Promise<void> {

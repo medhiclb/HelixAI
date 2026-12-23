@@ -150,6 +150,12 @@ export interface Session {
    * qui voit quoi (`voitConversation`, gateway/src/authz.ts).
    */
   archivedBy?: string[];
+  /**
+   * Personnes qui ont épinglé cette conversation en tête de leur liste
+   * (23/12/2026). Un geste personnel, comme l'archivage : épingler un Chat
+   * partagé ne le fait pas remonter chez les autres.
+   */
+  pinnedBy?: string[];
   messages: StoredMessage[];
   createdAt: string;
   updatedAt: string;
@@ -410,18 +416,31 @@ export function estArchivee(session: Session, user: User): boolean {
  * la désarchiver n'a pas à la propulser en tête de liste.
  */
 export function archiverSession(id: string, user: User, archivee: boolean): void {
+  rangerPour("archivedBy", id, user, archivee);
+}
+
+/** Cette conversation est-elle épinglée par cette personne ? */
+export function estEpinglee(session: Session, user: User): boolean {
+  return (session.pinnedBy ?? []).includes(user.id);
+}
+
+/** Garde une conversation en tête de la liste de cette personne, ou l'en retire. `updatedAt` n'est pas touché. */
+export function epinglerSession(id: string, user: User, epinglee: boolean): void {
+  rangerPour("pinnedBy", id, user, epinglee);
+}
+
+/** Ajoute ou retire cette personne d'un rangement personnel, sans toucher à celui des autres. */
+function rangerPour(champ: "archivedBy" | "pinnedBy", id: string, user: User, oui: boolean): void {
   persist(
     all().map((s) => {
       if (s.id !== id) return s;
-      const gens = (s.archivedBy ?? []).filter((u) => u !== user.id);
-      const suite = archivee ? [...gens, user.id] : gens;
+      const autres = (s[champ] ?? []).filter((u) => u !== user.id);
+      const suite = oui ? [...autres, user.id] : autres;
+      if (suite.length > 0) return touche({ ...s, [champ]: suite });
       // Un champ absent vaut mieux qu'un tableau vide : c'est la forme d'une
-      // conversation jamais archivée, et celle que les anciens postes attendent.
-      if (suite.length === 0) {
-        const { archivedBy: _ancien, ...reste } = s;
-        return touche(reste);
-      }
-      return touche({ ...s, archivedBy: suite });
+      // conversation jamais rangée, et celle que les anciens postes attendent.
+      const { [champ]: _ancien, ...reste } = s;
+      return touche(reste as Session);
     }),
     id,
   );
@@ -472,16 +491,6 @@ export function rattacherProjet(
     id,
   );
   return { ok: true };
-}
-
-/**
- * Conversations d'un projet, telles que la personne a le droit de les voir.
- *
- * On part de `visibleTo`, jamais de la collection entière : le projet filtre
- * ce qu'on voyait déjà, il n'ajoute rien.
- */
-export function sessionsDuProjet(user: User, projectId: string): Session[] {
-  return visibleTo(user).filter((s) => s.projectId === projectId && !estArchivee(s, user));
 }
 
 /**

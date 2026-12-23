@@ -148,6 +148,7 @@ export type AuditAction =
   | "moteur.optimisation"
   | "moteur.contexte"
   | "code.opencode_installe"
+  | "code.moteur_verifie"
   /*
    * Codex avec le compte ChatGPT du propriétaire (codex.ts, 27/09/2026) : qui
    * a lancé la connexion, et chaque tâche (dossier, bac à sable, reprise).

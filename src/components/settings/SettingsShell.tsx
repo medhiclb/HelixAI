@@ -20,6 +20,7 @@ import {
   CreditCard,
   GraduationCap,
   Bug,
+  ScrollText,
   Sparkles,
   ListPlus,
   BarChart3,
@@ -105,6 +106,8 @@ export const settingsGroups: NavGroup[] = [
     entries: [
       { label: t("Installer les apps"), path: "/parametres/apps", icon: Download },
       { label: t("Importer depuis d'autres IA"), path: "/parametres/importer", icon: FileInput },
+      // Ce que l'instance écrit d'elle-même, et la réparation du moteur de Code (23/12/2026).
+      { label: t("Journaux"), path: "/parametres/journaux", icon: ScrollText },
       // En dernier (27/09/2026) : on y vient quand quelque chose ne va pas, pas pour régler.
       { label: t("Signaler un problème"), path: "/parametres/signaler", icon: Bug },
     ],
