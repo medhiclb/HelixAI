@@ -58,6 +58,13 @@ Fait le 23/12 (2026.1223.1, SECURITE § 92) :
   ignorées sans un mot expliquées, onze fichiers écrits serré remis en forme (programme compilé
   identique avant et après), anciens Node effacés du disque.
 
+- **Failles** (SECURITE § 94) : `npm audit` à zéro dans l'application et `agence/crm`, alertes
+  Dependabot et CodeQL de GitHub à zéro.
+- **Publiée** le 23/12 : 23 fichiers, 13 empreintes relues.
+- **Première session de Code sous Linux** : 175 à 273 s sur les machines de GitHub (déjà le cas le
+  15/12), OpenCode occupant 1 à 3,4 Go pendant ce temps. Cause pas cherchée. Deux essais y ont été
+  coupés par un arrêt de la machine ; six autres, mémoire relevée (10 Go libres au moins), ont réussi.
+
 Fait du 19 au 22/12 :
 
 - **Gaspard** répond « Oui, comment puis-je vous aider ? » quand on l'appelle seul, et se
