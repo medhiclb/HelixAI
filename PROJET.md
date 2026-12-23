@@ -10,7 +10,7 @@ refaite à l'envers.
 
 | | |
 |---|---|
-| Version | 2026.1223.2 (`package.json`) |
+| Version | 2026.1223.3 (`package.json`) |
 | Dernière mise à jour | 23 décembre 2026 |
 | Vérifié | 2026.1223.1 (journaux et réparation du moteur de Code, recherche dans les Chats, Chats épinglés, carnet des tâches et travail long, Chats passés pour Gaspard ; SECURITE § 92 et § 93) : batterie complète 3 084 réussis, 0 échec ; travail long lu avec Qwen3 8B (six contrats sur six, reprise après une instance tuée) ; écrans Tâches, Journaux et Préférences regardés dans le navigateur. Pas lu : un travail mené au bout en plusieurs passages par un vrai modèle ; l'application installée sous Windows et Linux ; que la panne « code 1 » signalée par un utilisateur vienne bien des données OpenCode. |
 | Vérifié | 2026.1222.1 (Code : quand le moteur s'arrête pendant son démarrage, le message donne la dernière ligne de sa sortie d'erreur ; essayé avec un faux moteur qui sort en code 1 ; panne vue par Medhi sur un autre poste le 21/12, cause pas encore connue, pas reproduite sur le Mac où le moteur démarre) : batterie complète 3 084 réussis, 0 échec. |
@@ -63,7 +63,27 @@ Fait le 23/12 (2026.1223.1, SECURITE § 92) :
 - **Publiée** le 23/12 : 23 fichiers, 13 empreintes relues.
 - **Première session de Code** (SECURITE § 95) : 3 à 4 minutes sur toute installation neuve, pas
   seulement sous Linux. OpenCode installait un paquet npm inutile avant d'ouvrir la session. Évité :
-  1,9 s sur le Mac, 4,2 s sous Linux (GitHub). Version **2026.1223.2**.
+  1,9 s sur le Mac, 4,2 s sous Linux (GitHub). Version **2026.1223.3**.
+- **Interface plus légère** (2026.1223.3, demandé par Medhi : « travaille bien la fluidité »). Mesuré
+  par `npm run essai:fluidite` (Chrome, faux modèle, réponse de 16 855 caractères) :
+
+  | | Avant | Après |
+  |---|---|---|
+  | Code lu à l'ouverture, en français | 10,5 Mo | 2,4 Mo |
+  | Mémoire de la page à l'ouverture | 21 Mo | 8 Mo |
+  | Calcul pendant la réponse, Mac M4 | 3,6 s | 1,1 s |
+  | Calcul pendant la réponse, processeur ralenti six fois | 12,8 s | 3,5 s |
+
+  Un seul catalogue de langue est lu, avant tout le reste (`main.tsx`, puis `demarrage.tsx`) ;
+  l'écran suit le texte vingt fois par seconde, pas à chaque morceau (`patchTexte`, `useChat.ts`) ;
+  seul le bloc qui change est redessiné (`TexteRiche.tsx`) ; la fenêtre « Comparer les modèles »,
+  fermée, ne se recalcule plus. **Pas gagné** : le délai du premier affichage, le même avant et
+  après (il était déjà court). Pages gardées dans un seul fichier, exprès : découpées, un poste
+  resté ouvert pendant une mise à jour de l'instance demanderait des morceaux qui n'existent plus.
+- **Chat** : les tableaux du modèle s'affichent en tableaux, un bloc de code dit son langage et se
+  copie d'un clic, trois tirets font une séparation. Toujours aucun HTML interprété.
+- **En arabe, la tête de Gaspard** couvrait le bouton du compte : elle est maintenant en bas à gauche.
+- **2026.1223.2** : fabriquée, jamais publiée ; son contenu est dans la 2026.1223.3.
 - **Issue 34** : précision postée le 23/12 (l'écran Journaux date de la 2026.1223.1), réponse attendue.
 
 Fait du 19 au 22/12 :

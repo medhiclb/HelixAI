@@ -51,8 +51,8 @@ For a language with the code `xx`:
 1. **Catalogues**: copy `src/i18n/en.json` to `src/i18n/xx.json` and `gateway/i18n/en.json` to
    `gateway/i18n/xx.json`, then translate every value **from the French key**, keeping each
    `{0}`, `{1}`. "Chat", "Cowork", "Code" and the product name are not translated.
-2. **Interface** (`src/lib/i18n.ts`): import the catalogue, add the language to `LANGUES` with its
-   native name, to `CATALOGUES` and to `locale()`. For a right-to-left language, add its code to
+2. **Interface** (`src/lib/i18n.ts`): add the language to `LANGUES` with its native name,
+   its loader to `CATALOGUES` (only the displayed language is read) and to `locale()`. For a right-to-left language, add its code to
    `LANGUES_RTL`: `dir` on the page, mirrored icons and left-to-right code then follow
    (`src/styles/index.css`).
 3. **Gateway** (`gateway/src/langue.ts`): import the catalogue, add the code to `LANGUES`,

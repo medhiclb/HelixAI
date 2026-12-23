@@ -1,12 +1,3 @@
-import en from "@/i18n/en.json";
-import zh from "@/i18n/zh.json";
-import ja from "@/i18n/ja.json";
-import es from "@/i18n/es.json";
-import de from "@/i18n/de.json";
-import ar from "@/i18n/ar.json";
-import ru from "@/i18n/ru.json";
-import hi from "@/i18n/hi.json";
-
 /**
  * La langue de l'interface.
  *
@@ -72,16 +63,24 @@ export type Langue = (typeof LANGUES)[number]["code"];
 
 const CLE = "helix:langue";
 
-/** Catalogues embarqués : `t()` doit répondre dès le premier rendu. */
-const CATALOGUES: Record<Exclude<Langue, "fr">, Record<string, string>> = {
-  en: en as Record<string, string>,
-  zh: zh as Record<string, string>,
-  ja: ja as Record<string, string>,
-  es: es as Record<string, string>,
-  de: de as Record<string, string>,
-  ar: ar as Record<string, string>,
-  ru: ru as Record<string, string>,
-  hi: hi as Record<string, string>,
+/**
+ * Les catalogues, un fichier par langue, lus seulement s'ils servent.
+ *
+ * Embarqués ensemble jusqu'au 23/12/2026, ils faisaient 8 des 10 Mo que
+ * l'interface lisait à chaque ouverture, pour une seule langue affichée, et
+ * pour rien en français. `chargerCatalogue` lit celui de la langue en cours
+ * avant tout le reste (main.tsx) : `t()` répond donc toujours dès le premier
+ * rendu, et au chargement des modules.
+ */
+const CATALOGUES: Record<Exclude<Langue, "fr">, () => Promise<{ default: unknown }>> = {
+  en: () => import("@/i18n/en.json"),
+  zh: () => import("@/i18n/zh.json"),
+  ja: () => import("@/i18n/ja.json"),
+  es: () => import("@/i18n/es.json"),
+  de: () => import("@/i18n/de.json"),
+  ar: () => import("@/i18n/ar.json"),
+  ru: () => import("@/i18n/ru.json"),
+  hi: () => import("@/i18n/hi.json"),
 };
 
 function langueEnregistree(): Langue | null {
@@ -183,7 +182,21 @@ export function lister(noms: readonly (string | false | null | undefined)[]): st
 /** Une langue a-t-elle été choisie, ou suit-on encore le système ? */
 export const langueChoisie = (): boolean => langueEnregistree() !== null;
 
-const table: Record<string, string> = courante === "fr" ? {} : CATALOGUES[courante];
+let table: Record<string, string> = {};
+
+/**
+ * Lit le catalogue de la langue affichée. À attendre avant de charger le reste
+ * de l'interface. Illisible, l'écran s'ouvre quand même, en français : une
+ * traduction manquante dégrade, elle ne casse pas.
+ */
+export async function chargerCatalogue(): Promise<void> {
+  if (courante === "fr") return;
+  try {
+    table = (await CATALOGUES[courante]()).default as Record<string, string>;
+  } catch (err) {
+    console.error(`[helix] catalogue « ${courante} » illisible :`, err);
+  }
+}
 
 /**
  * Traduit une phrase française. Sans traduction, rend la phrase telle quelle.
@@ -275,14 +288,6 @@ export function tf(modele: string, ...valeurs: unknown[]): string {
     const v = valeurs[Number(i)];
     return v === undefined || v === null ? "" : String(v);
   });
-}
-
-/** Combien de phrases ce catalogue couvre-t-il ? Affiché dans les réglages. */
-export function couverture(code: Langue): { traduites: number; total: number } {
-  if (code === "fr") return { traduites: 0, total: 0 };
-  const cat = CATALOGUES[code];
-  const traduites = Object.values(cat).filter((v) => typeof v === "string" && v.length > 0).length;
-  return { traduites, total: Object.keys(cat).length };
 }
 
 /*

@@ -612,16 +612,19 @@ export function ModelBehaviorPicker({
         )}
       </Popover>
 
-      <ComparerModeles
-        open={comparer}
-        onClose={() => setComparer(false)}
-        modeles={models}
-        choisi={value}
-        onChoisir={(uid) => {
-          onChange?.(uid);
-          setComparer(false);
-        }}
-      />
+      {/* Monté seulement ouvert (23/12/2026) : fermé, son graphique et ses prix se recalculaient à chaque dessin du Chat. */}
+      {comparer && (
+        <ComparerModeles
+          open
+          onClose={() => setComparer(false)}
+          modeles={models}
+          choisi={value}
+          onChoisir={(uid) => {
+            onChange?.(uid);
+            setComparer(false);
+          }}
+        />
+      )}
     </>
   );
 }

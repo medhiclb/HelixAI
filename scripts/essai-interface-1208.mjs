@@ -98,7 +98,28 @@ try {
   assert.match(html, /<ol[^>]* start="3"[^>]*>.*Trois/);
   assert.doesNotMatch(html, /start="1"/);
 
-  console.log("Interface du 08/12/2026 : gabarit du bot, écritures des Chats regroupées, listes numérotées reprises.");
+  /* ---- Tableaux, séparations et blocs de code (23/12/2026) -------------- */
+  const cellules = (h, balise) => [...h.matchAll(new RegExp(`<${balise} class="([^"]*)">(.*?)</${balise}>`, "g"))].map((m) => [m[2], /text-(start|center|end)/.exec(m[1])?.[1]]);
+  const tableau = rendu("Voici :\n| Mois | Ventes | Avis |\n|:---|---:|:-:|\n| Janvier | 120 | **bon** |\n| Février |\nEnsuite.");
+  assert.deepEqual(cellules(tableau, "th"), [["Mois", "start"], ["Ventes", "end"], ["Avis", "center"]]);
+  assert.deepEqual(cellules(tableau, "td").map((c) => c[0].replace(/<[^>]+>/g, "")), ["Janvier", "120", "bon", "Février", "", ""], "une ligne trop courte ne décale rien");
+  assert.match(tableau, /<p[^>]*>Voici :<\/p>.*<table.*<\/table>.*<p[^>]*>Ensuite\.<\/p>/s);
+  assert.deepEqual(cellules(rendu("| a | b |\n|---|---|\n| `x|y` | 1 \\| 2 |"), "td").map((c) => c[0].replace(/<[^>]+>/g, "")), ["x|y", "1 | 2"], "une barre protégée reste dans sa cellule");
+  assert.deepEqual(cellules(rendu("| a | b | c |\n|---|---|---|\n| 1 || 3 |"), "td").map((c) => c[0]), ["1", "", "3"], "une cellule vide garde sa place");
+  assert.deepEqual(cellules(rendu("a | b\n--- | ---\n1 | 2"), "td").map((c) => c[0]), ["1", "2"], "sans barres au bord");
+  for (const texte of ["vrai | faux, au choix", "| a | b |", "| a | b |\n|---|"]) assert.doesNotMatch(rendu(texte), /<table/, `pas un tableau : ${texte}`);
+  assert.doesNotMatch(rendu("| <img src=x onerror=alert(1)> | b |\n|---|---|\n| <script>1</script> | 2 |"), /<img|<script/, "rien du modèle n'est interprété");
+  assert.match(rendu("Avant\n\n---\n\nAprès"), /Avant.*<hr[^>]*>.*Après/s);
+  const code = rendu("```python\nprint(1)\n---\n| a | b |\n```");
+  assert.match(code, /<span dir="ltr">python<\/span>/);
+  assert.match(code, /<pre dir="ltr"[^>]*>print\(1\)\n---\n\| a \| b \|<\/pre>/, "le code reste tel quel");
+  assert.match(code, /<button/);
+  // Un tableau de 2 000 barres, et une ligne sans fin : le découpage reste immédiat.
+  const depart = Date.now();
+  rendu(`${"| a ".repeat(2000)}|\n${"|---".repeat(2000)}|\n${"- ".repeat(20000)}x\n${"-".repeat(20000)}x`);
+  assert.ok(Date.now() - depart < 2000, `découpage trop lent : ${Date.now() - depart} ms`);
+
+  console.log("Interface du 08/12/2026 : gabarit du bot, écritures des Chats regroupées, listes numérotées reprises ; tableaux et blocs de code.");
 } finally {
   rmSync(d, { recursive: true, force: true });
 }

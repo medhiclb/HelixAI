@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as Evenemen
 import { useNomAssistant } from "@/hooks/useNomAssistant";
 import { ouvrirAssistant } from "@/lib/assistantBureau";
 import { PortraitAssistant } from "./PortraitAssistant";
-import { tf } from "@/lib/i18n";
+import { sens, tf } from "@/lib/i18n";
 
 /**
  * La tête de l'assistant, en bas à droite de la fenêtre (15/12/2026, demande
@@ -15,6 +15,10 @@ import { tf } from "@/lib/i18n";
  * de mouvement, ce n'est plus un clic). Sa place est gardée sur ce poste, en
  * écart depuis le coin bas droit, et toujours ramenée dans la fenêtre quand
  * celle-ci rétrécit.
+ *
+ * En arabe, tout est en miroir : l'écart se compte depuis le coin bas gauche
+ * (23/12/2026). Elle restait à droite, sur le bouton du compte, dont elle
+ * prenait les clics.
  */
 const TAILLE = 46;
 const MARGE = 20;
@@ -72,7 +76,7 @@ export function TeteAssistant() {
     const dy = e.clientY - g.y;
     if (!g.deplace && Math.hypot(dx, dy) < SEUIL) return;
     g.deplace = true;
-    setEcart(borner({ droite: g.depart.droite - dx, bas: g.depart.bas - dy }));
+    setEcart(borner({ droite: g.depart.droite - (sens() === "rtl" ? -dx : dx), bas: g.depart.bas - dy }));
   }, []);
 
   const relache = useCallback(() => {
@@ -110,7 +114,7 @@ export function TeteAssistant() {
       onPointerCancel={relache}
       onClick={clic}
       className="fixed z-40 touch-none rounded-full border-2 border-background bg-primary shadow-lg transition-transform hover:scale-105 active:cursor-grabbing"
-      style={{ width: TAILLE, height: TAILLE, right: ecart.droite, bottom: ecart.bas }}
+      style={{ width: TAILLE, height: TAILLE, insetInlineEnd: ecart.droite, bottom: ecart.bas }}
     >
       <PortraitAssistant nom="" size={TAILLE - 4} className="pointer-events-none" />
     </button>

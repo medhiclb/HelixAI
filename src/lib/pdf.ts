@@ -56,6 +56,8 @@ function imprimer(html: string, titre: string): void {
   doc.close();
   doc.title = titre;
   doc.body.innerHTML = html;
+  // Les commandes de l'écran (« Copier » d'un bloc de code) n'ont rien à faire sur le papier.
+  doc.querySelectorAll("[data-hors-export]").forEach((e) => e.remove());
   cadre.contentWindow?.focus();
   cadre.contentWindow?.print();
   setTimeout(() => cadre.remove(), 60_000);

@@ -9836,8 +9836,10 @@ console.log("\n44. Sept langues, et l'arabe de droite à gauche : déclarations,
   const declarees = [...i18n.slice(i18n.indexOf("export const LANGUES"), i18n.indexOf("] as const")).matchAll(/code: "(\w+)", nom: "[^"]+", natif: "([^"]+)"/g)];
   verifier("interface : neuf langues au sélecteur, chacune sous son nom à elle (Español, Deutsch, العربية, Русский, हिन्दी)", memes(declarees.map((m) => m[1]), SEPT) && ["Español", "Deutsch", "العربية", "English", "Français", "中文", "日本語", "Русский", "हिन्दी"].every((n) => declarees.some((m) => m[2] === n)), declarees.map((m) => m[1] + "=" + m[2]).join(" "));
   verifier(
-    "interface : les catalogues ajoutés depuis le 30/09/2026 sont embarqués, la langue du système est suivie pour toute langue servie, dates et nombres ont leur locale",
-    NOUVELLES.every((l) => i18n.includes('import ' + l + ' from "@/i18n/' + l + '.json"') && new RegExp("\\b" + l + ": " + l + " as Record").test(i18n)) &&
+    "interface : les catalogues ajoutés depuis le 30/09/2026 sont là et lus un à la fois, la langue du système est suivie pour toute langue servie, dates et nombres ont leur locale",
+    NOUVELLES.every((l) => i18n.includes(l + ': () => import("@/i18n/' + l + '.json")')) &&
+      // Le catalogue est lu avant tout module qui appelle `t()` à son chargement, et jamais les huit ensemble (23/12/2026).
+      !/^import .*\.json"/m.test(i18n) && /chargerCatalogue\(\)\.then\(\(\) => import\("\.\/demarrage"\)\)/.test(texte("src", "main.tsx")) &&
       /LANGUES\.find\(\(l\) => l\.code === base\)/.test(i18n) && /es: "es-ES", de: "de-DE", ar: "ar-u-nu-latn"/.test(i18n),
     "i18n.ts",
   );
@@ -9957,7 +9959,7 @@ console.log("\n44. Sept langues, et l'arabe de droite à gauche : déclarations,
   const composeur = texte("src", "components", "chat", "Composer.tsx");
   verifier(
     "Chat : dir=\"auto\" sur la bulle de la personne, sur chaque bloc de la réponse et sur la zone de saisie ; dir=\"ltr\" sur le code",
-    /<p dir="auto" className="whitespace-pre-wrap \[overflow-wrap:anywhere\]">\{texte\}<\/p>/.test(messages) && (riche.match(/dir="auto"/g) ?? []).length >= 4 && /<pre key=\{i\} dir="ltr"/.test(riche) && /<code key=\{n\+\+\} dir="ltr"/.test(riche) && /dir=\{value \? "auto" : undefined\}/.test(composeur),
+    /<p dir="auto" className="whitespace-pre-wrap \[overflow-wrap:anywhere\]">\{texte\}<\/p>/.test(messages) && (riche.match(/dir="auto"/g) ?? []).length >= 4 && /<pre dir="ltr"/.test(riche) && /<code key=\{n\+\+\} dir="ltr"/.test(riche) && /dir=\{value \? "auto" : undefined\}/.test(composeur),
     "MessageList.tsx, TexteRiche.tsx, Composer.tsx",
   );
   verifier("valeur à copier (adresse, code, jeton) : de gauche à droite", /dir="ltr"\s*\n\s*\/\/ Entière/.test(texte("src", "components", "ui", "ACopier.tsx")), "ACopier.tsx");

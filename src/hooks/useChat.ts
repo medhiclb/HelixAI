@@ -297,6 +297,8 @@ interface ReponseEnCours {
   history: Message[];
   controller: AbortController;
   abonnes: Set<(history: Message[]) => void>;
+  /** Le prochain dessin de l'écran, quand du texte attend (`patchTexte`). */
+  dessin?: ReturnType<typeof setTimeout>;
 }
 const reponsesEnCours = new Map<string, ReponseEnCours>();
 export const CHATS_EN_COURS = "helix:chats-en-cours";
@@ -434,20 +436,40 @@ function persisterDans(session: Session, history: Message[], model: string | und
   notifySessionsChanged();
 }
 
+/** Le rythme de l'écran pendant qu'une réponse s'écrit : une vingtaine d'images par seconde, le texte coule encore. */
+const DESSIN_MS = 50;
+
 /** Ouvre la réponse d'un Chat : enregistrée hors de l'écran, suivie par qui s'y abonne. */
 function ouvrirReponse(session: Session, base: Message[], model: string | undefined) {
   const controller = new AbortController();
   const enCours: ReponseEnCours = { history: base, controller, abonnes: new Set() };
   reponsesEnCours.set(session.id, enCours);
   // Tout passe par la réponse en cours ; l'écran la suit tant qu'il montre ce Chat.
+  const prevenir = () => {
+    clearTimeout(enCours.dessin);
+    enCours.dessin = undefined;
+    for (const f of enCours.abonnes) f(enCours.history);
+  };
   const ecrire = (next: Message[]) => {
     enCours.history = next;
-    for (const f of enCours.abonnes) f(next);
+    prevenir();
   };
-  const patch = (id: string, changes: Partial<Message> | ((actuel: Message) => Partial<Message>)) =>
-    ecrire(enCours.history.map((m) => (m.id === id ? { ...m, ...(typeof changes === "function" ? changes(m) : changes) } : m)));
+  const avec = (id: string, changes: Partial<Message> | ((actuel: Message) => Partial<Message>)) =>
+    enCours.history.map((m) => (m.id === id ? { ...m, ...(typeof changes === "function" ? changes(m) : changes) } : m));
+  const patch = (id: string, changes: Partial<Message> | ((actuel: Message) => Partial<Message>)) => ecrire(avec(id, changes));
+  /*
+   * Un morceau de texte : la réponse le reçoit tout de suite, l'écran au plus
+   * tard `DESSIN_MS` après (23/12/2026). Un modèle rapide envoie des centaines
+   * de morceaux par seconde ; redessiner à chacun occupait la page pour des
+   * images que personne ne voit. Tout autre changement (`patch`) s'affiche
+   * aussitôt, texte en attente compris : la fin d'une réponse n'attend pas.
+   */
+  const patchTexte = (id: string, changes: Partial<Message> | ((actuel: Message) => Partial<Message>)) => {
+    enCours.history = avec(id, changes);
+    enCours.dessin ??= setTimeout(prevenir, DESSIN_MS);
+  };
   const persist = () => persisterDans(session, enCours.history, model);
-  return { enCours, controller, ecrire, patch, persist };
+  return { enCours, controller, ecrire, patch, patchTexte, persist };
 }
 
 /**
@@ -601,7 +623,7 @@ async function repondre(
   const replyId = newId();
   const payload = payloadPour(base, userMsg, images(pieces), options.systemPrompt, complement?.pourLeModele);
 
-  const { enCours, controller, ecrire, patch, persist } = ouvrirReponse(session, base, options.model);
+  const { enCours, controller, ecrire, patch, patchTexte, persist } = ouvrirReponse(session, base, options.model);
   ecrire([...enCours.history, userMsg, { id: replyId, role: "assistant", content: "", streaming: true }]);
   /*
    * La question est gardée dès l'envoi, pas seulement à la fin de la
@@ -688,13 +710,13 @@ async function repondre(
           if (durees.premierMot === undefined && content.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "").trim()) {
             durees.premierMot = Date.now() - debut;
           }
-          patch(replyId, { content, durees: { ...durees } });
+          patchTexte(replyId, { content, durees: { ...durees } });
         },
         onReasoning: (chunk) => {
           reasoning += chunk;
           dernierMorceauReflexion = Date.now();
           durees.reflexionDepuis ??= dernierMorceauReflexion;
-          patch(replyId, { reasoning, durees: { ...durees } });
+          patchTexte(replyId, { reasoning, durees: { ...durees } });
         },
         onEvent: (event) => {
           if (event.type === "plan") {
@@ -986,14 +1008,14 @@ async function comparer(
     aveugle: choix.aveugle,
     parallele: choix.parallele,
   };
-  const { enCours, controller, ecrire, patch, persist } = ouvrirReponse(session, base, options.model);
+  const { enCours, controller, ecrire, patch, patchTexte, persist } = ouvrirReponse(session, base, options.model);
   ecrire([...enCours.history, userMsg, { id: replyId, role: "assistant", content: "", streaming: true, arene }]);
   // La question est gardée dès l'envoi, comme pour une réponse ordinaire ; l'arène, elle, ne l'est qu'une fois choisie.
   persist();
   signalerEnCours();
 
-  const cote = (c: Cote, changes: Partial<ReponseArene> | ((actuel: ReponseArene) => Partial<ReponseArene>)) =>
-    patch(replyId, (m) => {
+  const cote = (c: Cote, changes: Partial<ReponseArene> | ((actuel: ReponseArene) => Partial<ReponseArene>), appliquer = patch) =>
+    appliquer(replyId, (m) => {
       if (!m.arene) return {};
       const actuel = m.arene[c];
       return { arene: { ...m.arene, [c]: { ...actuel, ...(typeof changes === "function" ? changes(actuel) : changes) } } };
@@ -1028,11 +1050,11 @@ async function comparer(
             if (durees.premierMot === undefined && content.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, "").trim()) {
               durees.premierMot = Date.now() - debut;
             }
-            cote(c, { content, statut: undefined, durees: { ...durees } });
+            cote(c, { content, statut: undefined, durees: { ...durees } }, patchTexte);
           },
           onReasoning: (chunk) => {
             reasoning += chunk;
-            cote(c, { reasoning });
+            cote(c, { reasoning }, patchTexte);
           },
           onEvent: (event) => {
             if (event.type === "statut") cote(c, { statut: event.message || undefined });
