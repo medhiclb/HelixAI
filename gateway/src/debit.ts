@@ -72,6 +72,9 @@ const REGLES: { methode: string; chemin: string; regle: Regle }[] = [
   { methode: "POST", chemin: "/helix/invitations/rejoindre", regle: { max: 10, fenetreMs: 60_000 } },
   // Rattacher un navigateur en prouvant un compte (interfaceWeb.ts, 14/12/2026) : même mesure que l'invitation.
   { methode: "POST", chemin: "/helix/web/rattacher", regle: { max: 10, fenetreMs: 60_000 } },
+  // Relier un téléphone (telephones.ts, 24/12/2026) : le code vaut une séance, et l'afficher redemande le mot de passe.
+  { methode: "POST", chemin: "/helix/telephones/relier", regle: { max: 10, fenetreMs: 60_000 } },
+  { methode: "POST", chemin: "/helix/telephones/inviter", regle: { max: 10, fenetreMs: 60_000 } },
   /*
    * Notifications de WhatsApp (natifs/messageries.ts) : publiques, et chacune
    * coûte un HMAC. Meta les groupe (jusqu'à 1000 par envoi) : 300 par minute

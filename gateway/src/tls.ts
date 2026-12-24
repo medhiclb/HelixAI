@@ -100,7 +100,14 @@ function genererAutoSigne(): { certPath: string; keyPath: string } | null {
      * clé qui ne va pas avec son certificat.
      */
     const { noms, ips } = nomsEtAdresses();
-    const fait = fabriquerAutoSigne(nom, [...noms, "localhost"], [...ips, "127.0.0.1"]);
+    // La même clé d'un certificat à l'autre : c'est à elle que les téléphones reliés reconnaissent l'instance (certificat.ts).
+    let cleEnPlace: Buffer | undefined;
+    try {
+      cleEnPlace = existsSync(keyPath) ? readFileSync(keyPath) : undefined;
+    } catch {
+      /* illisible : une clé neuve, et les téléphones se relient de nouveau */
+    }
+    const fait = fabriquerAutoSigne(nom, [...noms, "localhost"], [...ips, "127.0.0.1"], 365, cleEnPlace);
     // La clé privée ne doit être lisible que par le compte qui l'héberge.
     writeFileSync(`${keyPath}.tmp`, fait.key, { mode: 0o600 });
     writeFileSync(`${certPath}.tmp`, fait.cert, { mode: 0o644 });

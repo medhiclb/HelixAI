@@ -26,6 +26,8 @@ import * as debit from "./debit.ts";
 import * as clesApi from "./clesApi.ts";
 import * as flux from "./flux.ts";
 import * as invitations from "./invitations.ts";
+import * as telephones from "./telephones.ts";
+import { empreinteCle } from "./certificat.ts";
 import {
   adressePourLesCollegues,
   adressesPourLesCollegues,
@@ -94,7 +96,7 @@ import { chargerReglagesEcran, configEcran, definirModeEcran, modeModifiable } f
 import { applicationEnAttenteDeChoix, chargerChoixMoteur, definirChoixMoteur, etatChoixMoteur } from "./reglagesMoteur.ts";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join as joindre } from "node:path";
-import { homedir as dossierPersonnel, totalmem } from "node:os";
+import { homedir as dossierPersonnel, hostname, totalmem } from "node:os";
 import * as images from "./images.ts";
 import * as optimisation from "./optimisationLocale.ts";
 import { contenuLogiciel, logicielsTrouves, pageLogiciel } from "./importLocal.ts";
@@ -4835,6 +4837,71 @@ async function handleRattacherNavigateur(
   send(res, 200, { jeton: instanceToken(), produit: nomProduit() });
 }
 
+/* ------------------------------ téléphones ------------------------------- */
+
+/**
+ * Prépare le QR code qui relie un téléphone à ce compte (telephones.ts,
+ * 24/12/2026). L'identité est redemandée : ce code ouvre une séance de trente
+ * jours ailleurs, une séance laissée ouverte sur un poste ne doit pas suffire.
+ */
+async function handleTelephoneInviter(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const body = (await readJson(req).catch(() => ({}))) as { motDePasse?: unknown; code?: unknown };
+  if (!instancePartagee()) {
+    return send(res, 409, { error: { code: "instance-fermee", message: t("Cette instance ne répond qu'à cette machine : un téléphone ne pourrait pas la joindre. Ouvrez-la d'abord au réseau, dans Réglages, Profil.") } });
+  }
+  // Sans chiffrement, le code et la séance passeraient en clair sur le Wi-Fi (profil « tls: false », derrière un serveur frontal).
+  if (!tls) {
+    return send(res, 409, { error: { code: "instance-en-clair", message: t("Cette instance n'est pas chiffrée (réglage de son profil de déploiement) : un téléphone ne peut pas s'y relier.") } });
+  }
+  const refus = await confirmerIdentite(qui.userId, body.motDePasse, body.code);
+  if (refus) return send(res, refus.statut, { error: { message: refus.reason, code: "identite-a-confirmer" } });
+
+  const { code, expire } = telephones.creerCode(qui.userId);
+  send(res, 200, {
+    lien: telephones.lienTelephone({
+      code,
+      machine: hostname().replace(/\.local$/, ""),
+      // Certificat fourni par l'administrateur : le téléphone le valide comme un site ordinaire, rien à épingler.
+      empreinte: tls.autoSigne ? empreinteCle(tls.cert) : null,
+      adresses: adressesPourLesCollegues(PORT, true),
+    }),
+    expire: new Date(expire).toISOString(),
+    horsDeChezSoi: propositions(PORT, true).some((p) => p.genre === "prive"),
+  });
+}
+
+/** Le téléphone échange son code contre sa séance. Route publique : voir auth.ts. */
+async function handleTelephoneRelier(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  const body = (await readJson(req).catch(() => ({}))) as { code?: unknown; nom?: unknown; plateforme?: unknown };
+  const accountId = telephones.consommerCode(body.code);
+  const compte = accountId ? (await publicAccounts()).find((c) => c.id === accountId) : undefined;
+  if (!accountId || !compte) {
+    return send(res, 403, { error: { code: "code-inconnu", message: t("Ce code a expiré ou a déjà servi. Affichez-en un nouveau sur votre ordinateur.") } });
+  }
+  const plateforme = body.plateforme === "ios" ? "ios" : "android";
+  const seance = await openSession(accountId, telephones.nomTelephone(body.nom), true, plateforme);
+  journaliser("telephone.relie", accountId, { plateforme, poste: telephones.nomTelephone(body.nom) });
+  send(res, 200, {
+    jeton: instanceToken(),
+    seance: seance.token,
+    expire: new Date(seance.expiresAt).toISOString(),
+    compte: { id: compte.id, email: compte.email, fullName: compte.fullName },
+    produit: nomProduit(),
+  });
+}
+
+/** Le téléphone se retire lui-même : sa séance se ferme, les autres restent. */
+async function handleTelephoneQuitter(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const entete = req.headers["x-helix-session"];
+  const courante = await resolveSession(typeof entete === "string" ? entete : entete?.[0]);
+  const id = courante ? (await listSessions(qui.userId, courante.hash)).find((s) => s.courante)?.id : undefined;
+  send(res, 200, { ok: id ? await revokeSession(qui.userId, id) : false });
+}
+
 /** Lance l'autorisation d'un service distant, ou le branche s'il l'est déjà. */
 async function handleConnecteurConnecter(
   req: http.IncomingMessage,
@@ -7469,6 +7536,9 @@ const traiter = (
       return handleRejoindre(req, res);
     if (req.method === "POST" && path === "/helix/web/rattacher")
       return handleRattacherNavigateur(req, res);
+    if (req.method === "POST" && path === "/helix/telephones/inviter") return handleTelephoneInviter(req, res, url);
+    if (req.method === "POST" && path === "/helix/telephones/relier") return handleTelephoneRelier(req, res);
+    if (req.method === "POST" && path === "/helix/telephones/quitter") return handleTelephoneQuitter(req, res, url);
 
     if (req.method === "POST" && path === "/helix/connecteurs/connecter")
       return handleConnecteurConnecter(req, res, url);

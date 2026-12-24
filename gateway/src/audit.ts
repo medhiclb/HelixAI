@@ -52,6 +52,7 @@ export type AuditAction =
    * servie par l'instance, interfaceWeb.ts, 14/12/2026). Jamais le jeton.
    */
   | "navigateur.rattache"
+  | "telephone.relie"
   | "seance.ouverte"
   | "seance.fermee"
   | "donnees.ecrites"

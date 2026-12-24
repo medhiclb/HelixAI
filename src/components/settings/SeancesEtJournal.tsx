@@ -160,6 +160,7 @@ const LIBELLES: Record<string, string> = {
   "code.sous_agent_modifie": t("Sous-agent de Code modifié"),
   "code.sous_agent_supprime": t("Sous-agent de Code supprimé"),
   "navigateur.rattache": t("Navigateur autorisé sur l'instance par e-mail et mot de passe"),
+  "telephone.relie": t("Téléphone relié par QR code"),
   "employe.memoire_videe": t("Mémoire d'un agent vidée"),
   "employe.memoire_non_videe": t("Mémoire d'un agent non vidée (échec)"),
   "employe.memoire_restauree": t("Mémoire d'un agent restaurée"),

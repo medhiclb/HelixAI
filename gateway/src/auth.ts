@@ -57,6 +57,13 @@ const PUBLIC_PATHS = new Set([
    */
   "/helix/web/rattacher",
   /*
+   * Téléphone qui se relie par QR code (telephones.ts, 24/12/2026) : il n'a
+   * rien, comme un poste invité. Le code l'autorise, et lui seul : affiché par
+   * une personne connectée qui vient de redonner son mot de passe, bon une
+   * fois, dix minutes.
+   */
+  "/helix/telephones/relier",
+  /*
    * Notifications de WhatsApp (natifs/messageries.ts, 28/09/2026) : c'est Meta
    * qui appelle, sans jeton ni séance. Ce qui protège la route : la signature
    * HMAC de chaque notification, faite avec le secret de l'application et

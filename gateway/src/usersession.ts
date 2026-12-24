@@ -1,6 +1,7 @@
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { db } from "./db.ts";
 import { journaliser } from "./audit.ts";
+import { oublierCodesDe } from "./telephones.ts";
 
 /**
  * Séances de travail, par personne et par poste.
@@ -40,6 +41,8 @@ export interface StoredSession {
   expiresAt: number;
   /** « Rester connecté » : prolongations longues, plafond absolu plus large. */
   longue?: boolean;
+  /** Un téléphone relié par QR code (telephones.ts, 24/12/2026) : listé à part, retiré d'un geste. */
+  telephone?: "ios" | "android";
 }
 
 export interface PublicSession {
@@ -51,6 +54,7 @@ export interface PublicSession {
   courante?: boolean;
   /** Ouverte avec « Rester connecté » : l'écran des postes doit le dire. */
   longue?: boolean;
+  telephone?: "ios" | "android";
 }
 
 /*
@@ -143,6 +147,7 @@ export function openSession(
   accountId: string,
   poste: string,
   longue = false,
+  telephone?: "ios" | "android",
 ): Promise<{ token: string; expiresAt: number }> {
   return enFile(async () => {
   const sessions = await charger();
@@ -157,6 +162,7 @@ export function openSession(
     lastSeenAt: maintenant,
     expiresAt: maintenant + (longue ? DUREE_LONGUE_MS : DUREE_MS),
     ...(longue ? { longue: true as const } : {}),
+    ...(telephone ? { telephone } : {}),
   };
 
   // Ménage des séances mortes, sur l'état courant — jamais sur un instantané.
@@ -218,6 +224,7 @@ export async function listSessions(
       id: identifiant(s.hash),
       poste: s.poste,
       ...(s.longue ? { longue: true as const } : {}),
+      ...(s.telephone ? { telephone: s.telephone } : {}),
       createdAt: new Date(s.createdAt).toISOString(),
       lastSeenAt: new Date(s.lastSeenAt).toISOString(),
       courante: s.hash === couranteHash,
@@ -241,6 +248,8 @@ export function revokeSession(accountId: string, id: string): Promise<boolean> {
 
 /** Ferme toutes les séances d'un compte — poste volé, mot de passe changé. */
 export function revokeAll(accountId: string): Promise<number> {
+  // Un code de téléphone affiché juste avant vaudrait une séance neuve juste après.
+  oublierCodesDe(accountId);
   return enFile(async () => {
   const sessions = await charger();
   const reste = sessions.filter((s) => s.accountId !== accountId);

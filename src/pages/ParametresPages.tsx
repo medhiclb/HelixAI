@@ -34,6 +34,7 @@ import { secretsEcrits } from "@/lib/coffre";
 import { InviterCollegue } from "@/components/settings/InviterCollegue";
 import { Abonnement } from "@/components/settings/Abonnement";
 import { OuvrirInstance } from "@/components/settings/OuvrirInstance";
+import { RelierTelephone } from "@/components/settings/RelierTelephone";
 import { CreerCompte } from "@/components/settings/CreerCompte";
 import { ReinitialiserMotDePasse } from "@/components/settings/ReinitialiserMotDePasse";
 import { CodesRecuperation } from "@/components/settings/CodesRecuperation";
@@ -320,6 +321,10 @@ export function ProfilSettings() {
 
       <SettingsRow title={t("Instance")} desc={tf("Configuration de l'instance {0}", branding.name)}>
         <CarteInstance />
+      </SettingsRow>
+
+      <SettingsRow title={t("Téléphone")} desc={t("Vos Chats, Code et vos approbations, depuis votre poche")}>
+        <RelierTelephone />
       </SettingsRow>
 
       <SettingsRow

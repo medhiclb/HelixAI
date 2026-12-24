@@ -1,4 +1,4 @@
-import { createHash, generateKeyPairSync, randomBytes, sign, X509Certificate } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, sign, X509Certificate, type KeyObject } from "node:crypto";
 import { isIP } from "node:net";
 
 /**
@@ -71,13 +71,36 @@ export interface CertificatFabrique {
   key: string;
 }
 
+/** La clé du certificat précédent, si elle est lisible et sur la même courbe ; `null` sinon (on en tire une neuve). */
+function cleReprise(pem: string | Buffer | undefined): { publicKey: KeyObject; privateKey: KeyObject } | null {
+  if (!pem) return null;
+  try {
+    const privateKey = createPrivateKey(pem);
+    if (privateKey.asymmetricKeyType !== "ec" || privateKey.asymmetricKeyDetails?.namedCurve !== "prime256v1") return null;
+    return { publicKey: createPublicKey(privateKey), privateKey };
+  } catch {
+    return null;
+  }
+}
+
+/** L'empreinte de la clé publique d'un certificat (SHA-256 du SubjectPublicKeyInfo, en hexadécimal) : ce qu'un téléphone épingle. */
+export function empreinteCle(pem: string | Buffer): string {
+  return createHash("sha256").update(new X509Certificate(pem).publicKey.export({ type: "spki", format: "der" })).digest("hex");
+}
+
 /**
  * Fabrique un certificat auto-signé pour `nom`, couvrant ces noms et ces
  * adresses, valable `jours` jours (un jour de marge dans le passé, pour une
  * horloge de poste un peu en retard).
+ *
+ * `cleEnPlace` (24/12/2026) : la clé privée du certificat précédent, reprise
+ * si elle est lisible et de la même famille. Un téléphone relié reconnaît
+ * l'instance à cette clé (telephones.ts) : refaite à chaque changement
+ * d'adresse, elle le détachait à chaque nouveau bail DHCP.
  */
-export function fabriquerAutoSigne(nom: string, noms: string[], ips: string[], jours = 365): CertificatFabrique {
-  const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+export function fabriquerAutoSigne(nom: string, noms: string[], ips: string[], jours = 365, cleEnPlace?: string | Buffer): CertificatFabrique {
+  const reprise = cleReprise(cleEnPlace);
+  const { publicKey, privateKey } = reprise ?? generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const spki = publicKey.export({ type: "spki", format: "der" });
   // L'identifiant de clé : SHA-1 de la clé publique brute (RFC 5280 § 4.2.1.2, méthode 1).
   const brute = spki.subarray(spki.length - 65);
