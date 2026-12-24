@@ -53,6 +53,12 @@ export type AuditAction =
    */
   | "navigateur.rattache"
   | "telephone.relie"
+  /** Sauvegardes de l'instance (sauvegarde.ts, 24/12/2026) : jamais la phrase. */
+  | "sauvegarde.reglee"
+  | "sauvegarde.faite"
+  | "sauvegarde.echouee"
+  | "sauvegarde.restauration"
+  | "sauvegarde.restauree"
   | "seance.ouverte"
   | "seance.fermee"
   | "donnees.ecrites"

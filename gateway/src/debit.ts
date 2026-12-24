@@ -44,6 +44,9 @@ const REGLES: { methode: string; chemin: string; regle: Regle }[] = [
   { methode: "POST", chemin: "/helix/code/verifier", regle: { max: 6, fenetreMs: 60_000 } },
   // Fait tourner un interpréteur sur un fichier son.
   { methode: "POST", chemin: "/helix/dictee", regle: { max: 30, fenetreMs: 60_000 } },
+  // Chaque essai dérive une clé (scrypt, 128 Mo) : la phrase ne se devine pas ici.
+  { methode: "POST", chemin: "/helix/sauvegarde/restaurer", regle: { max: 10, fenetreMs: 60_000 } },
+  { methode: "POST", chemin: "/helix/sauvegarde/regler", regle: { max: 10, fenetreMs: 60_000 } },
   // Une page scannée : une à trois secondes de calcul. Un long PDF en envoie une après l'autre.
   { methode: "POST", chemin: "/helix/ocr", regle: { max: 240, fenetreMs: 60_000 } },
   /*

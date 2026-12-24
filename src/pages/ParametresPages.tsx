@@ -46,6 +46,7 @@ import { MoteurLmStudio } from "@/components/settings/MoteurLmStudio";
 import { MoteurDisque } from "@/components/settings/MoteurDisque";
 import { DeuxFacteurs } from "@/components/settings/DeuxFacteurs";
 import { SupprimerCompte } from "@/components/settings/SupprimerCompte";
+import { Sauvegardes } from "@/components/settings/Sauvegardes";
 import { JournauxReglages } from "@/components/settings/JournauxReglages";
 import { SignalerProbleme } from "@/components/settings/SignalerProbleme";
 import { MiseAJour } from "@/components/settings/MiseAJour";
@@ -1895,6 +1896,19 @@ function Autorisation({ ok, titre, manque }: { ok: boolean; titre: string; manqu
         </span>
       </span>
     </div>
+  );
+}
+
+/* ----------------------------- Sauvegardes ----------------------------- */
+
+export function SauvegardeSettings() {
+  return (
+    <SettingsPage
+      title={t("Sauvegardes")}
+      subtitle={t("Une copie chiffrée de toute l'instance, chaque nuit, sur un autre disque. De quoi tout retrouver si l'ordinateur tombe en panne ou est volé.")}
+    >
+      <Sauvegardes />
+    </SettingsPage>
   );
 }
 

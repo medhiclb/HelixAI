@@ -57,6 +57,7 @@ import {
   ImportSettings,
   EcranSettings,
   JournauxSettings,
+  SauvegardeSettings,
   SignalerSettings,
 } from "@/pages/ParametresPages";
 
@@ -150,6 +151,7 @@ const router = creerRouteur([
           { path: "confidentialite", element: <ConfidentialiteSettings /> },
           { path: "apps", element: <AppsSettings /> },
           { path: "importer", element: <ImportSettings /> },
+          { path: "sauvegarde", element: <SauvegardeSettings /> },
           { path: "journaux", element: <JournauxSettings /> },
           { path: "signaler", element: <SignalerSettings /> },
         ],

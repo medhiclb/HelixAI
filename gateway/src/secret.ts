@@ -152,7 +152,7 @@ function ecrireTrousseau(cle: Buffer): boolean {
  * `null` si aucun stockage sûr n'est disponible : mieux vaut alors écrire en
  * clair que de chiffrer avec une clé posée à côté sans le dire.
  */
-export function cleDonnees(): Buffer | null {
+function cleDeLaMachine(): Buffer | null {
   if (cache) return cache;
 
   /*
@@ -281,6 +281,50 @@ export function cleDonnees(): Buffer | null {
   }
 }
 
+/**
+ * La clé des données. D'ordinaire celle de la machine ; après la restauration
+ * d'une sauvegarde venue d'une autre machine (24/12/2026, sauvegarde.ts), celle
+ * de la sauvegarde, gardée dans `cle-restauree` et chiffrée par celle de la
+ * machine. Le trousseau n'est donc jamais réécrit, et la clé restaurée n'est
+ * jamais en clair sur le disque.
+ */
+let effective: Buffer | null = null;
+export const FICHIER_CLE_RESTAUREE = "cle-restauree";
+const cheminCleRestauree = () => join(process.env.HELIX_DATA_DIR ?? join(homedir(), ".helix", "data"), FICHIER_CLE_RESTAUREE);
+
+export function cleDonnees(): Buffer | null {
+  if (effective) return effective;
+  const machine = cleDeLaMachine();
+  if (!lstatSync(cheminCleRestauree(), { throwIfNoEntry: false })) return (effective = machine);
+  try {
+    if (!machine) throw new Error("aucune clé sur cette machine");
+    const b = readFileSync(cheminCleRestauree());
+    const d = createDecipheriv("aes-256-gcm", machine, b.subarray(0, 12), { authTagLength: 16 });
+    d.setAAD(donneesAssociees(FICHIER_CLE_RESTAUREE));
+    d.setAuthTag(b.subarray(12, 28));
+    const cle = Buffer.concat([d.update(b.subarray(28)), d.final()]);
+    if (cle.length !== 32) throw new Error("taille inattendue");
+    return (effective = cle);
+  } catch (err) {
+    // Continuer avec l'autre clé écrirait des données que personne ne relirait ensemble.
+    throw new Error(
+      `La clé de la sauvegarde restaurée (${cheminCleRestauree()}) ne peut pas être lue (${err instanceof Error ? err.message : String(err)}). ` +
+        `${nomProduit()} refuse de démarrer plutôt que de mélanger deux clés. Restaurez de nouveau la sauvegarde.`,
+    );
+  }
+}
+
+/** `cle` telle qu'elle s'écrit dans `cle-restauree` ; `null` si c'est déjà celle de la machine, ou si la machine n'en a pas. */
+export function envelopperCle(cle: Buffer): Buffer | null {
+  const machine = cleDeLaMachine();
+  if (!machine || machine.equals(cle)) return null;
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", machine, iv);
+  c.setAAD(donneesAssociees(FICHIER_CLE_RESTAUREE));
+  const donnees = Buffer.concat([c.update(cle), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), donnees]);
+}
+
 /** Relit une clé en place : illisible ou abîmée, on refuse de démarrer plutôt que de la remplacer. */
 function lireCleExistante(chemin: string): Buffer {
   let texte: string;
@@ -337,8 +381,9 @@ const donneesAssociees = (place: string) => Buffer.from(`helix:${place}`, "utf8"
  * modification est détectée au déchiffrement — un chiffrement sans
  * authentification laisserait un attaquant altérer les données à l'aveugle.
  */
-export function chiffrer(valeur: unknown, place?: string): unknown {
-  const cle = cleDonnees();
+export function chiffrer(valeur: unknown, place?: string, avec?: Buffer): unknown {
+  // `avec` : la clé d'une sauvegarde qu'on remet en place, avant qu'elle ne devienne celle de l'instance.
+  const cle = avec ?? cleDonnees();
   if (!cle) return valeur;
 
   const iv = randomBytes(12);

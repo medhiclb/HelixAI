@@ -1,3 +1,5 @@
+// Avant même le journal : une sauvegarde à remettre en place l'est avant que quiconque n'ouvre les données.
+import "./restaurationDemarrage.ts";
 // Avant tout le reste : le journal de Réglages garde aussi ce qu'écrivent les modules en se chargeant (journal.ts).
 import { lireJournal } from "./journal.ts";
 import { ouvrirSessionCode } from "./creationSessionCode.ts";
@@ -28,6 +30,7 @@ import * as flux from "./flux.ts";
 import * as invitations from "./invitations.ts";
 import * as telephones from "./telephones.ts";
 import * as ocr from "./ocr.ts";
+import * as sauvegarde from "./sauvegarde.ts";
 import { empreinteCle } from "./certificat.ts";
 import {
   adressePourLesCollegues,
@@ -1510,6 +1513,59 @@ async function handleDictee(
     send(res, statut, { error: { message: connue ? err.message : "La dictée a échoué." } });
     // Corps refusé en cours de lecture : on coupe plutôt que de le recevoir jusqu'au bout.
     if (statut === 413) res.once("finish", () => req.destroy());
+  }
+}
+
+/**
+ * Sauvegarde de l'instance (sauvegarde.ts, 24/12/2026). L'administrateur seul :
+ * une sauvegarde contient tout, y compris ce que les autres gardent pour eux.
+ * Son mot de passe est redemandé pour choisir la phrase ou l'endroit, et pour
+ * restaurer.
+ */
+async function handleSauvegarde(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  if (await reserveeALAdministration(res, qui, t("Seul l'administrateur de l'instance s'occupe des sauvegardes."))) return;
+  try {
+    if (req.method === "GET") return send(res, 200, await sauvegarde.etat());
+    const body = (await readJson(req).catch(() => ({}))) as Record<string, unknown>;
+    if (path === "/helix/sauvegarde/vue") {
+      await sauvegarde.oublierResultat();
+      return send(res, 200, { ok: true });
+    }
+    if (path === "/helix/sauvegarde/lancer") {
+      // Peut durer : l'écran suit l'avancement, la réponse n'attend pas la fin.
+      if ((await sauvegarde.etat()).configuree !== true) return send(res, 409, { error: { message: t("Choisissez d'abord où sauvegarder.") } });
+      void sauvegarde.sauvegarder().then(
+        (s) => journaliser("sauvegarde.faite", qui.userId, { nom: s.nom, octets: s.octets, fichiers: s.fichiers }),
+        (err: unknown) => journaliser("sauvegarde.echouee", qui.userId, { motif: err instanceof Error ? err.message : String(err) }),
+      );
+      return send(res, 202, { ok: true });
+    }
+    if (path === "/helix/sauvegarde/lister") return send(res, 200, { sauvegardes: await sauvegarde.trouver(body.dossier) });
+    if (path !== "/helix/sauvegarde/regler" && path !== "/helix/sauvegarde/restaurer") return send(res, 404, { error: { message: t("Adresse inconnue.") } });
+
+    const refus = await confirmerIdentite(qui.userId, body.motDePasse, body.code);
+    if (refus) return send(res, refus.statut, { error: { message: refus.reason, code: "identite-a-confirmer" } });
+    if (path === "/helix/sauvegarde/regler") {
+      await sauvegarde.regler(body);
+      journaliser("sauvegarde.reglee", qui.userId, { dossier: String(body.dossier ?? ""), phraseChangee: body.phrase !== undefined });
+      return send(res, 200, await sauvegarde.etat());
+    }
+    await sauvegarde.preparerRestauration(body.dossier, body.nom, body.phrase, qui.userId);
+    journaliser("sauvegarde.restauration", qui.userId, { nom: String(body.nom) });
+    /*
+     * L'application relance sa passerelle quand elle s'arrête d'elle-même
+     * (electron/main.cjs). Ailleurs (serveur), rien ne le garantit : on le
+     * demande à la personne plutôt que d'éteindre l'instance sous elle.
+     */
+    const relance = canalOuvert();
+    send(res, 200, { ok: true, relance });
+    if (relance) setTimeout(() => { arreterProprement(); process.exit(0); }, 500);
+  } catch (err) {
+    const connue = err instanceof sauvegarde.ErreurSauvegarde;
+    if (!connue) console.error("[sauvegarde]", err);
+    send(res, connue ? err.statut : 500, { error: { message: connue ? err.message : t("La sauvegarde a échoué.") } });
   }
 }
 
@@ -7419,6 +7475,7 @@ const traiter = (
     if (req.method === "POST" && path === "/helix/dictee/installer")
       return handleDicteeInstaller(req, res, url);
     if (req.method === "POST" && path === "/helix/dictee") return handleDictee(req, res, url);
+    if ((req.method === "GET" && path === "/helix/sauvegarde") || (req.method === "POST" && path.startsWith("/helix/sauvegarde/"))) return handleSauvegarde(req, res, url, path);
     if (req.method === "POST" && path === "/helix/ocr") return avecSeance(req, res, url, () => handleOcr(req, res));
 
     if (req.method === "GET" && path === "/helix/courrier")
@@ -7805,6 +7862,13 @@ if (process.platform !== "win32") {
 const DELAI_MIGRATION_MS = 15_000;
 
 async function preparerMagasin(): Promise<void> {
+  // PostgreSQL restauré : avant toute lecture. Un échec arrête le démarrage, il ne laisse pas une base à moitié remise.
+  try {
+    await sauvegarde.remettreBase();
+  } catch (err) {
+    console.error("[sauvegarde] base non remise :", err instanceof Error ? err.message : err);
+    process.exit(1);
+  }
   let delai: ReturnType<typeof setTimeout> | undefined;
   try {
     await Promise.race([
@@ -7925,6 +7989,10 @@ void preparerMagasin().then(() => server.listen(PORT, HOST, () => {
   // Indexation des bases de connaissances interrompue par un arrêt : elle reprend.
   connaissances.demarrer();
   void chargerAgenda().catch(() => {});
+  sauvegarde.demarrer((ok, detail) => journaliser(ok ? "sauvegarde.faite" : "sauvegarde.echouee", "instance", detail));
+  void sauvegarde.resultatRestauration().then((r) => {
+    if (r) journaliser("sauvegarde.restauree", r.par, { ok: r.ok, sauvegardeDu: r.sauvegardeDu, avant: r.avant });
+  }).catch(() => {});
   // Google Drive et Slack : même contrainte, même raison (drive.ts, slack.ts).
   void chargerClientGoogle().catch(() => {});
   void drive.charger().catch(() => {});
