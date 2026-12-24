@@ -9712,7 +9712,7 @@ proposées la veille. SECURITE.md § 96 à 102 dit ce qui est tenu et ce qui n'a
 - **Téléphone** : application à part (dossier « Helix mobile », dérivée de PocketPal AI, MIT). Ici, le
   lien par QR code (`telephones.ts`, `RelierTelephone.tsx`). Les magasins d'applications viendront plus
   tard, décision de Medhi.
-  Dépôt privé `medhiclb/HelixAI-mobile`. Tant que l'application ne se télécharge nulle part, « Relier un
+  Dépôt public `medhiclb/HelixAI-mobile`. Tant que l'application ne se télécharge nulle part, « Relier un
   téléphone » et son article d'aide sont masqués (`features.telephone`, `src/config/branding.ts`).
 - **Scans et photos** : `ocr.ts`, Tesseract livré avec la passerelle.
 - **Sauvegarde chiffrée chaque nuit, et restauration** : `sauvegarde.ts`, Réglages, Sauvegardes.
@@ -9733,4 +9733,10 @@ proposées la veille. SECURITE.md § 96 à 102 dit ce qui est tenu et ce qui n'a
 
 Vérifié : les essais de chaque partie, l'automatisation entière à l'écran avec un faux modèle, la
 passerelle construite sur un PDF scanné. **Pas essayé** : un vrai téléphone, une vraie boîte, de vrais
-modèles sur des factures variées, Windows et Linux, l'application empaquetée.
+modèles sur des factures variées, un vrai fournisseur d'identité.
+
+**Publié le 24/12/2026 : version 2026.1224.1** (commit eb31cf8, 23 fichiers, empreintes relues sur GitHub).
+Batterie 3098/0, essai Windows et Linux vert, la lecture des scans essayée avec la passerelle de
+l'application macOS empaquetée. L'application du téléphone est dans le dépôt public
+`medhiclb/HelixAI-mobile` (décision de Medhi le même jour : public pour que GitHub la compile), pas
+encore dans un magasin.
