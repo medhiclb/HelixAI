@@ -64,6 +64,17 @@ const PUBLIC_PATHS = new Set([
    */
   "/helix/telephones/relier",
   /*
+   * Compte de l'entreprise (connexionEntreprise.ts, 24/12/2026). `retour` : un
+   * navigateur renvoyé par le fournisseur, protégé par le `state`, à usage
+   * unique. Les quatre autres : un navigateur neuf devant l'interface que sert
+   * l'instance ; ailleurs, le module exige lui-même le jeton d'instance.
+   */
+  "/helix/entreprise",
+  "/helix/entreprise/commencer",
+  "/helix/entreprise/suivre",
+  "/helix/entreprise/annuaire",
+  "/helix/entreprise/retour",
+  /*
    * Notifications de WhatsApp (natifs/messageries.ts, 28/09/2026) : c'est Meta
    * qui appelle, sans jeton ni séance. Ce qui protège la route : la signature
    * HMAC de chaque notification, faite avec le secret de l'application et

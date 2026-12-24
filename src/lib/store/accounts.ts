@@ -25,6 +25,8 @@ export interface Account extends User {
   createdAt?: string;
   /** Second facteur actif : « Mot de passe oublié ? » propose alors de le retirer aussi (téléphone perdu). */
   deuxFacteursActive?: boolean;
+  /** Ouvert par l'entreprise (connexionEntreprise.ts) : pas de mot de passe ici. */
+  entrepriseSeule?: boolean;
 }
 
 const KEY = "accounts";
@@ -86,7 +88,7 @@ export async function createAccount(data: {
 }
 
 /** Nom du poste, pour que l'utilisateur reconnaisse ses séances ouvertes. */
-function nomDuPoste(): string {
+export function nomDuPoste(): string {
   if (typeof navigator === "undefined") return t("Poste");
   const plateforme = /Mac/.test(navigator.userAgent)
     ? "Mac"
@@ -109,7 +111,7 @@ function nomDuPoste(): string {
  *  le mot de passe devienne obligatoire, il doit en choisir un. */
 export type Connexion =
   | { ok: true; account: Account }
-  | { ok: false; raison: "a-definir" | "a-changer" | "deja-defini" | "expire" | "refuse"; message: string }
+  | { ok: false; raison: "a-definir" | "a-changer" | "entreprise" | "deja-defini" | "expire" | "refuse"; message: string }
   /**
    * Mot de passe juste, reste le code (`deux-facteurs`), ou l'instance impose
    * un second facteur que ce compte n'a pas encore (`inscription`). `defi`
@@ -126,8 +128,12 @@ type ReponseConnexion = {
 
 /** Traduit la réponse de la passerelle, et ouvre la séance si elle en porte une. */
 async function lireConnexion(res: Response, repli: string): Promise<Connexion> {
-  const body = (await res.json().catch(() => ({}))) as ReponseConnexion;
-  if (res.ok && body.account) {
+  return connexionDepuis(res.ok, (await res.json().catch(() => ({}))) as ReponseConnexion, repli);
+}
+
+/** La même lecture, sur une réponse déjà ouverte (compte de l'entreprise, PorteEntreprise.tsx). */
+export function connexionDepuis(ok: boolean, body: ReponseConnexion, repli: string): Connexion {
+  if (ok && body.account) {
     if (body.session?.token) setSessionToken(body.session.token);
     remember(body.account);
     return { ok: true, account: body.account };
@@ -141,6 +147,7 @@ async function lireConnexion(res: Response, repli: string): Promise<Connexion> {
   if (body.error?.code === "mot-de-passe-deja-defini") {
     return { ok: false, raison: "deja-defini", message };
   }
+  if (body.error?.code === "compte-entreprise") return { ok: false, raison: "entreprise", message };
   if (body.error?.code === "defi-expire") return { ok: false, raison: "expire", message };
   if (body.error?.code === "deux-facteurs-requis" && body.defi) {
     return { ok: false, raison: "deux-facteurs", defi: body.defi, message };

@@ -7,11 +7,14 @@ import { t } from "@/lib/i18n";
  * empreinte, et la liste n'en montre que les quatre derniers caractères.
  */
 
+/** L'usage choisi à la création : parler aux modèles, ou lire les bases de connaissances (MCP). */
+export type Portee = "modeles" | "connaissances";
+
 export interface CleApi {
   id: string;
   nom: string;
   fin: string;
-  portee: "modeles";
+  portee: Portee;
   creee: string;
   derniereUtilisation: string | null;
   expire: string | null;
@@ -51,8 +54,8 @@ export async function chargerClesApi(): Promise<EtatClesApi> {
 }
 
 /** Rend la clé en clair : c'est la seule fois qu'elle existe hors du programme qui la recevra. */
-export async function creerCleApi(nom: string, jours: number | null, motDePasse: string, code?: string): Promise<{ cle: CleApi; secret: string }> {
-  return lire(await poster("/helix/cles-api", { nom, jours, motDePasse, ...(code ? { code } : {}) }));
+export async function creerCleApi(nom: string, jours: number | null, portee: Portee, motDePasse: string, code?: string): Promise<{ cle: CleApi; secret: string }> {
+  return lire(await poster("/helix/cles-api", { nom, jours, portee, motDePasse, ...(code ? { code } : {}) }));
 }
 
 export async function renommerCleApi(id: string, nom: string): Promise<CleApi> {

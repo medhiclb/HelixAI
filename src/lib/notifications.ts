@@ -7,6 +7,7 @@ import { abonnerExecutions } from "@/lib/executions";
 import { visibleTo as tachesVisibles } from "@/lib/store/tasks";
 import { fetchApprobation, subscribeApprobation } from "@/lib/gateway";
 import { libelleOutil } from "@/lib/libellesOutils";
+import { nouvellesAutomatisations } from "@/lib/automatisations";
 import { t, tf } from "@/lib/i18n";
 
 /**
@@ -16,19 +17,20 @@ import { t, tf } from "@/lib/i18n";
  * la personne n'a pas pu voir, parce qu'elle était sur un autre écran ou
  * ailleurs. Rien d'inventé, rien de promotionnel, aucune relance.
  *
- * Cinq sources, toutes existantes par ailleurs :
+ * Six sources, toutes existantes par ailleurs :
  *  - la mise à jour de l'application (electron/miseAJour.cjs) ;
  *  - la mise à jour du moteur des agents, OpenClaw ;
  *  - une action d'agent qui attend un accord (passerelle, approbation.ts) ;
  *  - une tâche déléguée terminée ou échouée (lib/executions.ts) ;
- *  - un chat qu'une collègue vient de partager.
+ *  - un chat qu'une collègue vient de partager ;
+ *  - une automatisation qui a traité un mail ou un document, ou échoué (lib/automatisations.ts).
  *
  * Tout est **local au poste** : la liste vit dans le stockage du navigateur,
  * sous l'identifiant de la personne connectée, et ne part nulle part. Une
  * notification n'est pas une donnée partagée : c'est un pense-bête d'écran.
  */
 
-export type GenreNotification = "maj" | "moteur" | "approbation" | "tache" | "partage";
+export type GenreNotification = "maj" | "moteur" | "approbation" | "tache" | "partage" | "automatisation";
 
 export interface Notification {
   id: string;
@@ -310,6 +312,36 @@ function suivrePartages(): void {
   window.addEventListener("helix:synced", regarder);
 }
 
+/**
+ * Automatisations (24/12/2026) : elles travaillent fenêtre fermée. La date du
+ * dernier passage vu est retenue à part de la liste, pour qu'une cloche vidée ne
+ * se remplisse pas des mêmes passages au tour suivant.
+ */
+function suivreAutomatisations(): void {
+  const regarder = async () => {
+    try {
+      const memoire = `helix:automatisations:vu:${currentUser().id}`;
+      const vu = localStorage.getItem(memoire) ?? "";
+      const nouvelles = (await nouvellesAutomatisations()).filter((n) => n.quand > vu).sort((a, b) => a.quand.localeCompare(b.quand));
+      for (const n of nouvelles) {
+        signaler({
+          id: `automatisation:${n.id}`,
+          genre: "automatisation",
+          titre: n.ok ? n.nom : tf("{0} : un passage a échoué", n.nom),
+          detail: n.source.slice(0, 160),
+          lien: `/services/automatisations?a=${encodeURIComponent(n.automatisation)}`,
+        });
+      }
+      const derniere = nouvelles.at(-1);
+      if (derniere) localStorage.setItem(memoire, derniere.quand);
+    } catch {
+      /* instance injoignable, ou stockage plein : au tour suivant */
+    }
+  };
+  void regarder();
+  setInterval(() => void regarder(), 60_000);
+}
+
 /** À appeler une fois, une personne connectée. Les appels suivants ne font rien. */
 export function demarrerNotifications(): void {
   if (demarre) return;
@@ -319,4 +351,5 @@ export function demarrerNotifications(): void {
   suivreApprobations();
   suivreTaches();
   suivrePartages();
+  suivreAutomatisations();
 }

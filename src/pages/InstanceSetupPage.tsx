@@ -25,6 +25,11 @@ import {
   retenirInvitation,
   type InvitationRecue,
 } from "@/lib/invitations";
+import { PorteEntreprise } from "@/components/PorteEntreprise";
+import { portesEntreprise, type PortesEntreprise, type ReponseEntreprise } from "@/lib/connexionEntreprise";
+import { setSessionToken } from "@/lib/endpoint";
+import { nomDuPoste, toUser, type Account } from "@/lib/store/accounts";
+import { setCurrentUser } from "@/lib/store/identity";
 import { t, tf } from "@/lib/i18n";
 
 /**
@@ -62,6 +67,28 @@ export function InstanceSetupPage({
   const [motDePasse, setMotDePasse] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
+
+  /*
+   * Compte de l'entreprise (24/12/2026) : la preuve de l'identité vaut
+   * l'autorisation du navigateur, et ouvre la séance du même coup. Avec un
+   * second facteur, le navigateur est autorisé et l'écran de connexion suit.
+   */
+  const [portes, setPortes] = useState<PortesEntreprise | null>(null);
+  useEffect(() => {
+    if (web && !invitation) void portesEntreprise(true).then(setPortes);
+  }, [web, invitation]);
+  const parEntreprise = async (r: ReponseEntreprise) => {
+    const { jeton, account, session } = r.corps as { jeton?: string; account?: Account; session?: { token?: string } };
+    if (!jeton) return;
+    const address = window.location.origin;
+    setInstance({ url: address, remote: true, token: jeton, label: address.replace(/^https?:\/\//, "") });
+    if (account && session?.token) {
+      setSessionToken(session.token);
+      setCurrentUser(toUser(account));
+    }
+    await secretsEcrits();
+    onReady();
+  };
 
   // `onReady` recharge la page : le coffre doit avoir enregistré avant, sans
   // quoi l'application repartirait sans savoir à quoi elle est rattachée.
@@ -234,6 +261,7 @@ export function InstanceSetupPage({
           </div>
         ) : (
           <div className="space-y-4">
+            {portes && <div className="border-b border-border pb-4"><PorteEntreprise portes={portes} neuf plus={{ poste: nomDuPoste() }} surReponse={(r) => void parEntreprise(r)} /></div>}
             {invitation && (
               <InfoBox leading={<Link2 size={15} strokeWidth={1.75} />}>
                 {t("Invitation ouverte depuis un lien. Elle rattachera ce poste à")}{" "}

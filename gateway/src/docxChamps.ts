@@ -70,7 +70,12 @@ export class DocxRefuse extends Error {}
 export interface Entree {
   nom: string;
   contenu: Buffer;
+  /** Les octets tels que rangés dans l'archive : une entrée inchangée se recopie sans être recompressée. */
+  stocke: { methode: number; crc: number; donnees: Buffer };
 }
+
+/** Ce qu'une archive peut peser. La traduction (traductionOoxml.ts) accepte des présentations plus lourdes qu'un modèle Word. */
+export type BornesArchive = Pick<{ [K in keyof typeof BORNES_DOCX]: number }, "octets" | "entrees" | "entree" | "total">;
 
 const NOM_SUR = (nom: string) =>
   nom.length > 0 &&
@@ -86,8 +91,8 @@ const NOM_SUR = (nom: string) =>
  * tailles et positions viennent du répertoire central ; chaque en-tête local
  * est relu et doit concorder.
  */
-export function lireArchive(buf: Buffer): Entree[] {
-  if (buf.length > BORNES_DOCX.octets) throw new DocxRefuse("trop gros");
+export function lireArchive(buf: Buffer, bornes: BornesArchive = BORNES_DOCX): Entree[] {
+  if (buf.length > bornes.octets) throw new DocxRefuse("trop gros");
   if (buf.length < 22) throw new DocxRefuse("pas une archive");
   let fin = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65_557); i--) {
@@ -102,7 +107,7 @@ export function lireArchive(buf: Buffer): Entree[] {
   let p = buf.readUInt32LE(fin + 16);
   if (nombre === 0xffff || p === 0xffffffff || tailleRep === 0xffffffff) throw new DocxRefuse("zip64");
   if (buf.readUInt16LE(fin + 4) !== 0 || buf.readUInt16LE(fin + 6) !== 0 || buf.readUInt16LE(fin + 8) !== nombre) throw new DocxRefuse("archive en plusieurs morceaux");
-  if (nombre > BORNES_DOCX.entrees) throw new DocxRefuse("trop d'entrées");
+  if (nombre > bornes.entrees) throw new DocxRefuse("trop d'entrées");
   if (p + tailleRep > fin) throw new DocxRefuse("répertoire hors de l'archive");
   const noms = new Set<string>();
   const plages: [number, number][] = [];
@@ -128,9 +133,9 @@ export function lireArchive(buf: Buffer): Entree[] {
     if (!NOM_SUR(nom)) throw new DocxRefuse("nom d'entrée refusé");
     if (noms.has(nom)) throw new DocxRefuse("entrée en double");
     noms.add(nom);
-    if (taille > BORNES_DOCX.entree) throw new DocxRefuse("entrée trop grosse");
+    if (taille > bornes.entree) throw new DocxRefuse("entrée trop grosse");
     total += taille;
-    if (total > BORNES_DOCX.total) throw new DocxRefuse("archive trop grosse une fois décompressée");
+    if (total > bornes.total) throw new DocxRefuse("archive trop grosse une fois décompressée");
     if (local + 30 > fin || buf.readUInt32LE(local) !== 0x04034b50) throw new DocxRefuse("en-tête local illisible");
     if (buf.readUInt16LE(local + 8) !== methode) throw new DocxRefuse("en-tête local discordant");
     const lNomLocal = buf.readUInt16LE(local + 26);
@@ -156,14 +161,14 @@ export function lireArchive(buf: Buffer): Entree[] {
       if (clair.length !== taille) throw new DocxRefuse("taille discordante");
     }
     if (crc32(clair) !== crc) throw new DocxRefuse("somme de contrôle fausse");
-    entrees.push({ nom, contenu: clair });
+    entrees.push({ nom, contenu: clair, stocke: { methode, crc, donnees } });
   }
   return entrees;
 }
 
 /* ------------------------------- XML en jetons ---------------------------------- */
 
-interface Jeton {
+export interface Jeton {
   brut: string;
   /** Nom de l'élément pour une balise (`w:t`), absent pour du texte ou un commentaire. */
   nom?: string;
@@ -175,7 +180,7 @@ const MOTIF_JETON =
   /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<(\/?)([A-Za-z_][\w.:-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|[^<]+/gy;
 
 /** Découpe sans interpréter ; refuse ce qui n'est pas du XML ordinaire de Word. */
-function enJetons(xml: string): Jeton[] {
+export function enJetons(xml: string): Jeton[] {
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new DocxRefuse("déclaration de type dans le XML");
   const jetons: Jeton[] = [];
   MOTIF_JETON.lastIndex = 0;
@@ -201,7 +206,7 @@ function enJetons(xml: string): Jeton[] {
   return jetons;
 }
 
-const decoder = (s: string) =>
+export const decoder = (s: string) =>
   s.replace(/&(lt|gt|amp|quot|apos|#\d{1,7}|#x[0-9a-fA-F]{1,6});/g, (_, e: string) => {
     if (e === "lt") return "<";
     if (e === "gt") return ">";
@@ -212,7 +217,7 @@ const decoder = (s: string) =>
     return code <= 0x10ffff ? String.fromCodePoint(code) : "";
   });
 
-const attribut = (balise: string, nom: string): string | null => {
+export const attribut = (balise: string, nom: string): string | null => {
   const m = new RegExp(`\\s${nom.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*=\\s*("([^"]*)"|'([^']*)')`).exec(balise);
   return m ? decoder(m[2] ?? m[3] ?? "") : null;
 };

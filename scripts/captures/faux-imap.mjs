@@ -32,7 +32,8 @@ export async function demarrerFauxImap(racine, { hote, adresse, courriels }) {
   // Le plus récent a le plus grand UID : la passerelle les range ainsi, du plus récent au plus ancien.
   const messages = courriels.map((c, i) => ({
     uid: 200 + courriels.length - i,
-    brut: crlf([
+    // `brut` : un message entier, pièces jointes comprises (scripts/essai-automatisations.mjs).
+    brut: c.brut ?? crlf([
       `From: ${c.de}`,
       `To: ${adresse}`,
       `Subject: ${c.objet}`,
@@ -89,8 +90,10 @@ export async function demarrerFauxImap(racine, { hote, adresse, courriels }) {
           const voulus = (/UID FETCH ([\d,:*]+)/i.exec(ligne)?.[1] ?? "").split(",").map(Number);
           messages.forEach((m, n) => {
             if (!voulus.includes(m.uid)) return;
-            const octets = Buffer.from(m.brut, "utf8");
-            s.write(`* ${n + 1} FETCH (UID ${m.uid} INTERNALDATE "15-Dec-2026 09:00:00 +0100" RFC822.SIZE ${octets.length} BODY[]<0> {${octets.length}}\r\n`);
+            const tout = Buffer.from(m.brut, "utf8");
+            const [, debut, longueur] = (/<(\d+)\.(\d+)>/.exec(ligne) ?? []).map(Number);
+            const octets = longueur ? tout.subarray(debut, debut + longueur) : tout;
+            s.write(`* ${n + 1} FETCH (UID ${m.uid} INTERNALDATE "15-Dec-2026 09:00:00 +0100" RFC822.SIZE ${tout.length} BODY[]<${debut || 0}> {${octets.length}}\r\n`);
             s.write(octets);
             s.write(")\r\n");
           });
@@ -105,5 +108,5 @@ export async function demarrerFauxImap(racine, { hote, adresse, courriels }) {
     });
   });
   const port = await new Promise((ok) => serveur.listen(0, "127.0.0.1", () => ok(serveur.address().port)));
-  return { serveur, port, ca: certificat.cert, motDePasse };
+  return { serveur, port, ca: certificat.cert, motDePasse, messages };
 }

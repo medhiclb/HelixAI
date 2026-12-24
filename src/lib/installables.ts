@@ -58,6 +58,7 @@ interface Reponse {
   state?: EtatInstallation;
   managed?: boolean;
   moteurInstalle?: boolean;
+  hasChatModel?: boolean;
   moteur?: "lmstudio" | "llamacpp";
   hardware?: EtatCatalogue["machine"];
 }
@@ -66,15 +67,19 @@ interface Reponse {
  * Modèles adaptés à la machine et pas encore installés, avec l'état de
  * l'installation en cours. Liste vide si l'intégrateur pilote les modèles
  * (profil client) ou si le moteur est absent : rien à proposer alors.
+ *
+ * `premier` (24/12/2026) : aucun modèle de conversation sur cette machine,
+ * moteur compris. C'est la mise en route qu'il faut, pas une liste.
  */
-export async function lireInstallables(): Promise<{ liste: ModeleInstallable[]; etat?: EtatInstallation; local: boolean }> {
+export async function lireInstallables(): Promise<{ liste: ModeleInstallable[]; etat?: EtatInstallation; local: boolean; premier: boolean }> {
   const res = await apiFetch("/helix/provision");
-  if (!res.ok) return { liste: [], local: false };
+  if (!res.ok) return { liste: [], local: false, premier: false };
   const corps = (await res.json().catch(() => ({}))) as Reponse;
   // `local` : les modèles s'installent sur cette machine (pas d'intégrateur qui les prépare).
   const local = corps.managed !== true;
-  if (corps.managed || corps.moteurInstalle === false) return { liste: [], etat: corps.state, local };
-  return { liste: corps.installables ?? [], etat: corps.state, local };
+  const premier = local && (corps.moteurInstalle === false || corps.hasChatModel === false);
+  if (corps.managed || corps.moteurInstalle === false) return { liste: [], etat: corps.state, local, premier };
+  return { liste: corps.installables ?? [], etat: corps.state, local, premier };
 }
 
 /**

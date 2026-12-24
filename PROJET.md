@@ -9703,3 +9703,34 @@ Pas essayé : rien n'a été lancé à l'écran (application Electron non démar
 et icône de barre des menus sous macOS, zone de notification sous Windows et Linux, réveil vocal
 avec un vrai micro (seuils, latence, consommation réelle), « Écouter la réponse », l'onglet
 dans un navigateur ou sous Docker ; `npm run securite` complet, `npm run build`.
+
+### 24/12/2026 : téléphone, scans, sauvegarde, automatisations, MCP, premier modèle
+
+Demande de Medhi (« fais un helixai sur téléphone […] et fais tout ce que tu dis ») : les neuf idées
+proposées la veille. SECURITE.md § 96 à 102 dit ce qui est tenu et ce qui n'a pas été essayé.
+
+- **Téléphone** : application à part (dossier « Helix mobile », dérivée de PocketPal AI, MIT). Ici, le
+  lien par QR code (`telephones.ts`, `RelierTelephone.tsx`). Les magasins d'applications viendront plus
+  tard, décision de Medhi.
+  Dépôt privé `medhiclb/HelixAI-mobile`. Tant que l'application ne se télécharge nulle part, « Relier un
+  téléphone » et son article d'aide sont masqués (`features.telephone`, `src/config/branding.ts`).
+- **Scans et photos** : `ocr.ts`, Tesseract livré avec la passerelle.
+- **Sauvegarde chiffrée chaque nuit, et restauration** : `sauvegarde.ts`, Réglages, Sauvegardes.
+- **Automatisations** : `automatisations.ts`, `texteFichier.ts`, `AutomatisationsPage.tsx`. Choix : une
+  suite fixe, pas un agent. Un mail est écrit par n'importe qui ; un modèle outillé qui le lit donnerait
+  ses outils à l'expéditeur.
+- **Bases de connaissances en MCP** : `serveurConnaissances.ts`, clé d'API de portée séparée.
+- **Chat** : code en couleurs, schémas, formules, tableau vers Excel (`src/lib/rendu`).
+- **Traduire un document** Word ou PowerPoint, mise en page gardée : `traductionOoxml.ts`,
+  `traductions.ts`, `TraductionPage.tsx`, seize langues, glossaire, reprise après un arrêt.
+- **Connexion d'entreprise** : OpenID Connect et annuaire LDAP / Active Directory (`connexionEntreprise.ts`,
+  `oidc.ts`, `ldap.ts`). Éteinte par défaut ; un compte ouvert par l'entreprise n'administre jamais,
+  l'administrateur garde son mot de passe. Aucun vrai fournisseur ni vrai annuaire essayé.
+- **Premier modèle** (ticket 19) : la mise en route ne s'affichait que sans aucun modèle. Une personne
+  qui avait d'abord branché une clé en ligne n'avait aucun moyen d'installer un modèle local : le
+  sélecteur ne proposait rien, et la page Modèles renvoyait vers un écran inatteignable. L'écran a
+  maintenant son adresse (`/modeles/premier`) et un bouton aux deux endroits.
+
+Vérifié : les essais de chaque partie, l'automatisation entière à l'écran avec un faux modèle, la
+passerelle construite sur un PDF scanné. **Pas essayé** : un vrai téléphone, une vraie boîte, de vrais
+modèles sur des factures variées, Windows et Linux, l'application empaquetée.

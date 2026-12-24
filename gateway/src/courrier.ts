@@ -1024,12 +1024,12 @@ export class ClientImap {
    * jointe de plusieurs dizaines de mégaoctets. Le prix à payer est qu'un
    * message très long est coupé ; on le signale plutôt que de le taire.
    */
-  async recuperer(uids: number[], fenetre: number): Promise<MessageBrut[]> {
+  async recuperer(uids: number[], fenetre: number, debut = 0): Promise<MessageBrut[]> {
     if (uids.length === 0) return [];
     // Les UID sont des entiers vérifiés en amont : rien d'extérieur ici.
     const liste = uids.map((u) => String(Math.trunc(u))).join(",");
     const r = await this.commande([
-      `UID FETCH ${liste} (UID INTERNALDATE RFC822.SIZE BODY.PEEK[]<0.${fenetre}>)`,
+      `UID FETCH ${liste} (UID INTERNALDATE RFC822.SIZE BODY.PEEK[]<${debut}.${fenetre}>)`,
     ]);
     if (r.etat !== "OK") throw new ErreurImap("serveur", t("Le serveur a refusé de livrer ces messages."));
 
@@ -3098,6 +3098,96 @@ export async function releverMessages(source: SourceBoite, combien: number): Pro
         return { uid: m.identifiant, date: m.date, expediteur: m.expediteur, objet: m.objet, corps: m.corps, repondreA, messageId, references, remarques: m.remarques };
       });
     return { validite, messages };
+  });
+}
+
+export interface PieceJointe {
+  nom: string;
+  type: string;
+  octets: Buffer;
+  /** Image posée dans le corps du message : un logo de signature, le plus souvent. */
+  incluse: boolean;
+}
+
+/** Au-delà, le message n'est pas rapatrié : ses pièces ne sont pas traitées, et l'automatisation le dit. */
+export const MESSAGE_MAX = 25 * 1024 * 1024;
+const PIECES_MAX = 20;
+
+/** Le nom d'une pièce, y compris sous la forme de la RFC 2231 (`filename*=UTF-8''…`, éventuellement en morceaux). */
+function nomDePiece(...listes: Map<string, string>[]): string {
+  for (const p of listes) {
+    for (const cle of ["filename", "name"]) {
+      const simple = p.get(cle);
+      let etendu = p.get(`${cle}*`) ?? "";
+      let encode = etendu !== "";
+      for (let i = 0; !p.has(`${cle}*`) && i < 20; i++) {
+        const m = p.get(`${cle}*${i}*`);
+        if (m !== undefined) encode = true;
+        const morceau = m ?? p.get(`${cle}*${i}`);
+        if (morceau === undefined) break;
+        etendu += morceau;
+      }
+      if (etendu && encode) {
+        const [, jeu, valeur] = /^([^']*)'[^']*'([\s\S]*)$/.exec(etendu) ?? [];
+        const octets = Buffer.from((valeur ?? etendu).replace(/%([0-9a-f]{2})/gi, (_t, h: string) => String.fromCharCode(parseInt(h, 16))), "latin1");
+        return decoderJeu(octets, jeu || "utf-8");
+      }
+      if (etendu) return etendu;
+      if (simple) return decoderEntete(simple);
+    }
+  }
+  return "";
+}
+
+function relevesDePieces(entetes: Entetes, corps: Buffer, pieces: PieceJointe[], profondeur = 0): void {
+  if (profondeur > 8 || pieces.length >= PIECES_MAX) return;
+  const ct = analyserParametres(entete(entetes, "content-type") || "text/plain");
+  const frontiere = ct.valeur.startsWith("multipart/") ? ct.parametres.get("boundary") : undefined;
+  if (frontiere) {
+    for (const partie of decouperMultipart(corps, frontiere)) {
+      const sous = analyserEntetes(partie);
+      relevesDePieces(sous.entetes, sous.corps, pieces, profondeur + 1);
+    }
+    return;
+  }
+  const disposition = analyserParametres(entete(entetes, "content-disposition"));
+  const nom = nomDePiece(disposition.parametres, ct.parametres);
+  if (!nom && disposition.valeur !== "attachment") return;
+  const octets = decoderTransfert(corps, entete(entetes, "content-transfer-encoding"));
+  if (octets.length === 0) return;
+  pieces.push({ nom, type: ct.valeur, octets, incluse: disposition.valeur !== "attachment" && Boolean(entete(entetes, "content-id")) });
+}
+
+/** Les pièces jointes d'un message brut. */
+export function piecesDuMessageBrut(brut: Buffer): PieceJointe[] {
+  const pieces: PieceJointe[] = [];
+  const { entetes, corps } = analyserEntetes(brut);
+  relevesDePieces(entetes, corps, pieces);
+  return pieces;
+}
+
+/**
+ * Rapatrie un message en entier et rend ses pièces jointes (automatisations.ts,
+ * 24/12/2026). Par tranches, puisque le client refuse un littéral de plus d'un
+ * mégaoctet ; toujours en lecture seule (EXAMINE, BODY.PEEK) : rien n'est marqué
+ * lu. `null` : le message n'est plus là, ou la boîte a été renumérotée.
+ */
+export async function piecesJointes(source: SourceBoite, uid: number, validite: number): Promise<PieceJointe[] | "trop-gros" | null> {
+  return avecSource(source, async (client) => {
+    const etat = await client.etatBoite("INBOX");
+    if (etat.validite !== validite) return null;
+    const morceaux: Buffer[] = [];
+    let recu = 0;
+    for (;;) {
+      const [m] = await client.recuperer([uid], LIMITES.litteral, recu);
+      if (!m) return null;
+      if (m.taille > MESSAGE_MAX) return "trop-gros";
+      morceaux.push(m.brut);
+      recu += m.brut.length;
+      if (m.brut.length === 0 || recu >= m.taille) break;
+      if (recu > MESSAGE_MAX) return "trop-gros";
+    }
+    return piecesDuMessageBrut(Buffer.concat(morceaux));
   });
 }
 

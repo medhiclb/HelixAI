@@ -61,17 +61,18 @@ export function crc32(donnees: Uint8Array): number {
  * 4 Go). Les entrées gardent l'ordre donné : `[Content_Types].xml` en tête, comme
  * le font Word et PowerPoint. Date fixe (1980-01-01) : même texte, même fichier.
  */
-export function zipper(entrees: { nom: string; contenu: string | Buffer }[]): Buffer {
+export function zipper(entrees: { nom: string; contenu: string | Buffer; stocke?: { methode: number; crc: number; donnees: Buffer } }[]): Buffer {
   const locaux: Buffer[] = [];
   const central: Buffer[] = [];
   let decalage = 0;
   for (const e of entrees) {
     const nom = Buffer.from(e.nom, "utf8");
     const brut = typeof e.contenu === "string" ? Buffer.from(e.contenu, "utf8") : e.contenu;
-    const compresse = deflateRawSync(brut, { level: 9 });
-    const methode = compresse.length < brut.length ? 8 : 0;
-    const donnees = methode === 8 ? compresse : brut;
-    const crc = crc32(brut);
+    // Déjà compressée ailleurs (les images d'un document traduit) : recopiée telle quelle.
+    const compresse = e.stocke ? null : deflateRawSync(brut, { level: 9 });
+    const methode = e.stocke?.methode ?? (compresse!.length < brut.length ? 8 : 0);
+    const donnees = e.stocke?.donnees ?? (methode === 8 ? compresse! : brut);
+    const crc = e.stocke?.crc ?? crc32(brut);
 
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);

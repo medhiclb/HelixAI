@@ -189,6 +189,41 @@ export function supprimerGroupe(id: string, qui: string): Promise<Resultat<null>
 }
 
 /**
+ * Groupes de l'annuaire de l'entreprise (connexionEntreprise.ts, 24/12/2026) :
+ * `suivis`, les groupes Helix que l'administrateur a reliés ; `voulus`, ceux où
+ * l'annuaire place la personne aujourd'hui. Elle entre et sort des premiers
+ * seulement. Seul responsable d'un groupe qu'elle quitte : le plus ancien
+ * membre prend la suite, comme à l'effacement d'un compte ; seule membre, elle
+ * y reste (un groupe vide ne se gère plus).
+ */
+export function suivreAnnuaire(qui: string, suivis: ReadonlySet<string>, voulus: ReadonlySet<string>): Promise<void> {
+  return enFile(async () => {
+    const liste = await charger();
+    let entres = 0, sortis = 0;
+    for (const g of liste) {
+      if (!suivis.has(g.id)) continue;
+      const dedans = g.membres.includes(qui);
+      if (dedans === voulus.has(g.id)) continue;
+      if (!dedans) {
+        if (g.membres.length >= MEMBRES_MAX) continue;
+        g.membres.push(qui);
+        entres++;
+      } else {
+        if (g.membres.length === 1) continue;
+        g.membres = g.membres.filter((m) => m !== qui);
+        g.responsables = g.responsables.filter((r) => r !== qui);
+        if (g.responsables.length === 0) g.responsables = [g.membres[0]!];
+        sortis++;
+      }
+      g.updatedAt = new Date().toISOString();
+    }
+    if (entres + sortis === 0) return;
+    await enregistrer(liste);
+    journaliser("groupe.modifie", qui, { par: "annuaire", entres, sortis });
+  });
+}
+
+/**
  * Effacement d'un compte : il sort de tous ses groupes. Un groupe resté sans
  * responsable en reçoit un (son plus ancien membre, le premier de la liste) ;
  * un groupe resté vide disparaît.

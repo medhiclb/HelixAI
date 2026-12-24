@@ -43,6 +43,18 @@ export interface StoredSession {
   longue?: boolean;
   /** Un téléphone relié par QR code (telephones.ts, 24/12/2026) : listé à part, retiré d'un geste. */
   telephone?: "ios" | "android";
+  /** Compte de l'entreprise (24/12/2026) : date au-delà de laquelle la séance meurt, prolongée ou non. */
+  fin?: number;
+}
+
+/*
+ * Durée imposée aux séances d'un compte, en millisecondes, ou `null`. Une
+ * personne partie de l'entreprise n'a plus de mot de passe à changer ici : sa
+ * séance ouverte doit donc finir d'elle-même (connexionEntreprise.ts).
+ */
+let plafondDe: (accountId: string) => Promise<number | null> = async () => null;
+export function brancherPlafond(fn: typeof plafondDe): void {
+  plafondDe = fn;
 }
 
 export interface PublicSession {
@@ -139,7 +151,7 @@ const identifiant = (hash: string) => hash.slice(0, 12);
 
 function estValide(s: StoredSession, maintenant: number): boolean {
   const plafond = s.longue ? DUREE_ABSOLUE_LONGUE_MS : DUREE_ABSOLUE_MS;
-  return s.expiresAt > maintenant && s.createdAt + plafond > maintenant;
+  return s.expiresAt > maintenant && s.createdAt + plafond > maintenant && (s.fin === undefined || s.fin > maintenant);
 }
 
 /** Ouvre une séance et renvoie le jeton, visible une seule fois. */
@@ -150,9 +162,12 @@ export function openSession(
   telephone?: "ios" | "android",
 ): Promise<{ token: string; expiresAt: number }> {
   return enFile(async () => {
+  // Avant de lire la liste : aucun `await` ne doit séparer sa lecture de son écriture.
+  const plafond = await plafondDe(accountId);
   const sessions = await charger();
   const maintenant = Date.now();
   const token = randomBytes(32).toString("base64url");
+  if (plafond !== null) longue = false;
 
   const session: StoredSession = {
     hash: empreinte(token),
@@ -160,7 +175,8 @@ export function openSession(
     poste: poste.slice(0, 80) || "Poste inconnu",
     createdAt: maintenant,
     lastSeenAt: maintenant,
-    expiresAt: maintenant + (longue ? DUREE_LONGUE_MS : DUREE_MS),
+    expiresAt: maintenant + (plafond ?? (longue ? DUREE_LONGUE_MS : DUREE_MS)),
+    ...(plafond !== null ? { fin: maintenant + plafond } : {}),
     ...(longue ? { longue: true as const } : {}),
     ...(telephone ? { telephone } : {}),
   };
@@ -204,7 +220,7 @@ export async function resolveSession(
   // Prolongation glissante, écrite au plus une fois par minute.
   if (maintenant - trouvee.lastSeenAt > 60_000) {
     trouvee.lastSeenAt = maintenant;
-    trouvee.expiresAt = maintenant + (trouvee.longue ? DUREE_LONGUE_MS : DUREE_MS);
+    trouvee.expiresAt = trouvee.fin ?? maintenant + (trouvee.longue ? DUREE_LONGUE_MS : DUREE_MS);
     planifierEcriture();
   }
 

@@ -14,6 +14,7 @@ import {
   deposerBrouillonReponse,
   essayerBoite,
   messageErreurCourrier,
+  piecesJointes,
   releverMessages,
   type Chiffrement,
   type CompteCourrier,
@@ -492,6 +493,33 @@ export async function regler(brut: Record<string, unknown>, qui: Qui): Promise<R
 
 const enCours = new Set<string>();
 
+let auxNouveauxMessages: ((userId: string, validite: number, messages: MessageReleve[]) => void) | null = null;
+export function surNouveauxMessages(f: typeof auxNouveauxMessages): void {
+  auxNouveauxMessages = f;
+}
+
+/** Les pièces jointes d'un message de la boîte de la personne, avec les droits qu'elle a à cet instant. */
+export async function piecesDe(qui: Qui, uid: number, validite: number): Promise<Resultat<Awaited<ReturnType<typeof piecesJointes>>>> {
+  const e = (await lireToutes())[qui.userId];
+  if (!e) return { ok: true, valeur: null };
+  const source = await sourcePour(e, qui);
+  if (!source.ok) return source;
+  try {
+    return { ok: true, valeur: await piecesJointes(source.valeur, uid, validite) };
+  } catch (err) {
+    return { ok: false, statut: 502, message: messageErreurCourrier(err) };
+  }
+}
+
+/** Les messages gardés de la dernière relève, du plus récent au plus ancien : pour essayer une automatisation. */
+export async function derniersMessages(qui: Qui): Promise<Resultat<{ validite: number; messages: MessageReleve[] }>> {
+  const e = (await lireToutes())[qui.userId];
+  if (!e) return { ok: false, statut: 400, message: t("Aucune boîte n'est branchée.") };
+  if (e.source === "commune" && !qui.admin) return { ok: false, statut: 403, message: t("La boîte commune de l'instance est réservée à ses administrateurs.") };
+  const c = lireContenu(e, qui.userId);
+  return { ok: true, valeur: { validite: c.validite, messages: c.messages } };
+}
+
 /**
  * Relève les derniers messages, puis fait trier ceux qui ne l'ont pas été.
  * Lecture et tri hors de la file de la collection (ils prennent du temps),
@@ -568,6 +596,15 @@ export async function relever(qui: Qui): Promise<Resultat<{ nouveaux: number; tr
       const { derniereErreur: _e, ...reste } = x;
       return { ...reste, contenu: chiffrer({ validite: lus.validite, messages } satisfies Contenu, placeContenu(qui.userId)), derniereReleve: new Date().toISOString() };
     });
+    /*
+     * Les automatisations (24/12/2026) ne voient que ce qui arrive après la
+     * première relève de cette boîte : brancher une boîte ne doit pas faire
+     * traiter d'un coup les vingt messages qui s'y trouvaient déjà.
+     */
+    if (avant.validite === lus.validite) {
+      const arrives = releves.filter((m) => !connus.has(m.id));
+      if (arrives.length) auxNouveauxMessages?.(qui.userId, lus.validite, arrives);
+    }
     journaliser("boite_reception.relevee", qui.userId, { source: e.source, nouveaux, tries, erreurs });
     return { ok: true, valeur: { nouveaux, tries, erreurs } };
   } finally {

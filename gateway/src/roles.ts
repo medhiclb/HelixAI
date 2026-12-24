@@ -80,7 +80,15 @@ function declarees(): string[] {
  * des administrateurs appelait `estAdministrateur` pour chaque compte, qui
  * relisait chaque fois tous les comptes.
  */
-export function administrateursParmi(comptes: readonly PublicAccount[]): string[] {
+export function administrateursParmi(tous: readonly PublicAccount[]): string[] {
+  /*
+   * Un compte ouvert par l'entreprise n'administre jamais (24/12/2026,
+   * connexionEntreprise.ts) : ni parce que l'annuaire lui donne l'adresse d'un
+   * administrateur déclaré, ni parce qu'il serait devenu le plus ancien.
+   * L'administrateur garde ainsi toujours un mot de passe local, et une panne
+   * du fournisseur n'enferme pas tout le monde dehors.
+   */
+  const comptes = tous.filter((c) => !c.entrepriseSeule);
   const liste = declarees();
   /*
    * Une adresse que la personne s'est déclarée elle-même (changement de

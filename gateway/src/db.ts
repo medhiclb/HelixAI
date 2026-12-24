@@ -192,6 +192,12 @@ export const COLLECTIONS_INTERNES = [
   "rendezVous",
   "reglagesRendezVous",
   /*
+   * Documents en cours de traduction ou traduits (traductions.ts, 24/12/2026) :
+   * nom, langue, avancement, glossaire. Interne : chacun ne voit que les
+   * siennes ; les fichiers sont à part, chiffrés, effacés après sept jours.
+   */
+  "traductions",
+  /*
    * Outils métier installés (modelesMetier.ts, 14/12/2026) : quel outil, pour
    * qui, et les identifiants et empreintes de ce qu'il a posé. Interne : ce
    * suivi ne sert qu'à l'instance, pour réinstaller sans doublon et ne retirer
@@ -213,6 +219,11 @@ export const COLLECTIONS_INTERNES = [
    * boîte, jamais la synchronisation des postes.
    */
   "boiteReception",
+  /*
+   * Automatisations (automatisations.ts, 24/12/2026) : ce que chacun a réglé,
+   * les lignes relevées et les évènements en attente, chiffrés comme la boîte.
+   */
+  "automatisations",
 ] as const;
 
 export type StoredCollection = Collection | (typeof COLLECTIONS_INTERNES)[number];

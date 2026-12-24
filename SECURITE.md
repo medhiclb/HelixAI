@@ -8965,3 +8965,137 @@ l'attend, si.
 Contrôlé par `scripts/essai-code-ci.mjs` (durée, dossiers vides, ouverture du flux) et la section 51
 de la batterie. **Pas établi** : que ce téléchargement explique le « code 1 » signalé (issue 34) ; il
 peut expliquer un premier démarrage très long ou un manque de mémoire.
+
+## 96. Relier un téléphone par QR code (24 décembre 2026)
+
+`gateway/src/telephones.ts`. Le QR code affiché par l'ordinateur porte les adresses de l'instance,
+l'empreinte de sa clé publique et un code. Le téléphone n'accepte que cette clé, sinon il coupe avant
+d'envoyer quoi que ce soit : le certificat auto-signé n'a donc jamais à être « accepté quand même ».
+
+- **Le code** vaut une séance : seize signes, dix minutes, une fois, un seul en attente par compte.
+  L'afficher redemande le mot de passe et le second facteur. Seule son empreinte est gardée, en
+  mémoire. Dix essais par minute.
+- **Le lien** est dans le fragment (`#`) : jamais dans le journal d'un serveur.
+- **La séance** dure trente jours, prolongée à l'usage, un an au plus. « Retirer » la ferme aussitôt ;
+  changer de mot de passe ou effacer le compte aussi, et fait tomber un code en attente.
+- **Refusé** si l'instance n'est pas chiffrée (https), ou ne répond qu'à cette machine.
+- La clé de l'instance reste la même quand son certificat est refait, sans quoi chaque changement de
+  réseau aurait délié tous les téléphones.
+
+`scripts/essai-telephones.mjs` (9 contrôles). **Pas essayé** : un vrai téléphone.
+
+## 97. Scans, photos et fichiers lus par l'instance (24 décembre 2026)
+
+- **Reconnaissance de texte** (`ocr.ts`) : Tesseract en WebAssembly, dans un fil séparé, une image à la
+  fois, 20 Mo, 40 millions de points et 90 secondes au plus, 40 pages en attente au plus. L'image ne
+  quitte pas l'instance. Le modèle de langue (1 à 4 Mo) vient de `raw.githubusercontent.com`
+  (tesseract-ocr/tessdata_fast), révision figée, taille et empreinte vérifiées à chaque lecture.
+- **Fichiers reçus par mail** (`texteFichier.ts`) : pdf.js dans un fil sans variables d'environnement,
+  384 Mo de mémoire et 60 secondes au plus, 100 pages, sans exécution de code ni polices. Word, Excel et
+  PowerPoint passent par le lecteur d'archives déjà borné de `docxChamps.ts`. 15 Mo par fichier.
+- Un PDF scanné en CCITT ou JBIG2 (télécopieurs, vieux copieurs) n'est pas lu quand il arrive par mail ;
+  déposé dans Fichiers, c'est l'écran qui dessine la page, et il l'est.
+
+## 98. Sauvegarde chiffrée de l'instance (24 décembre 2026)
+
+`gateway/src/sauvegarde.ts`. Un fichier par nuit, AES-256-GCM par tranches de 4 Mo, chacune liée à
+l'en-tête et à son rang (ni coupe, ni échange, ni ajout possible sans être vu), clé tirée de la phrase
+par scrypt (N = 2^17). La sauvegarde contient la clé des données : c'est ce qui la rend restaurable sur
+un ordinateur neuf, et c'est pourquoi la phrase compte autant.
+
+- La phrase n'est pas gardée. La clé qu'on en tire l'est, chiffrée par la clé des données, pour que la
+  copie de la nuit se fasse sans personne.
+- Administrateur seulement ; régler et restaurer redemandent le mot de passe.
+- Une sauvegarde n'est annoncée réussie qu'après relecture entière ; les anciennes ne sont effacées
+  qu'ensuite. Place vérifiée avant d'écrire ; disque débranché ou échec signalés.
+- Restaurer : tout est déchiffré à côté et vérifié avant de toucher à quoi que ce soit ; l'échange se fait
+  au redémarrage ; les données d'avant sont mises de côté, jamais effacées.
+- Refusé vers le dossier des données lui-même, entre rangements différents (fichiers, PostgreSQL), ou
+  si le chiffrement est coupé sur l'instance qui restaure.
+
+`scripts/essai-sauvegarde.mjs` (9 contrôles). **Pas essayé** : une restauration sous Windows, une
+instance de plusieurs gigaoctets, PostgreSQL.
+
+## 99. Bases de connaissances servies en MCP (24 décembre 2026)
+
+`POST /mcp` (`serveurConnaissances.ts`), ouvert par une clé d'API de portée « connaissances ». Trois
+outils, tous en lecture. Une clé d'avant n'ouvre pas ce serveur, et celle-ci n'ouvre pas les modèles.
+
+- Les droits de la titulaire sont relus à chaque appel ; ce qu'elle ne voit pas répond comme un
+  identifiant inventé. Seuls les documents rangés dans une base visible se lisent.
+- `Origin` étrangère refusée (403) : une page web ouverte ailleurs ne peut pas s'en servir. Débit borné
+  par clé. Le journal note l'outil et des nombres, jamais la question ni les passages.
+- L'écran dit que si l'autre logiciel utilise un modèle en ligne, les passages partent chez lui.
+
+`scripts/essai-mcp-connaissances.mjs` (7 contrôles, avec le client officiel du protocole).
+
+## 100. Automatisations : un mail hostile ne commande rien (24 décembre 2026)
+
+`gateway/src/automatisations.ts`. Un mail est écrit par n'importe qui : le modèle qui le lit n'a **aucun
+outil**. Il rend un oui ou un non et des valeurs, tenues à un schéma ; la suite (ranger, ajouter une
+ligne, prévenir) est écrite d'avance par la personne. Rien n'est envoyé, supprimé ni payé.
+
+- Toujours un modèle de l'instance, jamais un modèle en ligne : personne n'est là pour l'accepter.
+- Une valeur absente du texte lu est marquée « à vérifier ». Le nom de fichier composé perd ses
+  séparateurs de chemin. Dans le classeur Excel, une valeur qui commence par `=` reste du texte.
+- Réglages, tableaux et file d'attente chiffrés par personne, effacés avec le compte, dans l'export.
+  Le journal ne garde que des identifiants et des nombres.
+- Bornes : 30 par personne, 12 informations, 2 000 lignes, 200 évènements en attente, trois essais.
+- La boîte est lue sans rien y changer. À la première relève, les messages déjà là ne déclenchent rien.
+
+`scripts/essai-automatisations.mjs` (9 contrôles : injection, chemin, formule, panne du modèle,
+redémarrage, droits). **Pas essayé** : une vraie boîte, un vrai modèle sur des factures variées.
+
+## 101. Traduire un document Word ou PowerPoint (24 décembre 2026)
+
+`gateway/src/traductionOoxml.ts` (module pur) et `traductions.ts` (travaux). Le fichier déposé n'est pas
+fiable : archive et XML passent par les lecteurs bornés de `docxChamps.ts` (30 Mo, 120 Mo ouverts, macros
+et déclarations de type refusées). Un texte traduit n'entre dans le XML qu'échappé, et le résultat est
+rouvert et recompté avant d'être rendu.
+
+- **Modèle de la machine par défaut** ; un modèle en ligne seulement si la personne le choisit. Le modèle
+  n'a aucun outil, et la consigne dit que le document est du contenu, jamais un ordre.
+- **Fichiers** chiffrés, réservés à la personne, effacés après sept jours ou avec le compte ; l'original
+  et le travail intermédiaire le sont dès la fin. Trois traductions à la fois, trente gardées.
+- **Journal** : identifiants et nombres, jamais le nom du fichier ni son texte.
+- Un document qui coupe la passerelle trois fois de suite n'est plus repris tout seul.
+- Ce qui n'a pas pu être traduit reste dans sa langue, et l'écran le compte.
+
+Excel est écarté : ses textes servent aussi aux formules et aux listes de validation.
+
+`scripts/essai-traduction.mjs`. **Pas essayé** : un vrai modèle, Microsoft Word et PowerPoint, de vrais
+documents de bureau.
+
+## 102. Se connecter avec le compte de l'entreprise (24 décembre 2026)
+
+OpenID Connect (Microsoft Entra, Google Workspace, Keycloak, Authentik, tout fournisseur standard) et annuaire LDAP / Active Directory. Code : `connexionEntreprise.ts` (qui entre, avec quel compte), `oidc.ts`, `ldap.ts` (les protocoles), `reseauEntreprise.ts` (les liaisons sortantes), et la fin de `accounts.ts`. Essai : `scripts/essai-connexion-entreprise.mjs`.
+
+### Ce qui est garanti
+
+- **Éteint par défaut.** Réglé par l'administrateur seul, mot de passe (et second facteur) redemandé. La porte ne s'ouvre qu'après un essai réussi avec ce réglage exact ; changer une adresse, un identifiant ou un secret la referme.
+- **L'administrateur garde son mot de passe.** Un compte ouvert par l'entreprise n'administre jamais, ni par son adresse, ni par ancienneté (`roles.ts`). Le dernier administrateur local ne peut pas supprimer son compte tant qu'il reste des comptes d'entreprise.
+- **Une identité tient à son identifiant stable** (`iss` + `sub`, objectGUID, entryUUID, à défaut le DN), jamais à une adresse. Un compte local se rattache par preuve des deux identités, ou par décision de l'administrateur (mot de passe redemandé, jamais vers un autre administrateur).
+- **Microsoft et Google** signent pour toutes les organisations du monde avec les mêmes clés : le locataire (`tid`) ou le domaine (`hd`) est obligatoire et vérifié. `common`, `organizations`, `consumers`, les comptes personnels et les domaines publics (gmail.com...) sont refusés. L'adresse donnée par Microsoft n'est jamais crue sans `xms_edov`. Un invité d'une autre organisation passe toujours par une demande.
+- **Jeton d'identité** : RS256 ou ES256 seulement, la clé vient du fournisseur et son type est imposé par l'algorithme (ni `none`, ni HS256 avec la clé publique, ni clé jointe au jeton). `iss`, `aud`, `azp`, `exp`, `iat`, `nbf`, `nonce`, `sub` vérifiés. Clés relues une fois si l'une est inconnue.
+- **Retour du navigateur** : PKCE S256, `state` et `nonce` à usage unique, dix minutes. La séance va à la fenêtre qui l'a demandée, jamais dans une adresse. Contre un lien de connexion envoyé à une victime : retour sur la boucle locale, ou témoin posé dans le navigateur, sinon un code de six chiffres à recopier (cinq essais).
+- **Annuaire** : LDAPS ou StartTLS, sans repli en clair ; certificat vérifié sur le nom réglé, autorité interne admise. Mot de passe vide refusé avant tout appel. Filtres et DN échappés. Réponses bornées (1 Mo par message, 8 Mo par liaison, 8 secondes). Renvois jamais suivis.
+- **Verrouillage** : quatre essais faux par identifiant, puis une minute, doublée jusqu'à quinze. S'y ajoutent les limites de `debit.ts` et huit liaisons à la fois.
+- **Réseau** : adresses de métadonnées, redirections, http et corps de plus de 512 Ko refusés ; adresse résolue une fois puis fixée. Un fournisseur interne est admis ; un fournisseur d'Internet ne peut pas renvoyer vers le réseau interne.
+- **Second facteur** : s'il est actif sur le compte, ou imposé par l'instance, il reste demandé.
+- **Secrets** : chiffrés sur le disque, jamais rendus à l'écran ni journalisés ; un secret gardé n'est pas envoyé à une nouvelle adresse. Un réglage illisible n'est jamais réécrit.
+- **Un compte d'entreprise n'a pas d'autre porte** : ni « premier mot de passe », ni réinitialisation tant que la connexion est ouverte. Quand un écran redemande le mot de passe, il donne celui de l'annuaire, ou un code à usage unique (cinq minutes) obtenu après une nouvelle connexion.
+
+### Quand quelqu'un part
+
+- **Annuaire** : relu toutes les quinze minutes. Absente, désactivée ou sortie du groupe exigé, la personne perd ses séances (téléphones compris) et ses clés d'API. Annuaire muet : rien ne ferme. Trois absents ou plus, représentant la moitié des comptes : rien ne ferme non plus, le réglage est plus suspect que le départ ; c'est écrit dans les journaux.
+- **OpenID Connect** : le fournisseur ne prévient pas. La personne ne peut plus se reconnecter, mais **une séance ouverte vit jusqu'à la durée choisie** (12 heures par défaut, 24 heures ou 7 jours), sans prolongation. « Fermer l'accès » coupe tout de suite.
+- Clés d'API d'un compte d'entreprise : sans connexion confirmée depuis sept jours, elles sont refusées.
+
+### Limites connues
+
+- Un compte **local relié** garde son mot de passe : son départ de l'annuaire ne le ferme pas. L'administrateur ferme son accès à la main.
+- Fermer un accès arrête les séances, les clés et les tâches programmées, **pas un employé (OpenClaw) déjà en service** : il s'arrête dans sa page.
+- Groupes **directs** seulement : un groupe contenu dans un autre n'est pas suivi. Au-delà d'environ 200 groupes, Microsoft ne les transmet plus dans le jeton : si un groupe est exigé, l'accès est refusé.
+- Confirmation d'identité chez Microsoft et Google : `auth_time` n'est pas toujours transmis. Google ne sait pas imposer la saisie du mot de passe (`select_account` seulement) : la confirmation y prouve l'accès à la session Google, pas une nouvelle saisie.
+- Pas de déconnexion déclenchée par le fournisseur (back-channel logout), pas de SAML, pas de SCIM.
+- **Non essayé** : aucun vrai fournisseur ni vrai annuaire (Microsoft, Google, Keycloak, Authentik, Active Directory, OpenLDAP). Tout a été vérifié contre un faux fournisseur et un faux annuaire écrits pour l'essai. Non essayé non plus dans l'application de bureau.

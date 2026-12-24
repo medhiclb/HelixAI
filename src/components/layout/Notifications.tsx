@@ -9,6 +9,7 @@ import {
   SquareCheckBig,
   Users2,
   Check,
+  Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Popover } from "@/components/ui/Popover";
@@ -41,6 +42,7 @@ const ICONE: Record<GenreNotification, LucideIcon> = {
   approbation: ShieldQuestion,
   tache: SquareCheckBig,
   partage: Users2,
+  automatisation: Workflow,
 };
 
 function useNotifications(): Notification[] {

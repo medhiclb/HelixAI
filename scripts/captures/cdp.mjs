@@ -33,6 +33,9 @@ const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
  */
 export const enJs = (v) => JSON.stringify(v).replace(/[<>/\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
 
+/** Un essai qui dessine a besoin de Chrome : sans lui, il se saute en le disant, au lieu d'échouer. */
+export const chromePresent = () => CHROMES.some((c) => existsSync(c));
+
 export async function lancerChrome({ largeur = 1280, hauteur = 800, densite = 2, langue = "en" } = {}) {
   const binaire = CHROMES.find((c) => existsSync(c));
   if (!binaire) throw new Error("Chrome introuvable : donnez son chemin dans CHROME.");

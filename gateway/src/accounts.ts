@@ -1,5 +1,5 @@
 import { oublierClesDe } from "./clesApi.ts";
-import { pbkdf2, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, pbkdf2, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { db } from "./db.ts";
 import { journaliser } from "./audit.ts";
@@ -87,6 +87,30 @@ export interface StoredAccount {
    * quelqu'un qui abandonne à mi-chemin ne s'enferme pas dehors.
    */
   deuxFacteursEnAttente?: { secret: string; creeLe: string };
+  /** Relié au compte de l'entreprise (connexionEntreprise.ts, 24/12/2026). Ne sort jamais de l'instance. */
+  entreprise?: LienEntreprise;
+  /**
+   * Accès fermé (24/12/2026) : par l'administrateur, ou parce que l'annuaire ne
+   * connaît plus la personne. Aucune séance ne vaut, aucune ne s'ouvre ; les
+   * données restent.
+   */
+  accesFerme?: "administrateur" | "annuaire";
+}
+
+/**
+ * Le lien vers une identité de l'entreprise. Il tient à l'identifiant stable du
+ * fournisseur (`iss` + `sub`) ou de l'annuaire (objectGUID, entryUUID), jamais
+ * à une adresse mail : une adresse change de mains.
+ */
+export interface LienEntreprise {
+  mode: "oidc" | "annuaire";
+  emetteur: string;
+  sujet: string;
+  relieLe: string;
+  /** Compte ouvert par l'entreprise : c'est sa seule porte, il n'a pas de mot de passe Helix. */
+  seule?: true;
+  /** Dernière fois que l'entreprise a confirmé la personne. */
+  verifieLe: string;
 }
 
 /**
@@ -126,11 +150,14 @@ export interface PublicAccount
     | "deuxFacteursEnAttente"
     | "provisoireExpire"
     | "recuperation"
+    | "entreprise"
   > {
   /** Le poste a seulement besoin de savoir s'il faut demander un mot de passe. */
   hasPassword: boolean;
   /** Et s'il faudra un code après le mot de passe. */
   deuxFacteursActive: boolean;
+  /** Ouvert par l'entreprise : l'écran de connexion mène au bon bouton, et ce compte n'administre jamais (roles.ts). */
+  entrepriseSeule?: true;
 }
 
 /**
@@ -295,9 +322,10 @@ export function toPublic(account: StoredAccount): PublicAccount {
     motDePasseProvisoire: _provisoire,
     provisoireExpire: _expire,
     recuperation: _recuperation,
+    entreprise,
     ...rest
   } = account;
-  return { ...rest, hasPassword: Boolean(passwordHash), deuxFacteursActive: Boolean(deuxFacteurs) };
+  return { ...rest, hasPassword: Boolean(passwordHash), deuxFacteursActive: Boolean(deuxFacteurs), ...(entreprise?.seule ? { entrepriseSeule: true as const } : {}) };
 }
 
 export async function publicAccounts(): Promise<PublicAccount[]> {
@@ -607,6 +635,11 @@ export function reinitialiserParAdministrateur(
     }
     const provisoire = provisoireAuHasard();
     const expire = new Date(Date.now() + DUREE_PROVISOIRE_MS).toISOString();
+    // Un compte de l'entreprise n'a qu'une porte : lui donner un mot de passe le laisserait entrer après son départ.
+    if (reserveALEntreprise(cible)) {
+      if (admin.deuxFacteurs) await save(accounts);
+      return { ok: false, statut: 409, reason: t("Ce compte se connecte avec le compte de l'entreprise : son mot de passe se change là-bas.") };
+    }
     const avaitDf = Boolean(cible.deuxFacteurs);
     // Même tableau : `redefinir` enregistre aussi le code de l'administrateur consommé.
     await redefinir(accounts, cible, provisoire, {
@@ -656,6 +689,7 @@ export function creerCodesRecuperation(
     const accounts = await load();
     const compte = accounts.find((a) => a.id === accountId);
     if (!compte) return { ok: false, statut: 404, reason: t("Compte introuvable.") };
+    if (compte.entreprise?.seule) return { ok: false, statut: 409, reason: t("Votre compte se connecte avec celui de l'entreprise : il n'a pas de mot de passe à récupérer.") };
     const refus = await controlerMotDePasse(compte, motDePasse);
     if (refus) return refus;
     if (compte.deuxFacteurs && !(await consommerCode(compte.deuxFacteurs, code))) {
@@ -741,7 +775,8 @@ export function definirPremierMotDePasse(
     const accounts = await load();
     const compte = accounts.find((a) => a.id === accountId);
     if (!compte) return { ok: false, reason: t("Compte introuvable."), statut: 404 };
-    if (compte.passwordHash && compte.salt) {
+    // Sans mot de passe, mais pas sans porte : sinon n'importe quel poste choisirait le mot de passe d'un compte de l'entreprise.
+    if ((compte.passwordHash && compte.salt) || compte.entreprise) {
       return { ok: false, reason: t("Ce compte a déjà un mot de passe."), statut: 409 };
     }
 
@@ -825,7 +860,7 @@ export async function verifyAccount(
   password?: string,
 ): Promise<
   | { ok: true; account: PublicAccount }
-  | { ok: false; reason: string; aDefinir?: boolean; aChanger?: boolean; defi?: string; inscription?: string }
+  | { ok: false; reason: string; aDefinir?: boolean; aChanger?: boolean; defi?: string; inscription?: string; entreprise?: boolean }
 > {
   const attente = blocageRestant(accountId);
   if (attente > 0) {
@@ -839,6 +874,11 @@ export async function verifyAccount(
 
   const account = (await load()).find((a) => a.id === accountId);
   if (!account) return { ok: false, reason: t("Compte introuvable.") };
+
+  // Compte de l'entreprise (24/12/2026) : sa porte est là-bas, un mot de passe Helix n'y change rien.
+  if (reserveALEntreprise(account)) {
+    return { ok: false, reason: t("Ce compte se connecte avec votre compte d'entreprise."), entreprise: true };
+  }
 
   /*
    * Compte créé sans mot de passe, avant que la règle ne change : il ne
@@ -860,6 +900,10 @@ export async function verifyAccount(
     noterEchec(accountId);
     journaliser("connexion.refusee", accountId, { motif: "mot de passe incorrect" });
     return { ok: false, reason: t("Mot de passe incorrect.") };
+  }
+  if (account.accesFerme) {
+    journaliser("connexion.refusee", accountId, { motif: "accès fermé" });
+    return { ok: false, reason: messageAccesFerme() };
   }
   // Empreinte d'avant les 600 000 itérations : refaite maintenant que le mot de passe est connu.
   if ((account.iterations ?? ITERATIONS_ANCIENNES) < ITERATIONS) void renforcerEmpreinte(accountId, account.passwordHash, password);
@@ -889,6 +933,15 @@ export async function verifyAccount(
     };
   }
 
+  return suiteDeConnexion(account, {});
+}
+
+/** Identité prouvée (mot de passe, ou compte de l'entreprise) : reste le second facteur, s'il y en a un. */
+function suiteDeConnexion(
+  account: StoredAccount,
+  detail: Record<string, unknown>,
+): { ok: true; account: PublicAccount } | { ok: false; reason: string; defi?: string; inscription?: string } {
+  const accountId = account.id;
   /*
    * Mot de passe juste, second facteur actif : pas encore de séance. Les échecs
    * ne sont **pas** remis à zéro ici, sans quoi quelqu'un qui connaît le mot de
@@ -896,7 +949,7 @@ export async function verifyAccount(
    * atteindre le verrouillage. Ils ne le sont qu'une fois le code accepté.
    */
   if (account.deuxFacteurs) {
-    journaliser("connexion.second_facteur_demande", accountId, {});
+    journaliser("connexion.second_facteur_demande", accountId, detail);
     return {
       ok: false,
       reason: t("Saisissez le code affiché par votre application d'authentification."),
@@ -913,7 +966,7 @@ export async function verifyAccount(
    * les deux pas suivants.
    */
   if (deuxFacteursObligatoire()) {
-    journaliser("connexion.second_facteur_a_activer", accountId, {});
+    journaliser("connexion.second_facteur_a_activer", accountId, detail);
     return {
       ok: false,
       reason: t("Votre instance exige la double authentification : activez-la pour vous connecter."),
@@ -921,7 +974,7 @@ export async function verifyAccount(
     };
   }
 
-  journaliser("connexion.reussie", accountId, {});
+  journaliser("connexion.reussie", accountId, detail);
   return { ok: true, account: toPublic(account) };
 }
 
@@ -947,7 +1000,7 @@ export async function prouverCompte(emailBrut: unknown, motDePasse: unknown): Pr
   const donne = typeof motDePasse === "string" ? motDePasse : "";
   if (!email || !donne || donne.length > MOT_DE_PASSE_MAX) return refus;
   const compte = (await load()).find((a) => normalise(a.email) === email);
-  if (!compte || !compte.passwordHash || !compte.salt) {
+  if (!compte || !compte.passwordHash || !compte.salt || compte.accesFerme || reserveALEntreprise(compte)) {
     // Le même temps de calcul qu'un vrai compte : la durée ne dit pas si l'adresse existe.
     await derive(donne, "0".repeat(32));
     return refus;
@@ -977,6 +1030,7 @@ export const deuxFacteursObligatoire = (): boolean => deployment().deuxFacteursO
  * ne soit posée ne doit pas la contourner.
  */
 export function seanceAdmise(compte: PublicAccount): boolean {
+  if (compte.accesFerme) return false;
   return !deuxFacteursObligatoire() || compte.deuxFacteursActive;
 }
 
@@ -1110,6 +1164,11 @@ async function appliquerProfil(
     if (adresse !== normalise(compte.email)) {
       if (!FORME_EMAIL.test(adresse) || adresse.length > ADRESSE_MAX) {
         return { ok: false, statut: 400, reason: t("Adresse email invalide.") };
+      }
+
+      // Sans mot de passe à redemander, une séance laissée ouverte suffirait à la changer ; et elle vient de l'entreprise.
+      if (compte.entreprise?.seule) {
+        return { ok: false, statut: 403, reason: t("Votre adresse vient du compte de l'entreprise : elle ne se change pas ici.") };
       }
 
       /*
@@ -1266,6 +1325,20 @@ function refusBlocage(accountId: string): Refus | null {
 async function controlerMotDePasse(compte: StoredAccount, motDePasse: unknown): Promise<Refus | null> {
   const blocage = refusBlocage(compte.id);
   if (blocage) return blocage;
+  if (compte.entreprise?.seule && !compte.passwordHash) {
+    if (typeof motDePasse === "string" && motDePasse && (prendrePreuve(compte.id, motDePasse) || (await verifierParEntreprise(compte.entreprise, motDePasse)))) return null;
+    if (typeof motDePasse === "string" && motDePasse) {
+      noterEchec(compte.id);
+      journaliser("connexion.refusee", compte.id, { motif: "identité non confirmée", par: "entreprise" });
+    }
+    return {
+      ok: false,
+      statut: 403,
+      reason: compte.entreprise.mode === "annuaire"
+        ? t("Donnez ici le mot de passe de votre compte d'entreprise.")
+        : t("Votre compte n'a pas de mot de passe ici. Demandez un code de confirmation dans Réglages, Sécurité, puis saisissez-le à la place."),
+    };
+  }
   if (!compte.passwordHash || !compte.salt) {
     return { ok: false, statut: 409, reason: t("Définissez d'abord un mot de passe.") };
   }
@@ -1677,4 +1750,183 @@ export function retirerCompte(accountId: string): Promise<boolean> {
     for (const [cle, d] of defis) if (d.accountId === accountId) defis.delete(cle);
     return true;
   });
+}
+
+/* ------------------------------------------------------------------------ */
+/*  Compte de l'entreprise (connexionEntreprise.ts, 24/12/2026)              */
+/* ------------------------------------------------------------------------ */
+
+/*
+ * Ce module ne connaît ni OpenID Connect ni LDAP. Deux questions lui viennent
+ * d'ailleurs : cette porte est-elle ouverte en ce moment, et ce mot de passe
+ * est-il celui de l'annuaire ? Sans réponse branchée, c'est non.
+ */
+let porteOuverte: (mode: LienEntreprise["mode"]) => boolean = () => false;
+let verifierParEntreprise: (lien: LienEntreprise, motDePasse: string) => Promise<boolean> = async () => false;
+
+export function brancherEntreprise(p: { porteOuverte: typeof porteOuverte; verifier: typeof verifierParEntreprise }): void {
+  porteOuverte = p.porteOuverte;
+  verifierParEntreprise = p.verifier;
+}
+
+/**
+ * Ce compte n'entre-t-il que par l'entreprise ? Oui tant que sa porte est
+ * ouverte. Si l'administrateur l'éteint pour de bon, il peut redonner un mot de
+ * passe à la personne : elle ne perd pas ses données avec le fournisseur.
+ */
+const reserveALEntreprise = (c: StoredAccount): boolean => c.entreprise?.seule === true && (!c.passwordHash || porteOuverte(c.entreprise.mode));
+
+const messageAccesFerme = () => t("L'accès de ce compte est fermé. Voyez avec l'administrateur de l'instance.");
+
+const memeLien = (a: LienEntreprise | undefined, b: Pick<LienEntreprise, "mode" | "emetteur" | "sujet">): boolean =>
+  a !== undefined && a.mode === b.mode && a.emetteur === b.emetteur && a.sujet === b.sujet;
+
+export async function compteEntreprise(lien: Pick<LienEntreprise, "mode" | "emetteur" | "sujet">): Promise<string | null> {
+  return (await load()).find((a) => memeLien(a.entreprise, lien))?.id ?? null;
+}
+
+export async function lienDe(accountId: string): Promise<LienEntreprise | null> {
+  return (await load()).find((a) => a.id === accountId)?.entreprise ?? null;
+}
+
+/** Les comptes reliés, pour l'écran de l'administrateur et la relecture de l'annuaire. */
+export async function comptesRelies(): Promise<{ id: string; fullName: string; email: string; lien: LienEntreprise; accesFerme?: StoredAccount["accesFerme"] }[]> {
+  return (await load()).flatMap((a) => (a.entreprise ? [{ id: a.id, fullName: a.fullName, email: a.email, lien: a.entreprise, ...(a.accesFerme ? { accesFerme: a.accesFerme } : {}) }] : []));
+}
+
+/** Un compte neuf pour une identité de l'entreprise. Sans mot de passe, et jamais administrateur (roles.ts). */
+export function creerCompteEntreprise(p: {
+  fullName: string;
+  email: string;
+  /** Le fournisseur atteste-t-il l'adresse ? Sinon elle ne rattache aucun partage (`adresseDePartage`). */
+  adresseVerifiee: boolean;
+  lien: Pick<LienEntreprise, "mode" | "emetteur" | "sujet">;
+}): Promise<{ ok: true; account: PublicAccount } | { ok: false; reason: string; adressePrise?: true }> {
+  return enFile(async () => {
+    const email = normalise(p.email);
+    if (!FORME_EMAIL.test(email) || email.length > ADRESSE_MAX || NON_AFFICHABLE.test(email)) return { ok: false, reason: t("Adresse email invalide.") };
+    const accounts = await load();
+    const deja = accounts.find((a) => memeLien(a.entreprise, p.lien));
+    // Deux fenêtres ouvertes ensemble : la seconde trouve le compte de la première.
+    if (deja) return { ok: true, account: toPublic(deja) };
+    if (adresseReservee(accounts, email)) return { ok: false, reason: t("Un compte existe déjà avec cette adresse."), adressePrise: true };
+    const maintenant = new Date().toISOString();
+    const nom = p.fullName.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, " ").replace(/\s+/g, " ").trim().slice(0, NOM_MAX) || email.split("@")[0]!;
+    const compte: StoredAccount = {
+      id: `u_${randomBytes(9).toString("base64url")}`,
+      handle: email.split("@")[0]!,
+      fullName: nom,
+      email,
+      initials: initialsOf(nom),
+      groupIds: [],
+      organisationId: "org_default",
+      createdAt: maintenant,
+      ...(p.adresseVerifiee ? {} : { adresseDeclareeLe: maintenant }),
+      entreprise: { ...p.lien, relieLe: maintenant, verifieLe: maintenant, seule: true },
+    };
+    await save([...accounts, compte]);
+    journaliser("compte.cree", compte.id, { email, par: "entreprise", mode: p.lien.mode });
+    return { ok: true, account: toPublic(compte) };
+  });
+}
+
+/** Relie un compte existant. L'appelant a la preuve des deux identités, ou la décision de l'administrateur. */
+export function relierEntreprise(accountId: string, lien: Pick<LienEntreprise, "mode" | "emetteur" | "sujet">, par: string): Promise<{ ok: true } | Refus> {
+  return enFile(async () => {
+    const accounts = await load();
+    const compte = accounts.find((a) => a.id === accountId);
+    if (!compte) return { ok: false, statut: 404, reason: t("Compte introuvable.") };
+    const tenu = accounts.find((a) => memeLien(a.entreprise, lien));
+    if (tenu && tenu.id !== accountId) return { ok: false, statut: 409, reason: t("Ce compte d'entreprise est déjà relié à un autre compte.") };
+    if (compte.entreprise && !tenu) return { ok: false, statut: 409, reason: t("Ce compte est déjà relié à un autre compte d'entreprise.") };
+    if (tenu) return { ok: true };
+    const maintenant = new Date().toISOString();
+    compte.entreprise = { ...lien, relieLe: maintenant, verifieLe: maintenant };
+    await save(accounts);
+    journaliser("entreprise.reliee", accountId, { mode: lien.mode, par });
+    return { ok: true };
+  });
+}
+
+export function delierEntreprise(accountId: string): Promise<{ ok: true } | Refus> {
+  return enFile(async () => {
+    const accounts = await load();
+    const compte = accounts.find((a) => a.id === accountId);
+    if (!compte?.entreprise) return { ok: false, statut: 404, reason: t("Ce compte n'est relié à aucun compte d'entreprise.") };
+    if (compte.entreprise.seule) return { ok: false, statut: 409, reason: t("Votre compte se connecte seulement avec celui de l'entreprise : il ne peut pas en être séparé.") };
+    delete compte.entreprise;
+    await save(accounts);
+    journaliser("entreprise.deliee", accountId, {});
+    return { ok: true };
+  });
+}
+
+/** Ferme ou rouvre l'accès. Fermé : séances, téléphones et clés d'API tombent tout de suite. */
+export async function reglerAcces(accountId: string, ferme: "administrateur" | "annuaire" | null, detail: Record<string, unknown> = {}): Promise<boolean> {
+  const change = await enFile(async () => {
+    const accounts = await load();
+    const compte = accounts.find((a) => a.id === accountId);
+    if (!compte || (compte.accesFerme ?? null) === ferme) return false;
+    if (ferme) compte.accesFerme = ferme;
+    else delete compte.accesFerme;
+    await save(accounts);
+    return true;
+  });
+  if (!change) return false;
+  if (ferme) {
+    for (const [cle, d] of defis) if (d.accountId === accountId) defis.delete(cle);
+    const seancesFermees = await revokeAll(accountId);
+    journaliser("entreprise.acces_ferme", accountId, { par: ferme, seancesFermees, clesApiRevoquees: await oublierClesDe(accountId), ...detail });
+  } else journaliser("entreprise.acces_rouvert", accountId, detail);
+  return true;
+}
+
+/** L'entreprise vient de confirmer cette personne. Écrit une fois par jour au plus : la date ne sert qu'à compter des jours. */
+export function noterVerification(accountId: string, force = false): Promise<void> {
+  return enFile(async () => {
+    const accounts = await load();
+    const lien = accounts.find((a) => a.id === accountId)?.entreprise;
+    if (!lien || (!force && Date.now() - Date.parse(lien.verifieLe) < 24 * 3600_000)) return;
+    lien.verifieLe = new Date().toISOString();
+    await save(accounts);
+  });
+}
+
+/** La connexion d'un compte dont l'entreprise vient de prouver l'identité : mêmes étapes qu'après un mot de passe juste. */
+export async function connexionParEntreprise(accountId: string): Promise<Awaited<ReturnType<typeof verifyAccount>>> {
+  const blocage = refusBlocage(accountId);
+  if (blocage) return { ok: false, reason: blocage.reason };
+  const compte = (await load()).find((a) => a.id === accountId);
+  if (!compte?.entreprise) return { ok: false, reason: t("Compte introuvable.") };
+  if (compte.accesFerme) {
+    journaliser("connexion.refusee", accountId, { motif: "accès fermé", par: "entreprise" });
+    return { ok: false, reason: messageAccesFerme() };
+  }
+  return suiteDeConnexion(compte, { par: "entreprise", mode: compte.entreprise.mode });
+}
+
+/*
+ * Un compte de l'entreprise n'a pas de mot de passe Helix à redonner avant un
+ * geste sensible (relier un téléphone, retirer le second facteur, supprimer son
+ * compte). Il se reconnecte chez son fournisseur et reçoit un code qui tient
+ * lieu de mot de passe, une fois, cinq minutes : tous les écrans qui demandent
+ * un mot de passe marchent ainsi sans changer.
+ */
+const DUREE_PREUVE_MS = 5 * 60_000;
+const preuves = new Map<string, { empreinte: string; expire: number }>();
+const empreintePreuve = (code: string) => createHash("sha256").update(code.toUpperCase().replace(/[^A-Z0-9]/g, "")).digest("hex");
+
+export function creerPreuve(accountId: string): { code: string; expire: string } {
+  const alphabet = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
+  const code = Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join("")).join("-");
+  const expire = Date.now() + DUREE_PREUVE_MS;
+  preuves.set(accountId, { empreinte: empreintePreuve(code), expire });
+  return { code, expire: new Date(expire).toISOString() };
+}
+
+function prendrePreuve(accountId: string, donne: string): boolean {
+  const p = preuves.get(accountId);
+  if (!p || p.empreinte !== empreintePreuve(donne)) return false;
+  preuves.delete(accountId);
+  return p.expire > Date.now();
 }

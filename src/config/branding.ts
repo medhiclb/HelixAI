@@ -49,12 +49,20 @@ export interface Features {
   reunions: boolean;
   groupes: boolean;
   taches: boolean;
+  /**
+   * « Relier un téléphone ». Éteint tant que l'application du téléphone ne se
+   * télécharge nulle part (24/12/2026) : l'écran inviterait à scanner un code
+   * avec une application introuvable. À passer à `true` dans les deux éditions
+   * le jour de sa publication, et à remettre dans docs/GUIDE.md.
+   */
+  telephone: boolean;
 }
 
 export const EDITION_PRESETS: Record<Edition, Features> = {
   chat: {
     cowork: false,
     abonnement: false,
+    telephone: false,
     code: false,
     projets: true,
     agents: true,
@@ -66,6 +74,7 @@ export const EDITION_PRESETS: Record<Edition, Features> = {
   complete: {
     cowork: true,
     abonnement: false,
+    telephone: false,
     code: true,
     projets: true,
     agents: true,

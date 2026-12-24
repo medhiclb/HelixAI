@@ -206,16 +206,19 @@ export function ModelBehaviorPicker({
   const installationRef = useRef(installation);
   // Des modèles s'installent sur cette machine (pas d'intégrateur qui les prépare) : la page « Modèles » a un sens.
   const [catalogueLocal, setCatalogueLocal] = useState(false);
+  // Aucun modèle sur la machine, moteur compris : le bouton mène à la mise en route (24/12/2026, ticket 19).
+  const [premier, setPremier] = useState(false);
   const enCours = installation && ["checking", "downloading", "loading"].includes(installation.phase);
   useEffect(() => {
     if (!open && !enCours) return;
     let actif = true;
     const lire = () =>
       lireInstallables()
-        .then(({ liste, etat, local }) => {
+        .then(({ liste, etat, local, premier: manque }) => {
           if (!actif) return;
           setInstallables(liste);
           setCatalogueLocal(local);
+          setPremier(manque);
           const avant = installationRef.current;
           installationRef.current = etat;
           setInstallation(etat);
@@ -545,6 +548,23 @@ export function ModelBehaviorPicker({
                      * Ni en haut, avant même d'avoir vu ce qu'on a, ni tout en
                      * bas, après un défilement.
                      */}
+                    {i === 0 && premier && !enCours && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpen(false);
+                          navigate("/modeles/premier");
+                        }}
+                        className="mt-1 flex w-full items-center gap-2 rounded-lg bg-muted px-2 py-2 text-sm text-foreground transition-colors hover:bg-muted/70"
+                      >
+                        <Download size={15} strokeWidth={1.75} />
+                        <span className="flex-1 text-start">
+                          <span className="block">{t("Installer mon premier modèle")}</span>
+                          <span className="block text-xs text-muted-foreground">{t("Choisi pour cette machine, gratuit, rien n'est envoyé.")}</span>
+                        </span>
+                        <ChevronRight size={15} strokeWidth={1.75} />
+                      </button>
+                    )}
                     {i === 0 && installables.length > 0 && (
                       <button
                         type="button"

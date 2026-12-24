@@ -29,7 +29,9 @@ import * as clesApi from "./clesApi.ts";
 import * as flux from "./flux.ts";
 import * as invitations from "./invitations.ts";
 import * as telephones from "./telephones.ts";
+import * as entreprise from "./connexionEntreprise.ts";
 import * as ocr from "./ocr.ts";
+import { servirConnaissances } from "./serveurConnaissances.ts";
 import * as sauvegarde from "./sauvegarde.ts";
 import { empreinteCle } from "./certificat.ts";
 import {
@@ -122,8 +124,10 @@ import * as consignes from "./consignes.ts";
 import * as anonymisation from "./anonymisation.ts";
 import * as modelesMetier from "./modelesMetier.ts";
 import * as documentsTypes from "./documentsTypes.ts";
+import * as traductions from "./traductions.ts";
 import * as arene from "./arene.ts";
 import * as boiteReception from "./boiteReception.ts";
+import * as automatisations from "./automatisations.ts";
 import * as sousAgentsCode from "./sousAgentsCode.ts";
 import * as connaissances from "./connaissances.ts";
 import * as reunions from "./reunions.ts";
@@ -527,7 +531,7 @@ async function handleChat(
     Buffer.byteLength(cleTache) === Buffer.byteLength(CLE_TACHES) &&
     timingSafeEqual(Buffer.from(cleTache), Buffer.from(CLE_TACHES)) &&
     depuisCePoste(req)
-      ? (await publicAccounts().catch(() => [])).some((c) => c.id === tacheDe)
+      ? (await publicAccounts().catch(() => [])).some((c) => c.id === tacheDe && !c.accesFerme)
         ? { userId: tacheDe }
         : null
       : null;
@@ -2541,7 +2545,10 @@ const routeModelesMetier = (chemin: string) => chemin === "/helix/modeles-metier
 const routeAnonymisation = (chemin: string) => chemin === "/helix/anonymisation" || chemin.startsWith("/helix/anonymisation/");
 // Documents types remplis (15/12/2026) : chacun ne voit que les siens et ceux partagés par un administrateur.
 const routeDocumentsTypes = (chemin: string) => chemin === "/helix/documents-types" || chemin.startsWith("/helix/documents-types/");
+// Traduire un document (24/12/2026) : chacun ne voit que ses traductions, administrateur compris.
+const routeTraductions = (chemin: string) => chemin === "/helix/traductions" || chemin.startsWith("/helix/traductions/");
 // Boîte de réception (15/12/2026) : chacun ne lit, ne règle et ne relève que la sienne.
+const routeAutomatisations = (chemin: string) => chemin === "/helix/automatisations" || chemin.startsWith("/helix/automatisations/");
 const routeBoiteReception = (chemin: string) => chemin === "/helix/boite-reception" || chemin.startsWith("/helix/boite-reception/");
 
 // Arène de modèles (14/12/2026) : les votes de qui demande, et l'agrégat pour l'administrateur.
@@ -2583,7 +2590,9 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeConsignes(chemin) ||
   routeModelesMetier(chemin) ||
   routeDocumentsTypes(chemin) ||
+  routeTraductions(chemin) ||
   routeBoiteReception(chemin) ||
+  routeAutomatisations(chemin) ||
   routeArene(chemin) ||
   routeAnonymisation(chemin) ||
   routeSousAgentsCode(chemin) ||
@@ -2628,7 +2637,7 @@ async function handleDataRead(
    * celui-là seulement.
    */
   if (name === "accounts") {
-    const comptes = (await publicAccounts()).map(({ hasPassword: _p, ...reste }) => reste);
+    const comptes = (await publicAccounts()).map(({ hasPassword: _p, accesFerme: _a, ...reste }) => reste);
     return send(res, 200, { collection: name, value: comptes, revision });
   }
 
@@ -3017,8 +3026,13 @@ async function repondreConnexion(
   res: http.ServerResponse,
   result: Awaited<ReturnType<typeof verifyAccount>>,
   body: Record<string, unknown>,
+  /** Le jeton d'instance, pour un navigateur neuf dont l'entreprise vient de prouver l'identité. */
+  plus: { jeton?: string } = {},
 ): Promise<void> {
   if (!result.ok) {
+    if (result.entreprise) {
+      return send(res, 409, { error: { message: result.reason, code: "compte-entreprise" } });
+    }
     // Mot de passe choisi par qui a créé le compte : la personne en choisit un à elle d'abord.
     if (result.aChanger) {
       return send(res, 409, { error: { message: result.reason, code: "mot-de-passe-a-changer" } });
@@ -3033,6 +3047,7 @@ async function repondreConnexion(
       return send(res, 401, {
         error: { message: result.reason, code: "deux-facteurs-a-activer" },
         defi: result.inscription,
+        ...plus,
       });
     }
     // Mot de passe juste, code attendu : le défi remplace la séance.
@@ -3040,6 +3055,7 @@ async function repondreConnexion(
       return send(res, 401, {
         error: { message: result.reason, code: "deux-facteurs-requis" },
         defi: result.defi,
+        ...plus,
       });
     }
     return send(res, 401, { error: { message: result.reason } });
@@ -3054,7 +3070,45 @@ async function repondreConnexion(
     typeof body.poste === "string" ? body.poste : "Poste",
     resterConnecte(body),
   );
-  send(res, 200, { account: result.account, session: seance });
+  send(res, 200, { account: result.account, session: seance, ...plus });
+}
+
+/**
+ * Se connecter avec le compte de l'entreprise (connexionEntreprise.ts,
+ * 24/12/2026). Ce module décide de tout ; ici, seulement ce que dit la requête.
+ */
+async function handleEntreprise(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  if (req.method === "GET" && path === "/helix/entreprise/retour") {
+    const temoin = new RegExp(`(?:^|;\\s*)${entreprise.NOM_TEMOIN}=([A-Za-z0-9_-]{1,100})(?:;|$)`).exec(req.headers.cookie ?? "")?.[1] ?? null;
+    const r = await entreprise.retour(url.searchParams, temoin);
+    res.writeHead(r.ok ? 200 : 400, { "Content-Type": "text/html; charset=utf-8", ...ENTETES_SECURITE, "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'" });
+    res.end(pageRetour(r.titre, r.message, r.ok));
+    return;
+  }
+  // Une page d'un autre site ne lance rien ici, même là où aucun jeton n'est exigé.
+  if (req.headers.origin && !entetesOrigine(req)["Access-Control-Allow-Origin"]) return send(res, 403, { error: { message: t("Origine refusée.") } });
+  const body = req.method === "POST" ? ((await readJson(req, 512 * 1024).catch(() => ({}))) as Record<string, unknown>) : {};
+  /*
+   * La fenêtre est-elle sur la machine de l'instance ? Il faut les trois : la
+   * connexion, le nom demandé et l'origine de la page. Derrière un serveur
+   * frontal, tout le monde arrive de 127.0.0.1.
+   */
+  const locale = (hote: string) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(hote);
+  const origine = String(req.headers.origin ?? "");
+  const surPlace =
+    depuisCePoste(req) && !req.headers["x-forwarded-for"] && !req.headers.forwarded && locale(req.headers.host ?? "") &&
+    (origine === "" || origine === "null" || origine === "helix://app" || locale(origine.replace(/^https?:\/\//, "")));
+  const jeton = hasValidToken(req, url);
+  const r = await entreprise.route(req.method ?? "", path.slice("/helix/entreprise".length).replace(/^\//, ""), body, {
+    jeton,
+    interfaceServie: interfaceServie(),
+    accountId: jeton ? ((await demandeur(req, url))?.userId ?? null) : null,
+    boucle: surPlace ? `${tls ? "https" : "http"}://localhost:${PORT}` : null,
+    adresse: adresseJoignable(req),
+  });
+  if ("connexion" in r) return repondreConnexion(res, r.connexion, body, jeton ? {} : { jeton: instanceToken() });
+  if (r.cookie) res.setHeader("Set-Cookie", r.cookie);
+  send(res, r.statut, r.corps);
 }
 
 /**
@@ -3326,6 +3380,11 @@ async function handleEffacement(
   const body = (await readJson(req).catch(() => ({}))) as { password?: unknown; code?: unknown };
   const refus = await confirmerIdentite(compte.id, body.password, body.code);
   if (refus) return send(res, refus.statut, { error: { message: refus.reason } });
+  // Les comptes ouverts par l'entreprise n'administrent jamais (roles.ts) : le dernier administrateur parti, plus personne ne réglerait rien.
+  const tous = await publicAccounts();
+  if (administrateursParmi(tous).includes(compte.id) && tous.some((c) => c.entrepriseSeule) && administrateursParmi(tous.filter((c) => c.id !== compte.id)).length === 0) {
+    return send(res, 409, { error: { message: t("Vous êtes le seul administrateur, et des collègues se connectent avec le compte de l'entreprise : personne ne pourrait plus régler l'instance. Créez d'abord un autre compte avec un mot de passe.") } });
+  }
   // Côté OpenClaw d'abord : ses conversations avec les employés, et les employés qu'il a déployés.
   const sesEmployes = (await employes.employesDe(compte.id)).map((e) => e.nom);
   await employes.oublierPersonne(compte.id);
@@ -4928,7 +4987,7 @@ async function handleTelephoneInviter(req: http.IncomingMessage, res: http.Serve
   if (!qui) return send(res, 401, sansSeance());
   const body = (await readJson(req).catch(() => ({}))) as { motDePasse?: unknown; code?: unknown };
   if (!instancePartagee()) {
-    return send(res, 409, { error: { code: "instance-fermee", message: t("Cette instance ne répond qu'à cette machine : un téléphone ne pourrait pas la joindre. Ouvrez-la d'abord au réseau, dans Réglages, Profil.") } });
+    return send(res, 409, { error: { code: "instance-fermee", message: t("Cette instance ne répond qu'à cette machine : un téléphone ne pourrait pas la joindre. Ouvrez-la d'abord au réseau : juste en dessous, « Ouvrir l'instance à mes collègues ».") } });
   }
   // Sans chiffrement, le code et la séance passeraient en clair sur le Wi-Fi (profil « tls: false », derrière un serveur frontal).
   if (!tls) {
@@ -4966,7 +5025,7 @@ async function handleTelephoneRelier(req: http.IncomingMessage, res: http.Server
     jeton: instanceToken(),
     seance: seance.token,
     expire: new Date(seance.expiresAt).toISOString(),
-    compte: { id: compte.id, email: compte.email, fullName: compte.fullName },
+    compte: { id: compte.id, email: compte.email, fullName: compte.fullName, organisationId: compte.organisationId },
     produit: nomProduit(),
   });
 }
@@ -5972,7 +6031,7 @@ async function handleClesApi(
      */
     const refus = await confirmerIdentite(qui.userId, b.motDePasse, b.code);
     if (refus) return send(res, refus.statut, { error: { message: refus.reason, code: "identite-a-confirmer" } });
-    return repondre(await clesApi.creerCle(qui.userId, { nom: b.nom, jours: b.jours }), (v) => v);
+    return repondre(await clesApi.creerCle(qui.userId, { nom: b.nom, jours: b.jours, portee: b.portee }), (v) => v);
   }
   if (id && !action && req.method === "POST") {
     return repondre(await clesApi.renommerCle(qui.userId, id, (await corps()).nom), (cle) => ({ cle }));
@@ -5988,9 +6047,10 @@ async function handleClesApi(
  * Liste fermée, comme `EXECUTION` : une route ajoutée plus tard n'est pas
  * ouverte aux clés par omission, il faut l'écrire ici.
  */
-const ROUTES_CLE: { methode: string; chemin: string }[] = [
-  { methode: "GET", chemin: "/v1/models" },
-  { methode: "POST", chemin: "/v1/chat/completions" },
+const ROUTES_CLE: { methode: string; chemin: string; portee: clesApi.Portee }[] = [
+  { methode: "GET", chemin: "/v1/models", portee: "modeles" },
+  { methode: "POST", chemin: "/v1/chat/completions", portee: "modeles" },
+  { methode: "POST", chemin: "/mcp", portee: "connaissances" },
 ];
 
 /**
@@ -6010,6 +6070,9 @@ async function traiterParCle(
   if (!cle) {
     return send(res, 401, { error: { message: t("Clé d'API inconnue, révoquée ou expirée."), code: "cle_invalide" } });
   }
+  if (!ROUTES_CLE.some((r) => r.methode === req.method && r.chemin === path && r.portee === cle.portee)) {
+    return send(res, 403, { error: { message: t("Cette clé a été créée pour un autre usage. Créez-en une pour celui-ci."), code: "hors_portee" } });
+  }
   const verdict = debit.verifierCleApi(cle.id, clesApi.PAR_MINUTE);
   if (!verdict.ok) {
     res.setHeader("Retry-After", String(verdict.retenteDans ?? 60));
@@ -6025,6 +6088,10 @@ async function traiterParCle(
   if (!qui) {
     return send(res, 401, { error: { message: t("Le compte de cette clé n'a plus accès à l'instance."), code: "cle_invalide" } });
   }
+  // Compte de l'entreprise que son fournisseur n'a plus confirmé depuis une semaine : la clé dort (connexionEntreprise.ts).
+  if (!(await entreprise.cleAdmise(cle.userId))) {
+    return send(res, 401, { error: { message: t("Reconnectez-vous avec votre compte d'entreprise pour que cette clé serve de nouveau."), code: "cle_en_sommeil" } });
+  }
   identites.set(req, qui);
   parCleApi.set(req, cle.id);
 
@@ -6034,6 +6101,12 @@ async function traiterParCle(
     return;
   }
   if (req.method === "POST" && path === "/v1/chat/completions") return handleChat(req, res, url);
+  if (req.method === "POST" && path === "/mcp") {
+    // La norme MCP le demande : une page web ouverte ailleurs ne parle pas à ce serveur, même avec une clé.
+    if (req.headers.origin && !entetesOrigine(req)["Access-Control-Allow-Origin"]) return send(res, 403, { error: { message: t("Origine refusée."), code: "origine_refusee" } });
+    const corps = await readJson(req).catch(() => undefined);
+    return servirConnaissances(req, res, corps ?? null, { userId: qui.userId, groupes: qui.groupes ?? [] }, cle.id);
+  }
   send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
 }
 
@@ -6180,6 +6253,66 @@ async function lireOctetsBornes(req: http.IncomingMessage, max: number): Promise
 }
 
 /**
+ * Traduire un document (traductions.ts, 24/12/2026). Déposer : l'en-tête et le
+ * fichier en flux (televersement.ts), arrêté au-delà de la borne ; le nom et le
+ * glossaire ne passent jamais par l'adresse. Le travail continue ici après la
+ * réponse, l'écran relit la liste pour suivre.
+ */
+async function handleTraductions(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const moi = { userId: qui.userId, groupes: qui.groupes ?? [] };
+  const erreur = (r: { statut: number; message: string }) => send(res, r.statut, { error: { message: r.message } });
+  if (path === "/helix/traductions" && req.method === "GET") return send(res, 200, await traductions.lister(moi));
+  if (path === "/helix/traductions" && req.method === "POST") {
+    if (!estEnvoiEnFlux(req)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+    const envoi = await lireEnvoi(req);
+    if (!envoi.ok) return send(res, 400, { error: { message: envoi.message } });
+    const morceaux: Buffer[] = [];
+    let taille = 0;
+    for await (const m of envoi.fichier) {
+      taille += m.length;
+      if (taille > traductions.BORNES.octets) {
+        // Le reste n'est pas lu : la connexion se ferme avec la réponse.
+        res.setHeader("Connection", "close");
+        return send(res, 413, { error: { message: tf("Ce fichier est trop volumineux ({0} Mo au plus).", traductions.BORNES.octets / (1024 * 1024)) } });
+      }
+      morceaux.push(m);
+    }
+    const r = await traductions.lancer(Buffer.concat(morceaux), envoi.entete, moi);
+    return r.ok ? send(res, 200, { traduction: r.valeur }) : erreur(r);
+  }
+  if (path === "/helix/traductions/depuis-fichiers" && req.method === "POST") {
+    const b = await readJson(req, traductions.BORNES.corps).catch(() => null);
+    if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+    const r = await traductions.lancerDepuisFichiers(b as Record<string, unknown>, moi);
+    return r.ok ? send(res, 200, { traduction: r.valeur }) : erreur(r);
+  }
+  const m = /^\/helix\/traductions\/([^/]+)\/(arreter|reprendre|supprimer|resultat)$/.exec(path);
+  if (!m || req.method !== (m[2] === "resultat" ? "GET" : "POST") || !traductions.identifiantTraduction(m[1]!)) return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+  const id = m[1]!;
+  if (m[2] === "supprimer") {
+    const r = await traductions.supprimer(id, moi);
+    return r.ok ? send(res, 200, { ok: true }) : erreur(r);
+  }
+  if (m[2] !== "resultat") {
+    const r = await (m[2] === "arreter" ? traductions.arreter(id, moi) : traductions.reprendre(id, moi));
+    return r.ok ? send(res, 200, { traduction: r.valeur }) : erreur(r);
+  }
+  const r = await traductions.resultat(id, moi);
+  if (!r.ok) return erreur(r);
+  res.writeHead(200, {
+    ...entetesOrigine(req),
+    ...ENTETES_SECURITE,
+    "Content-Type": r.valeur.type,
+    "Content-Length": r.valeur.octets.length,
+    "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(r.valeur.nom)}`,
+    "Cache-Control": "no-store",
+  });
+  res.end(r.valeur.octets);
+}
+
+/**
  * Documents types remplis (documentsTypes.ts, 15/12/2026). Déposer : le
  * fichier en corps brut (10 Mo au plus, arrêté au-delà), le nom, le partage et
  * l'outil métier dans l'adresse. Proposer et remplir : JSON borné à 512 Ko
@@ -6261,6 +6394,33 @@ async function handleBoiteReception(req: http.IncomingMessage, res: http.ServerR
   }
   const r = action === "brancher" ? await boiteReception.brancher(corps, moi) : await boiteReception.regler(corps, moi);
   return r.ok ? send(res, 200, r.valeur) : send(res, r.statut, { error: { message: r.message } });
+}
+
+/**
+ * Automatisations (automatisations.ts, 24/12/2026). La personne est celle de la
+ * séance : personne ne voit ni ne lance celles d'un autre.
+ */
+async function handleAutomatisations(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const [id, action] = path.split("/").slice(3);
+  if (req.method === "GET" && !id) return send(res, 200, await automatisations.etat(qui.userId));
+  if (req.method === "GET" && id === "nouvelles" && !action) return send(res, 200, { nouvelles: await automatisations.nouvelles(qui.userId) });
+  if (req.method !== "POST") return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+  const b = await readJson(req, 32 * 1024).catch(() => ({}));
+  const corps = b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : {};
+  const r = !id
+    ? await automatisations.creer(corps, qui.userId)
+    : id === "essayer" && !action
+      ? await automatisations.essayer(corps, qui.userId)
+      : !action
+        ? await automatisations.modifier(id, corps, qui.userId)
+        : action === "supprimer"
+          ? await automatisations.supprimer(id, qui.userId)
+          : action === "ligne"
+            ? await automatisations.corrigerLigne(id, corps, qui.userId)
+            : ({ ok: false, statut: 404, message: tf("Route inconnue : {0} {1}", req.method, path) } as const);
+  return r.ok ? send(res, 200, { resultat: r.valeur }) : send(res, r.statut, { error: { message: r.message } });
 }
 
 /* ------------------------------------ arène ------------------------------------ */
@@ -7050,10 +7210,15 @@ const traiter = (
   }
   const cleApi = clesApi.clePresentee(req);
   if (cleApi) {
+    // Un client MCP ouvre d'abord un flux (GET) et ferme sa session (DELETE) : ce serveur n'en a pas, et la norme veut 405.
+    if (path === "/mcp" && req.method !== "POST") {
+      res.setHeader("Allow", "POST");
+      return send(res, 405, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+    }
     if (!ROUTES_CLE.some((r) => r.methode === req.method && r.chemin === path)) {
       return send(res, 403, {
         error: {
-          message: t("Une clé d'API n'ouvre que l'API compatible OpenAI (/v1/models, /v1/chat/completions)."),
+          message: t("Une clé d'API n'ouvre que l'API compatible OpenAI (/v1/models, /v1/chat/completions) ou les bases de connaissances (/mcp)."),
           code: "hors_portee",
         },
       });
@@ -7625,6 +7790,7 @@ const traiter = (
       return handleConnecteurConnecter(req, res, url);
     if (req.method === "POST" && path === "/helix/connecteurs/retirer")
       return handleConnecteurRetirer(req, res, url);
+    if (path === "/helix/entreprise" || path.startsWith("/helix/entreprise/")) return handleEntreprise(req, res, url, path);
     if (req.method === "GET" && path === "/helix/oauth/retour")
       return handleOauthRetour(res, url);
     if (req.method === "GET" && path === "/helix/outils") return handleOutils(res);
@@ -7639,6 +7805,8 @@ const traiter = (
     if (routeConsignes(path)) return handleConsignes(req, res, url, path);
     if (routeModelesMetier(path)) return handleModelesMetier(req, res, url, path);
     if (routeDocumentsTypes(path)) return handleDocumentsTypes(req, res, url, path);
+    if (routeTraductions(path)) return handleTraductions(req, res, url, path);
+    if (routeAutomatisations(path)) return handleAutomatisations(req, res, url, path);
     if (routeBoiteReception(path)) return handleBoiteReception(req, res, url, path);
     if (routeArene(path)) return handleArene(req, res, url, path);
     if (routeAnonymisation(path)) return handleAnonymisation(req, res, url, path);
@@ -7900,6 +8068,8 @@ async function preparerMagasin(): Promise<void> {
   await anonymisation.chargerReglagesAnonymisation();
   // La boîte de réception masque aussi ce qu'elle envoie à un modèle distant (15/12/2026).
   boiteReception.brancherMasquage(anonymisation.masquerPourBoite);
+  // Avant d'écouter : un mail relevé ou un document déposé dans les premières secondes ne doit pas passer à côté.
+  automatisations.demarrerAutomatisations();
   await optimisation.chargerOptimisation();
   await chargerContextesModeles();
   // Mode « machine de l'agent » choisi : elle démarre avec l'instance, sans attendre la première demande.
@@ -7918,7 +8088,7 @@ server.on("error", (err: NodeJS.ErrnoException) => {
   console.error(`[helix-gateway] écoute impossible sur ${HOST}:${PORT} : ${err.code ?? err.message}`);
   process.exit(1);
 });
-void preparerMagasin().then(() => server.listen(PORT, HOST, () => {
+void preparerMagasin().then(() => entreprise.demarrer()).then(() => server.listen(PORT, HOST, () => {
   const schema = tls ? "https" : "http";
   console.log(`[helix-gateway] écoute sur ${schema}://${HOST}:${PORT}`);
   // L'adresse réellement ouverte (« localhost » peut donner ::1) : l'adresse de retour de X en dépend (oauthNatif.ts, SECURITE.md § 43).
@@ -8170,6 +8340,8 @@ async function demarrerEmployes(): Promise<void> {
   employes.demarrerDeclencheurCourrier();
   // Boîte de réception (15/12/2026) : ne relève que les boîtes dont la personne a demandé une relève automatique.
   boiteReception.demarrerReleveAutomatique();
+  // Les traductions coupées par l'arrêt reprennent (traductions.ts, 24/12/2026).
+  void traductions.demarrer().catch((err: unknown) => console.error("[traduction] reprise impossible :", err instanceof Error ? err.message : err));
   // Réunions dont la transcription a été interrompue par un arrêt : elles reprennent.
   void reunions.reprendreAuDemarrage().catch(() => undefined);
   // Rendez-vous : une rédaction interrompue se dit ; la préparation de la veille (désactivée par défaut) se regarde tous les quarts d'heure.

@@ -122,7 +122,7 @@ try {
   const relie = deux.find((r) => r.statut === 200).corps;
   assert.equal(relie.jeton, "jeton-essai");
   assert.equal(relie.compte.email, "alice@example.test");
-  assert.ok(!("passwordHash" in relie.compte) && Object.keys(relie.compte).length === 3);
+  assert.ok(!("passwordHash" in relie.compte) && Object.keys(relie.compte).sort().join() === "email,fullName,id,organisationId");
   ok("relier : un code, un téléphone, même demandé trois fois ensemble");
 
   const Tel = { ...J, "X-Helix-Session": relie.seance };

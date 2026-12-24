@@ -32,6 +32,8 @@ import {
   preparerInscription,
   activerInscription,
   recupererAvecCode,
+  connexionDepuis,
+  nomDuPoste,
   toUser,
   type Account,
   type Connexion,
@@ -43,6 +45,8 @@ import { GATEWAY_BASE } from "@/lib/endpoint";
 import { claimInvitations } from "@/lib/store/projects";
 import { claimSessionShares } from "@/lib/store/sessions";
 import { cn } from "@/lib/cn";
+import { PorteEntreprise } from "@/components/PorteEntreprise";
+import { portesEntreprise, type PortesEntreprise } from "@/lib/connexionEntreprise";
 import { QrCode } from "@/components/ui/QrCode";
 import { adresseOtpauth, secretLisible } from "@/lib/deuxFacteurs";
 import { t, tf } from "@/lib/i18n";
@@ -184,6 +188,11 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
    * authentification est active.
    */
   const [rester, setRester] = useState(false);
+  // Se connecter avec le compte de l'entreprise (24/12/2026) : rien à l'écran tant que l'administrateur n'a rien ouvert.
+  const [portes, setPortes] = useState<PortesEntreprise | null>(null);
+  useEffect(() => {
+    void portesEntreprise().then(setPortes);
+  }, []);
   /*
    * Invitation en cours : posée par l'écran de mise en route quand le poste a
    * été rattaché avec un code (lib/invitations.ts). Elle porte l'adresse
@@ -270,11 +279,11 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
       setPassword("");
       setMode("connexion");
     }
-    // Défi expiré ou épuisé : il faut repasser par le mot de passe.
+    // Défi expiré ou épuisé : il faut repasser par le mot de passe, ou par le compte de l'entreprise si aucun compte n'a été choisi.
     if (issue.raison === "expire") {
       setDefi(null);
       setPassword("");
-      setMode("connexion");
+      setMode(selected ? "connexion" : "choix");
     }
     setError(issue.message);
   };
@@ -376,6 +385,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
 
   const retourAuChoix = () => {
     setMode("choix");
+    setSelected(null);
     setDefi(null);
     setError(undefined);
   };
@@ -488,6 +498,21 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
       }
       ouvrir(account);
     });
+
+  /** Les boutons « Se connecter avec... ». Le second facteur suit comme après un mot de passe. */
+  const porteEntreprise = (deplie = false) =>
+    portes && (
+      <PorteEntreprise
+        portes={portes}
+        deplie={deplie}
+        plus={{ poste: nomDuPoste(), rester }}
+        surReponse={(r) => {
+          const issue = connexionDepuis(r.ok, r.corps, t("La connexion a échoué."));
+          // Un simple refus est déjà écrit sous le bouton.
+          if (issue.ok || issue.raison !== "refuse") suite(issue);
+        }}
+      />
+    );
 
   const carteDuCompte = (account: Account) => (
     <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3">
@@ -637,6 +662,7 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
             >
               {t("Ajouter un compte")}
             </Button>
+            {portes && <div className="border-t border-border pt-4 !mt-4">{porteEntreprise()}</div>}
           </div>
         )}
 
@@ -644,6 +670,8 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
         {mode === "connexion" && selected && (
           <div className="space-y-4">
             {carteDuCompte(selected)}
+            {selected.entrepriseSeule && portes ? porteEntreprise(true) : (
+            <>
             <Field label={t("Mot de passe")}>
               <Input
                 type="password"
@@ -682,6 +710,8 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
             >
               <LifeBuoy size={14} strokeWidth={1.75} /> {t("Mot de passe oublié ?")}
             </button>
+            </>
+            )}
             {lienRetour(t("Changer de compte"))}
           </div>
         )}
@@ -721,9 +751,9 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
         )}
 
         {/* Second facteur */}
-        {mode === "deuxfacteurs" && selected && (
+        {mode === "deuxfacteurs" && (
           <div className="space-y-4">
-            {carteDuCompte(selected)}
+            {selected && carteDuCompte(selected)}
             <Field
               label={t("Code de vérification")}
               hint={t("Les six chiffres affichés par votre application d'authentification, ou l'un de vos codes de secours.")}
@@ -753,16 +783,16 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
         )}
 
         {/* Activation imposée du second facteur */}
-        {mode === "inscription" && selected && (
+        {mode === "inscription" && (
           <div className="space-y-4">
-            {carteDuCompte(selected)}
+            {selected && carteDuCompte(selected)}
             <p className="text-sm text-muted-foreground">
               {t("Scannez ce code avec une application d'authentification (Aegis, 2FAS, Mots de passe d'Apple, Google Authenticator...), puis saisissez les six chiffres qu'elle affiche.")}
             </p>
             {secretInscription ? (
               <div className="flex flex-col items-center gap-2">
                 <QrCode
-                  valeur={adresseOtpauth(secretInscription, selected.email)}
+                  valeur={adresseOtpauth(secretInscription, selected?.email ?? "")}
                   titre={t("QR code à scanner avec l'application d'authentification")}
                   taille={180}
                   className="border border-border"
@@ -1132,9 +1162,12 @@ export function LoginPage({ onSignedIn }: { onSignedIn: () => void }) {
           </InfoBox>
         )}
 
+        {/* Faux dès qu'une connexion d'entreprise est ouverte. */}
+        {!portes && (
         <p className="mt-8 text-center text-xs leading-relaxed text-muted-foreground">
           {tf("Les comptes restent sur cette instance. {0} ne contacte aucun service d'authentification. Le mot de passe sépare les comptes entre collègues ; ce n'est pas lui qui chiffre les données de l'instance.", branding.name)}
         </p>
+        )}
       </div>
     </div>
   );

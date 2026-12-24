@@ -18,6 +18,8 @@ import { t, tf } from "./langue.ts";
  *
  * ── Ce qu'une clé ouvre, et rien d'autre ────────────────────────────────────
  *
+ * Selon l'usage choisi à sa création : les bases de connaissances en lecture
+ * (`/mcp`, serveurConnaissances.ts), ou
  * `GET /v1/models` et `POST /v1/chat/completions`, au nom de sa titulaire :
  * ses modèles, ses bases de connaissances, sa consommation, son journal. Aucune
  * route `/helix/*` (comptes, données, fichiers, agents, réglages, Code), aucun
@@ -53,8 +55,15 @@ export const PAR_MINUTE = Math.max(1, Number(process.env.HELIX_CLE_API_PAR_MINUT
 const NOM_MAX = 60;
 const COLLECTION = "clesApi";
 
-/** Ce que la clé ouvre. Une seule portée aujourd'hui : l'API compatible OpenAI. */
-export type Portee = "modeles";
+/**
+ * Ce que la clé ouvre : l'API compatible OpenAI (« modeles »), ou les bases de
+ * connaissances en lecture, par MCP (« connaissances », 24/12/2026,
+ * serveurConnaissances.ts). L'une ou l'autre, jamais les deux : une clé
+ * confiée à un logiciel n'ouvre que ce dont il a besoin, et celles d'avant
+ * n'ouvrent rien de plus.
+ */
+export type Portee = "modeles" | "connaissances";
+export const PORTEES: readonly Portee[] = ["modeles", "connaissances"];
 
 interface CleStockee {
   id: string;
@@ -163,7 +172,7 @@ export async function clesDe(userId: string): Promise<ClePublique[]> {
  */
 export function creerCle(
   userId: string,
-  corps: { nom?: unknown; jours?: unknown },
+  corps: { nom?: unknown; jours?: unknown; portee?: unknown },
 ): Promise<Resultat<{ cle: ClePublique; secret: string }>> {
   return enFile(async () => {
     const nom = nomValide(corps.nom);
@@ -172,6 +181,8 @@ export function creerCle(
     if (jours !== null && !(DUREES_JOURS as readonly number[]).includes(jours)) {
       return { ok: false, statut: 400, message: t("Durée de validité inconnue : 30, 90 ou 365 jours, ou sans expiration.") };
     }
+    const portee = corps.portee ?? "modeles";
+    if (!PORTEES.includes(portee as Portee)) return { ok: false, statut: 400, message: t("Usage de clé inconnu.") };
     const liste = await charger();
     if (liste.filter((c) => c.userId === userId).length >= CLES_PAR_PERSONNE_MAX) {
       return {
@@ -190,14 +201,14 @@ export function creerCle(
       sel,
       empreinte: empreinteDe(sel, secret),
       fin: secret.slice(-4),
-      portee: "modeles",
+      portee: portee as Portee,
       creee: maintenant.toISOString(),
       derniereUtilisation: null,
       expire: jours === null ? null : new Date(maintenant.getTime() + jours * 86_400_000).toISOString(),
     };
     await ecrire([...liste, cle]);
     // Le nom et la fin, pour s'y retrouver ; jamais la clé.
-    journaliser("cleapi.creee", userId, { cle: cle.id, nom, fin: cle.fin, expire: cle.expire });
+    journaliser("cleapi.creee", userId, { cle: cle.id, nom, fin: cle.fin, expire: cle.expire, portee: cle.portee });
     return { ok: true, valeur: { cle: publique(cle), secret } };
   });
 }
@@ -280,7 +291,7 @@ const FORME = new RegExp(`^${PREFIXE}[A-Za-z0-9_-]{43}$`);
  * elle est inconnue, révoquée ou expirée. Comparaison à durée constante sur
  * chaque candidat, comme pour les séances.
  */
-export async function verifierCle(secret: string): Promise<{ id: string; userId: string } | null> {
+export async function verifierCle(secret: string): Promise<{ id: string; userId: string; portee: Portee } | null> {
   if (!secret.startsWith(PREFIXE) || secret.length > 200) return null;
   const liste = await charger();
   const maintenant = Date.now();
@@ -307,5 +318,5 @@ export async function verifierCle(secret: string): Promise<{ id: string; userId:
       /* la date d'usage n'est qu'une indication ; son échec ne coupe pas l'appel */
     });
   }
-  return { id: trouvee.id, userId: trouvee.userId };
+  return { id: trouvee.id, userId: trouvee.userId, portee: trouvee.portee };
 }

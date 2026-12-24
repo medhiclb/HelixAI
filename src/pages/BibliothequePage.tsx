@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   BookOpenText,
   ChevronLeft,
@@ -11,6 +11,7 @@ import {
   FolderPlus,
   Globe,
   Home,
+  Languages,
   FolderOpen,
   Loader2,
   Lock,
@@ -53,6 +54,7 @@ import {
 } from "@/lib/bibliotheque";
 import { BasesConnaissances } from "@/components/bibliotheque/BasesConnaissances";
 import { t, tf, lister } from "@/lib/i18n";
+import { EXTENSIONS_TRADUCTIBLES } from "@/lib/traductions";
 import { entreesDuDepot, fichiersDesEntrees, FICHIERS_MAX_PAR_DEPOT } from "@/lib/depotDossiers";
 
 /**
@@ -89,6 +91,7 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 export function BibliothequePage() {
   // « ?vue=connaissances » : le lien « Gérer les bases » de la zone de saisie ouvre directement les bases.
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const [vue, setVue] = useState<Vue>(params.get("vue") === "connaissances" ? "connaissances" : "tous");
   const [dossier, setDossier] = useState<string | null>(null);
   const [recherche, setRecherche] = useState("");
@@ -319,13 +322,13 @@ export function BibliothequePage() {
         />
       ) : (
         /*
-         * La marge du bas, reprise aussitôt (`pb-56 -mb-56`) : une zone qui
+         * La marge du bas, reprise aussitôt (`pb-64 -mb-64`) : une zone qui
          * défile en largeur coupe aussi en hauteur, et le menu « … » d'une des
          * dernières lignes s'ouvrait à moitié, à faire défiler dans le tableau
          * (vu à l'écran le 30/09/2026, trois fichiers : « Déplacer » et
          * « Supprimer » hors de vue). Le menu a maintenant la place de s'ouvrir.
          */
-        <div className="-mb-56 mt-4 overflow-x-auto pb-56">
+        <div className="-mb-64 mt-4 overflow-x-auto pb-64">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-border text-start text-xs text-muted-foreground">
@@ -355,6 +358,7 @@ export function BibliothequePage() {
                   onAction={(mode) => {
                     setInfo(null);
                     if (mode === "supprimer") setASupprimer(e);
+                    else if (mode === "traduire") navigate("/services/traduction", { state: { document: { id: e.id, nom: e.nom } } });
                     else if (mode === "telecharger") void telechargerDocument(e).catch((err) => setErreur(message(err)));
                     else setEdition({ element: e, mode });
                   }}
@@ -447,7 +451,7 @@ function PastilleVisibilite({ element, groupes }: { element: ElementBibliotheque
   );
 }
 
-type Action = "renommer" | "visibilite" | "deplacer" | "supprimer" | "telecharger";
+type Action = "renommer" | "visibilite" | "deplacer" | "supprimer" | "telecharger" | "traduire";
 
 function Ligne({
   element: e,
@@ -466,6 +470,7 @@ function Ligne({
   const proprietaire = e.estProprietaire ? t("Vous") : (allAccounts().find((a) => a.id === e.ownerId)?.fullName ?? t("Un ancien membre"));
   const actions: { id: Action; label: string; icon: typeof Pencil; danger?: boolean }[] = [
     ...(e.type === "document" ? [{ id: "telecharger" as const, label: t("Télécharger"), icon: Download }] : []),
+    ...(e.type === "document" && EXTENSIONS_TRADUCTIBLES.test(e.nom) ? [{ id: "traduire" as const, label: t("Traduire"), icon: Languages }] : []),
     ...(e.estProprietaire
       ? [
           { id: "renommer" as const, label: e.type === "dossier" ? t("Renommer, emoji et couleur") : t("Renommer"), icon: Pencil },

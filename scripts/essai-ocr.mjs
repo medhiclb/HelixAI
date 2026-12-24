@@ -16,8 +16,12 @@ import { createServer as serveurNet } from "node:net";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { lancerChrome } from "./captures/cdp.mjs";
+import { chromePresent, lancerChrome } from "./captures/cdp.mjs";
 
+if (!chromePresent()) {
+  console.log("SAUTÉ : Chrome absent, les images d'essai ne peuvent pas être dessinées");
+  process.exit(0);
+}
 const RACINE = resolve(import.meta.dirname, "..");
 const ECRAN = process.argv.includes("--ecran");
 const AUTRES = (process.argv[process.argv.indexOf("--pdf") + 1] ?? "").split(",").filter((f) => process.argv.includes("--pdf") && f);

@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Boxes, Brain, Check, Cpu, Download, ExternalLink, Eye, Gauge, Loader2, Wrench, Zap } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -68,6 +69,7 @@ function parNote(a: ModeleDuCatalogue, b: ModeleDuCatalogue): number {
 const nombre = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 1 });
 
 export function ModelesPage() {
+  const navigate = useNavigate();
   const [donnees, setDonnees] = useState<EtatCatalogue | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [role, setRole] = useState<"chat" | "gui">("chat");
@@ -147,7 +149,7 @@ export function ModelesPage() {
   const bloque = donnees?.managed
     ? t("Les modèles de cette instance sont préparés par votre prestataire : rien ne s'installe d'ici.")
     : donnees && !donnees.moteurInstalle
-      ? t("Le moteur des modèles n'est pas encore installé sur cette machine : installez-le depuis l'écran de mise en route, puis revenez ici.")
+      ? t("Le moteur des modèles n'est pas encore installé sur cette machine : il s'installe avec un premier modèle, en quelques minutes.")
       : null;
 
   const installer = (m: ModeleDuCatalogue) => {
@@ -214,6 +216,11 @@ export function ModelesPage() {
       {bloque && (
         <InfoBox tone="warning" className="mt-3">
           {bloque}
+          {donnees && !donnees.managed && (
+            <Button size="sm" className="mt-2" icon={Download} onClick={() => navigate("/modeles/premier")}>
+              {t("Installer mon premier modèle")}
+            </Button>
+          )}
         </InfoBox>
       )}
 

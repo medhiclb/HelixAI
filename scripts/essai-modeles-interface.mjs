@@ -17,4 +17,9 @@ assert.equal(rendre().loading,true);intervalle();intervalle();evenements.get('fo
 demandes[0].ok([{id:'lent',roles:['chat']}]);await attendre();assert.equal(rendre().models[0].id,'lent');assert.equal(rendre().loading,false);
 rendre().refresh();demandes[1].non(Error('moteur absent'));await attendre();assert.equal(rendre().models[0].id,'lent');assert.equal(rendre().loading,false);assert.match(rendre().error,/absent/);
 rendre().refresh();evenements.get('helix:identite-changee')();assert.equal(demandes[2].signal.aborted,true);assert.equal(demandes.length,4);demandes[2].ok([{id:'autre-compte',roles:['chat']}]);demandes[3].ok([{id:'compte-actuel',roles:['code']}]);await attendre();assert.equal(rendre().models[0].id,'compte-actuel');
+/* Ticket 19 (24/12/2026) : une clé en ligne sans moteur local doit laisser voir « Installer mon premier modèle ». */
+const im={exports:{}};let etatMachine;vm.runInNewContext((await transform(readFileSync('src/lib/installables.ts','utf8'),{loader:'ts',format:'cjs'})).code,{module:im,exports:im.exports,require:n=>n.includes('endpoint')?{apiFetch:async()=>({ok:true,json:async()=>etatMachine})}:{t:x=>x}});
+const premier=async e=>{etatMachine=e;return(await im.exports.lireInstallables()).premier};
+assert.equal(await premier({managed:false,moteurInstalle:false,hasChatModel:true}),true);assert.equal(await premier({managed:false,moteurInstalle:true,hasChatModel:false,installables:[]}),true);
+assert.equal(await premier({managed:false,moteurInstalle:true,hasChatModel:true,installables:[]}),false);assert.equal(await premier({managed:true,moteurInstalle:false,hasChatModel:false}),false);
 for(const s of slots)s?.nettoyer?.();console.log('Modèles : délai borné, corps bloqué, réponse lente conservée, cache et isolation des comptes contrôlés.');

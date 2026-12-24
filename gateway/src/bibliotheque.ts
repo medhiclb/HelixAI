@@ -284,6 +284,12 @@ function typeDe(nom: string, octets: Buffer): string {
   return texte[ext] ?? "application/octet-stream";
 }
 
+/** Qui prévenir quand un document arrive (automatisations.ts, 24/12/2026). Appelé sans attendre : un dépôt ne patiente pour personne. */
+let auDocumentRecu: ((e: { id: string; parentId: string | null; nom: string }) => void) | null = null;
+export function surDocumentRecu(f: typeof auDocumentRecu): void {
+  auDocumentRecu = f;
+}
+
 /** Ancien format d'envoi (base64 dans un JSON), gardé pour un poste d'une version antérieure. */
 export function importerDocument(brut: Record<string, unknown>, qui: Qui): Promise<Resultat<VueElement>> {
   const octets = typeof brut.contenu === "string" ? Buffer.from(brut.contenu, "base64") : Buffer.alloc(0);
@@ -369,6 +375,8 @@ export async function importerDocumentEnFlux(
       updatedAt: maintenant,
     };
     await enregistrer([...(await charger()), e]);
+    // Rangé par une automatisation : il n'en déclenche pas une autre, qui pourrait le lui rendre sans fin.
+    if (entete.automatique !== true) auDocumentRecu?.({ id, parentId: e.parentId, nom });
     journaliser("bibliotheque.importe", qui.userId, { element: id, octets: ecrit.octets, visibilite: vis });
     return { ok: true, valeur: vue(e, qui) };
   });
@@ -542,6 +550,18 @@ export async function lireTexte(id: string, qui: Qui): Promise<{ nom: string; te
   const e = (await charger()).find((x) => x.id === id);
   if (!e || e.type !== "document" || !peutVoir(e, qui)) return null;
   return { nom: e.nom, texte: lireTexteBrut(id) };
+}
+
+/** Tous les dossiers qu'une personne voit, avec leur chemin : de quoi en choisir un dans une liste. */
+export async function dossiersVisibles(qui: Qui): Promise<{ id: string; nom: string }[]> {
+  const dossiers = new Map((await charger()).filter((e) => e.type === "dossier" && peutVoir(e, qui)).map((e) => [e.id, e]));
+  return [...dossiers.values()]
+    .map((d) => {
+      const noms = [d.nom];
+      for (let p = dossiers.get(d.parentId ?? ""), n = 0; p && n < 20; p = dossiers.get(p.parentId ?? ""), n++) noms.unshift(p.nom);
+      return { id: d.id, nom: noms.join(" / ") };
+    })
+    .sort((a, b) => a.nom.localeCompare(b.nom, "fr", { numeric: true }));
 }
 
 /** Documents visibles d'une personne, pour les outils des agents. */

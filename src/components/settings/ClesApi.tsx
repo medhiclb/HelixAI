@@ -16,6 +16,7 @@ import {
   revoquerCleApi,
   type CleApi,
   type EtatClesApi,
+  type Portee,
 } from "@/lib/clesApi";
 import { listerBases, type Base } from "@/lib/connaissances";
 import { fetchModels } from "@/lib/gateway";
@@ -64,7 +65,7 @@ export function ClesApi() {
           <div className="flex max-w-2xl gap-3">
             <KeyRound size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">
-              {t("Une clé d'API permet à un programme (un script, un tableur, un logiciel compatible OpenAI) de parler aux modèles de l'instance en votre nom : vos modèles, vos bases de connaissances, votre consommation dans Mon usage, votre journal. Elle n'ouvre rien d'autre.")}
+              {t("Une clé d'API permet à un programme (un script, un tableur, un logiciel compatible OpenAI) de parler aux modèles de l'instance en votre nom : vos modèles, vos bases de connaissances, votre consommation dans Mon usage, votre journal. Elle peut aussi ouvrir vos bases de connaissances, en lecture, à un assistant compatible MCP. Elle n'ouvre rien d'autre.")}
             </p>
           </div>
           {!ajout && !nouvelle && (
@@ -111,6 +112,7 @@ export function ClesApi() {
 function CreationCle({ onAnnuler, onCreee }: { onAnnuler: () => void; onCreee: (nom: string, secret: string) => void }) {
   const [nom, setNom] = useState("");
   const [jours, setJours] = useState<number | null>(90);
+  const [portee, setPortee] = useState<Portee>("modeles");
   const [motDePasse, setMotDePasse] = useState("");
   const [code, setCode] = useState("");
   const [occupe, setOccupe] = useState(false);
@@ -119,7 +121,7 @@ function CreationCle({ onAnnuler, onCreee }: { onAnnuler: () => void; onCreee: (
     setOccupe(true);
     setErreur(null);
     try {
-      const r = await creerCleApi(nom.trim(), jours, motDePasse, code.trim() || undefined);
+      const r = await creerCleApi(nom.trim(), jours, portee, motDePasse, code.trim() || undefined);
       onCreee(r.cle.nom, r.secret);
     } catch (err) {
       setErreur(message(err));
@@ -129,6 +131,16 @@ function CreationCle({ onAnnuler, onCreee }: { onAnnuler: () => void; onCreee: (
   };
   return (
     <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
+      <Field label={t("Usage")} hint={t("Une clé n'ouvre qu'une chose : créez-en une par usage.")} className="sm:col-span-2">
+        <Select
+          value={portee}
+          onChange={(v) => setPortee(v === "connaissances" ? "connaissances" : "modeles")}
+          options={[
+            { value: "modeles", label: t("Parler aux modèles (API compatible OpenAI)") },
+            { value: "connaissances", label: t("Lire mes bases de connaissances (MCP)") },
+          ]}
+        />
+      </Field>
       <Field label={t("Nom de la clé")} hint={t("Pour la reconnaître : le programme ou la machine qui s'en sert.")}>
         <Input
           value={nom}
@@ -181,7 +193,7 @@ function CleMontreeUneFois({ nom, secret, onFermer }: { nom: string; secret: str
       <InfoBox tone="warning" leading={<ShieldAlert size={15} strokeWidth={1.75} />}>
         <p className="font-medium">{tf("Clé « {0} » créée. Copiez-la maintenant : elle ne sera plus jamais affichée.", nom)}</p>
         <p className="mt-1">
-          {t("L'instance n'en garde qu'une empreinte : si vous la perdez, révoquez-la et créez-en une autre. Traitez-la comme un mot de passe : quiconque la détient parle aux modèles en votre nom. Ne la collez ni dans un Chat, ni dans un dépôt de code.")}
+          {t("L'instance n'en garde qu'une empreinte : si vous la perdez, révoquez-la et créez-en une autre. Traitez-la comme un mot de passe : quiconque la détient agit en votre nom. Ne la collez ni dans un Chat, ni dans un dépôt de code.")}
         </p>
       </InfoBox>
       <ACopier valeur={secret} libelle={t("la clé")} effacerApres={60_000} />
@@ -232,6 +244,7 @@ function LigneCle({ cle, onChange }: { cle: CleApi; onChange: () => void }) {
           />
         )}
         <span className="font-mono text-xs text-muted-foreground">hlx_•••• {cle.fin}</span>
+        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{cle.portee === "connaissances" ? t("Bases de connaissances") : t("Modèles")}</span>
         {cle.expiree && (
           <span className="rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-foreground">{t("Expirée")}</span>
         )}
@@ -401,6 +414,11 @@ function Documentation({ etat }: { etat: EtatClesApi }) {
         `    extra_body={"connaissances": ["${kb}"]},`,
         ")",
       ].join("\n"),
+      mcp: JSON.stringify(
+        { mcpServers: { [branding.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")]: { type: "http", url: base.replace(/\/v1$/, "/mcp"), headers: { Authorization: `Bearer \${${variable}}` } } } },
+        null,
+        2,
+      ),
       modeles: `curl ${base}/models -H "Authorization: Bearer $${variable}"`,
     }),
     [base, variable, id, bonjour, kb],
@@ -475,6 +493,15 @@ function Documentation({ etat }: { etat: EtatClesApi }) {
         {basesIllisibles && (
           <p className="text-sm text-muted-foreground">{t("La liste de vos bases de connaissances n'a pas pu être lue.")}</p>
         )}
+      </section>
+
+      <section className="space-y-2">
+        <h4 className="text-sm font-medium text-foreground">{t("Vos bases dans un autre assistant (MCP)")}</h4>
+        <p className="text-sm text-muted-foreground">
+          {t("Un logiciel compatible MCP peut lister vos bases, y chercher et relire leurs documents, avec vos droits et sans rien modifier. Donnez-lui cette adresse et une clé créée pour cet usage. Si ce logiciel utilise un modèle en ligne, les passages qu'il lit partent chez ce fournisseur.")}
+        </p>
+        <ACopier valeur={base.replace(/\/v1$/, "/mcp")} libelle={t("l'adresse MCP")} />
+        <BlocCode code={exemples.mcp} libelle={t("l'exemple de réglage MCP")} />
       </section>
 
       <section className="space-y-2">

@@ -47,6 +47,7 @@ import { MoteurDisque } from "@/components/settings/MoteurDisque";
 import { DeuxFacteurs } from "@/components/settings/DeuxFacteurs";
 import { SupprimerCompte } from "@/components/settings/SupprimerCompte";
 import { Sauvegardes } from "@/components/settings/Sauvegardes";
+import { ConnexionEntreprise, MonCompteEntreprise, useMonLien } from "@/components/settings/ConnexionEntreprise";
 import { JournauxReglages } from "@/components/settings/JournauxReglages";
 import { SignalerProbleme } from "@/components/settings/SignalerProbleme";
 import { MiseAJour } from "@/components/settings/MiseAJour";
@@ -94,7 +95,7 @@ import { Switch } from "@/components/ui/Switch";
 import { InfoBox } from "@/components/ui/InfoBox";
 import { Avatar } from "@/components/ui/Avatar";
 import { Field, Input, Textarea } from "@/components/ui/Field";
-import { branding } from "@/config/branding";
+import { branding, features } from "@/config/branding";
 import {
   clearCurrentUser,
   modifierIdentite,
@@ -324,9 +325,11 @@ export function ProfilSettings() {
         <CarteInstance />
       </SettingsRow>
 
-      <SettingsRow title={t("Téléphone")} desc={t("Vos Chats, Code et vos approbations, depuis votre poche")}>
-        <RelierTelephone />
-      </SettingsRow>
+      {features.telephone && (
+        <SettingsRow title={t("Téléphone")} desc={t("Vos Chats, Code et vos approbations, depuis votre poche")}>
+          <RelierTelephone />
+        </SettingsRow>
+      )}
 
       <SettingsRow
         title={t("Collègues")}
@@ -619,8 +622,14 @@ export function AbonnementSettings() {
 /* Sécurité                                                                    */
 /* ========================================================================== */
 export function SecuriteSettings() {
+  const { moi, charger } = useMonLien();
   return (
     <SettingsPage title={t("Sécurité")}>
+      {moi && (
+        <SettingsRow title={t("Compte d'entreprise")} desc={t("Se connecter ici avec le compte de votre organisation.")}>
+          <MonCompteEntreprise moi={moi} charger={charger} />
+        </SettingsRow>
+      )}
       <SettingsRow
         title={t("Postes et activité")}
         desc={t("Où votre compte est connecté, et ce qui s'est passé dessus.")}
@@ -644,6 +653,8 @@ export function SecuriteSettings() {
         <DeuxFacteurs />
       </SettingsRow>
 
+      {/* Un compte de l'entreprise n'a pas de mot de passe ici : rien à récupérer. */}
+      {!moi?.lien?.seule && (
       <SettingsRow
         title={t("Mot de passe oublié")}
         desc={t("Des codes à garder à l'abri : chacun redéfinit votre mot de passe une fois, depuis l'écran de connexion, sans l'aide de personne.")}
@@ -651,6 +662,7 @@ export function SecuriteSettings() {
       >
         <CodesRecuperation />
       </SettingsRow>
+      )}
     </SettingsPage>
   );
 }
@@ -1908,6 +1920,19 @@ export function SauvegardeSettings() {
       subtitle={t("Une copie chiffrée de toute l'instance, chaque nuit, sur un autre disque. De quoi tout retrouver si l'ordinateur tombe en panne ou est volé.")}
     >
       <Sauvegardes />
+    </SettingsPage>
+  );
+}
+
+/* ----------------------- Connexion d'entreprise ----------------------- */
+
+export function ConnexionEntrepriseSettings() {
+  return (
+    <SettingsPage
+      title={t("Connexion d'entreprise")}
+      subtitle={t("Vos collègues se connectent avec le compte qu'ils ont déjà. Rien ne change pour les comptes existants.")}
+    >
+      <ConnexionEntreprise />
     </SettingsPage>
   );
 }

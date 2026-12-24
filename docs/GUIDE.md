@@ -887,6 +887,7 @@ C'est le cœur de la promesse Helix, et il vaut mieux le dire exactement.
 | `pypi.org`, `files.pythonhosted.org` | Préparation de l'atelier, installation de la dictée | Les bibliothèques de documents et de transcription, dépendances comprises, à versions figées : pip refuse tout fichier dont l'empreinte n'est pas dans `gateway/src/atelier-paquets.json` (`--require-hashes`) |
 | `registry.npmjs.org` (atelier) | Préparation de l'atelier | Les six bibliothèques Node et leurs dépendances, posées par `npm ci --ignore-scripts` depuis le fichier de verrouillage de `atelier-paquets.json` (empreinte SHA-512 de chaque archive) |
 | `huggingface.co` (dictée) | Installation de la dictée | Le modèle Whisper, à une révision épinglée ; l'empreinte de chaque fichier est vérifiée après le téléchargement |
+| `raw.githubusercontent.com` (tesseract-ocr/tessdata_fast) | Premier scan ou première photo de document à lire, une fois par langue | Le modèle de reconnaissance de la langue (1 à 4 Mo), révision épinglée, empreinte vérifiée. L'image, elle, ne sort pas |
 | `nodejs.org` | Atelier sans npm sur la machine, ou premier serveur d'outils sans `npx` | Le même Node officiel que pour OpenClaw, archive vérifiée par son empreinte |
 | Catalogue de modèles de LM Studio (HuggingFace) | Téléchargement d'un modèle (`lms get`) | Récupérer les poids. Ce trafic est le fait de LM Studio, que Helix pilote en ligne de commande |
 | `pypi.org` et `registry.npmjs.org` | Bouton « Préparer l'atelier » de Cowork | Télécharger les bibliothèques bureautiques (Word, Excel, PowerPoint, PDF). La liste des paquets est figée dans le code de la passerelle, l'utilisateur la voit avant d'accepter |
@@ -1693,3 +1694,49 @@ Blender est gratuit et ses outils locaux ne demandent ni abonnement ni clé API.
 Une fois Blender et son connecteur branchés, le modèle local peut piloter la scène
 par code Python. Les options de certains modules pour Hyper3D, Tripo ou d'autres
 services externes sont facultatives et ont leurs propres tarifs et quotas.
+
+## Scans et photos de documents
+
+Un PDF scanné ou une photo déposés dans Fichiers ou dans un Chat sont lus sur la machine de l'instance
+(Tesseract). Le texte sert à la recherche, aux bases de connaissances et aux réponses. Le premier usage
+télécharge un modèle de langue de 1 à 4 Mo.
+
+## Sauvegarder et restaurer
+
+Réglages, Sauvegardes (administrateur) : un dossier sur un autre disque, une heure, une phrase. Chaque nuit,
+une copie chiffrée est écrite puis relue en entier ; les plus anciennes sont effacées ensuite. Sans la
+phrase, personne ne rouvre une sauvegarde.
+
+Pour repartir sur un ordinateur neuf : installer l'application, créer un compte, Réglages, Sauvegardes,
+« Restaurer », puis le dossier, la sauvegarde et la phrase. L'instance redémarre à l'état de la sauvegarde.
+Les modèles, les moteurs et les dossiers de Code et de Cowork n'y sont pas.
+
+## Automatisations
+
+Services, Automatisations : « quand un e-mail ou un document arrive, si c'est bien ceci, faire cela ». Le
+modèle de l'instance lit le message et ses pièces jointes, relève les informations demandées, range le
+document et remplit un tableau à enregistrer en Excel. Il faut une boîte branchée (Services, Boîte de
+réception) et sa relève automatique. Une valeur introuvable dans le document est marquée à vérifier. Rien
+n'est envoyé ni supprimé.
+
+## Vos bases de connaissances dans un autre assistant (MCP)
+
+Réglages, API développeur : créez une clé d'usage « Lire mes bases de connaissances (MCP) », puis donnez
+l'adresse `https://<instance>/mcp` et la clé à un logiciel compatible MCP. Trois outils en lecture :
+`list_knowledge_bases`, `search_knowledge_bases`, `read_document`.
+
+## Traduire un document Word ou PowerPoint
+
+Services, Traduire un document (ou le menu « … » d'un document de Fichiers) : le même fichier dans une autre
+langue, styles, images, tableaux et notes en place. Seize langues, un glossaire facultatif, un modèle de la
+machine par défaut. La traduction continue quand on quitte la page. Le résultat est gardé sept jours. Relisez
+toujours une traduction avant de l'envoyer.
+
+## Se connecter avec le compte de l'entreprise
+
+Réglages, Connexion d'entreprise (administrateur) : OpenID Connect (Microsoft Entra, Google Workspace,
+Keycloak, Authentik) ou annuaire LDAP / Active Directory. On enregistre, on essaie, puis on ouvre à tous.
+L'adresse de retour à donner au fournisseur est affichée dans la page. Par défaut, chaque nouvelle personne
+attend l'accord de l'administrateur, qui garde toujours son propre mot de passe. Un collègue retiré de
+l'annuaire perd son accès dans le quart d'heure ; avec OpenID Connect, sa séance finit au bout de la durée
+choisie, ou tout de suite par « Fermer l'accès ».

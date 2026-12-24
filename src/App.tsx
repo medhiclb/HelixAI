@@ -31,8 +31,11 @@ import { GroupesPage } from "@/pages/GroupesPage";
 import { ReunionsPage } from "@/pages/ReunionsPage";
 import { TachesPage } from "@/pages/TachesPage";
 import { ModelesPage } from "@/pages/ModelesPage";
+import { PremierModelePage } from "@/pages/PremierModelePage";
 import { OutilsMetierPage } from "@/pages/OutilsMetierPage";
+import { AutomatisationsPage } from "@/pages/AutomatisationsPage";
 import { DocumentsTypesPage } from "@/pages/DocumentsTypesPage";
+import { TraductionPage } from "@/pages/TraductionPage";
 import { BoiteReceptionPage } from "@/pages/BoiteReceptionPage";
 import { SettingsLayout } from "@/components/settings/SettingsShell";
 import { CompetencesSettings } from "@/components/settings/CompetencesReglages";
@@ -58,6 +61,7 @@ import {
   EcranSettings,
   JournauxSettings,
   SauvegardeSettings,
+  ConnexionEntrepriseSettings,
   SignalerSettings,
 } from "@/pages/ParametresPages";
 
@@ -108,6 +112,8 @@ const router = creerRouteur([
       ...when(features.taches, { path: "/taches", element: <TachesPage /> }),
       // Tout le catalogue des modèles libres, ouvert depuis le sélecteur du Chat (28/09/2026).
       { path: "/modeles", element: <ModelesPage /> },
+      // La mise en route, même quand un modèle en ligne est déjà branché (24/12/2026, ticket 19).
+      { path: "/modeles/premier", element: <PremierModelePage /> },
       { path: "/services", element: <ServicesPage /> },
       { path: "/services/entretiens", element: <EntretiensPage key="entretien" /> },
       { path: "/services/cours", element: <EntretiensPage key="cours" mode="cours" /> },
@@ -115,7 +121,11 @@ const router = creerRouteur([
       { path: "/services/outils-metier", element: <OutilsMetierPage /> },
       // Documents types remplis (15/12/2026, gateway/src/documentsTypes.ts).
       { path: "/services/documents-types", element: <DocumentsTypesPage /> },
+      // Traduire un document, mise en page gardée (24/12/2026, gateway/src/traductions.ts).
+      { path: "/services/traduction", element: <TraductionPage /> },
       { path: "/services/boite-reception", element: <BoiteReceptionPage /> },
+      // Automatisations (24/12/2026, gateway/src/automatisations.ts).
+      { path: "/services/automatisations", element: <AutomatisationsPage /> },
       { path: "/videos", element: <VideosPage /> },
       {
         path: "/parametres",
@@ -152,6 +162,7 @@ const router = creerRouteur([
           { path: "apps", element: <AppsSettings /> },
           { path: "importer", element: <ImportSettings /> },
           { path: "sauvegarde", element: <SauvegardeSettings /> },
+          { path: "connexion-entreprise", element: <ConnexionEntrepriseSettings /> },
           { path: "journaux", element: <JournauxSettings /> },
           { path: "signaler", element: <SignalerSettings /> },
         ],

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import {
+  Building2,
   User,
   Palette,
   Shield,
@@ -54,6 +55,8 @@ export const settingsGroups: NavGroup[] = [
       { label: t("Profil"), path: "/parametres/profil", icon: User },
       { label: t("Préférences"), path: "/parametres/preferences", icon: Palette },
       { label: t("Sécurité"), path: "/parametres/securite", icon: Shield },
+      // Microsoft, Google, Active Directory (24/12/2026).
+      { label: t("Connexion d'entreprise"), path: "/parametres/connexion-entreprise", icon: Building2 },
       { label: t("Confidentialité"), path: "/parametres/confidentialite", icon: Lock },
       { label: t("Mon usage"), path: "/parametres/usage", icon: Activity },
       /*

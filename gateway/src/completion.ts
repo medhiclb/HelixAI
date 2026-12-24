@@ -3,7 +3,7 @@ import { fetchPour, redirectionPour, refusSortie } from "./sortieReseau.ts";
 import { models, resolve } from "./router.ts";
 import { backendById, loadModel } from "./backends.ts";
 import * as usage from "./usage.ts";
-import { moteurDeLaMachine, type ModelInfo } from "./types.ts";
+import { moteurDeLaMachine, type BackendConfig, type ModelInfo } from "./types.ts";
 import { appliquerCorrection, correctionPour, depasseLeContexte, messageDuFournisseur } from "./modelesCloud.ts";
 import { t, tf } from "./langue.ts";
 import { masquePourEnvoi } from "./anonymisation.ts";
@@ -22,8 +22,8 @@ import { masquePourEnvoi } from "./anonymisation.ts";
 export type Message = { role: "system" | "user" | "assistant"; content: string };
 
 export type Completion =
-  | { ok: true; texte: string; modele: string; origine: "local" | "agence"; pays?: string }
-  | { ok: false; message: string; tropLong?: boolean };
+  | { ok: true; texte: string; modele: string; origine: "local" | "agence"; pays?: string; coupee?: boolean }
+  | { ok: false; message: string; tropLong?: boolean; vide?: boolean };
 
 /** Modèle de conversation à utiliser : local et chargé d'abord, puis local, puis celui du prestataire. */
 async function choisir(qui: string): Promise<{ model: ModelInfo } | { error: string }> {
@@ -36,6 +36,18 @@ async function choisir(qui: string): Promise<{ model: ModelInfo } | { error: str
   if ("error" in r) return { error: r.error };
   if (r.model.origine === "cle") return { error: "Aucun modèle de la machine ni du prestataire n'est disponible." };
   return { model: r.model };
+}
+
+/**
+ * Le modèle que `completer` prendrait, sans rien lui demander : la traduction
+ * de documents (traductions.ts, 24/12/2026) taille ses lots sur son contexte et
+ * garde le même du début à la fin.
+ */
+export async function modelePour(qui: string, modele?: string): Promise<{ model: ModelInfo; backend: BackendConfig } | { error: string }> {
+  const choix = modele ? await resolve({ model: modele, acces: qui }) : await choisir(qui);
+  if ("error" in choix) return choix;
+  const backend = backendById(choix.model.backendId);
+  return backend ? { model: choix.model, backend } : { error: tf("Moteur introuvable pour {0}.", choix.model.id) };
 }
 
 export async function completer(
@@ -52,6 +64,8 @@ export async function completer(
     machineSeulement?: boolean;
     maxTokens?: number;
     delaiMs?: number;
+    /** Arrêt demandé par la personne : la demande en cours au modèle est coupée. */
+    signal?: AbortSignal;
     /**
      * Réponse tenue à un schéma JSON (LM Studio : `response_format`, sortie
      * contrainte par grammaire). Ajouté le 26/09/2026 pour le plan des
@@ -130,7 +144,8 @@ export async function completer(
 
   const refus = await refusSortie(backend);
   if (refus) return { ok: false, message: refus };
-  const limite = AbortSignal.timeout(options.delaiMs ?? 10 * 60_000);
+  const delai = AbortSignal.timeout(options.delaiMs ?? 10 * 60_000);
+  const limite = options.signal ? AbortSignal.any([delai, options.signal]) : delai;
   // Un modèle ajouté par clé : connexion à l'adresse jugée (sortieReseau.ts, « DNS rebinding »).
   const envoyer = (corps: Record<string, unknown>) =>
     fetchPour(backend)(`${backend.baseUrl}/chat/completions`, {
@@ -202,6 +217,6 @@ export async function completer(
     console.log(`[completion] réponse de ${model.id} coupée par la longueur (${texte.length} caractères) : nouvel essai avec plus de place`);
     return completer(messages, { ...options, maxTokens: demandes * 2, deuxiemeEssai: true });
   }
-  if (!texte) return { ok: false, message: fin === "length" ? tf("La réflexion de {0} a pris toute la place de la réponse.", model.id) : t("Le modèle n'a rien répondu.") };
-  return { ok: true, texte, modele: model.id, origine: (model.origine ?? "local") === "local" ? "local" : "agence", ...(model.pays ? { pays: model.pays } : {}) };
+  if (!texte) return { ok: false, vide: true, message: fin === "length" ? tf("La réflexion de {0} a pris toute la place de la réponse.", model.id) : t("Le modèle n'a rien répondu.") };
+  return { ok: true, texte, modele: model.id, origine: (model.origine ?? "local") === "local" ? "local" : "agence", ...(model.pays ? { pays: model.pays } : {}), ...(fin === "length" ? { coupee: true } : {}) };
 }

@@ -479,6 +479,8 @@ const SEANCE_REQUISE = [
   ["GET", "/helix/modeles-metier"], ["POST", "/helix/modeles-metier/installer"], ["POST", "/helix/modeles-metier/desinstaller"],
   // Ajoutés le 15/12/2026 : démarrage par métier, documents types (documentsTypes.ts, SECURITE.md § 86).
   ["GET", "/helix/modeles-metier/demarrage"], ["POST", "/helix/modeles-metier/demarrage"],
+  // Traduire un document (24/12/2026).
+  ["GET", "/helix/traductions"], ["POST", "/helix/traductions"], ["POST", "/helix/traductions/depuis-fichiers"], ["GET", "/helix/traductions/tr_abcdef1234567890abcdef12/resultat"],
   ["GET", "/helix/documents-types"], ["POST", "/helix/documents-types"], ["POST", "/helix/documents-types/dt_abcdef123/proposer"],
   ["POST", "/helix/documents-types/dt_abcdef123/remplir"], ["POST", "/helix/documents-types/dt_abcdef123/supprimer"],
   // Ajoutés le 27/09/2026 : Codex (codex.ts).
@@ -10982,7 +10984,7 @@ console.log("\n73. Mode « Rendu » du panneau Document : page HTML dans un cadr
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs", "essai-moteur-disque.mjs", "essai-modeles-metier.mjs", "essai-transcription-rdv.mjs", "essai-anonymisation.mjs", "essai-documents-types.mjs", "essai-demarrage-metier.mjs", "essai-rendez-vous-metier.mjs", "essai-boite-reception.mjs", "essai-gaspard.mjs", "essai-rattrapage-appels.mjs", "essai-journaux-recherche.mjs", "essai-carnet-taches.mjs", "essai-telephones.mjs", "essai-ocr.mjs", "essai-sauvegarde.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs", "essai-moteur-disque.mjs", "essai-modeles-metier.mjs", "essai-transcription-rdv.mjs", "essai-anonymisation.mjs", "essai-documents-types.mjs", "essai-demarrage-metier.mjs", "essai-rendez-vous-metier.mjs", "essai-boite-reception.mjs", "essai-gaspard.mjs", "essai-rattrapage-appels.mjs", "essai-journaux-recherche.mjs", "essai-carnet-taches.mjs", "essai-telephones.mjs", "essai-ocr.mjs", "essai-sauvegarde.mjs", "essai-mcp-connaissances.mjs", "essai-automatisations.mjs", "essai-connexion-entreprise.mjs", "essai-traduction.mjs", "essai-rendu-riche.mjs"]) {
   try {
     /*
      * essai-sous-agents-code.mjs sans sa partie « vrai OpenCode » ici : au milieu de la batterie
@@ -12022,7 +12024,7 @@ console.log("\n88. Boîte de réception : tri local sans outil, rien ne part san
   );
   verifier(
     "boîte de réception : collection interne, jamais synchronisée ; effacée avec le compte ; dans l'export",
-    /"boiteReception",\s*\] as const;/.test(dbSrc) && !/export const COLLECTIONS = \[[^\]]*"boiteReception"/.test(dbSrc) &&
+    /COLLECTIONS_INTERNES = \[[\s\S]*?"boiteReception",[\s\S]*?\] as const;/.test(dbSrc) && !/export const COLLECTIONS = \[[^\]]*"boiteReception"/.test(dbSrc) &&
       /await oublierBoiteDe\(userId\)/.test(lire("gateway", "src", "effacement.ts")) && /boiteReception: await boiteDe\(qui\.userId\)/.test(lire("gateway", "src", "export.ts")),
     "db.ts, effacement.ts, export.ts",
   );
