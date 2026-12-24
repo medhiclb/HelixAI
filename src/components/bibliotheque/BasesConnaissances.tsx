@@ -593,7 +593,7 @@ function ChoixDocuments({
   return (
     <Modal open onClose={onFermer} size="lg">
       <h2 className="text-lg font-semibold text-foreground">{t("Ajouter des documents")}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{t("Les documents de Fichiers que vous voyez. Un document sans texte lisible (image, PDF scanné) ne peut pas être indexé.")}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{t("Les documents de Fichiers que vous voyez. Les scans et les photos sont lus au moment où vous les déposez ; un document sans aucun texte ne peut pas être indexé.")}</p>
       <SearchInput
         containerClassName="mt-4"
         placeholder={t("Rechercher un document")}

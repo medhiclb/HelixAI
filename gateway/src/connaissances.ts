@@ -377,7 +377,7 @@ export function ajouterDocuments(id: string, brut: Record<string, unknown>, qui:
         etat: e.aTexte ? "attente" : "sans_texte",
         morceaux: 0,
         caracteres: 0,
-        ...(e.aTexte ? {} : { erreur: "Ce document n'a pas de texte lisible (image, PDF scanné) : il ne peut pas être indexé." }),
+        ...(e.aTexte ? {} : { erreur: "Aucun texte n'a été trouvé dans ce document. Si c'est un scan ou une photo, déposez-le de nouveau dans Fichiers : son texte sera lu." }),
       });
       if (e.aTexte) mettreEnFile(b.id, docId);
       ajoutes++;
@@ -765,7 +765,7 @@ async function indexer(baseId: string, docId: string): Promise<void> {
   if (!lu.texte.trim()) {
     await majDocument(baseId, docId, (d) => {
       d.etat = "sans_texte";
-      d.erreur = "Ce document n'a pas de texte lisible (image, PDF scanné) : il ne peut pas être indexé.";
+      d.erreur = "Aucun texte n'a été trouvé dans ce document. Si c'est un scan ou une photo, déposez-le de nouveau dans Fichiers : son texte sera lu.";
     });
     return;
   }
@@ -1416,7 +1416,7 @@ export function demarrer(): void {
  * exactement celle qui est gardée plus haut.
  */
 export const PHRASES_GARDEES = () => [
-  t("Ce document n'a pas de texte lisible (image, PDF scanné) : il ne peut pas être indexé."),
+  t("Aucun texte n'a été trouvé dans ce document. Si c'est un scan ou une photo, déposez-le de nouveau dans Fichiers : son texte sera lu."),
   t("Ce document n'est plus dans Fichiers, ou n'est plus accessible à la personne qui l'a ajouté."),
   t("Le modèle d'embeddings n'a pas répondu comme attendu. Vérifiez qu'il est chargé dans LM Studio, puis relancez l'indexation."),
 ];

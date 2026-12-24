@@ -758,6 +758,8 @@ function ImportModal({
   const [avancement, setAvancement] = useState<number | null>(null);
   /** Part du fichier en cours déjà envoyée, de 0 à 1. */
   const [envoye, setEnvoye] = useState(0);
+  /** Page scannée en cours de lecture : quelques secondes chacune, il faut le voir avancer. */
+  const [lecture, setLecture] = useState<string | null>(null);
   const [erreurs, setErreurs] = useState<string[]>([]);
   const trop = fichiers.filter((f) => f.size > TAILLE_MAX);
   const sansTexte = fichiers.some((f) => f.size > EXTRACTION_MAX && f.size <= TAILLE_MAX);
@@ -770,8 +772,9 @@ function ImportModal({
       if (f.size > TAILLE_MAX) continue;
       setAvancement(i);
       setEnvoye(0);
+      setLecture(null);
       try {
-        await importerDocument(f, { parentId: parent?.id ?? null, visibilite: vis.v, groupes: vis.g }, setEnvoye);
+        await importerDocument(f, { parentId: parent?.id ?? null, visibilite: vis.v, groupes: vis.g }, (part) => { setLecture(null); setEnvoye(part); }, (page, total) => setLecture(tf("page {0} sur {1}", page, total)));
         faits += 1;
       } catch (err) {
         echecs.push(message(err));
@@ -800,7 +803,7 @@ function ImportModal({
             )}
             <span className="min-w-0 flex-1 truncate text-foreground">{f.name}</span>
             <span className={cn("shrink-0 text-xs tabular-nums", f.size > TAILLE_MAX ? "text-destructive" : "text-muted-foreground")}>
-              {avancement === i ? `${Math.round(envoye * 100)} %` : taillePlaisante(f.size)}
+              {avancement === i ? lecture ?? `${Math.round(envoye * 100)} %` : taillePlaisante(f.size)}
             </span>
           </li>
         ))}

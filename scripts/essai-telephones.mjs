@@ -178,5 +178,5 @@ try {
 } finally {
   p?.kill();
   await attendre(300);
-  rmSync(d, { recursive: true, force: true });
+  rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }

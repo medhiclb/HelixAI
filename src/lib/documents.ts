@@ -14,9 +14,11 @@ import { t, tf } from "@/lib/i18n";
  *    XML. Le navigateur sait décompresser (`DecompressionStream`) et lire le
  *    XML (`DOMParser`) : aucune bibliothèque n'est nécessaire.
  *
- * Ce qui n'est pas lu, et le dit : les PDF scannés (des images, sans texte),
- * les PDF protégés par mot de passe, les anciens formats binaires (.doc, .xls,
- * .ppt).
+ *  - **Scans** (24/12/2026) : une page de PDF sans texte, ou une image, est
+ *    dessinée ici puis lue par l'instance (lib/ocr.ts, gateway/src/ocr.ts).
+ *
+ * Ce qui n'est pas lu, et le dit : les PDF protégés par mot de passe, les
+ * anciens formats binaires (.doc, .xls, .ppt).
  */
 
 /** Taille décompressée maximale d'un fichier d'une archive : borne les « bombes zip ». */
@@ -24,6 +26,11 @@ const DECOMPRESSE_MAX = 40 * 1024 * 1024;
 /** Au-delà, on n'en lit pas plus : le texte serait de toute façon tronqué. */
 const PAGES_PDF_MAX = 300;
 const LIGNES_TABLEUR_MAX = 5000;
+/** Pages scannées lues dans un même PDF : quelques secondes chacune sur un PC modeste. */
+const PAGES_SCANNEES_MAX = 60;
+
+/** Où en est une lecture longue : la page lue, sur combien. */
+export type SuiviLecture = (page: number, total: number) => void;
 
 export const EXTENSIONS_DOCUMENTS = ["pdf", "docx", "xlsx", "pptx", "odt", "ods", "odp"];
 export const ANCIENS_FORMATS: Record<string, string> = {
@@ -34,8 +41,8 @@ export const ANCIENS_FORMATS: Record<string, string> = {
 
 export class DocumentIllisible extends Error {}
 
-export async function extraireTexte(fichier: File, ext: string): Promise<string> {
-  return (await extraireTexteDetaille(fichier, ext)).texte;
+export async function extraireTexte(fichier: File, ext: string, suivi?: SuiviLecture): Promise<string> {
+  return (await extraireTexteDetaille(fichier, ext, suivi)).texte;
 }
 
 /**
@@ -43,17 +50,17 @@ export async function extraireTexte(fichier: File, ext: string): Promise<string>
  * plus de 5 000 lignes par feuille) : la pièce jointe le montre alors comme
  * « début seulement » au lieu de « lu en entier » (27/09/2026).
  */
-export async function extraireTexteDetaille(fichier: File, ext: string): Promise<{ texte: string; coupe: boolean }> {
+export async function extraireTexteDetaille(fichier: File, ext: string, suivi?: SuiviLecture): Promise<{ texte: string; coupe: boolean }> {
   const etat = { coupe: false };
-  const texte = await lireSelonFormat(fichier, ext, etat);
+  const texte = await lireSelonFormat(fichier, ext, etat, suivi);
   return { texte, coupe: etat.coupe };
 }
 
-async function lireSelonFormat(fichier: File, ext: string, etat: { coupe: boolean }): Promise<string> {
+async function lireSelonFormat(fichier: File, ext: string, etat: { coupe: boolean }, suivi?: SuiviLecture): Promise<string> {
   const octets = new Uint8Array(await fichier.arrayBuffer());
   switch (ext) {
     case "pdf":
-      return lirePdf(octets, etat);
+      return lirePdf(octets, etat, suivi);
     case "docx":
       return lireDocx(await ouvrirZip(octets));
     case "xlsx":
@@ -99,7 +106,7 @@ class FabriqueTablesPdf {
   }
 }
 
-async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }): Promise<string> {
+async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }, suivi?: SuiviLecture): Promise<string> {
   const pdfjs = await import("pdfjs-dist");
   /*
    * Sans Worker : pdf.js se rabat sur un traitement dans la page s'il trouve
@@ -125,6 +132,9 @@ async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }): Promise<st
     cMapPacked: true,
     useWorkerFetch: false,
     BinaryDataFactory: FabriqueTablesPdf,
+    // Images des pages scannées : les décodeurs en JavaScript livrés à côté (vite.config.ts), le WebAssembly étant interdit à la page.
+    useWasm: false,
+    wasmUrl: typeof location === "undefined" ? undefined : new URL("pdfjs/", location.href.replace(/[?#].*$/, "")).href,
   });
   let pdf;
   try {
@@ -136,6 +146,7 @@ async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }): Promise<st
   }
 
   const pages: string[] = [];
+  const scannees: number[] = [];
   const nombrePages = pdf.numPages;
   const total = Math.min(nombrePages, PAGES_PDF_MAX);
   for (let n = 1; n <= total; n++) {
@@ -147,21 +158,73 @@ async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }): Promise<st
       texte += item.str;
       texte += item.hasEOL ? "\n" : " ";
     }
-    pages.push(`## Page ${n}\n${texte.replace(/[ \t]+\n/g, "\n").trim()}`);
+    pages.push(texte.replace(/[ \t]+\n/g, "\n").trim());
+    // Une page presque sans texte qui porte une image est un scan : un en-tête tamponné ou un numéro de page n'en font pas une page lue.
+    if (texte.replace(/\s/g, "").length < 20 && (await porteUneImage(pdfjs, page))) scannees.push(n);
+  }
+
+  /*
+   * Les pages scannées, une par une (24/12/2026). Une seule page illisible ne
+   * perd pas les autres ; une lecture impossible pour toutes se dit, avec la
+   * raison donnée par l'instance.
+   */
+  let refus: unknown;
+  let lues = 0;
+  const aLire = scannees.slice(0, PAGES_SCANNEES_MAX);
+  if (aLire.length > 0) {
+    const { lireImage, LectureImpossible } = await import("./ocr");
+    for (const [i, n] of aLire.entries()) {
+      suivi?.(i + 1, aLire.length);
+      try {
+        const lu = await lireImage(await dessinerPage(await pdf.getPage(n)));
+        lues++;
+        if (lu) pages[n - 1] = [pages[n - 1], lu].filter(Boolean).join("\n");
+      } catch (err) {
+        refus = err;
+        // L'instance ne sait pas lire (moteur ou langue manquants) : inutile d'essayer les autres pages.
+        if (err instanceof LectureImpossible && err.definitive) break;
+      }
+    }
   }
   await chargement.destroy();
 
-  const utile = pages.join("").replace(/## Page \d+/g, "").replace(/\s/g, "");
-  if (utile.length < 20 * total) {
-    throw new DocumentIllisible(
-      t("PDF sans texte lisible : c'est probablement un document scanné (des images de pages), que la lecture de texte ne peut pas traiter"),
-    );
+  if (pages.join("").replace(/\s/g, "").length === 0 || (scannees.length === total && lues === 0)) {
+    if (refus instanceof Error && refus.message) throw new DocumentIllisible(refus.message);
+    throw new DocumentIllisible(t("PDF sans texte lisible"));
   }
+  if (lues < scannees.length) etat.coupe = true;
+  pages.forEach((p, i) => (pages[i] = `## Page ${i + 1}\n${p}`));
+  if (scannees.length > PAGES_SCANNEES_MAX) pages.push(tf("(Pages scannées lues : {0} sur {1}.)", PAGES_SCANNEES_MAX, scannees.length));
   if (nombrePages > PAGES_PDF_MAX) {
     etat.coupe = true;
     pages.push(tf("(Lecture arrêtée à la page {0} sur {1}.)", PAGES_PDF_MAX, nombrePages));
   }
   return pages.join("\n\n");
+}
+
+type PagePdf = Awaited<ReturnType<Awaited<ReturnType<typeof import("pdfjs-dist")["getDocument"]>["promise"]>["getPage"]>>;
+
+async function porteUneImage(pdfjs: typeof import("pdfjs-dist"), page: PagePdf): Promise<boolean> {
+  const { OPS } = pdfjs;
+  const images = new Set<number>([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject, OPS.paintImageXObjectRepeat]);
+  return (await page.getOperatorList()).fnArray.some((f) => images.has(f));
+}
+
+/** La page en image, à environ 200 points par pouce : assez pour lire, sans dépasser ce que l'instance accepte. */
+async function dessinerPage(page: PagePdf): Promise<Blob> {
+  const base = page.getViewport({ scale: 1 });
+  const echelle = Math.min(200 / 72, 3500 / Math.max(base.width, base.height));
+  const vue = page.getViewport({ scale: echelle });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(vue.width);
+  canvas.height = Math.ceil(vue.height);
+  await page.render({ canvas, viewport: vue, background: "white" }).promise;
+  const image = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.92));
+  // Rend la mémoire tout de suite : soixante pages dessinées pèsent plus d'un gigaoctet.
+  canvas.width = canvas.height = 0;
+  page.cleanup();
+  if (!image) throw new DocumentIllisible(t("page illisible"));
+  return image;
 }
 
 /* ------------------------------------------------------------------ */

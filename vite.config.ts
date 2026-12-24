@@ -73,9 +73,34 @@ const politiqueDeContenu = () => ({
   },
 });
 
+/**
+ * Les images compressées en JBIG2 et JPEG 2000, courantes dans les PDF scannés
+ * (24/12/2026). pdf.js les décode en WebAssembly, que la politique ci-dessus
+ * interdit, ou par ces deux fichiers JavaScript, qu'il cherche par leur nom
+ * dans un dossier : ils sont donc livrés tels quels, sans empreinte dans le nom.
+ */
+const DECODEURS_PDF = ["jbig2_nowasm_fallback.js", "openjpeg_nowasm_fallback.js"];
+const decodeursPdf = () => {
+  const lireDecodeur = (nom: string) => readFileSync(path.resolve(__dirname, "node_modules/pdfjs-dist/wasm", nom));
+  return {
+    name: "helix-decodeurs-pdf",
+    generateBundle(this: { emitFile: (f: { type: "asset"; fileName: string; source: Uint8Array }) => unknown }) {
+      for (const nom of DECODEURS_PDF) this.emitFile({ type: "asset", fileName: `pdfjs/${nom}`, source: lireDecodeur(nom) });
+    },
+    configureServer(serveur: { middlewares: { use: (f: (req: { url?: string }, res: { setHeader: (a: string, b: string) => void; end: (b: Uint8Array) => void }, suite: () => void) => void) => void } }) {
+      serveur.middlewares.use((req, res, suite) => {
+        const nom = DECODEURS_PDF.find((n) => req.url?.split("?")[0] === `/pdfjs/${n}`);
+        if (!nom) return suite();
+        res.setHeader("Content-Type", "text/javascript");
+        res.end(lireDecodeur(nom));
+      });
+    },
+  };
+};
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), politiqueDeContenu()],
+  plugins: [react(), politiqueDeContenu(), decodeursPdf()],
   // Chemins relatifs : l'application empaquetée charge index.html depuis le
   // disque (file://), où les chemins absolus ne résoudraient pas.
   base: "./",
@@ -87,6 +112,12 @@ export default defineConfig({
       "@": path.resolve(__dirname, "src"),
     },
   },
+  /*
+   * Les ouvriers du rendu (src/lib/rendu, 24/12/2026) en modules : celui des
+   * schémas ne lit que le type de schéma demandé, ce que le format par défaut
+   * (un seul fichier) ne permet pas.
+   */
+  worker: { format: "es" },
   server: {
     port: 5173,
     proxy: {

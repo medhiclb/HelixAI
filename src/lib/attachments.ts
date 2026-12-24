@@ -93,7 +93,7 @@ function texteDuRtf(rtf: string): string {
  */
 export async function lireFichiers(
   fichiers: File[],
-  options: { images?: boolean } = {},
+  options: { images?: boolean; suivi?: (nom: string, page: number, total: number) => void } = {},
 ): Promise<{ pieces: Attachment[]; erreurs: AttachmentError[] }> {
   const pieces: Attachment[] = [];
   const erreurs: AttachmentError[] = [];
@@ -118,7 +118,7 @@ export async function lireFichiers(
         continue;
       }
       try {
-        const { texte: brut, coupe } = await extraireTexteDetaille(fichier, ext || "pdf");
+        const { texte: brut, coupe } = await extraireTexteDetaille(fichier, ext || "pdf", (page, total) => options.suivi?.(fichier.name, page, total));
         pieces.push({
           type: "texte",
           nom: fichier.name,

@@ -19,6 +19,8 @@ export function useAttachments(modelUid?: string, options: { images?: boolean } 
    * qu'à la fin, et une question envoyée entre-temps partait sans le fichier.
    */
   const [enLecture, setEnLecture] = useState<string[]>([]);
+  /** Un scan se lit page par page (24/12/2026) : sans ce compte, la puce semblait figée. */
+  const [avancement, setAvancement] = useState<Record<string, string>>({});
   const { models } = useModels();
 
   const avecImages = options.images !== false;
@@ -26,10 +28,14 @@ export function useAttachments(modelUid?: string, options: { images?: boolean } 
     const noms = fichiers.map((f) => f.name);
     setEnLecture((actuels) => [...actuels, ...noms]);
     try {
-      const { pieces: lues, erreurs: refus } = await lireFichiers(fichiers, { images: avecImages });
+      const { pieces: lues, erreurs: refus } = await lireFichiers(fichiers, {
+        images: avecImages,
+        suivi: (nom, page, total) => setAvancement((a) => ({ ...a, [nom]: tf("page {0} sur {1}", page, total) })),
+      });
       setPieces((actuelles) => [...actuelles, ...lues]);
       setErreurs(refus);
     } finally {
+      setAvancement((a) => Object.fromEntries(Object.entries(a).filter(([nom]) => !noms.includes(nom))));
       setEnLecture((actuels) => {
         const reste = [...actuels];
         for (const nom of noms) {
@@ -66,5 +72,5 @@ export function useAttachments(modelUid?: string, options: { images?: boolean } 
         t("sinon il répondra sans avoir vu la vôtre.")
       : null;
 
-  return { pieces, erreurs, enLecture, avertissementImage, ajouter, retirer, vider };
+  return { pieces, erreurs, enLecture: enLecture.map((nom) => (avancement[nom] ? `${nom} · ${avancement[nom]}` : nom)), avertissementImage, ajouter, retirer, vider };
 }

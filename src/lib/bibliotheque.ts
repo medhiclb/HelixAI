@@ -70,17 +70,20 @@ const TEXTES = ["txt", "md", "csv", "json", "html", "xml"];
 
 /**
  * Texte d'un document, extrait ici, sur le poste : c'est ce qui le rend
- * cherchable, et lisible par les agents. Un PDF scanné n'en a pas : il est
- * gardé quand même, sans texte.
+ * cherchable, et lisible par les agents. Un scan ou une photo passent par la
+ * lecture d'image de l'instance (lib/ocr.ts, 24/12/2026) ; ce qui reste
+ * illisible est gardé quand même, sans texte.
  */
-async function texteDe(fichier: File): Promise<string | undefined> {
+async function texteDe(fichier: File, suivi?: (page: number, total: number) => void): Promise<string | undefined> {
   if (fichier.size > EXTRACTION_MAX) return undefined;
   const ext = (fichier.name.split(".").pop() ?? "").toLowerCase();
   if (TEXTES.includes(ext)) return (await fichier.text()).slice(0, 2_000_000);
   const { EXTENSIONS_DOCUMENTS, extraireTexte } = await import("./documents");
+  const { EXTENSIONS_IMAGES, lireFichierImage } = await import("./ocr");
+  if (EXTENSIONS_IMAGES.includes(ext)) return (await lireFichierImage(fichier).catch(() => "")).trim() || undefined;
   if (!EXTENSIONS_DOCUMENTS.includes(ext)) return undefined;
   try {
-    return await extraireTexte(fichier, ext);
+    return await extraireTexte(fichier, ext, suivi);
   } catch {
     return undefined;
   }
@@ -89,16 +92,17 @@ async function texteDe(fichier: File): Promise<string | undefined> {
 /**
  * Dépose un document : son texte est extrait ici, puis le fichier part en flux
  * (televersement.ts), sans passer par la mémoire. `onProgression` reçoit la
- * part déjà envoyée, de 0 à 1.
+ * part déjà envoyée, de 0 à 1 ; `onLecture`, la page scannée en cours de lecture.
  */
 export async function importerDocument(
   fichier: File,
   d: { parentId: string | null; visibilite: Visibilite; groupes: string[] },
   onProgression?: (fraction: number) => void,
+  onLecture?: (page: number, total: number) => void,
 ): Promise<ElementBibliotheque> {
   if (fichier.size > TAILLE_MAX) throw new Error(tf("« {0} » dépasse {1}.", fichier.name, LIBELLE_DOCUMENT_MAX));
   if (fichier.size === 0) throw new Error(tf("« {0} » est vide.", fichier.name));
-  const texte = await texteDe(fichier);
+  const texte = await texteDe(fichier, onLecture);
   const r = await envoyerEnFlux<{ element: ElementBibliotheque }>(
     "/helix/bibliotheque/documents",
     { nom: fichier.name, taille: fichier.size, texte, ...d },

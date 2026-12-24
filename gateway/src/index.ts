@@ -27,6 +27,7 @@ import * as clesApi from "./clesApi.ts";
 import * as flux from "./flux.ts";
 import * as invitations from "./invitations.ts";
 import * as telephones from "./telephones.ts";
+import * as ocr from "./ocr.ts";
 import { empreinteCle } from "./certificat.ts";
 import {
   adressePourLesCollegues,
@@ -1508,6 +1509,28 @@ async function handleDictee(
     if (statut !== 413) journaliser("dictee.transcrite", qui.userId, { ok: false, octets, statut });
     send(res, statut, { error: { message: connue ? err.message : "La dictée a échoué." } });
     // Corps refusé en cours de lecture : on coupe plutôt que de le recevoir jusqu'au bout.
+    if (statut === 413) res.once("finish", () => req.destroy());
+  }
+}
+
+/** Le texte d'une page scannée ou d'une photo (ocr.ts, 24/12/2026). L'image n'est ni gardée ni journalisée. */
+async function handleOcr(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  try {
+    const trop = new ocr.ErreurOcr(413, t("Image illisible : envoyez une image PNG ou JPEG de 20 Mo au plus."));
+    if (Number(req.headers["content-length"]) > ocr.IMAGE_MAX) throw trop;
+    const morceaux: Buffer[] = [];
+    let taille = 0;
+    for await (const morceau of req) {
+      taille += (morceau as Buffer).length;
+      if (taille > ocr.IMAGE_MAX) throw trop;
+      morceaux.push(morceau as Buffer);
+    }
+    send(res, 200, await ocr.lire(Buffer.concat(morceaux), langue()));
+  } catch (err) {
+    const connue = err instanceof ocr.ErreurOcr;
+    if (!connue) console.error("[gateway] ocr", err);
+    const statut = connue ? err.statut : 500;
+    send(res, statut, { error: { message: connue ? err.message : t("Cette page n'a pas pu être lue.") } });
     if (statut === 413) res.once("finish", () => req.destroy());
   }
 }
@@ -7396,6 +7419,7 @@ const traiter = (
     if (req.method === "POST" && path === "/helix/dictee/installer")
       return handleDicteeInstaller(req, res, url);
     if (req.method === "POST" && path === "/helix/dictee") return handleDictee(req, res, url);
+    if (req.method === "POST" && path === "/helix/ocr") return avecSeance(req, res, url, () => handleOcr(req, res));
 
     if (req.method === "GET" && path === "/helix/courrier")
       return handleCourrierEtat(req, res, url);
