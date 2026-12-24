@@ -71,7 +71,7 @@ function Colonne({ cote, r, cache }: { cote: Cote; r: ReponseArene; cache: boole
         )}
         {r.content.trim() && (
           <div className="text-sm leading-relaxed text-foreground">
-            <TexteRiche texte={sansMarqueursInternes(r.content)} />
+            <TexteRiche texte={sansMarqueursInternes(r.content)} enCours={r.streaming} />
           </div>
         )}
         {r.coupee && !r.streaming && <p className="mt-2 text-xs text-muted-foreground">{r.coupee}</p>}

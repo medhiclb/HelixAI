@@ -46,6 +46,16 @@
   --warning: 38 92% 50%; /* bandeau jaune */
   --warning-foreground: 30 8% 9%;
 
+  /* --- Couleurs du code (24/12/2026) --------------------------------------- */
+  /* Sur `--muted`, au moins 4,5 de contraste dans les deux themes (scripts/essai-rendu-riche.mjs le mesure). */
+  --code-commentaire: 30 6% 40%;
+  --code-chaine: 150 65% 24%;
+  --code-motcle: 280 48% 42%;
+  --code-nombre: 22 85% 34%;
+  --code-fonction: 217 70% 41%;
+  --code-type: 188 80% 25%;
+  --code-propriete: 348 62% 41%;
+
   /* --- Voile de modale ----------------------------------------------------- */
   /*
    * Un voile doit toujours ASSOMBRIR ce qu'il recouvre : c'est ce qui pousse la
@@ -204,6 +214,14 @@
   --success-foreground: 30 8% 8%;
   --warning: 38 88% 56%;
   --warning-foreground: 30 8% 10%;
+
+  --code-commentaire: 40 6% 60%;
+  --code-chaine: 140 40% 64%;
+  --code-motcle: 280 65% 79%;
+  --code-nombre: 28 80% 68%;
+  --code-fonction: 212 85% 74%;
+  --code-type: 180 45% 62%;
+  --code-propriete: 350 78% 77%;
 
   /* Le fond est deja tres bas : seul un noir franc creuse encore l'ecart. */
   --overlay: 0 0% 0%;

@@ -54,6 +54,16 @@ export default {
           DEFAULT: hsl("popover"),
           foreground: hsl("popover-foreground"),
         },
+        /* Couleurs du code dans les reponses (components/ui/riche/CodeColore.tsx). */
+        code: {
+          commentaire: hsl("code-commentaire"),
+          chaine: hsl("code-chaine"),
+          motcle: hsl("code-motcle"),
+          nombre: hsl("code-nombre"),
+          fonction: hsl("code-fonction"),
+          type: hsl("code-type"),
+          propriete: hsl("code-propriete"),
+        },
         /* Voile de modale : sombre dans les deux themes, contrairement aux neutres. */
         overlay: hsl("overlay"),
         sidebar: {

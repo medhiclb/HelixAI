@@ -72,7 +72,9 @@ async function interfaceConstruite() {
     },
   };
   return paquetsDe({
-    entryPoints: ["src/main.tsx"],
+    // Les ouvriers (Worker) sont des entrées à part : esbuild ne suit pas `new Worker(new URL(…))`.
+    entryPoints: ["src/main.tsx", "src/lib/rendu/couleurs.worker.ts", "src/lib/rendu/schemas.worker.ts"],
+    outdir: "notices", // plusieurs entrées en demandent un ; rien n'est écrit
     platform: "browser",
     format: "esm",
     jsx: "automatic",
@@ -92,7 +94,7 @@ function lirePaquet(dossier) {
   const m = JSON.parse(readFileSync(join(dossier, "package.json"), "utf8"));
   const licence =
     typeof m.license === "string" ? m.license : m.license?.type ?? (Array.isArray(m.licenses) ? m.licenses.map((l) => l.type).join(" OR ") : "(non déclarée)");
-  const fichiers = readdirSync(dossier).filter((f) => /^(licen[cs]e|copying|notice)(\b|[.-]|$)/i.test(f)).sort();
+  const fichiers = readdirSync(dossier).filter((f) => /^(licen[cs]e|copying|notice|third.?party.?notices)(\b|[.-]|$)/i.test(f)).sort();
   /*
    * La licence de Vite recopie à sa suite celles des bibliothèques fondues
    * dans Vite lui-même (plus de 2 000 lignes), qui ne sont pas livrées avec

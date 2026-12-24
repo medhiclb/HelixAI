@@ -37,6 +37,7 @@ import { cn } from "@/lib/cn";
 import { copierTexte } from "@/lib/pressePapiers";
 import type { DureesReponse, EtapePlan, Message, ToolTrace } from "@/hooks/useChat";
 import { TexteRiche } from "@/components/ui/TexteRiche";
+import { BLOC_DESSINE } from "@/components/ui/riche/Schema";
 import { urlImage, type ImageCreee } from "@/lib/images";
 import { cibleAffichee, libelleOutil } from "@/lib/libellesOutils";
 import { lienSur, siteDe, type SourceWeb } from "@/lib/rechercheWeb";
@@ -666,7 +667,7 @@ const Bubble = memo(function Bubble({
           <div className="text-[15px] leading-relaxed text-foreground">
             {/* Les modèles écrivent en Markdown : mis en forme, sans jamais interpréter de HTML. */}
             <div ref={contenuRef}>
-              <TexteRiche texte={sansMarqueursInternes(message.content)} />
+              <TexteRiche texte={sansMarqueursInternes(message.content)} enCours={message.streaming} />
             </div>
             {message.streaming && (
               <span className="ms-0.5 inline-block h-4 w-[2px] translate-y-0.5 animate-pulse bg-foreground/70" />
@@ -996,8 +997,16 @@ export function MessageList({
     const surDefilement = () => {
       suivre.current = conteneur.scrollHeight - conteneur.scrollTop - conteneur.clientHeight < 80;
     };
+    // Un schéma prend sa place une fois la réponse finie (Schema.tsx) : la personne restée en bas y reste.
+    const surDessin = () => {
+      if (suivre.current) endRef.current?.scrollIntoView({ block: "end" });
+    };
     conteneur.addEventListener("scroll", surDefilement, { passive: true });
-    return () => conteneur.removeEventListener("scroll", surDefilement);
+    conteneur.addEventListener(BLOC_DESSINE, surDessin);
+    return () => {
+      conteneur.removeEventListener("scroll", surDefilement);
+      conteneur.removeEventListener(BLOC_DESSINE, surDessin);
+    };
   }, []);
 
   useEffect(() => {
