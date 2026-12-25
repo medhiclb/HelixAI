@@ -9763,3 +9763,5 @@ l'APK essayé à l'émulateur est une version d'essai de `medhiclb/HelixAI-mobil
 « Relier un téléphone » s'affiche dans la version 2026.1225.1, avec le lien de téléchargement. Les
 magasins viendront plus tard. L'APK porte la clé d'essai de React Native, publique : la version
 définitive aura sa propre clé, et il faudra désinstaller celle-ci avant.
+Version publiée sur le commit 391777c : batterie 3099/0, essai Windows et Linux vert, 23 fichiers aux
+empreintes relues sur GitHub, écran du téléphone vu avec l'interface et la passerelle empaquetées (macOS).

@@ -34,11 +34,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1224.1/Helix-2026.1224.1-arm64.dmg"><img alt="macOS (Apple Silicon) के लिए डाउनलोड करें" src="https://img.shields.io/badge/macOS-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1224.1/Helix-2026.1224.1-x64.dmg"><img alt="macOS (Intel) के लिए डाउनलोड करें" src="https://img.shields.io/badge/macOS-Intel-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1224.1/Helix-Setup-2026.1224.1-x64.exe"><img alt="Windows (x64) के लिए डाउनलोड करें" src="https://img.shields.io/badge/Windows-x64-0a5fb4?style=for-the-badge&logo=windows&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1224.1/helix-plateforme_2026.1224.1_amd64.deb"><img alt="Ubuntu और Debian (.deb) के लिए डाउनलोड करें" src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-.deb-c2410c?style=for-the-badge&logo=ubuntu&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1224.1/Helix-2026.1224.1.AppImage"><img alt="Linux (AppImage) के लिए डाउनलोड करें" src="https://img.shields.io/badge/Linux-AppImage-3f3f46?style=for-the-badge&logo=linux&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-2026.1225.1-arm64.dmg"><img alt="macOS (Apple Silicon) के लिए डाउनलोड करें" src="https://img.shields.io/badge/macOS-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-2026.1225.1-x64.dmg"><img alt="macOS (Intel) के लिए डाउनलोड करें" src="https://img.shields.io/badge/macOS-Intel-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-Setup-2026.1225.1-x64.exe"><img alt="Windows (x64) के लिए डाउनलोड करें" src="https://img.shields.io/badge/Windows-x64-0a5fb4?style=for-the-badge&logo=windows&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/helix-plateforme_2026.1225.1_amd64.deb"><img alt="Ubuntu और Debian (.deb) के लिए डाउनलोड करें" src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-.deb-c2410c?style=for-the-badge&logo=ubuntu&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-2026.1225.1.AppImage"><img alt="Linux (AppImage) के लिए डाउनलोड करें" src="https://img.shields.io/badge/Linux-AppImage-3f3f46?style=for-the-badge&logo=linux&logoColor=white" /></a>
 </p>
 
 <p align="center">
@@ -118,16 +118,16 @@
 ## इंस्टॉलेशन
 
 अपने सिस्टम के लिए पैकेज यहाँ से डाउनलोड करें:
-[v2026.1224.1 रिलीज़](https://github.com/medhiclb/HelixAI/releases/tag/v2026.1224.1)।
-SHA-256 चेकसम: [`SHA256SUMS.txt`](https://github.com/medhiclb/HelixAI/releases/download/v2026.1224.1/SHA256SUMS.txt)।
+[v2026.1225.1 रिलीज़](https://github.com/medhiclb/HelixAI/releases/tag/v2026.1225.1)।
+SHA-256 चेकसम: [`SHA256SUMS.txt`](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/SHA256SUMS.txt)।
 
 | प्लेटफ़ॉर्म | डाउनलोड | इंस्टॉलेशन |
 |---|---|---|
-| **macOS** (Apple Silicon) | [Helix-2026.1224.1-arm64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1224.1/Helix-2026.1224.1-arm64.dmg) | डिस्क इमेज खोलें और Helix को Applications में खींचें। पहली बार खोलने पर: System Settings › Privacy & Security › "Open Anyway" |
-| **macOS** (Intel) | [Helix-2026.1224.1-x64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1224.1/Helix-2026.1224.1-x64.dmg) | ऊपर जैसा ही। स्थानीय मॉडल llama.cpp पर चलते हैं, जिसे Helix खुद इंस्टॉल करता है। |
-| **Windows 10/11** (x64) | [Helix-Setup-2026.1224.1-x64.exe](https://github.com/medhiclb/HelixAI/releases/download/v2026.1224.1/Helix-Setup-2026.1224.1-x64.exe) | इंस्टॉलर चलाएँ (एडमिन अधिकारों की ज़रूरत नहीं)। अगर SmartScreen दिखे: "More info" › "Run anyway" |
-| **Ubuntu, Debian** (x64) | [helix-plateforme_2026.1224.1_amd64.deb](https://github.com/medhiclb/HelixAI/releases/download/v2026.1224.1/helix-plateforme_2026.1224.1_amd64.deb) | `sudo apt install ./helix-plateforme_2026.1224.1_amd64.deb` |
-| **अन्य Linux** (x64) | [Helix-2026.1224.1.AppImage](https://github.com/medhiclb/HelixAI/releases/download/v2026.1224.1/Helix-2026.1224.1.AppImage) | `chmod +x Helix-2026.1224.1.AppImage`, फिर उसे चलाएँ। Ubuntu 24.04 पर `.deb` को प्राथमिकता दें |
+| **macOS** (Apple Silicon) | [Helix-2026.1225.1-arm64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-2026.1225.1-arm64.dmg) | डिस्क इमेज खोलें और Helix को Applications में खींचें। पहली बार खोलने पर: System Settings › Privacy & Security › "Open Anyway" |
+| **macOS** (Intel) | [Helix-2026.1225.1-x64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-2026.1225.1-x64.dmg) | ऊपर जैसा ही। स्थानीय मॉडल llama.cpp पर चलते हैं, जिसे Helix खुद इंस्टॉल करता है। |
+| **Windows 10/11** (x64) | [Helix-Setup-2026.1225.1-x64.exe](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-Setup-2026.1225.1-x64.exe) | इंस्टॉलर चलाएँ (एडमिन अधिकारों की ज़रूरत नहीं)। अगर SmartScreen दिखे: "More info" › "Run anyway" |
+| **Ubuntu, Debian** (x64) | [helix-plateforme_2026.1225.1_amd64.deb](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/helix-plateforme_2026.1225.1_amd64.deb) | `sudo apt install ./helix-plateforme_2026.1225.1_amd64.deb` |
+| **अन्य Linux** (x64) | [Helix-2026.1225.1.AppImage](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-2026.1225.1.AppImage) | `chmod +x Helix-2026.1225.1.AppImage`, फिर उसे चलाएँ। Ubuntu 24.04 पर `.deb` को प्राथमिकता दें |
 
 **macOS, एक कमांड में** (सुझाया गया): डिस्क इमेज को `SHA256SUMS.txt` और उसके कोड सिग्नेचर से
 जाँचने के बाद, ऐप Gatekeeper की चेतावनी के बिना इंस्टॉल हो जाता है:
@@ -249,6 +249,7 @@ docker exec helixai cat /data/instance-token
 - **लंबे काम**: जो काम एक जवाब में पूरा न हो, वह विंडो बंद होने पर भी चरणों में पूरा होने तक बढ़ता है;
   हर चरण में निर्देश शब्दशः दोबारा पढ़ा जाता है और प्रगति सहेजी जाती है। शेड्यूल किए गए कार्य यह भी
   बताते हैं कि पिछली बार से क्या बदला।
+- **आपके फ़ोन पर**: QR कोड से [Android ऐप](https://github.com/medhiclb/HelixAI-mobile/releases) (परीक्षण संस्करण) को अपने कंप्यूटर से जोड़ें और अपनी चैट, Code और स्वीकृतियाँ पाएँ, बीच में किसी ऑनलाइन सेवा के बिना।
 - **ऑटोमेशन**: कोई ईमेल या दस्तावेज़ आने पर Helix उसे पढ़ता है, माँगी गई जानकारी निकालता है, उसे सही जगह रखता है और एक तालिका भरता है जिसे Excel में सहेजा जा सकता है। कुछ भी भेजा या हटाया नहीं जाता।
 - **स्कैन और फ़ोटो**: स्कैन किए गए PDF और दस्तावेज़ों की फ़ोटो का टेक्स्ट आपके कंप्यूटर पर ही पढ़ा जाता है।
 - **दस्तावेज़ का अनुवाद करें**: Word या PowerPoint का सोलह भाषाओं में अनुवाद, लेआउट वैसा ही रहता है।
