@@ -7,7 +7,7 @@
  * tourne sur GitHub Actions (job `code-linux` de .github/workflows/essai-windows.yml),
  * et sur un Mac pour le mettre au point.
  *
- *   node scripts/essai-code-ci.mjs [--sortie essai-code-sortie]
+ *   node scripts/essai-code-ci.mjs [--reseau] [--sortie essai-code-sortie]
  *
  * Ce qui tourne, tout sur 127.0.0.1 : une passerelle (`node gateway/src/index.ts`),
  * données et dossier de projet jetables ; un faux moteur compatible OpenAI à la
@@ -116,12 +116,21 @@ if (PANNE_DEMARRAGE) {
   chmodSync(fauxBinaire, 0o700);
 }
 const PORT = 8797;
-const G = `http://127.0.0.1:${PORT}`;
+/*
+ * `--reseau` : l'instance partagée, celle qu'un téléphone ou un collègue
+ * rejoint (25/12/2026). Elle chiffre alors son port, et OpenCode, à qui l'on
+ * donnait `http://localhost`, ne joignait plus aucun modèle.
+ */
+const RESEAU = process.argv.includes("--reseau");
+const G = `${RESEAU ? "https" : "http"}://127.0.0.1:${PORT}`;
+const ENV_PASSERELLE = { ...process.env, ...(RESEAU ? { HELIX_GATEWAY_HOST: "0.0.0.0" } : {}) };
+// Notre propre instance jetable, sur cette machine ; la passerelle, elle, n'en hérite pas.
+if (RESEAU) process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 const journal = createWriteStream(join(SORTIE, "passerelle.log"), { flags: "w" });
 const passerelle = spawn(process.execPath, [join(RACINE, "gateway", "src", "index.ts")], {
   cwd: RACINE,
   env: {
-    ...process.env,
+    ...ENV_PASSERELLE,
     HELIX_DATA_DIR: DONNEES,
     ...(fauxBinaire ? { HELIX_OPENCODE_BIN: fauxBinaire } : {}),
     HELIX_CONFIG: join(TMP, "helix.config.json"),

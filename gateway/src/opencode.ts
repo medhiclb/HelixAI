@@ -132,6 +132,19 @@ export const cleRelaisValide = (valeur: unknown): boolean => memeCle(valeur, cle
  * configuration désigne (`{env:…}`, substitué par OpenCode à la lecture :
  * lu dans son code 1.18.32, `text.replace(/\{env:([^}]+)\}/g, …)`).
  */
+/*
+ * L'adresse où OpenCode joint cette passerelle, en clair et sur la boucle
+ * locale. Une instance ouverte au réseau chiffre son port (tls.ts) : avec
+ * `http://localhost:${PORT}` en dur, l'écran Code ne joignait plus aucun modèle
+ * dès qu'on la partageait, sur l'ordinateur comme depuis un téléphone (essai à
+ * l'émulateur Android, 25/12/2026). index.ts donne alors son écoute interne,
+ * celle des employés.
+ */
+let passerelle = `http://localhost:${PORT}`;
+export const connaitrePasserelle = (url: string): void => {
+  passerelle = url;
+};
+
 const VAR_JETON = "HELIX_OPENCODE_JETON";
 const VAR_CLE_OUTILS = "HELIX_OPENCODE_CLE_OUTILS";
 const VAR_CLE_RELAIS = "HELIX_OPENCODE_CLE_RELAIS";
@@ -447,7 +460,7 @@ async function writeConfig(dir: string): Promise<void> {
              * la passerelle. `X-Helix-Relais` : voir `cleRelais`.
              */
             options: {
-              baseURL: `http://localhost:${PORT}/v1`,
+              baseURL: `${passerelle}/v1`,
               apiKey: `{env:${VAR_JETON}}`,
               headers: { "X-Helix-Relais": `{env:${VAR_CLE_RELAIS}}` },
             },
@@ -576,7 +589,7 @@ async function writeConfig(dir: string): Promise<void> {
         mcp: {
           helix: {
             type: "remote",
-            url: `http://localhost:${PORT}/helix/code/outils`,
+            url: `${passerelle}/helix/code/outils`,
             headers: { Authorization: `Bearer {env:${VAR_JETON}}`, "X-Helix-Cle": `{env:${VAR_CLE_OUTILS}}` },
             enabled: true,
             oauth: false,

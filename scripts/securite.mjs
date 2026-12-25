@@ -4677,6 +4677,15 @@ console.log("\n11 quinquies. Windows et Linux : ce qui se vérifie depuis ce pos
   );
   verifier("instance partagée sans openssl : certificat fabriqué, couvrant la boucle locale, et une connexion TLS réelle passe", /TLS-OK true true/.test(tlsSortie), tlsSortie.slice(0, 200));
 
+  // 25/12/2026 : son port chiffré, l'écran Code ne joignait plus aucun modèle. L'écoute de rechange reste sur la boucle locale.
+  const sourceIndex = readFileSync(join(RACINE, "gateway/src/index.ts"), "utf8");
+  const sourceCode = readFileSync(join(RACINE, "gateway/src/opencode.ts"), "utf8");
+  verifier(
+    "instance partagée : OpenCode passe par l'écoute interne, ouverte sur 127.0.0.1 seulement",
+    /interne\.listen\(0, "127\.0\.0\.1", resolve\)/.test(sourceIndex) && /connaitrePasserelleCode\(adresseSurPlace\)/.test(sourceIndex) && !/(baseURL|url): `http:\/\/localhost/.test(sourceCode),
+    "adresse en dur dans opencode.ts, ou écoute interne changée",
+  );
+
   // Clé de données en fichier (défaut de Windows et Linux) : abîmée, l'instance refuse de démarrer au lieu de la remplacer.
   const d2 = dossierNeuf(join(tmpdir(), "helix-cle-"));
   ecrireF(join(d2, "helix.config.json"), JSON.stringify({ chiffrement: "fichier" }));

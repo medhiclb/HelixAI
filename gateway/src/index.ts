@@ -262,6 +262,7 @@ import {
   sousAgentsEnAttente,
   diagnosticCode,
   verifierMoteurCode,
+  connaitrePasserelle as connaitrePasserelleCode,
 } from "./opencode.ts";
 import {
   suivreSession as suivreSessionCode,
@@ -8088,7 +8089,30 @@ server.on("error", (err: NodeJS.ErrnoException) => {
   console.error(`[helix-gateway] écoute impossible sur ${HOST}:${PORT} : ${err.code ?? err.message}`);
   process.exit(1);
 });
-void preparerMagasin().then(() => entreprise.demarrer()).then(() => server.listen(PORT, HOST, () => {
+/**
+ * Où les moteurs de cette machine (employés, Code) joignent la passerelle.
+ * Quand elle chiffre son port, ils passent par une écoute en clair, sur la
+ * boucle locale seulement, mêmes routes et mêmes contrôles. Ouverte avant le
+ * port public : l'écran Code peut être demandé dès la première seconde.
+ */
+let adresseSurPlace = `http://127.0.0.1:${PORT}`;
+async function ouvrirEcouteSurPlace(): Promise<void> {
+  if (!tls) return;
+  const interne = http.createServer(handler);
+  await new Promise<void>((resolve, reject) => {
+    interne.once("error", reject);
+    interne.listen(0, "127.0.0.1", resolve);
+  });
+  const adresse = interne.address();
+  if (!adresse || typeof adresse !== "object") return;
+  adresseSurPlace = `http://127.0.0.1:${adresse.port}`;
+  connaitrePasserelleCode(adresseSurPlace);
+}
+
+void preparerMagasin().then(() => entreprise.demarrer()).then(() =>
+  // Sans elle, l'instance sert quand même les Chats : on le note, on ne s'arrête pas.
+  ouvrirEcouteSurPlace().catch((err: unknown) => console.error("[helix-gateway] écoute interne impossible :", err instanceof Error ? err.message : err)),
+).then(() => server.listen(PORT, HOST, () => {
   const schema = tls ? "https" : "http";
   console.log(`[helix-gateway] écoute sur ${schema}://${HOST}:${PORT}`);
   // L'adresse réellement ouverte (« localhost » peut donner ::1) : l'adresse de retour de X en dépend (oauthNatif.ts, SECURITE.md § 43).
@@ -8327,13 +8351,7 @@ function demarrerTachesProgrammees(url: string): void {
 }
 
 async function demarrerEmployes(): Promise<void> {
-  let url = `http://127.0.0.1:${PORT}`;
-  if (tls) {
-    const interne = http.createServer(handler);
-    await new Promise<void>((resolve) => interne.listen(0, "127.0.0.1", resolve));
-    const adresse = interne.address();
-    if (adresse && typeof adresse === "object") url = `http://127.0.0.1:${adresse.port}`;
-  }
+  const url = adresseSurPlace;
   employes.connaitrePasserelle({ url, jeton: instanceToken() });
   demarrerTachesProgrammees(url);
   // Missions « à chaque mail reçu » : la boîte est relevée même si aucune n'existe encore (le tour ne lit rien alors).

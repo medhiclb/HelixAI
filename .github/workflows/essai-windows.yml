@@ -105,6 +105,9 @@ jobs:
         # Nom réel à espace de noms : ne pas perdre « openai/ » entre le sélecteur et le moteur.
         run: node scripts/essai-code-ci.mjs --modele openai/gpt-oss-20b --sortie essai-code-sortie
 
+      - name: La même session, instance ouverte au réseau (port chiffré)
+        run: node scripts/essai-code-ci.mjs --reseau --modele openai/gpt-oss-20b --sortie essai-code-sortie/reseau
+
       - name: Garder le journal
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

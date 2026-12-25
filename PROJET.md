@@ -9740,3 +9740,20 @@ Batterie 3098/0, essai Windows et Linux vert, la lecture des scans essayée avec
 l'application macOS empaquetée. L'application du téléphone est dans le dépôt public
 `medhiclb/HelixAI-mobile` (décision de Medhi le même jour : public pour que GitHub la compile), pas
 encore dans un magasin.
+
+### 25/12/2026 : le téléphone relié pour de vrai, à l'émulateur
+
+Un Android émulé (GitHub Actions) a rejoint une vraie instance par le lien exact du QR code, avec un
+faux modèle (`scripts/helix/essai-emulateur.mjs` dans HelixAI-mobile). Quatre défauts qu'aucun essai
+sous Node ne voyait, tous corrigés :
+
+- **Code injoignable dès que l'instance est partagée** (bureau) : OpenCode recevait `http://localhost`
+  alors que le port est chiffré. Il passe maintenant par l'écoute interne en 127.0.0.1, celle des
+  employés (`ouvrirEcouteSurPlace`). Rejoué par `node scripts/essai-code-ci.mjs --reseau`, et dans le
+  contrôle continu Linux.
+- **Aucun ordinateur ne pouvait être relié** (mobile) : sous Hermes, `Buffer.subarray` rend un
+  `Uint8Array` nu, et chaque réponse se lisait « 123,34,… ».
+- « Aucun modèle » définitif si l'ordinateur n'en annonçait pas au premier instant (mobile).
+- « Sur ce téléphone » écrit sous l'heure et la batterie (mobile).
+
+Pas encore essayé : un vrai téléphone, la caméra sur le QR code, un vrai Wi-Fi, un vrai modèle au bout.
