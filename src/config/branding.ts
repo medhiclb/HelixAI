@@ -50,10 +50,10 @@ export interface Features {
   groupes: boolean;
   taches: boolean;
   /**
-   * « Relier un téléphone ». Éteint tant que l'application du téléphone ne se
-   * télécharge nulle part (24/12/2026) : l'écran inviterait à scanner un code
-   * avec une application introuvable. À passer à `true` dans les deux éditions
-   * le jour de sa publication, et à remettre dans docs/GUIDE.md.
+   * « Relier un téléphone ». Allumé le 25/12/2026, quand l'application Android
+   * s'est téléchargée quelque part (`urls.applicationTelephone`). À éteindre par
+   * `featureOverrides` pour un client à qui aucune application n'est proposée :
+   * l'écran l'inviterait à scanner un code avec une application introuvable.
    */
   telephone: boolean;
 }
@@ -62,7 +62,7 @@ export const EDITION_PRESETS: Record<Edition, Features> = {
   chat: {
     cowork: false,
     abonnement: false,
-    telephone: false,
+    telephone: true,
     code: false,
     projets: true,
     agents: true,
@@ -74,7 +74,7 @@ export const EDITION_PRESETS: Record<Edition, Features> = {
   complete: {
     cowork: true,
     abonnement: false,
-    telephone: false,
+    telephone: true,
     code: true,
     projets: true,
     agents: true,
@@ -105,6 +105,8 @@ export interface Branding {
     instance: string;
     marketing: string;
     releases: string;
+    /** Où se télécharge l'application du téléphone (dépôt HelixAI-mobile). */
+    applicationTelephone: string;
     /**
      * Où trouver le code source de **cette** version.
      *
@@ -150,6 +152,8 @@ export const branding: Branding = {
     marketing: "https://helix-agence.fr",
     // Le dépôt public (27/09/2026) ; « latest » mène toujours à la dernière version publiée.
     releases: "https://github.com/medhiclb/HelixAI/releases/latest",
+    // La liste, pas « latest » : GitHub n'y range pas les versions d'essai (404 au 25/12/2026).
+    applicationTelephone: "https://github.com/medhiclb/HelixAI-mobile/releases",
     sourceCode: "https://github.com/medhiclb/HelixAI",
     dpoEmail: "dpo@helix-agence.fr",
     supportEmail: "support@helix-agence.fr",

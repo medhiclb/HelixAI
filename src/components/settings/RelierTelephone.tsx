@@ -119,6 +119,11 @@ export function RelierTelephone() {
       <p className="mt-1 text-sm text-muted-foreground">
         {tf("L'application {0} du téléphone parle directement à cet ordinateur, sans passer par un service en ligne. L'ordinateur doit être allumé.", branding.name)}
       </p>
+      <p className="mt-1 text-sm">
+        <a className="underline" href={branding.urls.applicationTelephone} target="_blank" rel="noreferrer noopener">
+          {t("Télécharger l'application Android (version d'essai)")}
+        </a>
+      </p>
 
       {(telephones ?? []).map((s) => (
         <div key={s.id} className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2">

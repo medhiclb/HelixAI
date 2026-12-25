@@ -9757,3 +9757,9 @@ sous Node ne voyait, tous corrigés :
 - « Sur ce téléphone » écrit sous l'heure et la batterie (mobile).
 
 Pas encore essayé : un vrai téléphone, la caméra sur le QR code, un vrai Wi-Fi, un vrai modèle au bout.
+
+**Publication décidée par Medhi le 25/12/2026** (« push tout, au pire y'aura des bugs, on corrigera ») :
+l'APK essayé à l'émulateur est une version d'essai de `medhiclb/HelixAI-mobile` (v1.0.0-essai.1), et
+« Relier un téléphone » s'affiche dans la version 2026.1225.1, avec le lien de téléchargement. Les
+magasins viendront plus tard. L'APK porte la clé d'essai de React Native, publique : la version
+définitive aura sa propre clé, et il faudra désinstaller celle-ci avant.

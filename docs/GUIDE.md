@@ -1695,6 +1695,17 @@ Une fois Blender et son connecteur branchés, le modèle local peut piloter la s
 par code Python. Les options de certains modules pour Hyper3D, Tripo ou d'autres
 services externes sont facultatives et ont leurs propres tarifs et quotas.
 
+## Utiliser l'instance depuis un téléphone
+
+L'application Android, en version d'essai, se télécharge sur
+[HelixAI-mobile](https://github.com/medhiclb/HelixAI-mobile/releases).
+
+Réglages, Profil, « Relier un téléphone » affiche un QR code (mot de passe redemandé, dix minutes, une
+seule fois). L'application du téléphone le scanne depuis « Mon ordinateur » et parle ensuite directement à
+l'instance : aucun service intermédiaire. L'instance doit être ouverte au réseau et l'ordinateur allumé.
+Hors du même Wi-Fi, un réseau privé (Tailscale, WireGuard) sur les deux appareils suffit. « Retirer » coupe
+l'accès aussitôt. Le téléphone reconnaît l'instance à sa clé, jamais à un certificat accepté à l'aveugle.
+
 ## Scans et photos de documents
 
 Un PDF scanné ou une photo déposés dans Fichiers ou dans un Chat sont lus sur la machine de l'instance

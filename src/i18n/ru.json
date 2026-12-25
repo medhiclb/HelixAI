@@ -5236,6 +5236,7 @@
   "Téléchargement : {0} %": "Загрузка: {0} %",
   "Téléchargement de la version": "Загрузка версии",
   "Télécharger": "Скачать",
+  "Télécharger l'application Android (version d'essai)": "Скачать приложение для Android (пробная версия)",
   "Télécharger le PDF": "Скачать PDF",
   "Télécharger mes données": "Скачать мои данные",
   "Téléchargez l'archive et choisissez-la ici telle quelle, ou seulement le fichier MyActivity.json (ou MyActivity.html) de son dossier Gemini.": "Скачайте архив и выберите его здесь как есть или только файл MyActivity.json (или MyActivity.html) из его папки Gemini.",

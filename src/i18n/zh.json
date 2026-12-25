@@ -5236,6 +5236,7 @@
   "Téléchargement : {0} %": "正在下载：{0}%",
   "Téléchargement de la version": "正在下载版本",
   "Télécharger": "下载",
+  "Télécharger l'application Android (version d'essai)": "下载 Android 应用（试用版）",
   "Télécharger le PDF": "下载 PDF",
   "Télécharger mes données": "下载我的数据",
   "Téléchargez l'archive et choisissez-la ici telle quelle, ou seulement le fichier MyActivity.json (ou MyActivity.html) de son dossier Gemini.": "下载压缩包并在此原样选择，或只选择其中 Gemini 文件夹里的 MyActivity.json（或 MyActivity.html）文件。",
