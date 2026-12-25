@@ -9802,3 +9802,9 @@ réflexion activée, Windows et Linux avec un vrai modèle, un banc complet GSM8
 **Publié le 25/12/2026 : version 2026.1225.2** (commit eaccbab, 23 fichiers, empreintes relues sur GitHub).
 Essai Windows et Linux vert sur ec541f6, même code (seuls le numéro et les notes diffèrent). L'essai du
 banc rejoué avec la passerelle de l'application macOS empaquetée.
+
+**Suite du 25/12/2026, le soir.** LM Studio relancé (`lms daemon down` puis `up`) à la demande de Medhi : la
+panne graphique a disparu, Qwen3 8B se charge en 11 s. Le banc de l'application empaquetée a bien chargé le
+modèle à travers LM Studio et commencé la vitesse, puis a été arrêté à la demande de Medhi (le Mac
+ramait). GSM8K, MMLU et la réflexion avec un vrai modèle restent donc à essayer, Mac libre. Les README
+espagnol, allemand, japonais et arabe, restés à 2026.1102.4, sont remis à niveau.
