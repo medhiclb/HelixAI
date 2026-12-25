@@ -20,6 +20,7 @@ import {
   HardDrive,
   CreditCard,
   DatabaseBackup,
+  Gauge,
   GraduationCap,
   Bug,
   ScrollText,
@@ -89,6 +90,8 @@ export const settingsGroups: NavGroup[] = [
       { label: t("Modèles cloud"), path: "/parametres/modeles", icon: Cloud },
       // Le classement tiré des votes de l'arène du Chat (14/12/2026).
       { label: t("Arène des modèles"), path: "/parametres/arene", icon: Scale },
+      // Les mêmes épreuves pour chaque modèle, mesurées sur la machine (25/12/2026).
+      { label: t("Banc d'essai"), path: "/parametres/banc", icon: Gauge },
       { label: t("Entraîner un modèle"), path: "/parametres/entrainement", icon: GraduationCap },
     ],
   },

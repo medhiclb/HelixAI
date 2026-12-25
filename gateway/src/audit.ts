@@ -286,6 +286,10 @@ export type AuditAction =
   | "traduction.echouee"
   | "traduction.arretee"
   | "traduction.supprimee"
+  // Bancs d'essai de modèles (banc.ts, 25/12/2026) : combien, jamais les questions ni les réponses.
+  | "banc.lance"
+  | "banc.termine"
+  | "banc.arrete"
   /** Boîte de réception (boiteReception.ts, 15/12/2026) : quelle source, combien de messages ; jamais d'adresse, d'objet ni de texte. */
   | "boite_reception.branchee"
   | "boite_reception.retiree"

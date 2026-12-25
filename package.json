@@ -62,9 +62,11 @@
     "essai:skills": "node scripts/essai-skills-contexte-solo.mjs"
   },
   "dependencies": {
+    "@jitl/quickjs-singlefile-cjs-release-sync": "0.32.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "electron-updater": "^6.8.9",
     "lucide-react": "^0.469.0",
+    "quickjs-emscripten-core": "0.32.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.5"

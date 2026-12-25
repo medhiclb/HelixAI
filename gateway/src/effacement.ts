@@ -19,6 +19,7 @@ import { oublierConsignesDe } from "./consignes.ts";
 import { oublierNomsDe } from "./anonymisation.ts";
 import { oublierMetierDe, oublierModelesMetierDe } from "./modelesMetier.ts";
 import { oublierDocumentsTypesDe } from "./documentsTypes.ts";
+import { oublierBancsDe } from "./banc.ts";
 import { oublierTraductionsDe } from "./traductions.ts";
 import { oublierVotesDe } from "./arene.ts";
 import { oublierSousAgentsDe } from "./sousAgentsCode.ts";
@@ -277,6 +278,8 @@ export async function effacerCompte(
   await oublierDocumentsTypesDe(userId);
   // Ses documents traduits, ou en cours (traductions.ts, 24/12/2026).
   await oublierTraductionsDe(userId);
+  // Ses bancs d'essai de modèles et ses questions (banc.ts, 25/12/2026).
+  await oublierBancsDe(userId);
   // Ses votes de l'arène de modèles : ils quittent aussi le classement de l'instance (arene.ts).
   const votesArene = await oublierVotesDe(userId);
   // Ses sous-agents de Code (sousAgentsCode.ts) : OpenCode les oublie à son prochain redémarrage.

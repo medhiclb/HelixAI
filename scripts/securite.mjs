@@ -398,6 +398,8 @@ const ROUTES = [
   ["GET", "/helix/consignes"], ["POST", "/helix/consignes"],
   // Ajoutées le 14/12/2026 : votes de l'arène de modèles (arene.ts).
   ["GET", "/helix/arene"], ["POST", "/helix/arene/votes"],
+  // Ajoutées le 25/12/2026 : banc d'essai des modèles (banc.ts).
+  ["GET", "/helix/banc"], ["POST", "/helix/banc"], ["POST", "/helix/banc/questions"],
   // Sous-agents de Code (14/12/2026, SECURITE.md § 81).
   ["GET", "/helix/code/sous-agents"], ["POST", "/helix/code/sous-agents"],
   // Lire un modèle en partie depuis le disque (14/12/2026, SECURITE.md § 82).
@@ -471,6 +473,9 @@ const SEANCE_REQUISE = [
   ["GET", "/helix/consignes"], ["POST", "/helix/consignes"], ["POST", "/helix/consignes/csg_x"], ["POST", "/helix/consignes/csg_x/supprimer"],
   // Ajoutés le 14/12/2026 : votes de l'arène de modèles (arene.ts).
   ["GET", "/helix/arene"], ["POST", "/helix/arene/votes"], ["POST", "/helix/arene/effacer"],
+  // Ajoutés le 25/12/2026 : banc d'essai des modèles (banc.ts, SECURITE.md § 103).
+  ["GET", "/helix/banc"], ["POST", "/helix/banc"], ["GET", "/helix/banc/ba_abcdef123456"], ["POST", "/helix/banc/ba_abcdef123456/arreter"], ["POST", "/helix/banc/ba_abcdef123456/reprendre"],
+  ["POST", "/helix/banc/ba_abcdef123456/supprimer"], ["POST", "/helix/banc/questions"], ["POST", "/helix/banc/questions/bq_abcdef/supprimer"],
   // Ajoutés le 14/12/2026 : sous-agents de Code (sousAgentsCode.ts, SECURITE.md § 81).
   ["GET", "/helix/code/sous-agents"], ["POST", "/helix/code/sous-agents"], ["POST", "/helix/code/sous-agents/sag_x"], ["POST", "/helix/code/sous-agents/sag_x/supprimer"],
   // Ajoutés le 14/12/2026 : lire un modèle en partie depuis le disque (moteurDisque.ts, SECURITE.md § 82).
@@ -10993,7 +10998,7 @@ console.log("\n73. Mode « Rendu » du panneau Document : page HTML dans un cadr
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
 for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs", "essai-moteur-disque.mjs", "essai-modeles-metier.mjs", "essai-transcription-rdv.mjs", "essai-anonymisation.mjs", "essai-documents-types.mjs", "essai-demarrage-metier.mjs", "essai-rendez-vous-metier.mjs", "essai-boite-reception.mjs", "essai-gaspard.mjs", "essai-rattrapage-appels.mjs", "essai-journaux-recherche.mjs", "essai-carnet-taches.mjs", "essai-telephones.mjs", "essai-ocr.mjs", "essai-sauvegarde.mjs", "essai-mcp-connaissances.mjs", "essai-automatisations.mjs", "essai-connexion-entreprise.mjs", "essai-traduction.mjs", "essai-rendu-riche.mjs"]) {
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs", "essai-moteur-disque.mjs", "essai-modeles-metier.mjs", "essai-transcription-rdv.mjs", "essai-anonymisation.mjs", "essai-documents-types.mjs", "essai-demarrage-metier.mjs", "essai-rendez-vous-metier.mjs", "essai-boite-reception.mjs", "essai-gaspard.mjs", "essai-rattrapage-appels.mjs", "essai-journaux-recherche.mjs", "essai-carnet-taches.mjs", "essai-telephones.mjs", "essai-ocr.mjs", "essai-sauvegarde.mjs", "essai-mcp-connaissances.mjs", "essai-automatisations.mjs", "essai-connexion-entreprise.mjs", "essai-traduction.mjs", "essai-rendu-riche.mjs", "essai-banc.mjs"]) {
   try {
     /*
      * essai-sous-agents-code.mjs sans sa partie « vrai OpenCode » ici : au milieu de la batterie
@@ -11351,6 +11356,34 @@ console.log("\n79. Arène de modèles du Chat (14/12/2026)");
     /!\(estLocal\(a\) && estLocal\(b\)\)/.test(lire("src", "lib", "arene.ts")),
     "lib/arene.ts",
   );
+}
+
+console.log("\n79 bis. Banc d'essai des modèles (25/12/2026)");
+{
+  // SECURITE.md § 103. Contrôles statiques ; la cage du code, le cloisonnement et la reprise sont essayés dans essai-banc.mjs (section 55).
+  const lire = (...p) => readFileSync(join(RACINE, ...p), "utf8");
+  const dbSrc = lire("gateway", "src", "db.ts");
+  const internes = dbSrc.slice(dbSrc.indexOf("COLLECTIONS_INTERNES"), dbSrc.indexOf("] as const;", dbSrc.indexOf("COLLECTIONS_INTERNES")));
+  const synchronisees = dbSrc.slice(dbSrc.indexOf("export const COLLECTIONS ="), dbSrc.indexOf("] as const;"));
+  verifier("banc d'essai : collections internes, jamais synchronisées", ["bancs", "bancQuestions"].every((c) => internes.includes(`"${c}"`) && !synchronisees.includes(`"${c}"`)), "db.ts");
+  const notation = lire("gateway", "src", "bancNotation.ts");
+  verifier(
+    "banc d'essai : le code d'un modèle ne tourne que dans QuickJS (WebAssembly), borné en mémoire, pile et durée, sans rien de la passerelle",
+    /setMemoryLimit\(MEMOIRE_OCTETS\)/.test(notation) && /setMaxStackSize\(/.test(notation) && /setInterruptHandler\(/.test(notation) &&
+      !/from "node:|require\(|\beval\(|new Function|newFunction|setProp\(/.test(notation),
+    "bancNotation.ts",
+  );
+  const jeux = lire("gateway", "src", "bancJeux.ts");
+  verifier("banc d'essai : jeux publics à taille et empreinte figées, vérifiées avant d'être gardées", (jeux.match(/[0-9a-f]{64}/g) ?? []).length === 9 && jeux.indexOf("if (!bon(recu, f)) throw") < jeux.indexOf("await writeFile(partiel, recu"), "bancJeux.ts");
+  const bancSrc = lire("gateway", "src", "banc.ts");
+  verifier("banc d'essai : chaque appel passe par le masquage, comme le Chat", (bancSrc.match(/appelerModele\(/g) ?? []).length === 1 && /sousMasquage\(\{ demande: false, qui: b\.ownerId \}, \(\) => appeler\(/.test(bancSrc), "banc.ts");
+  verifier("banc d'essai : réponses et questions chiffrées", /writeFileSync\(partiel, chiffrerOctets\(/.test(bancSrc), "banc.ts");
+  verifier(
+    "banc d'essai : effacé avec le compte, et dans l'export de ses données",
+    /await oublierBancsDe\(userId\)/.test(lire("gateway", "src", "effacement.ts")) && /bancs: await bancsDe\(qui\.userId\)/.test(lire("gateway", "src", "export.ts")),
+    "effacement.ts, export.ts",
+  );
+  verifier("banc d'essai : la réponse d'un modèle s'affiche en texte brut", !/dangerouslySetInnerHTML|TexteRiche|Markdown/.test(lire("src", "components", "settings", "BancEssai.tsx")), "BancEssai.tsx");
 }
 
 console.log("\n80. Catalogue de compétences de la communauté (14/12/2026)");

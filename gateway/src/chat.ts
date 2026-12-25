@@ -580,6 +580,9 @@ async function envoyerAuModele(
   return reponse;
 }
 
+/** Le même appel, et la même charge utile, pour le banc d'essai (banc.ts, 25/12/2026) : il mesure ce que le Chat obtiendra. */
+export { callUpstream as appelerModele, basePayload as chargeUtile };
+
 /** Corrections qui ont fait passer une requête, par moteur et par modèle (voir `callUpstream`). */
 const correctionsRetenues = new Map<string, Correction[]>();
 

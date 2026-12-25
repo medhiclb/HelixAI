@@ -126,6 +126,7 @@ import * as modelesMetier from "./modelesMetier.ts";
 import * as documentsTypes from "./documentsTypes.ts";
 import * as traductions from "./traductions.ts";
 import * as arene from "./arene.ts";
+import * as banc from "./banc.ts";
 import * as boiteReception from "./boiteReception.ts";
 import * as automatisations from "./automatisations.ts";
 import * as sousAgentsCode from "./sousAgentsCode.ts";
@@ -2554,6 +2555,8 @@ const routeBoiteReception = (chemin: string) => chemin === "/helix/boite-recepti
 
 // Arène de modèles (14/12/2026) : les votes de qui demande, et l'agrégat pour l'administrateur.
 const routeArene = (chemin: string) => chemin === "/helix/arene" || chemin.startsWith("/helix/arene/");
+// Banc d'essai des modèles (25/12/2026) : chacun ne voit que les siens ; l'administrateur peut arrêter celui qui occupe la machine.
+const routeBanc = (chemin: string) => chemin === "/helix/banc" || chemin.startsWith("/helix/banc/");
 // Sous-agents personnalisés de Code (14/12/2026) : chacun ne lit et ne change que les siens.
 const routeSousAgentsCode = (chemin: string) => chemin === "/helix/code/sous-agents" || chemin.startsWith("/helix/code/sous-agents/");
 
@@ -2595,6 +2598,7 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeBoiteReception(chemin) ||
   routeAutomatisations(chemin) ||
   routeArene(chemin) ||
+  routeBanc(chemin) ||
   routeAnonymisation(chemin) ||
   routeSousAgentsCode(chemin) ||
   routeConnaissances(chemin) ||
@@ -6451,6 +6455,34 @@ async function handleArene(req: http.IncomingMessage, res: http.ServerResponse, 
   send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
 }
 
+/* ------------------------------------ banc d'essai ------------------------------------ */
+
+/** Banc d'essai des modèles (banc.ts) : lancer, suivre, arrêter, reprendre, et ses propres questions. */
+async function handleBanc(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const moi = { userId: qui.userId, admin: await estAdministrateur(qui.userId) };
+  const rendre = <T>(r: { ok: true; valeur: T } | { ok: false; statut: number; message: string }, corps: (v: T) => unknown = () => ({ ok: true })) =>
+    r.ok ? send(res, 200, corps(r.valeur)) : send(res, r.statut, { error: { message: r.message } });
+  if (req.method === "GET" && path === "/helix/banc") return send(res, 200, await banc.etat(moi));
+  if (req.method === "POST" && (path === "/helix/banc" || path === "/helix/banc/questions")) {
+    const b = await readJson(req, banc.BORNES.corps).catch((err: Error) => (/volumineux/.test(err.message) ? "trop" : null));
+    if (b === "trop") return send(res, 413, { error: { message: t("Demande trop volumineuse.") } });
+    if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+    if (path === "/helix/banc") return rendre(await banc.lancer(b as Record<string, unknown>, moi), (v) => ({ banc: v }));
+    const { csv, questions } = b as { csv?: unknown; questions?: unknown };
+    return rendre(await (typeof csv === "string" ? banc.importerCsv(csv, moi) : banc.ajouterQuestions(questions, moi)), (v) => ({ questions: v }));
+  }
+  const q = /^\/helix\/banc\/questions\/(bq_[\w-]{6,40})\/supprimer$/.exec(path);
+  if (q && req.method === "POST") {
+    return (await banc.supprimerQuestion(q[1]!, moi)) ? send(res, 200, { ok: true }) : send(res, 404, { error: { message: t("Question introuvable.") } });
+  }
+  const m = /^\/helix\/banc\/([^/]+)(?:\/(arreter|reprendre|supprimer))?$/.exec(path);
+  if (!m || !banc.identifiantBanc(m[1]!) || req.method !== (m[2] ? "POST" : "GET")) return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+  if (!m[2]) return rendre(await banc.detail(m[1]!, moi), (v) => v);
+  return rendre(await banc[m[2] as "arreter" | "reprendre" | "supprimer"](m[1]!, moi));
+}
+
 /* ------------------------------ masquage avant l'envoi ------------------------------ */
 
 /**
@@ -7810,6 +7842,7 @@ const traiter = (
     if (routeAutomatisations(path)) return handleAutomatisations(req, res, url, path);
     if (routeBoiteReception(path)) return handleBoiteReception(req, res, url, path);
     if (routeArene(path)) return handleArene(req, res, url, path);
+    if (routeBanc(path)) return handleBanc(req, res, url, path);
     if (routeAnonymisation(path)) return handleAnonymisation(req, res, url, path);
     if (routeSousAgentsCode(path)) return handleSousAgentsCode(req, res, url, path);
     if (routeConnaissances(path)) return handleConnaissances(req, res, url, path);
@@ -8113,6 +8146,8 @@ void preparerMagasin().then(() => entreprise.demarrer()).then(() =>
   // Sans elle, l'instance sert quand même les Chats : on le note, on ne s'arrête pas.
   ouvrirEcouteSurPlace().catch((err: unknown) => console.error("[helix-gateway] écoute interne impossible :", err instanceof Error ? err.message : err)),
 ).then(() => server.listen(PORT, HOST, () => {
+  // Tout de suite, pas avec les employés plus bas : un banc coupé par l'arrêt s'afficherait « en cours » sans avancer.
+  void banc.demarrer().catch((err: unknown) => console.error("[banc] relecture impossible :", err instanceof Error ? err.message : err));
   const schema = tls ? "https" : "http";
   console.log(`[helix-gateway] écoute sur ${schema}://${HOST}:${PORT}`);
   // L'adresse réellement ouverte (« localhost » peut donner ::1) : l'adresse de retour de X en dépend (oauthNatif.ts, SECURITE.md § 43).

@@ -198,6 +198,13 @@ export const COLLECTIONS_INTERNES = [
    */
   "traductions",
   /*
+   * Bancs d'essai des modèles (banc.ts, 25/12/2026) : les notes de chacun, et
+   * ses propres questions, qui peuvent citer un client. Internes : chacun ne
+   * voit que les siens ; les réponses sont à part, chiffrées.
+   */
+  "bancs",
+  "bancQuestions",
+  /*
    * Outils métier installés (modelesMetier.ts, 14/12/2026) : quel outil, pour
    * qui, et les identifiants et empreintes de ce qu'il a posé. Interne : ce
    * suivi ne sert qu'à l'instance, pour réinstaller sans doublon et ne retirer

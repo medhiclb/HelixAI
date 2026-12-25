@@ -888,6 +888,7 @@ C'est le cœur de la promesse Helix, et il vaut mieux le dire exactement.
 | `registry.npmjs.org` (atelier) | Préparation de l'atelier | Les six bibliothèques Node et leurs dépendances, posées par `npm ci --ignore-scripts` depuis le fichier de verrouillage de `atelier-paquets.json` (empreinte SHA-512 de chaque archive) |
 | `huggingface.co` (dictée) | Installation de la dictée | Le modèle Whisper, à une révision épinglée ; l'empreinte de chaque fichier est vérifiée après le téléchargement |
 | `raw.githubusercontent.com` (tesseract-ocr/tessdata_fast) | Premier scan ou première photo de document à lire, une fois par langue | Le modèle de reconnaissance de la langue (1 à 4 Mo), révision épinglée, empreinte vérifiée. L'image, elle, ne sort pas |
+| `raw.githubusercontent.com` (openai/grade-school-math), `huggingface.co` (openai/MMMLU), `openaipublic.blob.core.windows.net` (MMLU en anglais) | Banc d'essai avec GSM8K ou MMLU, une fois par jeu et par langue | Les questions publiques (moins de 20 Mo), empreinte vérifiée. Rien n'est envoyé : ni les modèles essayés, ni les résultats |
 | `nodejs.org` | Atelier sans npm sur la machine, ou premier serveur d'outils sans `npx` | Le même Node officiel que pour OpenClaw, archive vérifiée par son empreinte |
 | Catalogue de modèles de LM Studio (HuggingFace) | Téléchargement d'un modèle (`lms get`) | Récupérer les poids. Ce trafic est le fait de LM Studio, que Helix pilote en ligne de commande |
 | `pypi.org` et `registry.npmjs.org` | Bouton « Préparer l'atelier » de Cowork | Télécharger les bibliothèques bureautiques (Word, Excel, PowerPoint, PDF). La liste des paquets est figée dans le code de la passerelle, l'utilisateur la voit avant d'accepter |
@@ -1735,6 +1736,26 @@ n'est envoyé ni supprimé.
 Réglages, API développeur : créez une clé d'usage « Lire mes bases de connaissances (MCP) », puis donnez
 l'adresse `https://<instance>/mcp` et la clé à un logiciel compatible MCP. Trois outils en lecture :
 `list_knowledge_bases`, `search_knowledge_bases`, `read_document`.
+
+## Comparer les modèles : le banc d'essai
+
+Réglages, Banc d'essai : les mêmes épreuves pour chaque modèle choisi, sur la machine qui sert vraiment.
+
+| Épreuve | Ce qui est mesuré |
+|---|---|
+| Vitesse | Temps de chargement, attente du premier mot (demande courte, puis texte d'environ 3 000 jetons), jetons écrits par seconde, jetons lus par seconde. Médiane de trois mesures, après une demande à blanc |
+| Questions intégrées | Huit domaines : raisonnement, suivi des consignes, extraction de données, code (exécuté pour de vrai, dans une machine isolée), usage des outils, lecture de documents, langue, résistance aux pièges. 24 questions en rapide, 64 en complet, en français ou en anglais |
+| GSM8K | Problèmes de calcul, jeu public d'OpenAI (MIT), en anglais : 50, 100 ou 200 questions, toujours les mêmes |
+| MMLU | Culture générale et métiers, à choix multiple (MIT). Dans la langue de l'interface ; en anglais si elle est en russe |
+| Vos questions | Jusqu'à 200, écrites à la main ou importées d'un CSV : question, réponse attendue, puis `contient`, `exact`, `nombre` ou `juge` |
+
+Tout est corrigé par un programme, sauf vos questions en mode `juge` : un modèle que vous choisissez compare alors la réponse à la vôtre, et chaque note de ce type est signalée.
+
+Les modèles passent l'un après l'autre, et un seul banc tourne à la fois dans l'instance. La page peut se fermer. Un modèle en panne n'a pas de mauvaise note : il est dit en échec, et « Reprendre » le refait. Une réponse trop lente (4 minutes, 10 avec la réflexion) compte comme fausse.
+
+Le classement ne mélange pas des réglages différents, et montre une fourchette à côté de chaque note : sur 24 questions, un petit écart ne départage pas deux modèles. « Voir les réponses » donne chaque question, l'attendu et la réponse, avec un export CSV ou JSON.
+
+Vos bancs d'essai ne sont vus que de vous. Avec un modèle en ligne, les questions partent chez son fournisseur, qui peut les facturer ; le coût s'affiche quand son prix est connu.
 
 ## Traduire un document Word ou PowerPoint
 

@@ -1121,6 +1121,19 @@ export async function libererPourImage(octets: number): Promise<number> {
  * et la demande échoue en le disant ; en « Auto » (`auto`), la suivante va à
  * un autre modèle.
  */
+/**
+ * Ce que `lms load` écrit quand il échoue, en une phrase (25/12/2026). La
+ * commande entière et son chemin s'affichaient ; seule la ligne sous « CAUSE »
+ * dit quelque chose. Vu ce jour-là : un LM Studio ouvert depuis trois jours et
+ * demi avait perdu le compilateur graphique de macOS (« failed to initialize
+ * MTL0 backend ») et ne chargeait plus rien. Le rouvrir est le seul remède.
+ */
+export function causeDuRefus(detail: string): string {
+  if (/failed to initialize (?:the )?(?:MTL\d* backend|Metal)/i.test(detail)) return t("Le moteur local n'accède plus à la puce graphique du Mac. Quittez LM Studio, rouvrez-le, puis réessayez.");
+  const cause = /\bCAUSE\b\s*([^\n]+)/.exec(detail)?.[1]?.trim();
+  return cause ? tf("Le moteur local n'a pas pu charger ce modèle : {0}", cause.slice(0, 300)) : detail;
+}
+
 export async function loadModel(modelKey: string, options: { auto?: boolean; aCote?: boolean } = {}): Promise<{ ok: boolean; message: string }> {
   if (rechargementContexte) return { ok: false, message: t("Un rechargement de modèle est déjà en cours.") };
   /*
@@ -1279,7 +1292,7 @@ async function chargerModele(modelKey: string, aCote = false): Promise<{ ok: boo
             ok: false,
             message: manqueDeMemoire(second instanceof Error ? second.message : String(second))
               ? tf("Mémoire insuffisante pour {0} sur cette machine, même après libération. Choisissez un modèle plus léger.", modelKey)
-              : second instanceof Error ? second.message : String(second),
+              : causeDuRefus(second instanceof Error ? second.message : String(second)),
           };
         }
       }
@@ -1288,7 +1301,7 @@ async function chargerModele(modelKey: string, aCote = false): Promise<{ ok: boo
         message: tf("Mémoire insuffisante pour {0} sur cette machine, même après libération. Choisissez un modèle plus léger.", modelKey),
       };
     }
-    return { ok: false, message: detail };
+    return { ok: false, message: causeDuRefus(detail) };
   }
 }
 

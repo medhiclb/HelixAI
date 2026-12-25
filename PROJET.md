@@ -9765,3 +9765,36 @@ magasins viendront plus tard. L'APK porte la clé d'essai de React Native, publi
 définitive aura sa propre clé, et il faudra désinstaller celle-ci avant.
 Version publiée sur le commit 391777c : batterie 3099/0, essai Windows et Linux vert, 23 fichiers aux
 empreintes relues sur GitHub, écran du téléphone vu avec l'interface et la passerelle empaquetées (macOS).
+
+### 25/12/2026 : banc d'essai des modèles
+
+Demande de Medhi : « je veux un système de benchmark complet sur helixai pour les LLM ». Réglages, IA et
+modèles, Banc d'essai (`gateway/src/banc.ts`, `bancQuestions.ts`, `bancNotation.ts`, `bancJeux.ts`,
+`src/components/settings/BancEssai.tsx`, SECURITE.md § 103, `scripts/essai-banc.mjs`).
+
+Choix faits, à ne pas défaire sans raison :
+
+- **Corrigé par un programme**, jamais à l'impression. Seules les questions de la personne en mode « juge »
+  passent par un modèle, à la fin, et l'écran le dit. Le code est exécuté (QuickJS, WebAssembly).
+- **64 questions écrites pour Helix**, en français et en anglais, sans reprendre un jeu existant. En changer
+  une change les notes : monter `VERSION_QUESTIONS`.
+- **Jeux publics sous MIT seulement** : GSM8K, MMLU (MMMLU d'OpenAI pour les traductions). HumanEval, MIT
+  aussi, est écarté : il demande d'exécuter du Python.
+- **Une panne n'est pas une mauvaise note**, un modèle après l'autre, jamais de reprise automatique.
+- Le classement ne mélange pas deux réglages, et montre toujours la fourchette (Wilson, 95 %).
+
+Essayé le 25/12/2026 avec un vrai modèle : Qwen3 8B Q4_K_M sur le Mac M4 16 Go, par un llama.cpp lancé à
+part. Banc rapide avec vitesse et deux questions personnelles en 3 minutes : 17,1 jetons/s, premier mot
+0,3 s, 187 jetons/s en lecture, 20 bonnes réponses sur 24. Les quatre erreurs, relues une à une, en sont
+vraiment (plus de 25 mots, liste reçue modifiée, enfants gratuits oubliés dans la remise de groupe, accord
+du participe). Les neuf fichiers de jeux publics ont été lus (200 questions tirées de chacun).
+
+**Trouvé en chemin** : le LM Studio de ce Mac, ouvert depuis trois jours et demi, ne chargeait plus aucun
+modèle de conversation (« failed to initialize MTL0 backend » : il avait perdu le compilateur graphique de
+macOS). L'écran affichait la commande `lms` entière. `causeDuRefus` (backends.ts) dit maintenant quoi
+faire, dans toute l'application. Rouvrir LM Studio est le seul remède ; il n'a pas été fermé ici.
+
+Batterie du 25/12/2026 : 3118 contrôles réussis, 0 échec.
+
+Pas encore essayé : un chargement mesuré par le banc à travers LM Studio, un modèle distant payant, la
+réflexion activée, Windows et Linux avec un vrai modèle, un banc complet GSM8K ou MMLU de bout en bout.

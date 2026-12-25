@@ -63,6 +63,12 @@ import { publicAccounts, type PublicAccount } from "./accounts.ts";
  * le nombre de votes et le nombre de personnes qui ont voté : ni qui a voté
  * quoi, ni quand. Sur une instance de deux personnes, l'agrégat moins son
  * propre classement donne celui de l'autre : c'est dit dans SECURITE.md § 79.
+ *
+ * ── Extension du 25/12/2026 : arrêter le banc d'essai qui occupe la machine ──
+ *
+ * Un banc d'essai (banc.ts) peut tenir le moteur des heures. L'administrateur
+ * voit qu'il y en a un et peut l'arrêter ; ni l'auteur, ni les modèles, ni les
+ * questions, ni les réponses ne lui sont montrés, et l'auteur peut reprendre.
  */
 
 const normalise = (adresse: unknown): string =>

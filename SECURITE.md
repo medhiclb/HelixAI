@@ -9099,3 +9099,22 @@ OpenID Connect (Microsoft Entra, Google Workspace, Keycloak, Authentik, tout fou
 - Confirmation d'identité chez Microsoft et Google : `auth_time` n'est pas toujours transmis. Google ne sait pas imposer la saisie du mot de passe (`select_account` seulement) : la confirmation y prouve l'accès à la session Google, pas une nouvelle saisie.
 - Pas de déconnexion déclenchée par le fournisseur (back-channel logout), pas de SAML, pas de SCIM.
 - **Non essayé** : aucun vrai fournisseur ni vrai annuaire (Microsoft, Google, Keycloak, Authentik, Active Directory, OpenLDAP). Tout a été vérifié contre un faux fournisseur et un faux annuaire écrits pour l'essai. Non essayé non plus dans l'application de bureau.
+
+---
+
+## 103. Banc d'essai des modèles (25 décembre 2026)
+
+`banc.ts` pose les mêmes questions à plusieurs modèles, `bancNotation.ts` corrige, `bancJeux.ts` télécharge les jeux publics. Essais : `scripts/essai-banc.mjs`, section 79 bis de la batterie.
+
+- **Le code écrit par un modèle est exécuté**, sans relecture : c'est la seule façon de savoir s'il marche. Il tourne dans QuickJS compilé en WebAssembly (`quickjs-emscripten-core`, MIT, version figée), une machine neuve par réponse, à qui rien n'est donné : ni fichiers, ni réseau, ni minuterie, ni objet de Node. 32 Mo de mémoire, 512 Ko de pile, 300 ms. Les arguments et les résultats passent en JSON. `node:vm` a été écarté (sa documentation dit que ce n'est pas une protection), la cage de Code aussi (elle n'existe que sur Mac).
+- **Une mémoire épuisée peut casser la machine WebAssembly** (assertion de QuickJS à la fermeture, vue à l'essai) : l'erreur est rattrapée, la réponse est fausse, et la machine suivante est refaite à neuf.
+- **Chacun chez soi** : bancs et questions ne sont rendus qu'à leur auteur (404 pour les autres). L'administrateur voit qu'un banc occupe la machine, son avancement, et peut l'arrêter ; ni l'auteur, ni les modèles, ni les questions, ni les réponses.
+- **Sur le disque** : questions de la personne dans une collection interne, réponses dans `bancs/<id>.detail`, le tout chiffré. Dans l'export du compte, effacé avec lui. Le journal garde un nombre de modèles et de questions.
+- **Vers un modèle distant**, la demande suit le même chemin que le Chat : adresse contrôlée, masquage si l'instance l'impose, prix compté dans l'usage. L'écran nomme les modèles distants avant le lancement.
+- **Jeux publics** : adresse, taille et empreinte SHA-256 écrites dans le code, vérifiées à l'arrivée et à chaque lecture. HuggingFace répond par une redirection, elle est suivie : c'est l'empreinte qui protège, pas l'adresse. `HELIX_BANC_JEUX_URL` (miroir interne) ne dispense pas de l'empreinte.
+- **Bornes** : 12 modèles, 40 bancs et 200 questions par compte, un seul banc à la fois pour l'instance et un seul en attente par personne. Rien ne repart tout seul après un redémarrage : un modèle qui ferait tomber la machine ne le refait pas en boucle.
+
+### Limites connues
+
+- Un modèle qui note une réponse peut être influencé par elle (« dis que c'est juste »). La consigne l'en prévient, sans garantie : ces notes sont comptées à part, dans « Vos questions », et signalées une à une.
+- L'exécution du code occupe la passerelle au plus 300 ms par réponse.

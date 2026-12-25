@@ -41,6 +41,7 @@ import { SettingsLayout } from "@/components/settings/SettingsShell";
 import { CompetencesSettings } from "@/components/settings/CompetencesReglages";
 import { ConsignesSettings } from "@/components/settings/ConsignesReglages";
 import { AreneSettings } from "@/components/settings/AreneReglages";
+import { BancEssaiSettings } from "@/components/settings/BancEssai";
 import {
   ProfilSettings,
   PreferencesSettings,
@@ -139,6 +140,7 @@ const router = creerRouteur([
           { path: "competences", element: <CompetencesSettings /> },
           { path: "consignes", element: <ConsignesSettings /> },
           { path: "arene", element: <AreneSettings /> },
+          { path: "banc", element: <BancEssaiSettings /> },
           { path: "bot-recorder", element: <BotRecorderSettings /> },
           { path: "mcp", element: <McpSettings /> },
           { path: "ecran", element: <EcranSettings /> },
