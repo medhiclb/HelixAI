@@ -35,11 +35,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-2026.1225.1-arm64.dmg"><img alt="Télécharger pour macOS (puce Apple)" src="https://img.shields.io/badge/macOS-puce%20Apple-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-2026.1225.1-x64.dmg"><img alt="Télécharger pour macOS (Intel)" src="https://img.shields.io/badge/macOS-Intel-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-Setup-2026.1225.1-x64.exe"><img alt="Télécharger pour Windows (x64)" src="https://img.shields.io/badge/Windows-x64-0a5fb4?style=for-the-badge&logo=windows&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/helix-plateforme_2026.1225.1_amd64.deb"><img alt="Télécharger pour Ubuntu et Debian (.deb)" src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-.deb-c2410c?style=for-the-badge&logo=ubuntu&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-2026.1225.1.AppImage"><img alt="Télécharger pour Linux (AppImage)" src="https://img.shields.io/badge/Linux-AppImage-3f3f46?style=for-the-badge&logo=linux&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-arm64.dmg"><img alt="Télécharger pour macOS (puce Apple)" src="https://img.shields.io/badge/macOS-puce%20Apple-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-x64.dmg"><img alt="Télécharger pour macOS (Intel)" src="https://img.shields.io/badge/macOS-Intel-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-Setup-2026.1225.2-x64.exe"><img alt="Télécharger pour Windows (x64)" src="https://img.shields.io/badge/Windows-x64-0a5fb4?style=for-the-badge&logo=windows&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/helix-plateforme_2026.1225.2_amd64.deb"><img alt="Télécharger pour Ubuntu et Debian (.deb)" src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-.deb-c2410c?style=for-the-badge&logo=ubuntu&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2.AppImage"><img alt="Télécharger pour Linux (AppImage)" src="https://img.shields.io/badge/Linux-AppImage-3f3f46?style=for-the-badge&logo=linux&logoColor=white" /></a>
 </p>
 
 <p align="center">
@@ -123,16 +123,16 @@
 ## Installation
 
 Téléchargez le paquet de votre système dans la
-[publication v2026.1225.1](https://github.com/medhiclb/HelixAI/releases/tag/v2026.1225.1).
-Empreintes SHA-256 : [`SHA256SUMS.txt`](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/SHA256SUMS.txt).
+[publication v2026.1225.2](https://github.com/medhiclb/HelixAI/releases/tag/v2026.1225.2).
+Empreintes SHA-256 : [`SHA256SUMS.txt`](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/SHA256SUMS.txt).
 
 | Système | Téléchargement | Installation |
 |---|---|---|
-| **macOS** (puce Apple) | [Helix-2026.1225.1-arm64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-2026.1225.1-arm64.dmg) | Ouvrez l'image disque et glissez Helix dans Applications. Au premier lancement : Réglages Système › Confidentialité et sécurité › « Ouvrir quand même » |
-| **macOS** (Intel) | [Helix-2026.1225.1-x64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-2026.1225.1-x64.dmg) | Comme ci-dessus. Les modèles locaux tournent avec llama.cpp, que Helix installe lui-même. |
-| **Windows 10/11** (x64) | [Helix-Setup-2026.1225.1-x64.exe](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-Setup-2026.1225.1-x64.exe) | Lancez l'installateur (aucun droit d'administration nécessaire). Si SmartScreen s'affiche : « Informations complémentaires » › « Exécuter quand même » |
-| **Ubuntu, Debian** (x64) | [helix-plateforme_2026.1225.1_amd64.deb](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/helix-plateforme_2026.1225.1_amd64.deb) | `sudo apt install ./helix-plateforme_2026.1225.1_amd64.deb` |
-| **Autres Linux** (x64) | [Helix-2026.1225.1.AppImage](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.1/Helix-2026.1225.1.AppImage) | `chmod +x Helix-2026.1225.1.AppImage`, puis lancez-le. Sur Ubuntu 24.04, préférez le `.deb` |
+| **macOS** (puce Apple) | [Helix-2026.1225.2-arm64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-arm64.dmg) | Ouvrez l'image disque et glissez Helix dans Applications. Au premier lancement : Réglages Système › Confidentialité et sécurité › « Ouvrir quand même » |
+| **macOS** (Intel) | [Helix-2026.1225.2-x64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-x64.dmg) | Comme ci-dessus. Les modèles locaux tournent avec llama.cpp, que Helix installe lui-même. |
+| **Windows 10/11** (x64) | [Helix-Setup-2026.1225.2-x64.exe](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-Setup-2026.1225.2-x64.exe) | Lancez l'installateur (aucun droit d'administration nécessaire). Si SmartScreen s'affiche : « Informations complémentaires » › « Exécuter quand même » |
+| **Ubuntu, Debian** (x64) | [helix-plateforme_2026.1225.2_amd64.deb](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/helix-plateforme_2026.1225.2_amd64.deb) | `sudo apt install ./helix-plateforme_2026.1225.2_amd64.deb` |
+| **Autres Linux** (x64) | [Helix-2026.1225.2.AppImage](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2.AppImage) | `chmod +x Helix-2026.1225.2.AppImage`, puis lancez-le. Sur Ubuntu 24.04, préférez le `.deb` |
 
 **macOS, en une commande** (recommandé) : l'application s'installe sans l'avertissement de
 Gatekeeper, après vérification de l'image disque contre `SHA256SUMS.txt` et de sa signature de
@@ -268,6 +268,7 @@ Docker Compose : [docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docker).
 - **Travail long** : ce qui est trop gros pour une seule réponse avance par passages jusqu'au bout,
   même fenêtre fermée ; la consigne est relue mot pour mot à chaque passage et l'avancement est
   gardé. Les tâches programmées signalent aussi ce qui a changé depuis la fois d'avant.
+- **Banc d'essai des modèles** : les mêmes épreuves pour chacun, sur votre machine. Vitesse, raisonnement, code exécuté, outils, documents, GSM8K, MMLU et vos propres questions, classés avec leur marge d'erreur.
 - **Sur votre téléphone** : reliez l'[application Android](https://github.com/medhiclb/HelixAI-mobile/releases) (version d'essai) à votre ordinateur par un QR code et retrouvez vos Chats, Code et vos approbations, sans service en ligne entre les deux.
 - **Automatisations** : quand un e-mail ou un document arrive, Helix le lit, relève les informations demandées, le range et remplit un tableau à enregistrer en Excel. Rien n'est envoyé ni supprimé.
 - **Scans et photos** : le texte des PDF scannés et des photos de documents est lu sur votre machine.

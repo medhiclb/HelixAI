@@ -9798,3 +9798,7 @@ Batterie du 25/12/2026 : 3118 contrôles réussis, 0 échec.
 
 Pas encore essayé : un chargement mesuré par le banc à travers LM Studio, un modèle distant payant, la
 réflexion activée, Windows et Linux avec un vrai modèle, un banc complet GSM8K ou MMLU de bout en bout.
+
+**Publié le 25/12/2026 : version 2026.1225.2** (commit eaccbab, 23 fichiers, empreintes relues sur GitHub).
+Essai Windows et Linux vert sur ec541f6, même code (seuls le numéro et les notes diffèrent). L'essai du
+banc rejoué avec la passerelle de l'application macOS empaquetée.
