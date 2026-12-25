@@ -34,11 +34,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4-arm64.dmg"><img alt="macOS（Apple シリコン）版をダウンロード" src="https://img.shields.io/badge/macOS-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4-x64.dmg"><img alt="macOS（Intel）版をダウンロード" src="https://img.shields.io/badge/macOS-Intel-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-Setup-2026.1102.4-x64.exe"><img alt="Windows（x64）版をダウンロード" src="https://img.shields.io/badge/Windows-x64-0a5fb4?style=for-the-badge&logo=windows&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/helix-plateforme_2026.1102.4_amd64.deb"><img alt="Ubuntu、Debian 版（.deb）をダウンロード" src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-.deb-c2410c?style=for-the-badge&logo=ubuntu&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4.AppImage"><img alt="Linux 版（AppImage）をダウンロード" src="https://img.shields.io/badge/Linux-AppImage-3f3f46?style=for-the-badge&logo=linux&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-arm64.dmg"><img alt="macOS（Apple シリコン）版をダウンロード" src="https://img.shields.io/badge/macOS-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-x64.dmg"><img alt="macOS（Intel）版をダウンロード" src="https://img.shields.io/badge/macOS-Intel-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-Setup-2026.1225.2-x64.exe"><img alt="Windows（x64）版をダウンロード" src="https://img.shields.io/badge/Windows-x64-0a5fb4?style=for-the-badge&logo=windows&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/helix-plateforme_2026.1225.2_amd64.deb"><img alt="Ubuntu、Debian 版（.deb）をダウンロード" src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-.deb-c2410c?style=for-the-badge&logo=ubuntu&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2.AppImage"><img alt="Linux 版（AppImage）をダウンロード" src="https://img.shields.io/badge/Linux-AppImage-3f3f46?style=for-the-badge&logo=linux&logoColor=white" /></a>
 </p>
 
 <p align="center">
@@ -118,16 +118,16 @@
 ## インストール
 
 お使いのシステム用のパッケージを
-[v2026.1102.4 リリース](https://github.com/medhiclb/HelixAI/releases/tag/v2026.1102.4)からダウンロードしてください。
-SHA-256 チェックサム：[`SHA256SUMS.txt`](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/SHA256SUMS.txt)。
+[v2026.1225.2 リリース](https://github.com/medhiclb/HelixAI/releases/tag/v2026.1225.2)からダウンロードしてください。
+SHA-256 チェックサム：[`SHA256SUMS.txt`](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/SHA256SUMS.txt)。
 
 | プラットフォーム | ダウンロード | インストール方法 |
 |---|---|---|
-| **macOS**（Apple シリコン） | [Helix-2026.1102.4-arm64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4-arm64.dmg) | ディスクイメージを開き、Helix をアプリケーションフォルダーにドラッグします。初回起動時：「システム設定」›「プライバシーとセキュリティ」›「このまま開く」 |
-| **macOS**（Intel） | [Helix-2026.1102.4-x64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4-x64.dmg) | 上と同じです。ローカルモデルは、Helix が自動でインストールする llama.cpp で動きます。 |
-| **Windows 10/11**（x64） | [Helix-Setup-2026.1102.4-x64.exe](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-Setup-2026.1102.4-x64.exe) | インストーラーを実行します（管理者権限は不要です）。SmartScreen が表示された場合：「詳細情報」›「実行」 |
-| **Ubuntu、Debian**（x64） | [helix-plateforme_2026.1102.4_amd64.deb](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/helix-plateforme_2026.1102.4_amd64.deb) | `sudo apt install ./helix-plateforme_2026.1102.4_amd64.deb` |
-| **その他の Linux**（x64） | [Helix-2026.1102.4.AppImage](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4.AppImage) | `chmod +x Helix-2026.1102.4.AppImage` の後、実行します。Ubuntu 24.04 では `.deb` をおすすめします |
+| **macOS**（Apple シリコン） | [Helix-2026.1225.2-arm64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-arm64.dmg) | ディスクイメージを開き、Helix をアプリケーションフォルダーにドラッグします。初回起動時：「システム設定」›「プライバシーとセキュリティ」›「このまま開く」 |
+| **macOS**（Intel） | [Helix-2026.1225.2-x64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-x64.dmg) | 上と同じです。ローカルモデルは、Helix が自動でインストールする llama.cpp で動きます。 |
+| **Windows 10/11**（x64） | [Helix-Setup-2026.1225.2-x64.exe](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-Setup-2026.1225.2-x64.exe) | インストーラーを実行します（管理者権限は不要です）。SmartScreen が表示された場合：「詳細情報」›「実行」 |
+| **Ubuntu、Debian**（x64） | [helix-plateforme_2026.1225.2_amd64.deb](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/helix-plateforme_2026.1225.2_amd64.deb) | `sudo apt install ./helix-plateforme_2026.1225.2_amd64.deb` |
+| **その他の Linux**（x64） | [Helix-2026.1225.2.AppImage](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2.AppImage) | `chmod +x Helix-2026.1225.2.AppImage` の後、実行します。Ubuntu 24.04 では `.deb` をおすすめします |
 
 **macOS ではコマンド 1 つで**（推奨）：ディスクイメージを `SHA256SUMS.txt` とコード署名で確認したうえで、
 Gatekeeper の確認なしにアプリがインストールされます。
@@ -230,6 +230,16 @@ docker exec helixai cat /data/instance-token
   追加できます。そのツールはそれぞれ承認を求めます。読み取り専用にしたものを除きます。
 - **スケジュールタスク**：指示と頻度（毎日、月曜日から金曜日、週または月の特定の日）を設定すると、
   ウィンドウを閉じていても、選んだエージェントがあなたのツールで実行します。
+- **長い作業**：一度の回答では終わらない作業を、ウィンドウを閉じていても、完了するまで段階的に進めます。
+  指示は毎回一字一句読み直され、進み具合は保存されます。スケジュールタスクは、前回からの変化も知らせます。
+- **モデルのベンチマーク**：お使いのマシンで、どのモデルにも同じテストを行います。速度、推論、実際に実行するコード、ツール、文書、GSM8K、MMLU、ご自身の質問を、誤差の幅つきで順位にします。
+- **スマートフォンで**：QR コードで [Android アプリ](https://github.com/medhiclb/HelixAI-mobile/releases)（試用版）をコンピューターに接続すると、チャット、Code、承認をそのまま使えます。間にオンラインサービスは入りません。
+- **自動化**：メールや文書が届くと、Helix が読み、指定した情報を取り出し、整理して、Excel に保存できる表に記入します。送信や削除は行いません。
+- **スキャンと写真**：スキャンした PDF や文書の写真の文字を、お使いのマシンで読み取ります。
+- **文書の翻訳**：Word や PowerPoint を、レイアウトを保ったまま 16 言語に翻訳します。
+- **バックアップ**：選んだディスクに毎晩、暗号化したコピーを保存します。新しいコンピューターへの復元もできます。
+- **会社のサインイン**：Microsoft Entra、Google Workspace、Keycloak、Authentik、または自社の LDAP / Active Directory。
+- **開発者 API**：ナレッジベースを、読み取り専用で、MCP に対応した別のアシスタントに公開できます。
 - **常時稼働のエージェント**：スケジュールされたミッション、受信メールやメッセージングアプリへの返信を、
   それぞれのナレッジベースと写真とともに。受信したメールは権限を減らして処理され、Web では、エージェントは
   すでに見たアドレスしか開きません。

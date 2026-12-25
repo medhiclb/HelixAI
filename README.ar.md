@@ -36,11 +36,11 @@
 </p>
 
 <p align="center" dir="ltr">
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4-arm64.dmg"><img alt="تنزيل لنظام macOS (Apple Silicon)" src="https://img.shields.io/badge/macOS-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4-x64.dmg"><img alt="تنزيل لنظام macOS (Intel)" src="https://img.shields.io/badge/macOS-Intel-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-Setup-2026.1102.4-x64.exe"><img alt="تنزيل لنظام Windows (x64)" src="https://img.shields.io/badge/Windows-x64-0a5fb4?style=for-the-badge&logo=windows&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/helix-plateforme_2026.1102.4_amd64.deb"><img alt="تنزيل لنظامي Ubuntu وDebian (.deb)" src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-.deb-c2410c?style=for-the-badge&logo=ubuntu&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4.AppImage"><img alt="تنزيل لنظام Linux (AppImage)" src="https://img.shields.io/badge/Linux-AppImage-3f3f46?style=for-the-badge&logo=linux&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-arm64.dmg"><img alt="تنزيل لنظام macOS (Apple Silicon)" src="https://img.shields.io/badge/macOS-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-x64.dmg"><img alt="تنزيل لنظام macOS (Intel)" src="https://img.shields.io/badge/macOS-Intel-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-Setup-2026.1225.2-x64.exe"><img alt="تنزيل لنظام Windows (x64)" src="https://img.shields.io/badge/Windows-x64-0a5fb4?style=for-the-badge&logo=windows&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/helix-plateforme_2026.1225.2_amd64.deb"><img alt="تنزيل لنظامي Ubuntu وDebian (.deb)" src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-.deb-c2410c?style=for-the-badge&logo=ubuntu&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2.AppImage"><img alt="تنزيل لنظام Linux (AppImage)" src="https://img.shields.io/badge/Linux-AppImage-3f3f46?style=for-the-badge&logo=linux&logoColor=white" /></a>
 </p>
 
 <p align="center">
@@ -120,16 +120,16 @@
 ## التثبيت
 
 نزّل الحزمة المناسبة لنظامك من
-[الإصدار v2026.1102.4](https://github.com/medhiclb/HelixAI/releases/tag/v2026.1102.4).
-مجاميع التحقق SHA-256: [`SHA256SUMS.txt`](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/SHA256SUMS.txt).
+[الإصدار v2026.1225.2](https://github.com/medhiclb/HelixAI/releases/tag/v2026.1225.2).
+مجاميع التحقق SHA-256: [`SHA256SUMS.txt`](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/SHA256SUMS.txt).
 
 | المنصة | التنزيل | التثبيت |
 |---|---|---|
-| <span dir="ltr">**macOS** (Apple Silicon)</span> | [Helix-2026.1102.4-arm64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4-arm64.dmg) | افتح صورة القرص واسحب Helix إلى مجلد التطبيقات. عند أول تشغيل: إعدادات النظام › الخصوصية والأمان › «فتح على أي حال» |
-| <span dir="ltr">**macOS** (Intel)</span> | [Helix-2026.1102.4-x64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4-x64.dmg) | كما في السطر السابق. تعمل النماذج المحلية على llama.cpp، الذي يثبّته Helix بنفسه. |
-| <span dir="ltr">**Windows 10/11** (x64)</span> | [Helix-Setup-2026.1102.4-x64.exe](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-Setup-2026.1102.4-x64.exe) | شغّل برنامج التثبيت (لا حاجة إلى صلاحيات المسؤول). إذا ظهر SmartScreen: «مزيد من المعلومات» › «التشغيل على أي حال» |
-| <span dir="ltr">**Ubuntu, Debian** (x64)</span> | [helix-plateforme_2026.1102.4_amd64.deb](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/helix-plateforme_2026.1102.4_amd64.deb) | <code dir="ltr">sudo apt install ./helix-plateforme_2026.1102.4_amd64.deb</code> |
-| **توزيعات Linux الأخرى** <span dir="ltr">(x64)</span> | [Helix-2026.1102.4.AppImage](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4.AppImage) | <code dir="ltr">chmod +x Helix-2026.1102.4.AppImage</code> ثم شغّله. على Ubuntu 24.04، يُفضَّل ملف <code dir="ltr">.deb</code> |
+| <span dir="ltr">**macOS** (Apple Silicon)</span> | [Helix-2026.1225.2-arm64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-arm64.dmg) | افتح صورة القرص واسحب Helix إلى مجلد التطبيقات. عند أول تشغيل: إعدادات النظام › الخصوصية والأمان › «فتح على أي حال» |
+| <span dir="ltr">**macOS** (Intel)</span> | [Helix-2026.1225.2-x64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-x64.dmg) | كما في السطر السابق. تعمل النماذج المحلية على llama.cpp، الذي يثبّته Helix بنفسه. |
+| <span dir="ltr">**Windows 10/11** (x64)</span> | [Helix-Setup-2026.1225.2-x64.exe](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-Setup-2026.1225.2-x64.exe) | شغّل برنامج التثبيت (لا حاجة إلى صلاحيات المسؤول). إذا ظهر SmartScreen: «مزيد من المعلومات» › «التشغيل على أي حال» |
+| <span dir="ltr">**Ubuntu, Debian** (x64)</span> | [helix-plateforme_2026.1225.2_amd64.deb](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/helix-plateforme_2026.1225.2_amd64.deb) | <code dir="ltr">sudo apt install ./helix-plateforme_2026.1225.2_amd64.deb</code> |
+| **توزيعات Linux الأخرى** <span dir="ltr">(x64)</span> | [Helix-2026.1225.2.AppImage](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2.AppImage) | <code dir="ltr">chmod +x Helix-2026.1225.2.AppImage</code> ثم شغّله. على Ubuntu 24.04، يُفضَّل ملف <code dir="ltr">.deb</code> |
 
 **macOS، بأمر واحد** (موصى به): يُثبَّت التطبيق من دون رسالة Gatekeeper، بعد التحقق من صورة
 القرص مقابل `SHA256SUMS.txt` ومن توقيعها البرمجي:
@@ -247,6 +247,16 @@ docker exec helixai cat /data/instance-token
   حدده للقراءة فقط.
 - **المهام المجدولة**: تعليمة وإيقاع (كل يوم، من الاثنين إلى الجمعة، يوم من الأسبوع أو من
   الشهر)، تُنفَّذ بأدواتك، حتى والنافذة مغلقة، على يد الوكيل الذي تختاره.
+- **عمل طويل**: ما يتجاوز إجابة واحدة يتقدم على مراحل حتى يكتمل، حتى والنافذة مغلقة؛ وتُعاد قراءة
+  التعليمة حرفيًا في كل مرحلة ويُحفظ التقدم. وتشير المهام المجدولة أيضًا إلى ما تغيّر منذ المرة السابقة.
+- **اختبار أداء النماذج**: الاختبارات نفسها لكل نموذج، على جهازك. السرعة والاستدلال والشيفرة المنفَّذة فعلًا والأدوات والمستندات وGSM8K وMMLU وأسئلتك الخاصة، في ترتيب مع هامش الخطأ.
+- **على هاتفك**: اربط [تطبيق Android](https://github.com/medhiclb/HelixAI-mobile/releases) (نسخة تجريبية) بحاسوبك عبر رمز QR لتجد محادثاتك وCode وموافقاتك، دون أي خدمة عبر الإنترنت بينهما.
+- **الأتمتة**: عند وصول بريد أو مستند، يقرؤه Helix ويستخرج المعلومات التي طلبتها ويصنّفه ويملأ جدولًا يمكنك حفظه في Excel. لا يُرسَل شيء ولا يُحذف.
+- **المستندات الممسوحة والصور**: يُقرأ نص ملفات PDF الممسوحة وصور المستندات على جهازك.
+- **ترجمة مستند** Word أو PowerPoint إلى ست عشرة لغة، مع الحفاظ على تنسيقه.
+- **النسخ الاحتياطية**: نسخة مشفّرة كل ليلة على القرص الذي تختاره، مع الاستعادة، حتى على حاسوب جديد.
+- **تسجيل دخول المؤسسة**: Microsoft Entra أو Google Workspace أو Keycloak أو Authentik أو دليل LDAP / Active Directory لديك.
+- **واجهة المطورين API**: افتح قواعد معارفك، للقراءة فقط، لمساعد آخر متوافق مع MCP.
 - **وكلاء دائمو العمل**: مهمات مجدولة، وردود على البريد الوارد وعلى تطبيقات المراسلة، مع قواعد
   معرفتهم الخاصة وصورتهم. يُعالَج البريد المستلَم بصلاحيات مخفّضة: على الويب، لا يفتح الوكيل إلا
   العناوين التي سبق أن رآها.

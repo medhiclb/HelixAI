@@ -35,11 +35,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4-arm64.dmg"><img alt="Descargar para macOS (Apple Silicon)" src="https://img.shields.io/badge/macOS-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4-x64.dmg"><img alt="Descargar para macOS (Intel)" src="https://img.shields.io/badge/macOS-Intel-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-Setup-2026.1102.4-x64.exe"><img alt="Descargar para Windows (x64)" src="https://img.shields.io/badge/Windows-x64-0a5fb4?style=for-the-badge&logo=windows&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/helix-plateforme_2026.1102.4_amd64.deb"><img alt="Descargar para Ubuntu y Debian (.deb)" src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-.deb-c2410c?style=for-the-badge&logo=ubuntu&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4.AppImage"><img alt="Descargar para Linux (AppImage)" src="https://img.shields.io/badge/Linux-AppImage-3f3f46?style=for-the-badge&logo=linux&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-arm64.dmg"><img alt="Descargar para macOS (Apple Silicon)" src="https://img.shields.io/badge/macOS-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-x64.dmg"><img alt="Descargar para macOS (Intel)" src="https://img.shields.io/badge/macOS-Intel-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-Setup-2026.1225.2-x64.exe"><img alt="Descargar para Windows (x64)" src="https://img.shields.io/badge/Windows-x64-0a5fb4?style=for-the-badge&logo=windows&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/helix-plateforme_2026.1225.2_amd64.deb"><img alt="Descargar para Ubuntu y Debian (.deb)" src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-.deb-c2410c?style=for-the-badge&logo=ubuntu&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2.AppImage"><img alt="Descargar para Linux (AppImage)" src="https://img.shields.io/badge/Linux-AppImage-3f3f46?style=for-the-badge&logo=linux&logoColor=white" /></a>
 </p>
 
 <p align="center">
@@ -121,16 +121,16 @@
 ## Instalación
 
 Descarga el paquete para tu sistema desde la
-[versión v2026.1102.4](https://github.com/medhiclb/HelixAI/releases/tag/v2026.1102.4).
-Sumas de comprobación SHA-256: [`SHA256SUMS.txt`](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/SHA256SUMS.txt).
+[versión v2026.1225.2](https://github.com/medhiclb/HelixAI/releases/tag/v2026.1225.2).
+Sumas de comprobación SHA-256: [`SHA256SUMS.txt`](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/SHA256SUMS.txt).
 
 | Plataforma | Descarga | Instalación |
 |---|---|---|
-| **macOS** (Apple Silicon) | [Helix-2026.1102.4-arm64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4-arm64.dmg) | Abre la imagen de disco y arrastra Helix a Aplicaciones. En el primer inicio: Ajustes del Sistema › Privacidad y seguridad › «Abrir igualmente» |
-| **macOS** (Intel) | [Helix-2026.1102.4-x64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4-x64.dmg) | Igual que arriba. Los modelos locales funcionan con llama.cpp, que Helix instala por sí mismo. |
-| **Windows 10/11** (x64) | [Helix-Setup-2026.1102.4-x64.exe](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-Setup-2026.1102.4-x64.exe) | Ejecuta el instalador (no hacen falta derechos de administrador). Si aparece SmartScreen: «Más información» › «Ejecutar de todas formas» |
-| **Ubuntu, Debian** (x64) | [helix-plateforme_2026.1102.4_amd64.deb](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/helix-plateforme_2026.1102.4_amd64.deb) | `sudo apt install ./helix-plateforme_2026.1102.4_amd64.deb` |
-| **Otras distribuciones Linux** (x64) | [Helix-2026.1102.4.AppImage](https://github.com/medhiclb/HelixAI/releases/download/v2026.1102.4/Helix-2026.1102.4.AppImage) | `chmod +x Helix-2026.1102.4.AppImage` y después ejecútalo. En Ubuntu 24.04, mejor el `.deb` |
+| **macOS** (Apple Silicon) | [Helix-2026.1225.2-arm64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-arm64.dmg) | Abre la imagen de disco y arrastra Helix a Aplicaciones. En el primer inicio: Ajustes del Sistema › Privacidad y seguridad › «Abrir igualmente» |
+| **macOS** (Intel) | [Helix-2026.1225.2-x64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-x64.dmg) | Igual que arriba. Los modelos locales funcionan con llama.cpp, que Helix instala por sí mismo. |
+| **Windows 10/11** (x64) | [Helix-Setup-2026.1225.2-x64.exe](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-Setup-2026.1225.2-x64.exe) | Ejecuta el instalador (no hacen falta derechos de administrador). Si aparece SmartScreen: «Más información» › «Ejecutar de todas formas» |
+| **Ubuntu, Debian** (x64) | [helix-plateforme_2026.1225.2_amd64.deb](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/helix-plateforme_2026.1225.2_amd64.deb) | `sudo apt install ./helix-plateforme_2026.1225.2_amd64.deb` |
+| **Otras distribuciones Linux** (x64) | [Helix-2026.1225.2.AppImage](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2.AppImage) | `chmod +x Helix-2026.1225.2.AppImage` y después ejecútalo. En Ubuntu 24.04, mejor el `.deb` |
 
 **macOS, en un solo comando** (recomendado): la aplicación se instala sin el aviso de
 Gatekeeper, después de comprobar la imagen de disco con `SHA256SUMS.txt` y su firma de código:
@@ -263,6 +263,18 @@ Docker Compose: [docs/GUIDE.md](docs/GUIDE.md#installer-sur-un-serveur-docker) (
 - **Tareas programadas**: una instrucción y un ritmo (cada día, de lunes a viernes, un día de la
   semana o del mes), ejecutadas con tus herramientas, incluso con la ventana cerrada, por el
   agente que elijas.
+- **Trabajo largo**: lo que es demasiado grande para una sola respuesta avanza por pasadas hasta
+  terminar, incluso con la ventana cerrada; la instrucción se relee palabra por palabra en cada
+  pasada y el progreso se conserva. Las tareas programadas también señalan qué ha cambiado desde la
+  última vez.
+- **Banco de pruebas de los modelos**: las mismas pruebas para cada uno, en tu máquina. Velocidad, razonamiento, código ejecutado, herramientas, documentos, GSM8K, MMLU y tus propias preguntas, clasificados con su margen de error.
+- **En tu teléfono**: vincula la [aplicación Android](https://github.com/medhiclb/HelixAI-mobile/releases) (versión de prueba) a tu ordenador con un código QR y encuentra tus Chats, Code y tus aprobaciones, sin ningún servicio en línea de por medio.
+- **Automatizaciones**: cuando llega un correo o un documento, Helix lo lee, extrae la información que pediste, lo archiva y rellena una tabla que puedes guardar en Excel. No se envía ni se borra nada.
+- **Escaneos y fotos**: el texto de los PDF escaneados y de las fotos de documentos se lee en tu máquina.
+- **Traducir un documento** de Word o PowerPoint a dieciséis idiomas, conservando su diseño.
+- **Copias de seguridad**: una copia cifrada cada noche en el disco que elijas, y la restauración, incluso en un ordenador nuevo.
+- **Inicio de sesión de empresa**: Microsoft Entra, Google Workspace, Keycloak, Authentik o tu LDAP / Active Directory.
+- **API para desarrolladores**: abre tus bases de conocimiento, en solo lectura, a otro asistente compatible con MCP.
 - **Agentes siempre activos**: misiones programadas, respuestas al correo entrante y a las
   aplicaciones de mensajería, con sus propias bases de conocimiento y su foto. Un correo recibido
   se trata con derechos reducidos: en la web, el agente solo abre direcciones que ya ha visto.
