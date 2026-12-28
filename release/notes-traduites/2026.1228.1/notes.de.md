@@ -1,0 +1,5 @@
+# Überall diktieren, schwärzen, Rechnungen und Spesen
+
+- **Überall auf Ihrem Computer**: ein Tastenkürzel, um den markierten Text zu korrigieren, zu übersetzen oder zusammenzufassen, ein weiteres, um an der Cursorposition zu diktieren. Und eine einzige Suche (Strg+K oder ⌘K) für alles in Helix.
+- **Ihre Unterlagen**: Angebote und Rechnungen, Spesenabrechnungen aus Fotos von Belegen, Vergleich zweier Dokumente, Schwärzen einer PDF vor dem Versand und ein überwachter Ordner, der Ihre Scans ablegt.
+- **Außerdem**: Live-Untertitel in Besprechungen und ein Auto-Modus, der für jede Anfrage das passende lokale Modell wählt.

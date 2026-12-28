@@ -1,0 +1,5 @@
+# Dictate anywhere, redact, invoices and expense notes
+
+- **Everywhere on your computer**: one shortcut to correct, translate or summarise the selected text, another to dictate where your cursor is. And a single search (Ctrl+K or ⌘K) to find anything in Helix.
+- **Your paperwork**: quotes and invoices, expense notes from photos of receipts, comparison of two documents, redaction of a PDF before you send it, and a watched folder that files your scans.
+- **Also**: live subtitles in Meetings, and an Auto mode that picks the right local model for each request.
