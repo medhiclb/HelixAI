@@ -160,7 +160,11 @@ export async function telechargerDocument(d: DocumentFacture): Promise<void> {
   if (res.ok && res.headers.get("Content-Type")?.startsWith("application/pdf")) {
     return telecharger(await res.blob(), nomDeFichier(d.numero ?? nomType(d.type), ".pdf"));
   }
-  const { html } = await lire<{ html: string }>(res);
+  imprimerPage((await lire<{ html: string }>(res)).html);
+}
+
+/** Une page écrite par l'instance, ouverte à l'impression dans un cadre qui n'exécute aucun script. */
+export function imprimerPage(html: string): void {
   const cadre = document.createElement("iframe");
   cadre.setAttribute("aria-hidden", "true");
   cadre.setAttribute("sandbox", "allow-same-origin allow-modals");

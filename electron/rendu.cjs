@@ -262,8 +262,8 @@ async function rendre(fichier, racine) {
   }
 }
 
-/** HTML d'un document au plus (gateway/src/pdf.ts borne déjà le texte à 1 Mo). */
-const HTML_PDF_MAX = 4 * 1024 * 1024;
+/** HTML d'un document au plus. gateway/src/pdf.ts borne le texte à 1 Mo ; une note de frais y écrit jusqu'à 40 Mo d'images (frais.ts). */
+const HTML_PDF_MAX = 64 * 1024 * 1024;
 
 /**
  * Un document HTML, écrit par la passerelle, mis en page en PDF A4 par Chromium
@@ -282,7 +282,14 @@ async function enPdf(html) {
   const ses = session.fromPartition(partition, { cache: false });
   ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   ses.setPermissionCheckHandler(() => false);
-  ses.webRequest.onBeforeRequest((d, callback) => callback({ cancel: !d.url.startsWith("data:") }));
+  /*
+   * La page est servie de la mémoire, sous une adresse propre à cette session
+   * (28/12/2026) : en `data:`, Chromium refuse une adresse de plus de 2 Mo, et
+   * une note de frais avec ses tickets en fait vingt fois plus.
+   */
+  const adresse = "helix-pdf://document/";
+  ses.protocol.handle("helix-pdf", (r) => (r.url === adresse ? new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } }) : new Response(null, { status: 404 })));
+  ses.webRequest.onBeforeRequest((d, callback) => callback({ cancel: d.url !== adresse && !d.url.startsWith("data:") }));
   const fenetre = new BrowserWindow({
     show: false,
     width: 900,
@@ -291,7 +298,7 @@ async function enPdf(html) {
   });
   const minuterie = setTimeout(() => { if (!fenetre.isDestroyed()) fenetre.destroy(); }, 60_000);
   try {
-    await fenetre.loadURL(`data:text/html;charset=utf-8;base64,${Buffer.from(html, "utf8").toString("base64")}`);
+    await fenetre.loadURL(adresse);
     return await fenetre.webContents.printToPDF({
       pageSize: "A4",
       printBackground: true,

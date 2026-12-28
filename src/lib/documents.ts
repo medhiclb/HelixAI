@@ -106,7 +106,8 @@ class FabriqueTablesPdf {
   }
 }
 
-async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }, suivi?: SuiviLecture): Promise<string> {
+/** Le PDF ouvert, à fermer par `chargement.destroy()` ; protégé ou abîmé, il est refusé avec sa raison. */
+async function ouvrirPdf(octets: Uint8Array) {
   const pdfjs = await import("pdfjs-dist");
   /*
    * Sans Worker : pdf.js se rabat sur un traitement dans la page s'il trouve
@@ -136,15 +137,29 @@ async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }, suivi?: Sui
     useWasm: false,
     wasmUrl: typeof location === "undefined" ? undefined : new URL("pdfjs/", location.href.replace(/[?#].*$/, "")).href,
   });
-  let pdf;
   try {
-    pdf = await chargement.promise;
+    return { pdfjs, chargement, pdf: await chargement.promise };
   } catch (err) {
     const nom = (err as { name?: string }).name;
     if (nom === "PasswordException") throw new DocumentIllisible(t("PDF protégé par un mot de passe"));
     throw new DocumentIllisible(t("PDF illisible ou endommagé"));
   }
+}
 
+/** Les premières pages d'un PDF en JPEG, pour les montrer (notes de frais, 28/12/2026). */
+export async function pagesEnImages(fichier: Blob, max: number, cote: number): Promise<{ pages: Blob[]; total: number }> {
+  const { chargement, pdf } = await ouvrirPdf(new Uint8Array(await fichier.arrayBuffer()));
+  try {
+    const pages: Blob[] = [];
+    for (let n = 1; n <= Math.min(max, pdf.numPages); n++) pages.push(await dessinerPage(await pdf.getPage(n), cote, 0.8));
+    return { pages, total: pdf.numPages };
+  } finally {
+    await chargement.destroy();
+  }
+}
+
+async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }, suivi?: SuiviLecture): Promise<string> {
+  const { pdfjs, chargement, pdf } = await ouvrirPdf(octets);
   const pages: string[] = [];
   const scannees: number[] = [];
   const nombrePages = pdf.numPages;
@@ -211,15 +226,15 @@ async function porteUneImage(pdfjs: typeof import("pdfjs-dist"), page: PagePdf):
 }
 
 /** La page en image, à environ 200 points par pouce : assez pour lire, sans dépasser ce que l'instance accepte. */
-async function dessinerPage(page: PagePdf): Promise<Blob> {
+async function dessinerPage(page: PagePdf, cote = 3500, qualite = 0.92): Promise<Blob> {
   const base = page.getViewport({ scale: 1 });
-  const echelle = Math.min(200 / 72, 3500 / Math.max(base.width, base.height));
+  const echelle = Math.min(200 / 72, cote / Math.max(base.width, base.height));
   const vue = page.getViewport({ scale: echelle });
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(vue.width);
   canvas.height = Math.ceil(vue.height);
   await page.render({ canvas, viewport: vue, background: "white" }).promise;
-  const image = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.92));
+  const image = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", qualite));
   // Rend la mémoire tout de suite : soixante pages dessinées pèsent plus d'un gigaoctet.
   canvas.width = canvas.height = 0;
   page.cleanup();

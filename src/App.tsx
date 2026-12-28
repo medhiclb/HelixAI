@@ -38,6 +38,7 @@ import { AutomatisationsPage } from "@/pages/AutomatisationsPage";
 import { DocumentsTypesPage } from "@/pages/DocumentsTypesPage";
 import { TraductionPage } from "@/pages/TraductionPage";
 import { FacturesPage } from "@/pages/FacturesPage";
+import { FraisPage } from "@/pages/FraisPage";
 import { BoiteReceptionPage } from "@/pages/BoiteReceptionPage";
 import { SettingsLayout } from "@/components/settings/SettingsShell";
 import { CompetencesSettings } from "@/components/settings/CompetencesReglages";
@@ -128,6 +129,8 @@ const router = creerRouteur([
       { path: "/services/traduction", element: <TraductionPage /> },
       // Devis et factures (28/12/2026, gateway/src/factures.ts).
       { path: "/services/factures", element: <FacturesPage /> },
+      // Notes de frais (28/12/2026, gateway/src/frais.ts).
+      { path: "/services/frais", element: <FraisPage /> },
       { path: "/services/boite-reception", element: <BoiteReceptionPage /> },
       // Automatisations (24/12/2026, gateway/src/automatisations.ts).
       { path: "/services/automatisations", element: <AutomatisationsPage /> },

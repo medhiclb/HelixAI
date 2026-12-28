@@ -154,6 +154,15 @@ const ARTICLES: Article[] = [
     corps: t("Services, Devis et factures. Remplissez d'abord la fiche de votre entreprise, puis créez un devis ou une facture. Dans un Chat, avec les Outils activés, « Fais un devis pour… » prépare un brouillon avec vos lignes et vos prix ; relisez-le toujours.\n\nLes totaux et la TVA sont calculés par l'instance, jamais par le modèle. « Relire et émettre » montre le total et les mentions qui semblent manquer, puis donne au document son numéro.\n\nUne facture émise ne se modifie plus et ne se supprime plus : corrigez-la par un avoir. Un devis marqué accepté se transforme en facture, en entier ou par acomptes.\n\n« Exporter en CSV » donne un tableau pour votre comptable ; « Tout enregistrer », une archive de tout ce qui est émis. En France, une entreprise garde ses factures dix ans : enregistrez cette archive ailleurs, régulièrement et avant d'effacer votre compte.\n\nRien n'est envoyé à vos clients ni à l'administration. Entre entreprises françaises, la facture électronique passe par une plateforme agréée."),
   },
   {
+    // Notes de frais (28/12/2026, gateway/src/frais.ts).
+    id: "notes-de-frais",
+    titre: t("Faire une note de frais à partir de photos de tickets"),
+    resume: t("Photographiez, relisez, exportez pour votre comptable."),
+    motsCles: ["frais", "note de frais", "ticket", "recu", "justificatif", "depense", "photo", "scanner", "tva", "restaurant", "deplacement", "kilometre", "kilometrique", "remboursement", "comptable", "csv"],
+    lien: "/services/frais",
+    corps: t("Services, Notes de frais. Créez une note, par exemple « Déplacement Lyon, décembre », puis photographiez vos tickets ou déposez vos fichiers : photos JPEG, PNG ou WebP, et PDF, 15 Mo au plus. Une photo HEIC se dépose depuis un iPhone ou Safari ; ailleurs, convertissez-la d'abord en JPEG.\n\nLe ticket est lu sur votre instance. À côté de l'image, chaque champ montre la ligne d'où il vient. Ce qui est illisible ou douteux reste vide : choisissez parmi les valeurs vues, ou écrivez la bonne. Un modèle n'aide à lire que s'il est déjà en marche sur cette machine ; aucun modèle en ligne n'est utilisé.\n\nUne dépense compte dans les totaux une fois enregistrée. Un doublon probable est signalé, pas bloqué. Dans une autre devise, le montant reste tel quel : écrivez vous-même le montant converti pour l'ajouter au total. Pour des kilomètres, vous donnez la distance et le taux.\n\n« PDF » réunit la note et ses justificatifs ; « CSV » donne un tableau pour votre comptable ; « Archive » rassemble le tableau et les fichiers. La photo gardée est réduite, et le lieu de prise de vue retiré. Gardez vos tickets selon les règles de votre entreprise."),
+  },
+  {
     // Traduire un document (24/12/2026, gateway/src/traductions.ts).
     id: "traduire-document",
     titre: t("Traduire un document Word ou PowerPoint"),

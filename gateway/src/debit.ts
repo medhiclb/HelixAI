@@ -52,6 +52,8 @@ const REGLES: { methode: string; chemin: string; regle: Regle }[] = [
   // Traduire un document (traductions.ts) : l'archive est relue en entier avant de répondre.
   { methode: "POST", chemin: "/helix/traductions", regle: { max: 20, fenetreMs: 60_000 } },
   { methode: "POST", chemin: "/helix/traductions/depuis-fichiers", regle: { max: 20, fenetreMs: 60_000 } },
+  // Un ticket (frais.ts) : jusqu'à 40 Mo reçus, et parfois un modèle local. Une pile de tickets passe.
+  { methode: "POST", chemin: "/helix/frais/tickets", regle: { max: 120, fenetreMs: 60_000 } },
   /*
    * Authentification : le verrouillage par compte existe déjà (accounts.ts),
    * mais il ne coûte rien d'essayer mille comptes différents. Ici on compte

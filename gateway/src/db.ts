@@ -241,6 +241,12 @@ export const COLLECTIONS_INTERNES = [
    * Interne : chacun ne voit que les siens, administrateur compris.
    */
   "factures",
+  /*
+   * Notes de frais (frais.ts, 28/12/2026) : notes et dépenses. Les images des
+   * tickets et le texte lu sont des fichiers chiffrés à côté. Interne : chacun
+   * ne voit que les siennes, administrateur compris.
+   */
+  "frais",
 ] as const;
 
 /**

@@ -74,6 +74,8 @@ import { publicAccounts, type PublicAccount } from "./accounts.ts";
  *
  * Clients, prix et factures (factures.ts) ne regardent que leur auteur.
  * L'administrateur n'en voit ni la liste, ni le nombre, et n'en exporte aucun.
+ * De même pour les notes de frais (frais.ts) : un ticket dit où l'on était, et
+ * avec qui. Les transmettre à un collègue reste le geste de leur auteur.
  */
 
 const normalise = (adresse: unknown): string =>

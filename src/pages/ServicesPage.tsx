@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Boxes, FileText, Inbox, Film, Languages, Mic, Receipt, Search, Grid2X2, Calendar, FolderOpen, GraduationCap, Workflow } from "lucide-react";
+import { ArrowUpRight, Boxes, FileText, Inbox, Film, Languages, Mic, Receipt, ScanText, Search, Grid2X2, Calendar, FolderOpen, GraduationCap, Workflow } from "lucide-react";
 import { features } from "@/config/branding";
 import { Input } from "@/components/ui/Field";
 import { t } from "@/lib/i18n";
@@ -17,6 +17,8 @@ export function ServicesPage(){
   {id:'traduction',titre:t("Traduire un document"),description:t("Le même document Word ou PowerPoint dans une autre langue, mise en page gardée, par un modèle de cette machine."),categorie:t("Travail"),chemin:'/services/traduction',icone:Languages},
   // Devis et factures (28/12/2026) : brouillons préparés à la main ou depuis un Chat, montants calculés, numéro à la validation.
   {id:'factures',titre:t("Devis et factures"),description:t("Préparez vos devis et factures, à la main ou depuis un Chat. Les totaux sont calculés, vous relisez et validez."),categorie:t("Travail"),chemin:'/services/factures',icone:Receipt},
+  // Notes de frais (28/12/2026) : une photo de ticket, lue sur l'instance, relue à côté de l'image.
+  {id:'frais',titre:t("Notes de frais"),description:t("Prenez vos tickets en photo : ils sont lus sur votre instance, vous relisez, et la note est prête pour votre comptable."),categorie:t("Travail"),chemin:'/services/frais',icone:ScanText},
   // Boîte de réception (15/12/2026) : tri, résumé et brouillons par un modèle de la machine.
   {id:'boite-reception',titre:t("Boîte de réception"),description:t("Vos derniers e-mails triés et résumés par un modèle de cette machine, avec des brouillons de réponse à relire. Rien ne part sans vous."),categorie:t("Travail"),chemin:'/services/boite-reception',icone:Inbox},
   // Automatisations (24/12/2026) : un mail ou un document arrive, l'instance le lit, le range et remplit un tableau.

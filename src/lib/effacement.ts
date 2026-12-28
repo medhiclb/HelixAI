@@ -21,6 +21,8 @@ export interface Apercu {
   reunions?: number;
   /** Factures et avoirs émis, que la loi demande de conserver. */
   facturesEmises?: number;
+  /** Dépenses de ses notes de frais, justificatifs compris. */
+  depenses?: number;
   projetsSupprimes: string[];
   projetsConfies: { projet: string; a: string }[];
   mentionsRetirees: number;

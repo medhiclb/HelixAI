@@ -126,6 +126,7 @@ import * as modelesMetier from "./modelesMetier.ts";
 import * as documentsTypes from "./documentsTypes.ts";
 import * as traductions from "./traductions.ts";
 import * as factures from "./factures.ts";
+import * as frais from "./frais.ts";
 import * as arene from "./arene.ts";
 import * as banc from "./banc.ts";
 import * as boiteReception from "./boiteReception.ts";
@@ -2599,6 +2600,8 @@ const routeDocumentsTypes = (chemin: string) => chemin === "/helix/documents-typ
 const routeTraductions = (chemin: string) => chemin === "/helix/traductions" || chemin.startsWith("/helix/traductions/");
 // Devis et factures (28/12/2026) : chacun ne voit, n'émet et n'exporte que les siens, administrateur compris.
 const routeFactures = (chemin: string) => chemin === "/helix/factures" || chemin.startsWith("/helix/factures/");
+// Notes de frais (28/12/2026) : chacun ne voit, ne relit et n'exporte que les siennes, administrateur compris.
+const routeFrais = (chemin: string) => chemin === "/helix/frais" || chemin.startsWith("/helix/frais/");
 // Boîte de réception (15/12/2026) : chacun ne lit, ne règle et ne relève que la sienne.
 const routeAutomatisations = (chemin: string) => chemin === "/helix/automatisations" || chemin.startsWith("/helix/automatisations/");
 const routeBoiteReception = (chemin: string) => chemin === "/helix/boite-reception" || chemin.startsWith("/helix/boite-reception/");
@@ -2646,6 +2649,7 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeDocumentsTypes(chemin) ||
   routeTraductions(chemin) ||
   routeFactures(chemin) ||
+  routeFrais(chemin) ||
   routeBoiteReception(chemin) ||
   routeAutomatisations(chemin) ||
   routeArene(chemin) ||
@@ -6449,6 +6453,97 @@ async function handleFactures(req: http.IncomingMessage, res: http.ServerRespons
 }
 
 /**
+ * Notes de frais (frais.ts, 28/12/2026). Séance exigée partout ; ce qui est à
+ * quelqu'un d'autre répond 404. Le ticket arrive en flux (televersement.ts),
+ * arrêté au-delà de la borne ; son nom et son texte ne passent jamais par
+ * l'adresse.
+ */
+async function handleFrais(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const moi = { userId: qui.userId };
+  const inconnue = () => send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+  const erreur = (r: { statut: number; message: string }) => send(res, r.statut, { error: { message: r.message } });
+  const rendre = <T,>(r: { ok: true; valeur: T } | { ok: false; statut: number; message: string }, cle: string) =>
+    r.ok ? send(res, 200, r.valeur === null ? { ok: true } : { [cle]: r.valeur }) : erreur(r);
+  const fichier = (octets: Buffer, type: string, nom: string) => {
+    res.writeHead(200, {
+      ...entetesOrigine(req),
+      ...ENTETES_SECURITE,
+      "Content-Type": type,
+      "Content-Length": octets.length,
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(nom)}`,
+      "Cache-Control": "no-store",
+    });
+    res.end(octets);
+  };
+  const [, , , genre, id, action, trop] = path.split("/");
+  if (trop !== undefined) return inconnue();
+  if (req.method === "GET") {
+    if (!genre) return send(res, 200, await frais.lister(moi));
+    if (!id || !action) return inconnue();
+    if (genre === "depenses") {
+      const r = await frais.piece(id, action, moi);
+      return r.ok ? fichier(r.valeur.octets, r.valeur.type, r.valeur.nom) : erreur(r);
+    }
+    if (genre !== "notes") return inconnue();
+    if (action === "csv") {
+      const r = await frais.enCsv(id, moi);
+      return r.ok ? fichier(Buffer.from(r.valeur, "utf8"), "text/csv; charset=utf-8", "frais.csv") : erreur(r);
+    }
+    if (action === "archive") {
+      const r = await frais.archive(id, moi);
+      return r.ok ? fichier(r.valeur.octets, "application/zip", `${r.valeur.nom}.zip`) : erreur(r);
+    }
+    if (action === "pdf") {
+      const r = await frais.enPdf(id, moi);
+      if (!r.ok) return erreur(r);
+      return r.valeur.pdf ? fichier(r.valeur.pdf, "application/pdf", `${r.valeur.nom}.pdf`) : send(res, 200, { html: r.valeur.html, nom: r.valeur.nom });
+    }
+    return inconnue();
+  }
+  if (req.method !== "POST") return inconnue();
+  if (genre === "tickets" && !id) {
+    if (!estEnvoiEnFlux(req)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+    const envoi = await lireEnvoi(req);
+    if (!envoi.ok) return send(res, 400, { error: { message: envoi.message } });
+    const morceaux: Buffer[] = [];
+    let taille = 0;
+    for await (const m of envoi.fichier) {
+      taille += m.length;
+      if (taille > frais.BORNES.envoi) {
+        // Le reste n'est pas lu : la connexion se ferme avec la réponse.
+        res.setHeader("Connection", "close");
+        return send(res, 413, { error: { message: tf("Ce fichier est trop volumineux ({0} Mo au plus).", frais.BORNES.octets / (1024 * 1024)) } });
+      }
+      morceaux.push(m);
+    }
+    return rendre(await frais.deposer(envoi.entete, Buffer.concat(morceaux), moi), "depense");
+  }
+  const b = await readJson(req, frais.BORNES.corps).catch(() => null);
+  if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+  const corps = b as Record<string, unknown>;
+  if (genre === "notes") {
+    if (action === "supprimer" && id) return rendre(await frais.supprimerNote(id, corps, moi), "ok");
+    return action === undefined ? rendre(await frais.enregistrerNote(id ?? null, corps, moi), "note") : inconnue();
+  }
+  if (genre !== "depenses") return inconnue();
+  if (!id) return rendre(await frais.saisir(corps, moi), "depense");
+  switch (action) {
+    case undefined:
+      return rendre(await frais.enregistrer(id, corps, moi), "depense");
+    case "controler":
+      return rendre(await frais.controler(id, corps, moi), "depense");
+    case "ranger":
+      return rendre(await frais.ranger(id, corps, moi), "depense");
+    case "supprimer":
+      return rendre(await frais.supprimer(id, moi), "depense");
+    default:
+      return inconnue();
+  }
+}
+
+/**
  * Documents types remplis (documentsTypes.ts, 15/12/2026). Déposer : le
  * fichier en corps brut (10 Mo au plus, arrêté au-delà), le nom, le partage et
  * l'outil métier dans l'adresse. Proposer et remplir : JSON borné à 512 Ko
@@ -7973,6 +8068,7 @@ const traiter = (
     if (routeDocumentsTypes(path)) return handleDocumentsTypes(req, res, url, path);
     if (routeTraductions(path)) return handleTraductions(req, res, url, path);
     if (routeFactures(path)) return handleFactures(req, res, url, path);
+    if (routeFrais(path)) return handleFrais(req, res, url, path);
     if (routeAutomatisations(path)) return handleAutomatisations(req, res, url, path);
     if (routeBoiteReception(path)) return handleBoiteReception(req, res, url, path);
     if (routeArene(path)) return handleArene(req, res, url, path);

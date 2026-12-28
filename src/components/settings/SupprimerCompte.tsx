@@ -128,6 +128,9 @@ export function SupprimerCompte() {
                   : tf("• {0} réunions enregistrées, avec compte rendu et transcription", apercu.reunions ?? 0)}
               </li>
             )}
+            {(apercu.depenses ?? 0) > 0 && (
+              <li>{tf("• vos notes de frais, justificatifs compris ({0} dépenses) : enregistrez d'abord l'archive de celles que vous devez garder", apercu.depenses ?? 0)}</li>
+            )}
             {apercu.projetsSupprimes.length > 0 && (
               <li>{t("• les projets sans autre membre :")}{" "}{lister(apercu.projetsSupprimes)}</li>
             )}

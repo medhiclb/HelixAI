@@ -21,6 +21,7 @@ import { oublierMetierDe, oublierModelesMetierDe } from "./modelesMetier.ts";
 import { oublierDocumentsTypesDe } from "./documentsTypes.ts";
 import { oublierBancsDe } from "./banc.ts";
 import { facturesEmisesDe, oublierFacturesDe } from "./factures.ts";
+import { fraisDe, oublierFraisDe } from "./frais.ts";
 import { oublierTraductionsDe } from "./traductions.ts";
 import { oublierVotesDe } from "./arene.ts";
 import { oublierSousAgentsDe } from "./sousAgentsCode.ts";
@@ -106,6 +107,8 @@ export interface Apercu {
   reunions: number;
   /** Ses factures et avoirs émis, que la loi demande de conserver : à enregistrer ailleurs avant d'effacer. */
   facturesEmises: number;
+  /** Ses dépenses, justificatifs compris : l'écran rappelle de les enregistrer avant. */
+  depenses: number;
   projetsSupprimes: string[];
   projetsConfies: { projet: string; a: string }[];
   /** Projets de collègues et conversations partagées d'où la personne sera retirée. */
@@ -185,6 +188,7 @@ async function calculer(userId: string, email: string) {
     })(),
     reunions: (await reunionsDe(userId)).length,
     facturesEmises: await facturesEmisesDe(userId),
+    depenses: (await fraisDe(userId)).depenses.length,
     projetsSupprimes: [],
     projetsConfies: [],
     mentionsRetirees: 0,
@@ -294,6 +298,8 @@ export async function effacerCompte(
   await oublierBancsDe(userId);
   // Ses devis et factures, émis compris : l'écran a proposé l'archive avant (factures.ts, 28/12/2026).
   const factures = await oublierFacturesDe(userId);
+  // Ses notes de frais, images et texte des tickets compris (frais.ts, 28/12/2026).
+  const depenses = await oublierFraisDe(userId);
   // Ses votes de l'arène de modèles : ils quittent aussi le classement de l'instance (arene.ts).
   const votesArene = await oublierVotesDe(userId);
   // Ses sous-agents de Code (sousAgentsCode.ts) : OpenCode les oublie à son prochain redémarrage.
@@ -354,6 +360,7 @@ export async function effacerCompte(
     nomsMasques,
     votesArene,
     factures,
+    depenses,
     sousAgentsCode,
     boiteReception,
     automatisations,
