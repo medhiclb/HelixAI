@@ -12161,11 +12161,13 @@ console.log("\n89. Assistant de bureau : pastille au préchargement minimal, fen
     "electron/assistant.cjs, main.cjs",
   );
   verifier(
-    "fenêtres de l'interface : la garde des canaux et du micro admet la principale et la compacte, jamais la pastille",
+    "fenêtres de l'interface : la garde des canaux et du micro admet la principale et la compacte, jamais la pastille de l'assistant ; celle de dictée n'a que le micro",
     /function depuisLaFenetre\(event\) \{\s*return fenetreDeLInterface\(event\.sender\);\s*\}/.test(principal) &&
       /function fenetreDeLInterface\(wc\) \{\s*if \(mainWindow && !mainWindow\.isDestroyed\(\) && wc === mainWindow\.webContents\) return true;\s*return Boolean\(assistant\?\.estCompacte\(wc\)\);\s*\}/.test(principal) &&
       /estCompacte: \(wc\) => vivante\(compacte\) && wc === compacte\.webContents,/.test(assistant) &&
-      (principal.match(/fenetreDeLInterface\(wc\) &&/g) ?? []).length === 2 && !/wc === mainWindow\.webContents &&/.test(principal),
+      // La pastille de dictée (28/12/2026) a le micro, et lui seul : elle n'entre pas dans `fenetreDeLInterface`, donc dans aucun canal de l'interface.
+      (principal.match(/\(fenetreDeLInterface\(wc\) \|\| Boolean\(dicter\?\.estPastille\(wc\)\)\) &&/g) ?? []).length === 2 && (principal.match(/estPastille/g) ?? []).length === 2 &&
+      /estPastille: \(wc\) => vivante\(fenetre\) && wc === fenetre\.webContents,/.test(readFileSync(join(RACINE, "electron", "dicter.cjs"), "utf8")) && !/wc === mainWindow\.webContents &&/.test(principal),
     "electron/main.cjs",
   );
   const canaux = [...assistant.matchAll(/ipcMain\.(?:on|handle)\("(helix:[^"]+)",\s*(?:async\s*)?\(([^)]*)\)\s*=>\s*\{([\s\S]{0,800}?)\n {2}\}\);/g)];
