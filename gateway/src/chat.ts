@@ -640,7 +640,8 @@ function basePayload(
   // `competences` aussi (23/10/2026) : ajoutées par l'instance (competences.ts).
   // `approfondie` aussi (10/12/2026) : la recherche approfondie est menée par l'instance (rechercheApprofondie.ts).
   // `masquer` aussi (15/12/2026) : le masquage avant l'envoi est fait par l'instance (anonymisation.ts).
-  const { role: _role, effort, messages: _m, tools: _t, connaissances: _k, agent: _a, web: _w, approfondie: _ap, memoire: _mem, competences: _comp, masquer: _masq, ...rest } = body as Record<string, unknown> & {
+  // `direct` aussi (28/12/2026) : il ne règle que le découpage en étapes, plus bas.
+  const { role: _role, effort, messages: _m, tools: _t, connaissances: _k, agent: _a, web: _w, approfondie: _ap, memoire: _mem, competences: _comp, masquer: _masq, direct: _dir, ...rest } = body as Record<string, unknown> & {
     effort?: string;
   };
   const payload: Record<string, unknown> = { ...rest, model: model.id, messages, stream: true };
@@ -2981,7 +2982,14 @@ async function traiterDemandeChat(
      * n'était encore au carnet.
      */
     const passageDeTravail = Boolean(options.tache) && req.headers["x-helix-tache-passage"] === "1";
-    if (regime.decoupe && !passageDeTravail && !webSeul && !avecImage && !avecDocuments && !pilotageEcran && demande.trim() && !estReplique(demande) && !(!avecOutils && estQuestionSimple(demande))) {
+    /*
+     * Pas de découpage non plus pour la fenêtre du raccourci global
+     * (28/12/2026, src/lib/partout.ts) : corriger ou traduire un texte se fait
+     * d'un trait, et un plan en rendait des morceaux. Sans outils seulement :
+     * `direct` ne change rien à ce que le modèle a le droit de faire.
+     */
+    const demandeDirecte = !avecOutils && (body as { direct?: unknown }).direct === true;
+    if (regime.decoupe && !demandeDirecte && !passageDeTravail && !webSeul && !avecImage && !avecDocuments && !pilotageEcran && demande.trim() && !estReplique(demande) && !(!avecOutils && estQuestionSimple(demande))) {
       emitHelix(res, { type: "plan_debut", regime: regime.raison });
       plan = lirePlan(
         await demanderAuModele(

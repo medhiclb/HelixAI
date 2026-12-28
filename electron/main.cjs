@@ -17,6 +17,7 @@ const { demarrerRendu } = require("./rendu.cjs");
 const { installerBotReunion, arreterTousLesBots, botsActifs } = require("./botReunion.cjs");
 const { installerZoneNotification } = require("./zoneNotification.cjs");
 const { installerAssistant } = require("./assistant.cjs");
+const { installerPartout, preparerWayland } = require("./partout.cjs");
 const { preparerNom, transfererCle } = require("./nomTrousseau.cjs");
 const { installerPressePapiers } = require("./pressePapiers.cjs");
 const { installerMotDePasseOublie } = require("./motDePasseOublie.cjs");
@@ -71,6 +72,9 @@ const isDev = !app.isPackaged;
  */
 const SCHEMA = "helix";
 const ORIGINE_APP = `${SCHEMA}://app`;
+
+// Le raccourci global sous Wayland passe par le portail du bureau (partout.cjs, 28/12/2026) : à dire avant le démarrage.
+preparerWayland();
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -1535,6 +1539,22 @@ app.whenReady().then(async () => {
     surMenus: () => zone?.reconstruire(),
   });
   assistant.demarrer();
+  /*
+   * « Helix partout » (28/12/2026, partout.cjs) : le raccourci global, si la
+   * personne l'a allumé. Sa fenêtre n'est pas une fenêtre de l'interface au
+   * sens de `depuisLaFenetre` : elle a son préchargement et ses canaux à elle.
+   */
+  installerPartout({
+    ipcMain,
+    depuisLaFenetre,
+    adresseInterface,
+    fond: () => FOND_FENETRE[themeDemarrage()],
+    coffre,
+    fenetrePrincipale: () => mainWindow,
+    montrerApplication: montrerFenetre,
+    dossier: () => app.getPath("userData"),
+    nomApp: NOM_AFFICHE,
+  }).demarrer();
   // Un lanceur `helix` d'avant le 28/09/2026 visait ce binaire en mode Node, qui n'existe plus (ligneDeCommande.cjs).
   if (!isDev && ligneDeCommande.remplacerAncienLanceur()) console.log("[helix] lanceur de la commande helix remis à jour (Node au lieu du mode Node de l'application).");
   void demarrerMiseAJour(depuisLaFenetre);

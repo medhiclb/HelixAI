@@ -19,6 +19,7 @@ import { InstanceSetupPage } from "@/pages/InstanceSetupPage";
 import { isConfigured } from "@/lib/instance";
 import { surInvitation, type InvitationRecue } from "@/lib/invitations";
 import { retenirLienChat, surLienChat } from "@/lib/lienChat";
+import { surChatPartout } from "@/lib/partout";
 import { useApparence } from "@/hooks/useApparence";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { HomePage } from "@/pages/HomePage";
@@ -204,6 +205,9 @@ export default function App() {
       }),
     [],
   );
+
+  // « Ouvrir dans un Chat », depuis la petite fenêtre du raccourci global (28/12/2026, lib/partout.ts).
+  useEffect(() => surChatPartout((id) => void router.navigate(`/?c=${encodeURIComponent(id)}`)), []);
 
   /*
    * Monté ici, au-dessus de tout : l'écran de configuration et celui de

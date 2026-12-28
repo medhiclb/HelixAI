@@ -173,6 +173,22 @@ contextBridge.exposeInMainWorld("helix", {
     return () => ipcRenderer.removeListener("helix:lien-chat", ecouteur);
   },
   /**
+   * « Helix partout » (28/12/2026, electron/partout.cjs) : le réglage du
+   * raccourci global, et le Chat que sa fenêtre passe à celle-ci. La sélection
+   * lue ailleurs ne passe jamais par ici.
+   */
+  partoutReglage: {
+    etat: () => ipcRenderer.invoke("helix:partout-etat"),
+    regler: (reglage) => ipcRenderer.invoke("helix:partout-reglage", reglage),
+    autoriser: () => ipcRenderer.invoke("helix:partout-accessibilite"),
+    surChat: (rappel) => {
+      const ecouteur = (_evenement, chat) => rappel(chat);
+      ipcRenderer.on("helix:partout-chat", ecouteur);
+      ipcRenderer.send("helix:partout-chat-pret");
+      return () => ipcRenderer.removeListener("helix:partout-chat", ecouteur);
+    },
+  },
+  /**
    * Assistant de bureau (15/12/2026, electron/assistant.cjs) : sa fenêtre
    * compacte charge cette même interface avec ce même préchargement. La page
    * ouvre ou réduit la fenêtre, donne le nom choisi (borné par le processus

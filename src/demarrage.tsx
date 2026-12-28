@@ -7,6 +7,8 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { AppAssistant } from "./pages/VueAssistant";
 import { estVueAssistant } from "./lib/assistantBureau";
+import { AppPartout } from "./pages/VuePartout";
+import { estVuePartout } from "./lib/partout";
 import { startSync } from "./lib/store/sync";
 import { appliquerReprise, reprendreAnciensSecrets } from "./lib/coffre";
 import { suivreModaliteSaisie } from "./lib/modaliteSaisie";
@@ -32,6 +34,14 @@ if (new URLSearchParams(window.location.search).get("titre") === "flottant") {
 const vueAssistant = estVueAssistant();
 if (vueAssistant) document.documentElement.dataset.vue = "assistant";
 
+/*
+ * La petite fenêtre du raccourci global (28/12/2026, electron/partout.cjs).
+ * Elle ne range rien et ne synchronise rien : elle vit le temps d'une
+ * question, et la fenêtre principale reste la seule à écrire les Chats.
+ */
+const vuePartout = estVuePartout();
+if (vuePartout) document.documentElement.dataset.vue = "partout";
+
 // Le cadre de focus seulement au clavier (lib/modaliteSaisie.ts).
 suivreModaliteSaisie();
 
@@ -40,23 +50,25 @@ suivreModaliteSaisie();
  * laissé en clair dans le stockage du navigateur. Fait avant tout le reste :
  * la suite lit ces valeurs.
  */
-reprendreAnciensSecrets(["helix:session-token", "helix:instance", "helix:identity:current"]);
+if (!vuePartout) reprendreAnciensSecrets(["helix:session-token", "helix:instance", "helix:identity:current"]);
 
 /*
  * Et les préférences de l'ancienne origine `file://`, une seule fois : sans
  * cela, la mise à jour vers 0.22.0 aurait ramené le thème, les formats de date
  * et les réglages d'écran à leurs valeurs par défaut (voir lib/coffre.ts).
  */
-appliquerReprise();
+if (!vuePartout) appliquerReprise();
 
 /*
  * Rejoint l'instance partagée si elle est joignable : les comptes, projets,
  * conversations et tâches deviennent alors communs à tous les postes. Sans
  * instance, l'application fonctionne sur son cache local.
  */
-void startSync();
+if (!vuePartout) void startSync();
 
-createRoot(document.getElementById("root")!).render(
+const racine = createRoot(document.getElementById("root")!);
+if (vuePartout) racine.render(<StrictMode><AppPartout /></StrictMode>);
+else racine.render(
   <StrictMode>
     {vueAssistant ? <AppAssistant /> : <App />}
   </StrictMode>,

@@ -52,6 +52,7 @@ import { JournauxReglages } from "@/components/settings/JournauxReglages";
 import { SignalerProbleme } from "@/components/settings/SignalerProbleme";
 import { MiseAJour } from "@/components/settings/MiseAJour";
 import { ReglagesAssistant } from "@/components/assistant/ReglagesAssistant";
+import { ReglagePartout } from "@/components/settings/ReglagePartout";
 import { ActivationEcran } from "@/components/settings/ActivationEcran";
 import { telechargerMesDonnees, type ResumeExport } from "@/lib/exportDonnees";
 import { Connecteurs } from "@/components/settings/Connecteurs";
@@ -514,6 +515,9 @@ export function PreferencesSettings() {
 
       {/* L'assistant de bureau (15/12/2026) : son nom, et la pastille dans l'application de bureau. */}
       <ReglagesAssistant />
+
+      {/* Le raccourci global (28/12/2026) : dans l'application de bureau seulement. */}
+      <ReglagePartout />
 
       <Card className="mt-7">
         <h3 className="text-lg font-semibold text-foreground">{t("Dates et heures")}</h3>
