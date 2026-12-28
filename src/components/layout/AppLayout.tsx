@@ -6,6 +6,7 @@ import { MainArea } from "./MainArea";
 import { AvisChatsIllisibles } from "./AvisChatsIllisibles";
 import { FenetreMiseAJour } from "./FenetreMiseAJour";
 import { FenetreNouveautes } from "./FenetreNouveautes";
+import { RechercheGlobale } from "./RechercheGlobale";
 import { ScreenApproval } from "@/components/cowork/ScreenApproval";
 import { TeteAssistant } from "@/components/assistant/TeteAssistant";
 import { useBotAutomatique } from "@/hooks/useBotAutomatique";
@@ -86,6 +87,7 @@ export function AppLayout() {
         l'utilisateur consulte un autre écran, la demande doit le suivre.
       */}
       <ScreenApproval />
+      <RechercheGlobale />
       {/* L'assistant, en bas à droite de la fenêtre comme Bernard dans Actelyo (15/12/2026). */}
       <TeteAssistant />
     </WindowChrome>

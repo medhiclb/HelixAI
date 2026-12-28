@@ -143,10 +143,13 @@ function Lecture({ article, onRetour, onOuvrir }: { article: Article; onRetour: 
   );
 }
 
-export function Aide({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function Aide({ open, onClose, article: demande }: { open: boolean; onClose: () => void; /** Article à ouvrir d'emblée (recherche unique, 28/12/2026). */ article?: string }) {
   const [terme, setTerme] = useState("");
   const [ouvert, setOuvert] = useState<string | null>(null);
   const [copieRefusee, setCopieRefusee] = useState<string | null>(null);
+  useEffect(() => {
+    if (open && demande) setOuvert(demande);
+  }, [open, demande]);
   const trouves = useMemo(() => chercherArticles(terme), [terme]);
   const article = ouvert ? trouves.find((a) => a.id === ouvert) ?? null : null;
 

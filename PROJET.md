@@ -1750,6 +1750,8 @@ local, conforme à la règle du § 1) :
 | Brique | Éditeur | Licence | Usage | Remarque |
 |---|---|---|---|---|
 | CPython 3.12.14, construction autonome `python-build-standalone` (publication 20260901) | Python Software Foundation ; construction par Astral | PSF-2.0 (construction : MPL-2.0) | Python de l'atelier, de la dictée et de l'entraînement quand la machine n'en a pas un qui convient (`pythonPrive.ts`) | **accepté par Medhi le 27/09/2026** (« Python doit s'installer ») ; publication épinglée, empreintes SHA-256 écrites dans le code |
+| sherpa-onnx et sherpa-onnx-core 2.0.4, avec leurs composants compilés | k2-fsa ; onnxruntime (Microsoft), kissfft, pybind11, hclust-cpp, Eigen | Apache 2.0 ; MIT ; BSD-3, BSD-2 ; MPL-2.0 (Eigen, non modifié) | Savoir qui parle dans une réunion, téléchargé à la demande (`voix.ts`) | **accepté par Medhi le 28/12/2026** (« fais au mieux ») ; versions et empreintes figées |
+| pyannote segmentation 3.0 ; 3D-Speaker CAM++ zh_en | CNRS ; Alibaba | MIT ; Apache 2.0 | Les deux modèles de la même fonction | révisions et empreintes épinglées |
 | OpenCode 1.18.32 (moteur de l'écran Code) | Anomaly (ex-SST) | MIT | posé d'un clic par Helix quand la machine n'en a pas (`opencodePrive.ts`) | version épinglée, empreintes SHA-256 écrites dans le code (27/09/2026) |
 | Node 24 LTS officiel | OpenJS Foundation | MIT (npm : Artistic 2.0) | npm de l'atelier et `npx` des serveurs d'outils (MCP) quand la machine n'en a pas | même Node que celui d'OpenClaw, déjà en place ; empreinte vérifiée contre `SHASUMS256.txt` |
 | llmster (moteur sans interface de LM Studio) | Element Labs | conditions de LM Studio (acceptées à l'installation, pour soi ou au nom de son organisation) | moteur des modèles sur Mac à puce Apple, Windows et Linux | version 0.0.25-1 épinglée, empreintes SHA-512 écrites dans le code |
@@ -9826,3 +9828,23 @@ espagnol, allemand, japonais et arabe, restés à 2026.1102.4, sont remis à niv
   consigne libre). Le presse-papiers est emprunté puis remis ; sans Accessibilité ou sous Wayland, la personne
   copie d'abord. Essayé avec des doublures. Pas encore essayé : l'appui réel dans de vraies applications, sur
   les trois systèmes ; la carte de réglage à l'écran ; le portail Wayland de GNOME.
+- **Recherche unique** (`rechercheGlobale.ts`, `RechercheGlobale.tsx`) : ⌘K ou Ctrl+K, ou la loupe de la barre
+  latérale. Chats, projets, tâches, réglages et aide sur le poste ; fichiers et réunions sur l'instance, avec
+  les mêmes droits. Écran vu dans un navigateur ; pas encore essayé sur une grosse bibliothèque.
+- **Devis et factures** (Services) : brouillon à la main ou depuis un Chat, calculs en entiers par l'instance,
+  numéro à la validation, avoir pour corriger, PDF, CSV, archive. Factur-X n'est pas proposé, faute de pouvoir
+  contrôler le fichier (ni veraPDF ni schémas sur le poste) ; l'écran dit que l'instance n'est pas une plateforme
+  agréée. Vus pour de vrai le 28/12 : l'écran dans un navigateur, et trois PDF rendus par Electron (une page,
+  60 lignes sur quatre pages, arabe). Pas essayé : un vrai modèle, une vraie coupure de courant, Windows, Linux,
+  PostgreSQL. Aucun comptable n'a relu ; le nouvel article de la franchise de TVA (CIBS) est à confirmer sur
+  legifrance avant de changer la mention « 293 B », admise jusqu'au 31/12/2027.
+- **Dicter partout** (`electron/dicter.cjs`) : second raccourci, éteint par défaut ; pastille qui ne prend pas le
+  clavier, texte écrit dans la fenêtre du premier appui. Essayé dans un vrai Electron avec un enregistrement et le
+  vrai Whisper small (M4) : phrase juste, presse-papiers rendu, terminal refusé. La frappe, elle, était simulée :
+  pas essayé dans de vraies applications, ni sous Windows ou Linux.
+- **Dossier surveillé et comparaison de documents** (Services) : un scan déposé est lu, inscrit, renommé et rangé,
+  et tout s'annule ; deux versions d'un document se comparent par programme, puis un modèle explique avec une
+  citation à l'appui. Pas essayé : un vrai modèle, un vrai disque externe ou réseau, Windows, Linux.
+- **Caviarder un PDF** (Services, et menu d'un PDF dans Fichiers) : `src/lib/caviardage`, `caviardage.ts`, `caviardageRegles.ts`. Les éléments à masquer sont proposés, la personne relit, puis un PDF neuf fait d'images est créé sur le poste et contrôlé avant d'être proposé. Vu pour de vrai le 28/12 dans un navigateur (français, arabe, fenêtre étroite). Pas essayé : un vrai modèle local pour les noms, l'application Electron, Windows, Linux, de très gros PDF, le tactile, un lecteur d'écran.
+- **Notes de frais (28/12/2026).** Services, « Notes de frais » : une photo ou un PDF de ticket est lu sur l'instance, par des règles ; un modèle local déjà en mémoire n'aide que sur ce qui manque, et seulement avec une valeur présente dans le texte. Ce qui est douteux reste vide, avec la ligne du ticket. Rien ne compte avant relecture. Doublons signalés, devise gardée, aucun taux de change ni barème kilométrique en dur. CSV, PDF avec justificatifs, archive. Aucune promesse fiscale à l'écran. Pas essayé : un vrai ticket photographié, un vrai téléphone, une photo HEIC, un vrai modèle local, Windows, Linux.
+- **Savoir qui parle, et le son de l'ordinateur** (Réunions, 28/12/2026). Savoir qui parle (28/12/2026). sherpa-onnx 2.0.4, pyannote 3.0 et CAM++ zh_en, seuil 0,6. Mesuré sur Mac M4 avec des voix de synthèse : cinq enregistrements de 2 à 4 personnes, bon nombre de voix en WAV et en Opus 32 kbit/s. Limites vues : Thomas et Jacques, deux voix proches, confondus (2 au lieu de 3, même en donnant le nombre) ; `quatre` en AAC : 3 voix au lieu de 4 ; une phrase attribuée à la mauvaise personne ; 90 minutes : 11 voix au lieu de 10. Durée : 20 min en 58 s (506 Mo), 90 min en 3 min 27 (1,6 Go). Son de l'ordinateur : Electron « loopback ». Vérifié dans un vrai Electron avec des sons fabriqués, jamais avec le son du poste. Pas essayé : vraies voix humaines, vrai son du système sur Mac et Windows, installation sous Windows et Linux.

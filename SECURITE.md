@@ -9158,3 +9158,69 @@ OpenID Connect (Microsoft Entra, Google Workspace, Keycloak, Authentik, tout fou
 - Une application qui met plus de 1,5 s à copier peut y laisser sa copie ; un historique de presse-papiers peut retenir la sélection.
 - Un terminal intégré à un éditeur n'est pas reconnu.
 - La protection des secrets dépend de la marque posée par le gestionnaire de mots de passe.
+
+## 107. Recherche unique (28 décembre 2026)
+
+`rechercheGlobale.ts` cherche dans le texte des fichiers et des réunions. Essai : `scripts/essai-recherche-globale.mjs`.
+
+- **Mêmes droits que les écrans** : la recherche part des listes déjà filtrées (`documentsVisibles`, `reunions.lister`). Le nom d'un dossier privé d'un collègue n'apparaît pas.
+- **Aucun index gardé** : un index en clair trahirait des contenus chiffrés. Les textes sont déchiffrés un à un, pendant 2,5 secondes au plus, en laissant passer les autres requêtes ; une recherche abandonnée s'arrête.
+- **Le terme part dans le corps de la requête**, jamais dans une adresse, et n'est pas journalisé.
+- **Devis et factures** : mêmes règles, chacun les siens.
+
+## 108. Devis et factures (28 décembre 2026)
+
+`factures.ts`, `facturesRegles.ts`. Essai : `scripts/essai-factures.mjs`.
+
+- **Cloisonnement** : collection interne chiffrée, chacun les siens ; 404 ailleurs, administrateur compris. Illisible ou d'une autre forme, elle arrête tout et n'est pas recouverte.
+- **Numéros** : attribués à la validation, dans la file de la collection, écrits dans le même fichier que la facture, puis poussés jusqu'au disque. Essayé avec 50 validations simultanées et 6 arrêts brutaux du processus : ni trou, ni doublon.
+- **Un modèle ne fait que préparer** : `factures__preparer` crée un brouillon après accord. Valider demande la séance, une confirmation et l'empreinte de ce qui a été lu. Un document émis est figé.
+- **Sorties** : tout texte est échappé dans la page du PDF, qui interdit scripts et réseau ; le CSV neutralise les formules. Le journal garde identifiants, type et rang, ni nom ni montant.
+- **Effacement du compte** : les factures partent aussi, après explication des dix ans de conservation, archive proposée et case à cocher (409 sinon).
+- **Limites** : restaurer une ancienne sauvegarde ramène d'anciens compteurs, donc des numéros déjà donnés ; plusieurs passerelles sur une même base PostgreSQL ne partagent pas la file ; rien n'est signé ni horodaté par un tiers.
+
+## 109. Dicter dans toutes les applications (28 décembre 2026)
+
+`electron/dicter.cjs`, `partout/raccourci.cjs`, `partout/preloadDicter.cjs`, `VueDicter.tsx`. Essai : `scripts/essai-dicter.mjs`.
+
+- **Éteint par défaut** ; le micro n'est ouvert que pastille à l'écran, et rendu dès qu'elle se ferme, page plantée comprise. La permission du micro vaut pour cette fenêtre et celles de l'interface, aucune autre.
+- **La pastille est isolée** : trois valeurs du coffre en lecture, aucune navigation ni lien, chaque canal vérifie son émetteur, et fermée elle n'a plus de droits.
+- **Le texte ne va que dans la fenêtre du premier appui**, par le chemin de « Remplacer » (§ 106) : caractères de contrôle retirés, presse-papiers rendu, jamais dans un terminal ni par-dessus un élément confidentiel.
+- **Le son part à l'instance**, comme la dictée du Chat : sur un poste rattaché à une instance d'entreprise, il quitte donc l'ordinateur pour elle. Rien n'est gardé ni journalisé.
+- **Reste** : un champ de mot de passe d'une autre application n'est pas reconnu ; le texte dicté s'y écrirait.
+
+## 110. Dossier surveillé, comparaison de documents (28 décembre 2026)
+
+`dossierSurveille.ts`, `automatisations.ts`, `comparaison.ts`. Essai : `scripts/essai-dossier-comparaison.mjs`.
+
+- **Lire un dossier du disque est un pouvoir du poste** : compte administrateur, instance non partagée, demande locale. La condition est revérifiée à chaque relevé, pas seulement à la création.
+- **Zones refusées** : système, dossier personnel entier, clés, données de l'instance. Les liens symboliques ne sont suivis ni à la lecture ni à la destination.
+- **Ranger, c'est renommer** vers une place prise en exclusivité : rien n'est écrasé ni effacé, un arrêt au milieu se termine au redémarrage, et chaque rangement s'annule.
+- **Le contenu d'un document est une donnée** : le modèle n'a aucun outil et ne rend que des valeurs ; le nom de fichier qui en découle est assaini. Un document piégé ne peut que mal remplir une ligne ou mal nommer son propre fichier.
+- **Comparaison** : séance exigée, un document de Fichiers seulement s'il est lisible par la personne, rien de gardé. Une remarque du modèle sans citation réelle est écartée.
+- **Reste** : entre la vérification du sous-dossier et le renommage, un programme déjà actif sous le même compte pourrait y glisser un lien. Il aurait alors déjà accès aux fichiers.
+
+## 111. Caviarder un document (28 décembre 2026)
+
+`src/lib/caviardage`, `caviardage.ts`, `caviardageRegles.ts`. Essai : `scripts/essai-caviardage.mjs`.
+
+- **Retiré, pas recouvert** : le nouveau PDF ne contient que des images de pages où les caches sont peints. Rien de l'original n'y est recopié. Essayé avec des PDF piégés (texte en fragments, sur deux lignes, en diagonale, page tournée, formulaire, annotations, calques) : plus un pixel ni un octet des secrets connus de l'essai.
+- **Contrôlé avant d'être proposé** : caches relus dans l'image, bon nombre de pages, aucun texte.
+- **Le texte lu n'est ni gardé, ni journalisé, ni envoyé à un modèle en ligne.** Le journal n'a que des nombres.
+- **Limites** : la recherche peut oublier un élément, la relecture reste nécessaire. Sur un scan, un texte tourné, vertical ou d'une autre langue que celle de l'OCR n'est pas repéré ; signatures, photos et écriture manuscrite ne le sont jamais. Le texte d'une image dans une page ordinaire n'est lu que sur demande. La largeur d'un cache peut laisser deviner la longueur du mot. Le nom du fichier est nettoyé de ce qui est masqué, mais reste à vérifier.
+
+## 112. Notes de frais (28 décembre 2026)
+
+`frais.ts`, `fraisLecture.ts`, `fraisRegles.ts`. Essai : `scripts/essai-frais.mjs`.
+
+- Collection interne `frais`, chiffrée, cloisonnée par compte (404, administrateur compris) ; illisible, elle arrête tout et n'est pas recouverte. Images, PDF d'origine et texte lu : fichiers chiffrés dans `frais/`, liés à leur place, effacés avec la dépense et avec le compte. Le texte d'un ticket est une donnée : balisé pour le modèle local, sans outil, et sa réponse est confrontée au texte. Aucun modèle distant. Tout champ est échappé dans la page du PDF ; le CSV neutralise les formules. Le journal garde identifiants et nombres.
+- La fenêtre d'impression sert désormais sa page de la mémoire (`helix-pdf://document/`) ; script, réseau et disque y restent fermés.
+- Limites : un ticket qui imprime un faux total est lu tel qu'il est écrit, d'où la relecture ; un arrêt brutal entre l'écriture des fichiers et celle de la collection peut laisser des fichiers chiffrés orphelins ; l'export du compte contient les données, pas les images (elles sont dans l'archive de chaque note).
+
+## 113. Savoir qui parle, et le son de l'ordinateur (28 décembre 2026)
+
+`voix.ts`, `electron/sonOrdinateur.cjs`, `src/lib/sonOrdinateur.ts`. Essai : `scripts/essai-voix.mjs`.
+
+- Le son de l'ordinateur n'est accordé qu'une fois, dans les cinq secondes après un clic, au cadre principal de la fenêtre principale. L'écran n'est jamais fourni. Les empreintes de voix ne quittent pas la mémoire du processus d'analyse ; le son en clair écrit le temps de l'analyse est effacé, même en cas d'échec. Les modèles sont vérifiés (taille, SHA-256) avant d'être gardés.
+- Une empreinte vocale est une donnée biométrique : aucune n'est écrite, et personne n'est reconnu d'une réunion à l'autre. Les noms, donnés par l'auteur, suivent la réunion : même chiffrement, même export, même effacement.
+- **Reste** : le texte attribué à quelqu'un peut l'être à tort ; le compte rendu en est prévenu, la personne relit.

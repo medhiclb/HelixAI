@@ -8,6 +8,8 @@ import App from "./App";
 import { AppAssistant } from "./pages/VueAssistant";
 import { estVueAssistant } from "./lib/assistantBureau";
 import { AppPartout } from "./pages/VuePartout";
+import { AppDicter } from "@/pages/VueDicter";
+import { estVueDicter } from "@/lib/dicter";
 import { estVuePartout } from "./lib/partout";
 import { startSync } from "./lib/store/sync";
 import { appliquerReprise, reprendreAnciensSecrets } from "./lib/coffre";
@@ -36,11 +38,13 @@ if (vueAssistant) document.documentElement.dataset.vue = "assistant";
 
 /*
  * La petite fenêtre du raccourci global (28/12/2026, electron/partout.cjs).
+ * La pastille de dictée (electron/dicter.cjs) suit la même règle.
  * Elle ne range rien et ne synchronise rien : elle vit le temps d'une
  * question, et la fenêtre principale reste la seule à écrire les Chats.
  */
-const vuePartout = estVuePartout();
-if (vuePartout) document.documentElement.dataset.vue = "partout";
+const vueDicter = estVueDicter();
+const vuePartout = estVuePartout() || vueDicter;
+if (vuePartout) document.documentElement.dataset.vue = vueDicter ? "dicter" : "partout";
 
 // Le cadre de focus seulement au clavier (lib/modaliteSaisie.ts).
 suivreModaliteSaisie();
@@ -67,7 +71,9 @@ if (!vuePartout) appliquerReprise();
 if (!vuePartout) void startSync();
 
 const racine = createRoot(document.getElementById("root")!);
-if (vuePartout) racine.render(<StrictMode><AppPartout /></StrictMode>);
+// Sans StrictMode : son double montage ouvrirait le micro deux fois en développement.
+if (vueDicter) racine.render(<AppDicter />);
+else if (vuePartout) racine.render(<StrictMode><AppPartout /></StrictMode>);
 else racine.render(
   <StrictMode>
     {vueAssistant ? <AppAssistant /> : <App />}

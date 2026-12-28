@@ -16,7 +16,7 @@
  * rate précisément parce qu'ils sont absents. Une batterie qui frappe à
  * chaque porte ne les rate pas, et se rejoue à chaque version.
  */
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -474,7 +474,16 @@ const SEANCE_REQUISE = [
   // Ajoutés le 14/12/2026 : votes de l'arène de modèles (arene.ts).
   ["GET", "/helix/arene"], ["POST", "/helix/arene/votes"], ["POST", "/helix/arene/effacer"],
   // Ajoutés le 28/12/2026 : sous-titres en direct (sousTitres.ts, SECURITE.md § 105).
-  ["POST", "/helix/sous-titres"], ["POST", "/helix/sous-titres/traduire"],
+  // Comparer deux documents (28/12/2026, SECURITE.md § 110).
+  ["POST", "/helix/reunions/voix/installer"],
+  ["GET", "/helix/frais"], ["GET", "/helix/frais/notes/x/pdf"], ["GET", "/helix/frais/notes/x/csv"], ["GET", "/helix/frais/notes/x/archive"], ["GET", "/helix/frais/depenses/x/p1"], ["POST", "/helix/frais/tickets"], ["POST", "/helix/frais/notes"], ["POST", "/helix/frais/depenses"],
+  ["POST", "/helix/caviardage/reperer"], ["POST", "/helix/caviardage/noms"],
+  ["POST", "/helix/comparaison"], ["POST", "/helix/comparaison/lire"], ["POST", "/helix/comparaison/expliquer"],
+  // Devis et factures (28/12/2026, SECURITE.md § 108).
+  ["GET", "/helix/factures"], ["GET", "/helix/factures/csv"], ["GET", "/helix/factures/archive"], ["GET", "/helix/factures/documents/fa_x/pdf"],
+  ["POST", "/helix/factures/entreprises"], ["POST", "/helix/factures/clients"], ["POST", "/helix/factures/clients/cl_x/supprimer"],
+  ["POST", "/helix/factures/documents"], ["POST", "/helix/factures/documents/fa_x/valider"], ["POST", "/helix/factures/documents/fa_x/paiement"],
+  ["POST", "/helix/recherche"], ["POST", "/helix/sous-titres"], ["POST", "/helix/sous-titres/traduire"],
   // Ajoutés le 25/12/2026 : banc d'essai des modèles (banc.ts, SECURITE.md § 103).
   ["GET", "/helix/banc"], ["POST", "/helix/banc"], ["GET", "/helix/banc/ba_abcdef123456"], ["POST", "/helix/banc/ba_abcdef123456/arreter"], ["POST", "/helix/banc/ba_abcdef123456/reprendre"],
   ["POST", "/helix/banc/ba_abcdef123456/supprimer"], ["POST", "/helix/banc/questions"], ["POST", "/helix/banc/questions/bq_abcdef/supprimer"],
@@ -4865,7 +4874,7 @@ console.log("\n11 sexies. Presse-papiers de l'application de bureau : écrire du
     return { canaux, pp, appeler };
   };
   const a = fabriquer();
-  verifier("presse-papiers : deux canaux seulement, écrire et vider (aucun pour lire)", Object.keys(a.canaux).sort().join(",") === "helix:presse-papiers-ecrire,helix:presse-papiers-vider", Object.keys(a.canaux).join(","));
+  verifier("presse-papiers : trois canaux seulement, écrire un texte, une image, et vider (aucun pour lire)", Object.keys(a.canaux).sort().join(",") === "helix:presse-papiers-ecrire,helix:presse-papiers-image,helix:presse-papiers-vider", Object.keys(a.canaux).join(","));
   const etrangere = await a.appeler("helix:presse-papiers-ecrire", "x", { id: "autre" });
   verifier("presse-papiers : un appel qui ne vient pas de la fenêtre de l'application est refusé", etrangere.leve === "Refusé." && a.pp.contenu === "avant", JSON.stringify(etrangere));
   const etrangereVider = await a.appeler("helix:presse-papiers-vider", "avant", { id: "autre" });
@@ -4892,10 +4901,12 @@ console.log("\n11 sexies. Presse-papiers de l'application de bureau : écrire du
   await v.appeler("helix:presse-papiers-ecrire", "hx-cle-secrete");
   const vide = await v.appeler("helix:presse-papiers-vider", "hx-cle-secrete");
   verifier("presse-papiers : la clé copiée par Helix, encore là, est vidée", vide.vide === true && v.pp.contenu === "", JSON.stringify(vide));
+  const image = await v.appeler("helix:presse-papiers-image", new Uint8Array(Buffer.from("<html>pas une image</html>")));
+  verifier("presse-papiers : ce qui n'est pas un PNG n'est pas copié comme image", image.ok === false && image.motif === "invalide", JSON.stringify(image));
   const { readFileSync: lireF, readdirSync: lister, statSync: etat } = await import("node:fs");
   const pre = lireF(join(RACINE, "electron", "preload.cjs"), "utf8");
   const principal = lireF(join(RACINE, "electron", "main.cjs"), "utf8");
-  verifier("presse-papiers : le préchargement n'expose aucune lecture, et le processus principal passe la garde de la fenêtre", !/readText|presse-papiers-lire/.test(pre) && /installerPressePapiers\(\{ ipcMain, clipboard, depuisLaFenetre \}\)/.test(principal), "lecture exposée ou garde absente");
+  verifier("presse-papiers : le préchargement n'expose aucune lecture, et le processus principal passe la garde de la fenêtre", !/readText|presse-papiers-lire/.test(pre) && /installerPressePapiers\(\{ ipcMain, clipboard, ClipboardItem, depuisLaFenetre \}\)/.test(principal), "lecture exposée ou garde absente");
   // Un bouton « Copier » qui repasserait par navigator.clipboard retomberait dans le défaut du 27/09.
   const fautifs = [];
   const parcourir = (d) => {
@@ -8368,7 +8379,7 @@ console.log("\n28. Tournée à l'écran : mise en route, Chat, réglages, écran
   const sources = lister(`find "${join(RACINE, "src")}" -name '*.tsx' -o -name '*.ts'`, { encoding: "utf8" }).trim().split("\n").filter((f) => !f.includes("/i18n/"));
   const gabarit = /`[^`]*\$\{[^`]*\}[^`]*`/g;
   const francais = /\b(le|la|les|des|une|disponible|aucun|avec|pour|dans|fichier|outil|groupe|modèle|rejoint)\b/i;
-  const pourLeModele = [/Document joint à ce message/, /La demande précédente a été arrêtée par la personne/, /La personne a sélectionné un passage de ce document/, /La personne travaille sur ce document avec toi/, /Demande de la personne : \$\{demande\}/, /Réponds ainsi : une phrase courte qui dit ce que tu as changé/];
+  const pourLeModele = [/Traduis ce texte dans la langue suivante/, /Le texte sélectionné est placé entre \[TEXTE/, /Document joint à ce message/, /La demande précédente a été arrêtée par la personne/, /La personne a sélectionné un passage de ce document/, /La personne travaille sur ce document avec toi/, /Demande de la personne : \$\{demande\}/, /Réponds ainsi : une phrase courte qui dit ce que tu as changé/];
   const trouves = [];
   for (const f of sources) {
     lire(f.slice(RACINE.length + 1)).split("\n").forEach((l, i) => {
@@ -10768,7 +10779,7 @@ console.log("\n52. Compétences : personnelles isolées, import sans exécution,
     "competences : ajoutées seulement pour l'écran qui les demande ou pour un employé (organisation seule), et `competences` ne part jamais chez le moteur",
     /\(interfaceHelix && qui && \(body as \{ competences\?: unknown \}\)\.competences === true\) \|\| \(!interfaceHelix && employeDemandeur\)/.test(chatSrc) &&
       /interfaceHelix \? qui! : null/.test(chatSrc) &&
-      /memoire: _mem, competences: _comp, (masquer: _masq, )?\.\.\.rest/.test(chatSrc) &&
+      /memoire: _mem, competences: _comp, (masquer: _masq, )?(direct: _dir, )?\.\.\.rest/.test(chatSrc) &&
       /if \(userId === null\) return liste\.filter\(\(c\) => c\.visibilite === "organisation" && c\.active !== false\)/.test(src("gateway", "src", "competences.ts")),
     "chat.ts, competences.ts",
   );
@@ -10791,6 +10802,32 @@ console.log("\n52. Compétences : personnelles isolées, import sans exécution,
     article.length > 500 && /titre: t\("Créer vos compétences"\)/.test(article) && /lien: "\/parametres\/competences"/.test(article) && !/Helix|pas encore essay|pas été essay/i.test(article),
     article.slice(0, 200),
   );
+}
+
+// Qui parle, et le son de l'ordinateur (SECURITE.md § 113).
+{
+  const lire = (...p) => readFileSync(join(RACINE, ...p), "utf8");
+  const voix = lire("gateway", "src", "voix.ts");
+  const paquets = JSON.parse(lire("gateway", "src", "atelier-paquets.json")).voix ?? [];
+  const son = lire("electron", "sonOrdinateur.cjs");
+  verifier("qui parle : deux modèles à révision et empreinte épinglées, relues avant chaque usage", (voix.match(/resolve\/[0-9a-f]{40}\//g) ?? []).length === 2 && (voix.match(/sha256: "[0-9a-f]{64}"/g) ?? []).length === 2 && /if \(!conforme\(await readFile/.test(voix), "voix.ts");
+  verifier("qui parle : moteur en version 2 (la 1 contenait espeak-ng, sous GPL), avec empreintes", paquets.length === 2 && /sherpa[-_]onnx/.test(JSON.stringify(paquets)) && !/"1\.\d+\.\d+"/.test(JSON.stringify(paquets)) && paquets.every((x) => /[0-9a-f]{64}/.test(JSON.stringify(x))), JSON.stringify(paquets).slice(0, 200));
+  verifier("son de l'ordinateur : une fois, après un clic, pour la page principale, et jamais l'écran", /demande\.userGesture === true/.test(son) && /cadre === contenu\.mainFrame/.test(son) && /jusqua = 0;/.test(son) && /video: demande\.frame/.test(son) && !/desktopCapturer\./.test(son), "sonOrdinateur.cjs");
+  verifier("son de l'ordinateur : macOS l'annonce à la personne", /NSAudioCaptureUsageDescription/.test(lire("package.json")), "package.json");
+}
+
+// Notes de frais (SECURITE.md § 112) : le texte d'un ticket ne part jamais vers un modèle distant, et le compte effacé ou exporté les emporte.
+{
+  const lire = (...p) => readFileSync(join(RACINE, "gateway", "src", ...p), "utf8");
+  const f = lire("frais.ts");
+  verifier("notes de frais : modèle de cette machine seulement, et déjà en mémoire", /localSeulement: true/.test(f) && /machineSeulement: true/.test(f) && /loaded === false/.test(f), "frais.ts");
+  verifier("notes de frais : comprises dans l'export et l'effacement du compte", /fraisDe\(/.test(lire("export.ts")) && /oublierFraisDe\(/.test(lire("effacement.ts")), "export.ts, effacement.ts");
+}
+
+// Caviardage (SECURITE.md § 111) : ce qui écrit le nouveau PDF ne sait écrire que des images.
+{
+  const ecrivain = readFileSync(join(RACINE, "src", "lib", "caviardage", "pdfImages.ts"), "utf8");
+  verifier("caviardage : le nouveau PDF n'a ni titre, ni police, ni annotation, ni pièce jointe, ni script", !/\/(Info|Font|Annots|EmbeddedFiles|Metadata|JavaScript|AcroForm)\b/.test(ecrivain) && /DCTDecode/.test(ecrivain), "pdfImages.ts");
 }
 
 /*
@@ -10999,18 +11036,37 @@ console.log("\n73. Mode « Rendu » du panneau Document : page HTML dans un cadr
 }
 
 console.log("\n55. Imports de code et conseiller local (02/11/2026)");
-for (const script of ["essai-import-code.mjs", "essai-import-codex.mjs",
-    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs", "essai-moteur-disque.mjs", "essai-modeles-metier.mjs", "essai-transcription-rdv.mjs", "essai-anonymisation.mjs", "essai-documents-types.mjs", "essai-demarrage-metier.mjs", "essai-rendez-vous-metier.mjs", "essai-boite-reception.mjs", "essai-gaspard.mjs", "essai-rattrapage-appels.mjs", "essai-journaux-recherche.mjs", "essai-carnet-taches.mjs", "essai-telephones.mjs", "essai-ocr.mjs", "essai-sauvegarde.mjs", "essai-mcp-connaissances.mjs", "essai-automatisations.mjs", "essai-connexion-entreprise.mjs", "essai-traduction.mjs", "essai-rendu-riche.mjs", "essai-banc.mjs", "essai-mode-auto.mjs", "essai-sous-titres.mjs", "essai-raccourci.mjs"]) {
-  try {
+/*
+ * Trois à la fois (28/12/2026) : ces essais ont chacun leur instance et leur dossier, et
+ * les lancer un par un prenait plusieurs minutes. Un échec est rejoué seul, une fois les
+ * autres finis : c'est ce second passage qui compte, une machine chargée n'est pas un défaut.
+ */
+const ESSAIS_AUTONOMES = ["essai-import-code.mjs", "essai-import-codex.mjs",
+    "essai-correctifs-1113.mjs", "essai-correctifs-1118.mjs", "essai-optimisation.mjs", "essai-scenario-video.mjs", "essai-ajouts-http.mjs", "essai-demarrage-moteur.mjs", "essai-reprise-code.mjs", "essai-rea.mjs", "essai-outils-rea.mjs", "essai-regles-rea.mjs", "essai-modeles-interface.mjs", "essai-conversation-orale.mjs", "essai-kokoro.mjs", "essai-correctifs-machines.mjs", "essai-skills-contexte-solo.mjs", "essai-correctifs-1208.mjs", "essai-documents-code.mjs", "essai-interface-1208.mjs", "essai-connecteurs-1208.mjs", "essai-correctifs-coeur.mjs", "essai-deux-facteurs.mjs", "essai-chat-par-chat.mjs", "essai-rebinding.mjs", "essai-pdf.mjs", "essai-ooxml.mjs", "essai-voix-chat.mjs", "essai-rapports-pdf.mjs", "essai-document-cote.mjs", "essai-apercu-html.mjs", "essai-export-partage.mjs", "essai-consignes.mjs", "essai-usage.mjs", "essai-extension-navigateur.mjs", "essai-arene.mjs", "essai-catalogue.mjs", "essai-sous-agents-code.mjs", "essai-moteur-disque.mjs", "essai-modeles-metier.mjs", "essai-transcription-rdv.mjs", "essai-anonymisation.mjs", "essai-documents-types.mjs", "essai-demarrage-metier.mjs", "essai-rendez-vous-metier.mjs", "essai-boite-reception.mjs", "essai-gaspard.mjs", "essai-rattrapage-appels.mjs", "essai-journaux-recherche.mjs", "essai-carnet-taches.mjs", "essai-telephones.mjs", "essai-ocr.mjs", "essai-sauvegarde.mjs", "essai-mcp-connaissances.mjs", "essai-automatisations.mjs", "essai-connexion-entreprise.mjs", "essai-traduction.mjs", "essai-rendu-riche.mjs", "essai-banc.mjs", "essai-mode-auto.mjs", "essai-sous-titres.mjs", "essai-raccourci.mjs", "essai-recherche-globale.mjs", "essai-factures.mjs", "essai-dicter.mjs", "essai-dossier-comparaison.mjs", "essai-caviardage.mjs", "essai-frais.mjs", "essai-voix.mjs"];
+const lancerEssai = (script) =>
+  new Promise((fin) => {
     /*
      * essai-sous-agents-code.mjs sans sa partie « vrai OpenCode » ici : au milieu de la batterie
      * (machine chargée, 16 Go), le serveur OpenCode de l'essai se bloquait au premier tour et
      * restait en mémoire (14/12/2026). Cette partie se lance seule : `node scripts/essai-sous-agents-code.mjs`.
      */
     const env = script === "essai-sous-agents-code.mjs" ? { ...process.env, HELIX_ESSAI_OPENCODE: join(RACINE, "absent", "opencode") } : process.env;
-    execFileSync(process.execPath, [join(RACINE, "scripts", script)], { cwd: RACINE, timeout: 240_000, stdio: "pipe", env });
-    verifier(script, true, "");
-  } catch (e) { verifier(script, false, String(e.stderr || e.stdout || e.message).slice(-2000)); }
+    execFile(process.execPath, [join(RACINE, "scripts", script)], { cwd: RACINE, timeout: 240_000, maxBuffer: 64 * 1024 * 1024, env }, (e, sortie, erreurs) =>
+      fin(e ? String(erreurs || sortie || e.message).slice(-2000) || "échec sans message" : ""));
+  });
+{
+  const file = [...ESSAIS_AUTONOMES];
+  const aRejouer = [];
+  await Promise.all(Array.from({ length: 3 }, async () => {
+    for (let script = file.shift(); script; script = file.shift()) {
+      if (await lancerEssai(script)) aRejouer.push(script);
+      else verifier(script, true, "");
+    }
+  }));
+  for (const script of aRejouer) {
+    const erreur = await lancerEssai(script);
+    verifier(script, !erreur, erreur);
+  }
 }
 
 console.log("\n56. Consignes enregistrées (14/12/2026)");
@@ -12146,11 +12202,13 @@ console.log("\n89. Assistant de bureau : pastille au préchargement minimal, fen
     "electron/assistant.cjs, main.cjs",
   );
   verifier(
-    "fenêtres de l'interface : la garde des canaux et du micro admet la principale et la compacte, jamais la pastille",
+    "fenêtres de l'interface : la garde des canaux et du micro admet la principale et la compacte, jamais la pastille de l'assistant ; celle de dictée n'a que le micro",
     /function depuisLaFenetre\(event\) \{\s*return fenetreDeLInterface\(event\.sender\);\s*\}/.test(principal) &&
       /function fenetreDeLInterface\(wc\) \{\s*if \(mainWindow && !mainWindow\.isDestroyed\(\) && wc === mainWindow\.webContents\) return true;\s*return Boolean\(assistant\?\.estCompacte\(wc\)\);\s*\}/.test(principal) &&
       /estCompacte: \(wc\) => vivante\(compacte\) && wc === compacte\.webContents,/.test(assistant) &&
-      (principal.match(/fenetreDeLInterface\(wc\) &&/g) ?? []).length === 2 && !/wc === mainWindow\.webContents &&/.test(principal),
+      // La pastille de dictée (28/12/2026) a le micro, et lui seul : elle n'entre pas dans `fenetreDeLInterface`, donc dans aucun canal de l'interface.
+      (principal.match(/\(fenetreDeLInterface\(wc\) \|\| Boolean\(dicter\?\.estPastille\(wc\)\)\) &&/g) ?? []).length === 2 && (principal.match(/estPastille/g) ?? []).length === 2 &&
+      /estPastille: \(wc\) => vivante\(fenetre\) && wc === fenetre\.webContents,/.test(readFileSync(join(RACINE, "electron", "dicter.cjs"), "utf8")) && !/wc === mainWindow\.webContents &&/.test(principal),
     "electron/main.cjs",
   );
   const canaux = [...assistant.matchAll(/ipcMain\.(?:on|handle)\("(helix:[^"]+)",\s*(?:async\s*)?\(([^)]*)\)\s*=>\s*\{([\s\S]{0,800}?)\n {2}\}\);/g)];

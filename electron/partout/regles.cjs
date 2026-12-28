@@ -20,6 +20,9 @@ const TEXTE_MAX = 30_000;
  */
 const raccourciParDefaut = (plateforme) => (plateforme === "darwin" ? "Control+Alt+H" : "Control+Shift+Y");
 
+/** La dictée (dicter.cjs). Sous Linux, Ctrl+Maj+U sert déjà à saisir un caractère par son code. */
+const raccourciDicteeParDefaut = (plateforme) => (plateforme === "darwin" ? "Control+Alt+D" : plateforme === "win32" ? "Control+Shift+U" : "Control+Shift+F9");
+
 const ORDRE = ["Control", "Alt", "Shift", "Command", "Super"];
 const MODIFICATEURS = {
   control: "Control",
@@ -179,6 +182,7 @@ module.exports = {
   TEXTE_MAX,
   MARQUES_SECRETES,
   raccourciParDefaut,
+  raccourciDicteeParDefaut,
   validerRaccourci,
   estWayland,
   choisirStrategie,

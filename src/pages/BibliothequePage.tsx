@@ -5,6 +5,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  EyeOff,
+  FileDiff,
   FileText,
   Folder,
   FolderInput,
@@ -54,8 +56,10 @@ import {
 } from "@/lib/bibliotheque";
 import { BasesConnaissances } from "@/components/bibliotheque/BasesConnaissances";
 import { t, tf, lister } from "@/lib/i18n";
+import { EXTENSIONS_COMPARABLES } from "@/lib/comparaison";
 import { EXTENSIONS_TRADUCTIBLES } from "@/lib/traductions";
 import { entreesDuDepot, fichiersDesEntrees, FICHIERS_MAX_PAR_DEPOT } from "@/lib/depotDossiers";
+import { useDemandeOuverture } from "@/hooks/useDemandeOuverture";
 
 /**
  * Bibliothèque de l'équipe : dossiers et documents gardés par l'instance,
@@ -96,6 +100,10 @@ export function BibliothequePage() {
   const [dossier, setDossier] = useState<string | null>(null);
   const [recherche, setRecherche] = useState("");
   const [terme, setTerme] = useState("");
+  useDemandeOuverture("recherche", (nom) => {
+    setRecherche(nom);
+    setTerme(nom);
+  });
   const [listage, setListage] = useState<Listage | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -359,6 +367,8 @@ export function BibliothequePage() {
                     setInfo(null);
                     if (mode === "supprimer") setASupprimer(e);
                     else if (mode === "traduire") navigate("/services/traduction", { state: { document: { id: e.id, nom: e.nom } } });
+                    else if (mode === "caviarder") navigate("/services/caviardage", { state: { document: { id: e.id, nom: e.nom } } });
+                    else if (mode === "comparer") navigate("/services/comparer", { state: { document: { id: e.id, nom: e.nom } } });
                     else if (mode === "telecharger") void telechargerDocument(e).catch((err) => setErreur(message(err)));
                     else setEdition({ element: e, mode });
                   }}
@@ -451,7 +461,7 @@ function PastilleVisibilite({ element, groupes }: { element: ElementBibliotheque
   );
 }
 
-type Action = "renommer" | "visibilite" | "deplacer" | "supprimer" | "telecharger" | "traduire";
+type Action = "renommer" | "visibilite" | "deplacer" | "supprimer" | "telecharger" | "traduire" | "comparer" | "caviarder";
 
 function Ligne({
   element: e,
@@ -471,6 +481,8 @@ function Ligne({
   const actions: { id: Action; label: string; icon: typeof Pencil; danger?: boolean }[] = [
     ...(e.type === "document" ? [{ id: "telecharger" as const, label: t("Télécharger"), icon: Download }] : []),
     ...(e.type === "document" && EXTENSIONS_TRADUCTIBLES.test(e.nom) ? [{ id: "traduire" as const, label: t("Traduire"), icon: Languages }] : []),
+    ...(e.type === "document" && /\.pdf$/i.test(e.nom) ? [{ id: "caviarder" as const, label: t("Caviarder"), icon: EyeOff }] : []),
+    ...(e.type === "document" && EXTENSIONS_COMPARABLES.test(e.nom) ? [{ id: "comparer" as const, label: t("Comparer avec…"), icon: FileDiff }] : []),
     ...(e.estProprietaire
       ? [
           { id: "renommer" as const, label: e.type === "dossier" ? t("Renommer, emoji et couleur") : t("Renommer"), icon: Pencil },

@@ -5,6 +5,9 @@ import {
   mkdirSync,
   renameSync,
   chmodSync,
+  closeSync,
+  fsyncSync,
+  openSync,
   readdirSync,
   statSync,
   unlinkSync,
@@ -231,7 +234,55 @@ export const COLLECTIONS_INTERNES = [
    * les lignes relevées et les évènements en attente, chiffrés comme la boîte.
    */
   "automatisations",
+  /*
+   * Devis et factures (factures.ts, 28/12/2026) : entreprises émettrices et
+   * leurs compteurs, clients, documents. Une seule collection, exprès : le
+   * numéro attribué et la facture qui le porte partent dans la même écriture.
+   * Interne : chacun ne voit que les siens, administrateur compris.
+   */
+  "factures",
+  /*
+   * Notes de frais (frais.ts, 28/12/2026) : notes et dépenses. Les images des
+   * tickets et le texte lu sont des fichiers chiffrés à côté. Interne : chacun
+   * ne voit que les siennes, administrateur compris.
+   */
+  "frais",
 ] as const;
+
+/**
+ * Collections dont une écriture confirmée doit survivre à une coupure de
+ * courant (28/12/2026) : une facture remise au client, puis perdue au
+ * redémarrage, laisserait son numéro repartir à une autre. Le fichier et son
+ * dossier sont donc poussés jusqu'au disque avant de répondre.
+ */
+const DURABLES: ReadonlySet<string> = new Set(["factures"]);
+
+function jusquAuDisque(chemin: string): void {
+  const f = openSync(chemin, "r+");
+  try {
+    fsyncSync(f);
+  } finally {
+    closeSync(f);
+  }
+}
+
+/**
+ * Le dossier aussi, sinon le renommage peut se perdre. Windows n'ouvre pas un
+ * dossier (NTFS journalise le renommage), et certains disques réseau refusent :
+ * le fichier est alors déjà en place, ce n'est pas un échec d'écriture.
+ */
+function dossierJusquAuDisque(dossier: string): void {
+  if (process.platform === "win32") return;
+  let f: number | undefined;
+  try {
+    f = openSync(dossier, "r");
+    fsyncSync(f);
+  } catch {
+    /* système de fichiers qui ne sait pas le faire */
+  } finally {
+    if (f !== undefined) closeSync(f);
+  }
+}
 
 export type StoredCollection = Collection | (typeof COLLECTIONS_INTERNES)[number];
 
@@ -410,6 +461,7 @@ class JsonStore implements Store {
     try {
       // 600 dès l'écriture : ces fichiers ne regardent que le compte hôte.
       writeFileSync(temp, JSON.stringify(envelope), { encoding: "utf8", mode: 0o600 });
+      if (DURABLES.has(collection)) jusquAuDisque(temp);
       // Relevé sur le fichier provisoire : le renommage garde inode, taille et date.
       const cle = this.cleFichier(temp);
       /*
@@ -420,6 +472,7 @@ class JsonStore implements Store {
       for (let essai = 0; ; essai++) {
         try {
           renameSync(temp, file);
+          if (DURABLES.has(collection)) dossierJusquAuDisque(dirname(file));
           if (cle !== null && typeof copie === "string") this.cache.set(collection, { cle, revision: envelope.revision, valeur: JSON.parse(copie) });
           return;
         } catch (err) {

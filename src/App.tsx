@@ -37,6 +37,10 @@ import { OutilsMetierPage } from "@/pages/OutilsMetierPage";
 import { AutomatisationsPage } from "@/pages/AutomatisationsPage";
 import { DocumentsTypesPage } from "@/pages/DocumentsTypesPage";
 import { TraductionPage } from "@/pages/TraductionPage";
+import { FacturesPage } from "@/pages/FacturesPage";
+import { FraisPage } from "@/pages/FraisPage";
+import { CaviardagePage } from "@/pages/CaviardagePage";
+import { ComparaisonPage } from "@/pages/ComparaisonPage";
 import { BoiteReceptionPage } from "@/pages/BoiteReceptionPage";
 import { SettingsLayout } from "@/components/settings/SettingsShell";
 import { CompetencesSettings } from "@/components/settings/CompetencesReglages";
@@ -125,6 +129,14 @@ const router = creerRouteur([
       { path: "/services/documents-types", element: <DocumentsTypesPage /> },
       // Traduire un document, mise en page gardée (24/12/2026, gateway/src/traductions.ts).
       { path: "/services/traduction", element: <TraductionPage /> },
+      // Devis et factures (28/12/2026, gateway/src/factures.ts).
+      { path: "/services/factures", element: <FacturesPage /> },
+      // Notes de frais (28/12/2026, gateway/src/frais.ts).
+      { path: "/services/frais", element: <FraisPage /> },
+      // Caviarder un PDF avant de l'envoyer (28/12/2026, src/lib/caviardage).
+      { path: "/services/caviardage", element: <CaviardagePage /> },
+      // Comparer deux documents (28/12/2026, gateway/src/comparaison.ts).
+      { path: "/services/comparer", element: <ComparaisonPage /> },
       { path: "/services/boite-reception", element: <BoiteReceptionPage /> },
       // Automatisations (24/12/2026, gateway/src/automatisations.ts).
       { path: "/services/automatisations", element: <AutomatisationsPage /> },

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, Check, CircleSlash, FileSpreadsheet, FlaskConical, FolderInput, HelpCircle, Loader2, Mail, Plus, Settings2, Table2, Trash2, Workflow, X, Zap, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, CircleSlash, FileSpreadsheet, FlaskConical, FolderInput, FolderSearch, HelpCircle, Loader2, Mail, Plus, Settings2, Table2, Trash2, Undo2, Workflow, X, Zap, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { IconButton } from "@/components/ui/IconButton";
@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
 import {
   activerAutomatisation,
+  annulerRangement,
   chargerAutomatisations,
   corrigerLigne,
   enPhrase,
@@ -23,6 +24,7 @@ import {
 } from "@/lib/automatisations";
 import { reglerBoite } from "@/lib/boiteReception";
 import { nomDeFichier, telecharger } from "@/lib/fichierLocal";
+import { selecteurDossier } from "@/lib/emplacementModeles";
 import { formaterMomentCourt, useFormats } from "@/lib/formats";
 import { enumerer, t, tf } from "@/lib/i18n";
 
@@ -34,8 +36,21 @@ import { enumerer, t, tf } from "@/lib/i18n";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** Trois départs : on choisit le plus proche, on ajuste. Personne ne part d'une page blanche. */
-const departs = (): { titre: string; detail: string; icone: LucideIcon; reglage: Reglage }[] => [
+/** Quelques départs : on choisit le plus proche, on ajuste. Personne ne part d'une page blanche. `poste` : un dossier de l'ordinateur peut être surveillé. */
+const departs = (poste: boolean): { titre: string; detail: string; icone: LucideIcon; reglage: Reglage }[] => [
+  ...(poste
+    ? [
+        {
+          titre: t("Dossier surveillé sur cet ordinateur"),
+          detail: t("Le dossier de votre scanner, par exemple : chaque nouveau document est lu, renommé et rangé."),
+          icone: FolderSearch,
+          reglage: {
+            nom: t("Documents scannés"), active: true, quand: { type: "dossier" as const, chemin: "", dejaLa: false }, si: "",
+            champs: [t("Type de document"), t("Date"), t("Émetteur")], ranger: null, classer: { sous: t("Rangés"), nom: `{${t("Date")}} {${t("Émetteur")}} {${t("Type de document")}}` }, tableau: true, prevenir: false,
+          },
+        },
+      ]
+    : []),
   {
     titre: t("Factures reçues par e-mail"),
     detail: t("Chaque facture est rangée et inscrite dans un tableau : fournisseur, numéro, date, montant."),
@@ -130,8 +145,8 @@ export function AutomatisationsPage() {
             )}
             <section className="space-y-3">
               <h2 className="text-sm font-medium text-muted-foreground">{etat.automatisations.length ? t("En créer une autre") : t("Par quoi commencer ?")}</h2>
-              <div className="grid gap-3 sm:grid-cols-3">
-                {departs().map((d) => (
+              <div className={etat.poste ? "grid gap-3 sm:grid-cols-2" : "grid gap-3 sm:grid-cols-3"}>
+                {departs(etat.poste === true).map((d) => (
                   <button key={d.titre} type="button" onClick={() => setCreation(d.reglage)} className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 text-start transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <d.icone size={20} strokeWidth={1.6} aria-hidden="true" className="text-accent" />
                     <span className="font-medium">{d.titre}</span>
@@ -160,6 +175,7 @@ function Carte({ a, etat, onOuvrir, onChange, onErreur }: { a: Automatisation; e
           {a.tableau && <span>{tf("Lignes : {0}", a.lignes.length)}</span>}
           {aVerifier > 0 && <span className="text-foreground">{tf("{0} à vérifier", aVerifier)}</span>}
           {dernier ? <span>{tf("Dernier passage : {0}", formaterMomentCourt(dernier.quand))}</span> : <span>{t("Rien n'est encore arrivé")}</span>}
+          {a.active && a.pause && <span className="inline-flex items-center gap-1 text-foreground"><AlertTriangle size={12} aria-hidden="true" />{t("En pause")}</span>}
           {dernier?.etat === "echec" && <span className="text-destructive">{t("en échec")}</span>}
         </span>
       </button>
@@ -195,8 +211,9 @@ function Detail({ a, etat, onChange, onSupprimee }: { a: Automatisation; etat: E
       </div>
       {erreur && <InfoBox tone="warning" leading={<AlertTriangle size={16} />}>{erreur}</InfoBox>}
       {a.active && <ReleveManquante r={a} etat={etat} onChange={onChange} />}
+      {a.active && a.pause && <InfoBox tone="warning" leading={<AlertTriangle size={16} />}>{tf("En pause ({0}).", formaterMomentCourt(a.pause.depuis))} {a.pause.message} {t("La surveillance reprendra seule, sans rien oublier.")}</InfoBox>}
       {onglet === "tableau" && <Tableau a={a} agir={agir} />}
-      {onglet === "passages" && <Passages a={a} />}
+      {onglet === "passages" && <Passages a={a} agir={agir} annulable={etat.poste === true} />}
       {onglet === "reglages" && (
         <>
           <Editeur etat={etat} depart={a} id={a.id} onFait={onChange} onChange={onChange} />
@@ -284,7 +301,7 @@ function Tableau({ a, agir }: { a: Automatisation; agir: (f: () => Promise<unkno
 
 const ETATS = { fait: Check, ecarte: CircleSlash, echec: AlertTriangle } as const;
 
-function Passages({ a }: { a: Automatisation }) {
+function Passages({ a, agir, annulable }: { a: Automatisation; agir: (f: () => Promise<unknown>) => void; annulable: boolean }) {
   if (a.passages.length === 0) return <p className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{t("Rien n'est encore arrivé depuis que cette automatisation est en marche.")}</p>;
   return (
     <ul className="space-y-2">
@@ -297,6 +314,9 @@ function Passages({ a }: { a: Automatisation }) {
               <p className="flex flex-wrap justify-between gap-x-3"><span className="min-w-0 break-words font-medium">{p.source}</span><span className="text-xs text-muted-foreground">{formaterMomentCourt(p.quand)}</span></p>
               {p.etat === "ecarte" && <p className="text-muted-foreground">{t("Laissé de côté : ce n'est pas ce que vous attendez.")}</p>}
               {p.etapes.map((e, i) => <p key={i} className={e.ok ? "text-muted-foreground" : "text-foreground"}>{e.ok ? "" : `${t("Attention")} : `}{e.texte}</p>)}
+              {annulable && p.deplacement?.etat === "fait" && (
+                <Button size="sm" variant="ghost" icon={Undo2} aria-label={tf("Annuler le rangement de {0}", p.source)} title={t("Remettre le fichier à sa place, sous son nom d'origine")} onClick={() => agir(() => annulerRangement(a.id, p.id))}>{t("Annuler le rangement")}</Button>
+              )}
             </div>
           </li>
         );
@@ -352,8 +372,23 @@ function Option({ titre, detail, active, onChange, children }: { titre: string; 
   );
 }
 
+/** Le dossier de l'ordinateur : par la fenêtre du système dans l'application, écrit à la main dans un navigateur. */
+function DossierSurveille({ chemin, onChange }: { chemin: string; onChange: (c: string) => void }) {
+  const choisir = selecteurDossier();
+  return (
+    <Field label={t("Dossier de cet ordinateur")} hint={t("Seuls les documents posés directement dans ce dossier sont lus, pas ceux de ses sous-dossiers.")}>
+      <div className="flex gap-2">
+        <Input dir="ltr" value={chemin} maxLength={1000} aria-label={t("Dossier de cet ordinateur")} placeholder={choisir ? t("Aucun dossier choisi") : t("Chemin complet du dossier")} onChange={(e) => onChange(e.target.value)} />
+        {choisir && (
+          <Button variant="secondary" icon={FolderSearch} className="shrink-0" onClick={() => void choisir({ titre: t("Dossier à surveiller"), message: t("Choisissez le dossier où arrivent vos documents."), bouton: t("Surveiller ce dossier") }).then((d) => d && onChange(d))}>{t("Choisir")}</Button>
+        )}
+      </div>
+    </Field>
+  );
+}
+
 function Editeur({ etat, depart, id = null, onFait, onChange }: { etat: EtatAutomatisations; depart: Reglage; id?: string | null; onFait: (a: Automatisation) => Promise<void> | void; onChange: () => Promise<void> }) {
-  const [r, setR] = useState<Reglage>(() => ({ nom: depart.nom, active: depart.active, quand: depart.quand, si: depart.si, champs: depart.champs, ranger: depart.ranger, tableau: depart.tableau, prevenir: depart.prevenir }));
+  const [r, setR] = useState<Reglage>(() => ({ nom: depart.nom, active: depart.active, quand: depart.quand, si: depart.si, champs: depart.champs, ranger: depart.ranger, classer: depart.classer ?? null, tableau: depart.tableau, prevenir: depart.prevenir }));
   const [champ, setChamp] = useState("");
   const [occupe, setOccupe] = useState<"" | "essai" | "enregistrer">("");
   const [erreur, setErreur] = useState("");
@@ -389,8 +424,12 @@ function Editeur({ etat, depart, id = null, onFait, onChange }: { etat: EtatAuto
         <Bloc titre={t("Quand")} icone={Zap}>
           <Select
             value={quand.type}
-            onChange={(v) => changer({ quand: v === "mail" ? { type: "mail", de: "", objet: "", piece: true } : { type: "fichier", dossier: null } })}
-            options={[{ value: "mail", label: t("Un e-mail arrive dans ma boîte") }, { value: "fichier", label: t("Un document arrive dans un dossier de Fichiers") }]}
+            onChange={(v) => changer(v === "mail" ? { quand: { type: "mail", de: "", objet: "", piece: true }, classer: null } : v === "dossier" ? { quand: { type: "dossier", chemin: "", dejaLa: false }, ranger: null } : { quand: { type: "fichier", dossier: null }, classer: null })}
+            options={[
+              { value: "mail", label: t("Un e-mail arrive dans ma boîte") },
+              { value: "fichier", label: t("Un document arrive dans un dossier de Fichiers") },
+              ...(etat.poste || quand.type === "dossier" ? [{ value: "dossier", label: t("Un document arrive dans un dossier de cet ordinateur") }] : []),
+            ]}
           />
           {quand.type === "mail" ? (
             <>
@@ -400,6 +439,11 @@ function Editeur({ etat, depart, id = null, onFait, onChange }: { etat: EtatAuto
               </div>
               <Option titre={t("Seulement avec une pièce jointe")} detail={t("PDF, Word, Excel, PowerPoint, texte ou photo, scans compris.")} active={quand.piece} onChange={(piece) => changer({ quand: { ...quand, piece } })} />
               <ReleveManquante r={r} etat={etat} onChange={onChange} />
+            </>
+          ) : quand.type === "dossier" ? (
+            <>
+              <DossierSurveille chemin={quand.chemin} onChange={(chemin) => changer({ quand: { ...quand, chemin } })} />
+              <Option titre={t("Traiter aussi les documents déjà présents")} detail={t("Sinon, seuls ceux qui arrivent ensuite sont lus.")} active={quand.dejaLa} onChange={(dejaLa) => changer({ quand: { ...quand, dejaLa } })} />
             </>
           ) : (
             <Field label={t("Dossier")}><Select value={quand.dossier ?? ""} onChange={(v) => changer({ quand: { type: "fichier", dossier: v || null } })} options={dossiers} /></Field>
@@ -427,7 +471,18 @@ function Editeur({ etat, depart, id = null, onFait, onChange }: { etat: EtatAuto
           </Field>
         </Bloc>
         <Bloc titre={t("Faire")} icone={Check} dernier>
-          <Option titre={t("Ranger le document")} detail={t("Dans un dossier de Fichiers, visible de vous seul sauf si vous le partagez.")} active={r.ranger !== null} onChange={(v) => changer({ ranger: v ? { dossier: null, nom: "" } : null })}>
+          {quand.type === "dossier" ? (
+            <Option titre={t("Renommer et ranger le fichier")} detail={t("Dans un sous-dossier, sur cet ordinateur. Rien n'est effacé ni remplacé, et chaque rangement s'annule.")} active={Boolean(r.classer)} onChange={(v) => changer({ classer: v ? { sous: t("Rangés"), nom: "" } : null })}>
+              {r.classer && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label={t("Sous-dossier")} hint={t("Créé s'il n'existe pas.")}><Input value={r.classer.sous} maxLength={80} aria-label={t("Sous-dossier")} onChange={(e) => changer({ classer: { nom: r.classer?.nom ?? "", sous: e.target.value } })} /></Field>
+                  <Field label={t("Nom du fichier")} hint={r.champs.length ? tf("Vide : son nom d'origine. À insérer : {0}", enumerer(r.champs.map((c) => `{${c}}`))) : t("Vide : son nom d'origine.")}>
+                    <Input value={r.classer.nom} maxLength={120} aria-label={t("Nom du fichier")} onChange={(e) => changer({ classer: { sous: r.classer?.sous ?? "", nom: e.target.value } })} />
+                  </Field>
+                </div>
+              )}
+            </Option>
+          ) : <Option titre={t("Ranger le document")} detail={t("Dans un dossier de Fichiers, visible de vous seul sauf si vous le partagez.")} active={r.ranger !== null} onChange={(v) => changer({ ranger: v ? { dossier: null, nom: "" } : null })}>
             {r.ranger && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label={t("Dossier")}><Select value={r.ranger.dossier ?? ""} onChange={(v) => changer({ ranger: { nom: r.ranger?.nom ?? "", dossier: v || null } })} options={dossiers} /></Field>
@@ -436,7 +491,7 @@ function Editeur({ etat, depart, id = null, onFait, onChange }: { etat: EtatAuto
                 </Field>
               </div>
             )}
-          </Option>
+          </Option>}
           <Option titre={t("Remplir un tableau")} detail={t("Une ligne par document, à corriger d'un clic et à enregistrer en Excel.")} active={r.tableau} onChange={(tableau) => changer({ tableau })} />
           <Option titre={t("Me prévenir")} detail={t("Une notification dans l'application. Un échec est toujours signalé.")} active={r.prevenir} onChange={(prevenir) => changer({ prevenir })} />
         </Bloc>

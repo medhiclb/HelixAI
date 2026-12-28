@@ -161,14 +161,23 @@ export const pdfDisponible = (): boolean => Boolean(process.env.HELIX_RENDU_URL 
 
 /** Le PDF d'un texte Markdown, mis en page par l'application ; `null` sans application ou en cas d'échec. */
 export async function produirePdf(titre: string, markdown: string, langue = "fr"): Promise<Buffer | null> {
+  if (!markdown.trim() || markdown.length > TEXTE_PDF_MAX) return null;
+  return pdfDepuisHtml(documentHtml(titre, markdown, langue));
+}
+
+/**
+ * Le PDF d'une page écrite par la passerelle (28/12/2026 : devis et factures,
+ * dont la mise en page ne tient pas en Markdown). L'appelant a tout échappé.
+ */
+export async function pdfDepuisHtml(html: string): Promise<Buffer | null> {
   const url = process.env.HELIX_RENDU_URL;
   const cle = process.env.HELIX_RENDU_CLE;
-  if (!url || !cle || !markdown.trim() || markdown.length > TEXTE_PDF_MAX) return null;
+  if (!url || !cle) return null;
   try {
     const r = await fetch(`${url}/pdf`, {
       method: "POST",
       headers: { "Content-Type": "text/html; charset=utf-8", "X-Helix-Cle": cle },
-      body: documentHtml(titre, markdown, langue),
+      body: html,
       signal: AbortSignal.timeout(90_000),
     });
     if (!r.ok) return null;

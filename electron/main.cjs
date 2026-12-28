@@ -1,4 +1,4 @@
-const { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, net, protocol, safeStorage, shell, systemPreferences } = require("electron");
+const { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeTheme, net, protocol, safeStorage, shell, systemPreferences } = require("electron");
 
 /*
  * Lancée depuis le terminal de VS Code, qui définit ELECTRON_RUN_AS_NODE=1,
@@ -19,6 +19,7 @@ const { installerZoneNotification } = require("./zoneNotification.cjs");
 const { installerAssistant } = require("./assistant.cjs");
 const { installerPartout, preparerWayland } = require("./partout.cjs");
 const { installerSonOrdinateur } = require("./sonOrdinateur.cjs");
+const { installerDicter } = require("./dicter.cjs");
 const { preparerNom, transfererCle } = require("./nomTrousseau.cjs");
 const { installerPressePapiers } = require("./pressePapiers.cjs");
 const { installerMotDePasseOublie } = require("./motDePasseOublie.cjs");
@@ -141,6 +142,8 @@ let mainWindow = null;
 let zone = null;
 /** L'assistant de bureau (assistant.cjs, 15/12/2026) : pastille et fenêtre compacte. Posé une fois l'application prête. */
 let assistant = null;
+/** La dictée dans toutes les applications (dicter.cjs), une fois l'application prête. */
+let dicter = null;
 /** La fenêtre principale a-t-elle été ouverte au moins une fois ? (voir `window-all-closed`) */
 let fenetrePrincipaleOuverte = false;
 /** « Quitter » a été demandé : fermer la fenêtre ne doit plus seulement la cacher. */
@@ -523,7 +526,7 @@ const sonOrdinateur = installerSonOrdinateur({
  * permission du presse-papiers reste refusée à la page, qui ne copiait donc
  * rien (vu sous Windows le 27/09/2026).
  */
-installerPressePapiers({ ipcMain, clipboard, depuisLaFenetre });
+installerPressePapiers({ ipcMain, clipboard, ClipboardItem, depuisLaFenetre });
 
 /*
  * « Mot de passe oublié ? » sur l'écran de connexion (23/10/2026,
@@ -1226,9 +1229,9 @@ function createWindow() {
         Array.isArray(details?.mediaTypes) &&
         details.mediaTypes.length > 0 &&
         details.mediaTypes.every((t) => t === "audio");
-      // La fenêtre principale, ou la fenêtre compacte de l'assistant (même interface, 15/12/2026).
+      // La fenêtre principale, ou la fenêtre compacte de l'assistant (même interface, 15/12/2026), ou la pastille de dictée (dicter.cjs, 28/12/2026).
       const depuisHelix =
-        fenetreDeLInterface(wc) && pageDeHelix(details?.requestingUrl ?? wc.getURL());
+        (fenetreDeLInterface(wc) || Boolean(dicter?.estPastille(wc))) && pageDeHelix(details?.requestingUrl ?? wc.getURL());
       callback((audioSeul || sonOrdinateur.accepte(wc, permission, details)) && depuisHelix);
     },
   );
@@ -1241,7 +1244,7 @@ function createWindow() {
     (wc, permission, origine, details) =>
       permission === "media" &&
       details?.mediaType === "audio" &&
-      fenetreDeLInterface(wc) &&
+      (fenetreDeLInterface(wc) || Boolean(dicter?.estPastille(wc))) &&
       pageDeHelix(origine),
   );
 
@@ -1554,7 +1557,7 @@ app.whenReady().then(async () => {
    * personne l'a allumé. Sa fenêtre n'est pas une fenêtre de l'interface au
    * sens de `depuisLaFenetre` : elle a son préchargement et ses canaux à elle.
    */
-  installerPartout({
+  const partout = {
     ipcMain,
     depuisLaFenetre,
     adresseInterface,
@@ -1564,7 +1567,11 @@ app.whenReady().then(async () => {
     montrerApplication: montrerFenetre,
     dossier: () => app.getPath("userData"),
     nomApp: NOM_AFFICHE,
-  }).demarrer();
+  };
+  installerPartout(partout).demarrer();
+  // Dicter dans toutes les applications : un second raccourci, éteint lui aussi (28/12/2026, dicter.cjs).
+  dicter = installerDicter(partout);
+  dicter.demarrer();
   // Un lanceur `helix` d'avant le 28/09/2026 visait ce binaire en mode Node, qui n'existe plus (ligneDeCommande.cjs).
   if (!isDev && ligneDeCommande.remplacerAncienLanceur()) console.log("[helix] lanceur de la commande helix remis à jour (Node au lieu du mode Node de l'application).");
   void demarrerMiseAJour(depuisLaFenetre);

@@ -92,7 +92,7 @@ import { ecrireMoteurDisque, moteurDisqueActif, moteurDisquePossible, moteurOuve
 import { arreterLlama, arreterModeleDisque, installerLlamaCpp, llamaCppInstalle, menageLlama, modeleDisqueServi, modelesDisqueCandidats, planPour } from "./llamaCpp.ts";
 import { memoireDisponible } from "./moteurDisque.ts";
 import { estDefaillant, etatSurCetteMachine } from "./santeModeles.ts";
-import { deployment, autoProvisionEnabled } from "./deployment.ts";
+import { modeServeur, deployment, autoProvisionEnabled } from "./deployment.ts";
 import { etat as etatRechercheWeb } from "./rechercheWeb.ts";
 import { db, enFileDeCollection, isCollection, COLLECTIONS, migrerChiffrement, type Collection } from "./db.ts";
 import { exporterDonnees } from "./export.ts";
@@ -125,6 +125,11 @@ import * as anonymisation from "./anonymisation.ts";
 import * as modelesMetier from "./modelesMetier.ts";
 import * as documentsTypes from "./documentsTypes.ts";
 import * as traductions from "./traductions.ts";
+import * as factures from "./factures.ts";
+import * as frais from "./frais.ts";
+import * as caviardage from "./caviardage.ts";
+import * as comparaison from "./comparaison.ts";
+import { FICHIER_MAX } from "./texteFichier.ts";
 import * as arene from "./arene.ts";
 import * as banc from "./banc.ts";
 import * as boiteReception from "./boiteReception.ts";
@@ -192,6 +197,7 @@ import { markdownVersDocx, TEXTE_DOCX_MAX } from "./ooxml.ts";
 import { lireAudio, transcrire, ErreurDictee } from "./dictee.ts";
 import * as sousTitres from "./sousTitres.ts";
 import { diagnosticVoix, preparerVoix } from "./voix.ts";
+import { rechercher } from "./rechercheGlobale.ts";
 import {
   etat as courrierEtat,
   configurer as configurerCourrier,
@@ -1524,6 +1530,19 @@ async function handleDictee(
   }
 }
 
+/** Recherche unique (rechercheGlobale.ts, 28/12/2026). En POST : ce qu'on cherche n'a rien à faire dans une adresse. */
+async function handleRecherche(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const b = (await readJson(req, 4 * 1024).catch(() => ({}))) as { q?: unknown } | null;
+  // Une lettre de plus tapée : la recherche précédente s'arrête au lieu de lire pour rien.
+  const arret = new AbortController();
+  res.on("close", () => {
+    if (!res.writableFinished) arret.abort();
+  });
+  send(res, 200, await rechercher(b?.q, { userId: qui.userId, groupes: await groupes.groupesDe(qui.userId) }, arret.signal));
+}
+
 /** Dernière phrase reçue de chaque compte : une séance de sous-titres s'écrit une fois au journal, pas à chaque phrase. */
 const seancesSousTitres = new Map<string, number>();
 
@@ -1618,7 +1637,8 @@ async function handleOcr(req: http.IncomingMessage, res: http.ServerResponse): P
       if (taille > ocr.IMAGE_MAX) throw trop;
       morceaux.push(morceau as Buffer);
     }
-    send(res, 200, await ocr.lire(Buffer.concat(morceaux), langue()));
+    // `positions` : où est chaque mot, pour le caviardage d'un scan (28/12/2026).
+    send(res, 200, await ocr.lire(Buffer.concat(morceaux), langue(), new URL(req.url ?? "/", "http://x").searchParams.get("positions") === "1"));
   } catch (err) {
     const connue = err instanceof ocr.ErreurOcr;
     if (!connue) console.error("[gateway] ocr", err);
@@ -2407,6 +2427,7 @@ const EXECUTION: { methode: string; chemin: string }[] = [
   { methode: "POST", chemin: "/helix/videos/creer" },
   { methode: "POST", chemin: "/helix/videos/scenario" },
   { methode: "POST", chemin: "/helix/dictee" },
+  { methode: "POST", chemin: "/helix/recherche" },
   { methode: "POST", chemin: "/helix/sous-titres" },
   { methode: "POST", chemin: "/helix/sous-titres/traduire" },
   /*
@@ -2582,6 +2603,14 @@ const routeAnonymisation = (chemin: string) => chemin === "/helix/anonymisation"
 const routeDocumentsTypes = (chemin: string) => chemin === "/helix/documents-types" || chemin.startsWith("/helix/documents-types/");
 // Traduire un document (24/12/2026) : chacun ne voit que ses traductions, administrateur compris.
 const routeTraductions = (chemin: string) => chemin === "/helix/traductions" || chemin.startsWith("/helix/traductions/");
+// Devis et factures (28/12/2026) : chacun ne voit, n'émet et n'exporte que les siens, administrateur compris.
+const routeFactures = (chemin: string) => chemin === "/helix/factures" || chemin.startsWith("/helix/factures/");
+// Notes de frais (28/12/2026) : chacun ne voit, ne relit et n'exporte que les siennes, administrateur compris.
+const routeFrais = (chemin: string) => chemin === "/helix/frais" || chemin.startsWith("/helix/frais/");
+// Caviarder un document (28/12/2026) : la liste de noms lue est celle de qui demande, et rien n'est gardé.
+const routeCaviardage = (chemin: string) => chemin.startsWith("/helix/caviardage/");
+// Comparer deux documents (28/12/2026) : rien n'est gardé ; un document de Fichiers n'est lu que si la personne le voit.
+const routeComparaison = (chemin: string) => chemin === "/helix/comparaison" || chemin.startsWith("/helix/comparaison/");
 // Boîte de réception (15/12/2026) : chacun ne lit, ne règle et ne relève que la sienne.
 const routeAutomatisations = (chemin: string) => chemin === "/helix/automatisations" || chemin.startsWith("/helix/automatisations/");
 const routeBoiteReception = (chemin: string) => chemin === "/helix/boite-reception" || chemin.startsWith("/helix/boite-reception/");
@@ -2628,6 +2657,10 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeModelesMetier(chemin) ||
   routeDocumentsTypes(chemin) ||
   routeTraductions(chemin) ||
+  routeFactures(chemin) ||
+  routeFrais(chemin) ||
+  routeCaviardage(chemin) ||
+  routeComparaison(chemin) ||
   routeBoiteReception(chemin) ||
   routeAutomatisations(chemin) ||
   routeArene(chemin) ||
@@ -3415,9 +3448,13 @@ async function handleEffacement(
       deuxFacteurs: compte.deuxFacteursActive,
     });
   }
-  const body = (await readJson(req).catch(() => ({}))) as { password?: unknown; code?: unknown };
+  const body = (await readJson(req).catch(() => ({}))) as { password?: unknown; code?: unknown; facturesComprises?: unknown };
   const refus = await confirmerIdentite(compte.id, body.password, body.code);
   if (refus) return send(res, refus.statut, { error: { message: refus.reason } });
+  // Des factures émises : effaçables, mais jamais sans que la personne l'ait lu (effacement.ts, 28/12/2026).
+  if (body.facturesComprises !== true && (await factures.facturesEmisesDe(compte.id)) > 0) {
+    return send(res, 409, { error: { message: t("Vous avez émis des factures, que la loi demande de conserver. Enregistrez-les, puis confirmez leur effacement.") } });
+  }
   // Les comptes ouverts par l'entreprise n'administrent jamais (roles.ts) : le dernier administrateur parti, plus personne ne réglerait rien.
   const tous = await publicAccounts();
   if (administrateursParmi(tous).includes(compte.id) && tous.some((c) => c.entrepriseSeule) && administrateursParmi(tous.filter((c) => c.id !== compte.id)).length === 0) {
@@ -6351,6 +6388,211 @@ async function handleTraductions(req: http.IncomingMessage, res: http.ServerResp
 }
 
 /**
+ * Devis et factures (factures.ts, 28/12/2026). Séance exigée partout ; ce qui
+ * est à quelqu'un d'autre répond 404. Aucune route ne modifie ni ne supprime
+ * un document émis (409), et `valider` exige `confirme: true` avec l'empreinte
+ * de ce qui était à l'écran.
+ */
+async function handleFactures(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const moi = { userId: qui.userId };
+  const inconnue = () => send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+  const rendre = <T,>(r: { ok: true; valeur: T } | { ok: false; statut: number; message: string }, cle: string) =>
+    r.ok ? send(res, 200, r.valeur === null ? { ok: true } : { [cle]: r.valeur }) : send(res, r.statut, { error: { message: r.message } });
+  const fichier = (octets: Buffer, type: string, nom: string) => {
+    res.writeHead(200, {
+      ...entetesOrigine(req),
+      ...ENTETES_SECURITE,
+      "Content-Type": type,
+      "Content-Length": octets.length,
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(nom)}`,
+      "Cache-Control": "no-store",
+    });
+    res.end(octets);
+  };
+  const [, , , genre, id, action, trop] = path.split("/");
+  if (trop !== undefined) return inconnue();
+  if (req.method === "GET") {
+    if (!genre) return send(res, 200, await factures.lister(moi));
+    if (genre === "csv" && !id) {
+      const annee = url.searchParams.get("annee") ?? "";
+      return fichier(Buffer.from(await factures.enCsv(moi, /^\d{4}$/.test(annee) ? annee : undefined), "utf8"), "text/csv; charset=utf-8", "factures.csv");
+    }
+    if (genre === "archive" && !id) return fichier(await factures.archive(moi), "application/zip", "factures.zip");
+    if (genre === "documents" && id && action === "pdf") {
+      const r = await factures.enPdf(id, moi);
+      if (!r.ok) return send(res, r.statut, { error: { message: r.message } });
+      // Sans l'application pour mettre en page (instance sur un serveur), l'écran imprime la même page.
+      return r.valeur.pdf ? fichier(r.valeur.pdf, "application/pdf", `${r.valeur.nom}.pdf`) : send(res, 200, { html: r.valeur.html, nom: r.valeur.nom });
+    }
+    return inconnue();
+  }
+  if (req.method !== "POST") return inconnue();
+  const b = await readJson(req, factures.BORNES.corps).catch(() => null);
+  if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+  const corps = b as Record<string, unknown>;
+  if (genre === "entreprises" || genre === "clients") {
+    if (action === "supprimer" && id) return rendre(await factures.supprimerFiche(genre === "entreprises" ? "emetteurs" : "clients", id, moi), "ok");
+    if (action !== undefined) return inconnue();
+    return genre === "entreprises" ? rendre(await factures.enregistrerEmetteur(id ?? null, corps, moi), "entreprise") : rendre(await factures.enregistrerClient(id ?? null, corps, moi), "client");
+  }
+  if (genre !== "documents") return inconnue();
+  if (!id) return rendre(await factures.creer(corps, moi), "document");
+  switch (action) {
+    case undefined:
+      return rendre(await factures.modifier(id, corps, moi), "document");
+    case "calculer":
+      return rendre(await factures.apercevoir(id, corps, moi), "document");
+    case "valider":
+      return rendre(await factures.valider(id, corps, moi), "document");
+    case "supprimer":
+      return rendre(await factures.supprimer(id, moi), "document");
+    case "dupliquer":
+      return rendre(await factures.dupliquer(id, moi), "document");
+    case "reponse":
+      return rendre(await factures.repondre(id, corps, moi), "document");
+    case "facturer":
+      return rendre(await factures.facturer(id, corps, moi), "document");
+    case "avoir":
+      return rendre(await factures.corriger(id, moi), "document");
+    case "paiement":
+      return rendre(await factures.encaisser(id, corps, moi), "document");
+    default:
+      return inconnue();
+  }
+}
+
+/**
+ * Notes de frais (frais.ts, 28/12/2026). Séance exigée partout ; ce qui est à
+ * quelqu'un d'autre répond 404. Le ticket arrive en flux (televersement.ts),
+ * arrêté au-delà de la borne ; son nom et son texte ne passent jamais par
+ * l'adresse.
+ */
+async function handleFrais(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const moi = { userId: qui.userId };
+  const inconnue = () => send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+  const erreur = (r: { statut: number; message: string }) => send(res, r.statut, { error: { message: r.message } });
+  const rendre = <T,>(r: { ok: true; valeur: T } | { ok: false; statut: number; message: string }, cle: string) =>
+    r.ok ? send(res, 200, r.valeur === null ? { ok: true } : { [cle]: r.valeur }) : erreur(r);
+  const fichier = (octets: Buffer, type: string, nom: string) => {
+    res.writeHead(200, {
+      ...entetesOrigine(req),
+      ...ENTETES_SECURITE,
+      "Content-Type": type,
+      "Content-Length": octets.length,
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(nom)}`,
+      "Cache-Control": "no-store",
+    });
+    res.end(octets);
+  };
+  const [, , , genre, id, action, trop] = path.split("/");
+  if (trop !== undefined) return inconnue();
+  if (req.method === "GET") {
+    if (!genre) return send(res, 200, await frais.lister(moi));
+    if (!id || !action) return inconnue();
+    if (genre === "depenses") {
+      const r = await frais.piece(id, action, moi);
+      return r.ok ? fichier(r.valeur.octets, r.valeur.type, r.valeur.nom) : erreur(r);
+    }
+    if (genre !== "notes") return inconnue();
+    if (action === "csv") {
+      const r = await frais.enCsv(id, moi);
+      return r.ok ? fichier(Buffer.from(r.valeur, "utf8"), "text/csv; charset=utf-8", "frais.csv") : erreur(r);
+    }
+    if (action === "archive") {
+      const r = await frais.archive(id, moi);
+      return r.ok ? fichier(r.valeur.octets, "application/zip", `${r.valeur.nom}.zip`) : erreur(r);
+    }
+    if (action === "pdf") {
+      const r = await frais.enPdf(id, moi);
+      if (!r.ok) return erreur(r);
+      return r.valeur.pdf ? fichier(r.valeur.pdf, "application/pdf", `${r.valeur.nom}.pdf`) : send(res, 200, { html: r.valeur.html, nom: r.valeur.nom });
+    }
+    return inconnue();
+  }
+  if (req.method !== "POST") return inconnue();
+  if (genre === "tickets" && !id) {
+    if (!estEnvoiEnFlux(req)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+    const envoi = await lireEnvoi(req);
+    if (!envoi.ok) return send(res, 400, { error: { message: envoi.message } });
+    const morceaux: Buffer[] = [];
+    let taille = 0;
+    for await (const m of envoi.fichier) {
+      taille += m.length;
+      if (taille > frais.BORNES.envoi) {
+        // Le reste n'est pas lu : la connexion se ferme avec la réponse.
+        res.setHeader("Connection", "close");
+        return send(res, 413, { error: { message: tf("Ce fichier est trop volumineux ({0} Mo au plus).", frais.BORNES.octets / (1024 * 1024)) } });
+      }
+      morceaux.push(m);
+    }
+    return rendre(await frais.deposer(envoi.entete, Buffer.concat(morceaux), moi), "depense");
+  }
+  const b = await readJson(req, frais.BORNES.corps).catch(() => null);
+  if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+  const corps = b as Record<string, unknown>;
+  if (genre === "notes") {
+    if (action === "supprimer" && id) return rendre(await frais.supprimerNote(id, corps, moi), "ok");
+    return action === undefined ? rendre(await frais.enregistrerNote(id ?? null, corps, moi), "note") : inconnue();
+  }
+  if (genre !== "depenses") return inconnue();
+  if (!id) return rendre(await frais.saisir(corps, moi), "depense");
+  switch (action) {
+    case undefined:
+      return rendre(await frais.enregistrer(id, corps, moi), "depense");
+    case "controler":
+      return rendre(await frais.controler(id, corps, moi), "depense");
+    case "ranger":
+      return rendre(await frais.ranger(id, corps, moi), "depense");
+    case "supprimer":
+      return rendre(await frais.supprimer(id, moi), "depense");
+    default:
+      return inconnue();
+  }
+}
+
+/**
+ * Comparer deux documents (comparaison.ts, 28/12/2026). Lire un document (envoyé en
+ * flux, ou déjà dans Fichiers), comparer deux textes lus, faire expliquer quelques
+ * changements. Rien n'est écrit sur l'instance.
+ */
+async function handleComparaison(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const moi = { userId: qui.userId, groupes: qui.groupes ?? [] };
+  const action = path.split("/")[3] ?? "";
+  if (req.method !== "POST" || !["", "lire", "expliquer"].includes(action) || path.split("/").length > 4) return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+  const rendre = <T,>(r: { ok: true; valeur: T } | { ok: false; statut: number; message: string }) => (r.ok ? send(res, 200, { resultat: r.valeur }) : send(res, r.statut, { error: { message: r.message } }));
+  if (action === "lire" && estEnvoiEnFlux(req)) {
+    const envoi = await lireEnvoi(req);
+    if (!envoi.ok) return send(res, 400, { error: { message: envoi.message } });
+    const morceaux: Buffer[] = [];
+    let taille = 0;
+    for await (const m of envoi.fichier) {
+      taille += m.length;
+      if (taille > FICHIER_MAX) {
+        res.setHeader("Connection", "close");
+        return send(res, 413, { error: { message: t("Fichier trop lourd pour être lu.") } });
+      }
+      morceaux.push(m);
+    }
+    return rendre(await comparaison.lireFichier(envoi.entete.nom, Buffer.concat(morceaux)));
+  }
+  const b = await readJson(req, action === "" ? comparaison.BORNES.corps : comparaison.BORNES.corpsLot).catch(() => null);
+  if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+  const corps = b as Record<string, unknown>;
+  if (action === "lire") return rendre(await comparaison.lireDepuisFichiers(corps.document, moi));
+  if (action === "") return rendre(await comparaison.comparerPour(corps, qui.userId));
+  // La personne arrête, ou ferme la page : le modèle s'arrête aussi.
+  const arret = new AbortController();
+  res.on("close", () => arret.abort());
+  return rendre(await comparaison.expliquer(corps, qui.userId, arret.signal));
+}
+
+/**
  * Documents types remplis (documentsTypes.ts, 15/12/2026). Déposer : le
  * fichier en corps brut (10 Mo au plus, arrêté au-delà), le nom, le partage et
  * l'outil métier dans l'adresse. Proposer et remplir : JSON borné à 512 Ko
@@ -6442,19 +6684,29 @@ async function handleAutomatisations(req: http.IncomingMessage, res: http.Server
   const qui = await demandeur(req, url);
   if (!qui) return send(res, 401, sansSeance());
   const [id, action] = path.split("/").slice(3);
-  if (req.method === "GET" && !id) return send(res, 200, await automatisations.etat(qui.userId));
+  /*
+   * Surveiller un dossier de l'ordinateur (28/12/2026) : le disque est celui de la
+   * machine de l'instance. Les mêmes barrières que l'import des logiciels du poste
+   * (handleImportLogiciels) : instance non partagée, demande faite depuis ce poste,
+   * jetons en en-têtes, et le compte qui la tient.
+   */
+  const poste =
+    !instancePartagee() && !modeServeur() && depuisCePoste(req) && !["token", "session", "flux"].some((p) => url.searchParams.has(p)) && (await estAdministrateur(qui.userId));
+  if (req.method === "GET" && !id) return send(res, 200, await automatisations.etat(qui.userId, poste));
   if (req.method === "GET" && id === "nouvelles" && !action) return send(res, 200, { nouvelles: await automatisations.nouvelles(qui.userId) });
   if (req.method !== "POST") return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
   const b = await readJson(req, 32 * 1024).catch(() => ({}));
   const corps = b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : {};
   const r = !id
-    ? await automatisations.creer(corps, qui.userId)
+    ? await automatisations.creer(corps, qui.userId, poste)
     : id === "essayer" && !action
-      ? await automatisations.essayer(corps, qui.userId)
+      ? await automatisations.essayer(corps, qui.userId, poste)
       : !action
-        ? await automatisations.modifier(id, corps, qui.userId)
+        ? await automatisations.modifier(id, corps, qui.userId, poste)
         : action === "supprimer"
           ? await automatisations.supprimer(id, qui.userId)
+          : action === "annuler"
+            ? await automatisations.annulerDeplacement(id, corps.passage, qui.userId, poste)
           : action === "ligne"
             ? await automatisations.corrigerLigne(id, corps, qui.userId)
             : ({ ok: false, statut: 404, message: tf("Route inconnue : {0} {1}", req.method, path) } as const);
@@ -6514,6 +6766,26 @@ async function handleBanc(req: http.IncomingMessage, res: http.ServerResponse, u
   if (!m || !banc.identifiantBanc(m[1]!) || req.method !== (m[2] ? "POST" : "GET")) return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
   if (!m[2]) return rendre(await banc.detail(m[1]!, moi), (v) => v);
   return rendre(await banc[m[2] as "arreter" | "reprendre" | "supprimer"](m[1]!, moi));
+}
+
+/* ------------------------------ caviarder un document ------------------------------ */
+
+/**
+ * Repérage pour le caviardage (caviardage.ts, 28/12/2026). Une séance ; le
+ * texte est lu, des positions repartent, rien n'est écrit. Le corps d'une
+ * demande refusée n'est jamais journalisé.
+ */
+async function handleCaviardage(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const reperer = path === "/helix/caviardage/reperer";
+  if (req.method !== "POST" || (!reperer && path !== "/helix/caviardage/noms")) return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+  const b = await readJson(req, reperer ? caviardage.BORNES.corps : 128 * 1024).catch((err: Error) => (/volumineux/.test(err.message) ? "trop" : null));
+  if (b === "trop") return send(res, 413, { error: { message: t("Ce document contient trop de texte pour être caviardé en une fois.") } });
+  if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+  const corps = b as Record<string, unknown>;
+  const r = reperer ? await caviardage.trouver(corps, qui.userId) : await caviardage.nomsParModele(corps);
+  return r.ok ? send(res, 200, r.valeur) : send(res, r.statut, { error: { message: r.message } });
 }
 
 /* ------------------------------ masquage avant l'envoi ------------------------------ */
@@ -7727,6 +7999,7 @@ const traiter = (
     if (req.method === "POST" && path === "/helix/dictee/installer")
       return handleDicteeInstaller(req, res, url);
     if (req.method === "POST" && path === "/helix/dictee") return handleDictee(req, res, url);
+    if (req.method === "POST" && path === "/helix/recherche") return handleRecherche(req, res, url);
     if (req.method === "POST" && (path === "/helix/sous-titres" || path === "/helix/sous-titres/traduire")) return handleSousTitres(req, res, url, path);
     if ((req.method === "GET" && path === "/helix/sauvegarde") || (req.method === "POST" && path.startsWith("/helix/sauvegarde/"))) return handleSauvegarde(req, res, url, path);
     if (req.method === "POST" && path === "/helix/ocr") return avecSeance(req, res, url, () => handleOcr(req, res));
@@ -7893,11 +8166,15 @@ const traiter = (
     if (routeConsignes(path)) return handleConsignes(req, res, url, path);
     if (routeModelesMetier(path)) return handleModelesMetier(req, res, url, path);
     if (routeDocumentsTypes(path)) return handleDocumentsTypes(req, res, url, path);
+    if (routeComparaison(path)) return handleComparaison(req, res, url, path);
     if (routeTraductions(path)) return handleTraductions(req, res, url, path);
+    if (routeFactures(path)) return handleFactures(req, res, url, path);
     if (routeAutomatisations(path)) return handleAutomatisations(req, res, url, path);
     if (routeBoiteReception(path)) return handleBoiteReception(req, res, url, path);
     if (routeArene(path)) return handleArene(req, res, url, path);
     if (routeBanc(path)) return handleBanc(req, res, url, path);
+    if (routeFrais(path)) return handleFrais(req, res, url, path);
+    if (routeCaviardage(path)) return handleCaviardage(req, res, url, path);
     if (routeAnonymisation(path)) return handleAnonymisation(req, res, url, path);
     if (routeSousAgentsCode(path)) return handleSousAgentsCode(req, res, url, path);
     if (routeConnaissances(path)) return handleConnaissances(req, res, url, path);
@@ -8159,7 +8436,7 @@ async function preparerMagasin(): Promise<void> {
   // La boîte de réception masque aussi ce qu'elle envoie à un modèle distant (15/12/2026).
   boiteReception.brancherMasquage(anonymisation.masquerPourBoite);
   // Avant d'écouter : un mail relevé ou un document déposé dans les premières secondes ne doit pas passer à côté.
-  automatisations.demarrerAutomatisations();
+  automatisations.demarrerAutomatisations(() => !instancePartagee() && !modeServeur());
   await optimisation.chargerOptimisation();
   await chargerContextesModeles();
   // Mode « machine de l'agent » choisi : elle démarre avec l'instance, sans attendre la première demande.

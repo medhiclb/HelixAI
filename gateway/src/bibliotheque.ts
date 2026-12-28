@@ -501,7 +501,7 @@ const RESULTATS_MAX = 200;
 const RECHERCHE_DUREE_MAX = 5_000;
 
 /** Comme `lireTexteBrut`, sans tenir la boucle d'évènements pendant la lecture du disque. */
-async function lireTexteBrutSansBloquer(id: string): Promise<string> {
+export async function lireTexteBrutSansBloquer(id: string): Promise<string> {
   try {
     return dechiffrerOctets(await readFile(cheminTexte(id)), `bibliotheque:${id}:texte`).toString("utf8");
   } catch {

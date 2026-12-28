@@ -107,7 +107,10 @@ assert.match(index, /\{ methode: "POST", chemin: "\/helix\/pdf" \}/);
 assert.match(index, /path === "\/helix\/pdf"\) return avecSeance\(/);
 const rendu = readFileSync("electron/rendu.cjs", "utf8");
 assert.match(rendu, /javascript: false/);
-assert.match(rendu, /callback\(\{ cancel: !d\.url\.startsWith\("data:"\) \}\)/);
+// Depuis le 28/12/2026, la page vient de la mémoire (une note de frais dépasse ce qu'une adresse `data:` peut porter) : elle seule, et `data:`, passent.
+assert.match(rendu, /const adresse = "helix-pdf:\/\/document\/";/);
+assert.match(rendu, /callback\(\{ cancel: d\.url !== adresse && !d\.url\.startsWith\("data:"\) \}\)/);
+assert.match(rendu, /ses\.protocol\.handle\("helix-pdf", \(r\) => \(r\.url === adresse \?/, "une adresse, un document, dans la session de cette page seulement");
 assert.match(rendu, /timingSafeEqual/);
 const profil = readFileSync("src/lib/store/profile.ts", "utf8");
 assert.match(profil, /Ne dis jamais que tu ne peux pas produire de PDF/);

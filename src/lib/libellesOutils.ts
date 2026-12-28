@@ -55,6 +55,7 @@ const LIBELLES_OUTILS: Record<string, string> = {
   bibliotheque__lire: t("Lecture d'un document de la bibliothèque"),
   reunions__chercher: t("Recherche dans les réunions"),
   reunions__lire: t("Lecture d'une réunion"),
+  factures__preparer: t("Brouillon de devis ou de facture"),
   controle__site_web: t("Contrôle du code web"),
   // Recherche sur le web du Chat (gateway/src/rechercheWeb.ts) et web gardé des employés : mêmes noms.
   web__chercher: t("Recherche sur le web"),

@@ -14,11 +14,11 @@
  *
  * Réglage de la machine dans `partout.json`, à côté du profil de l'application.
  */
-const fs = require("node:fs");
 const path = require("node:path");
 const { BrowserWindow, ClipboardItem, app, clipboard, globalShortcut, screen, systemPreferences } = require("electron");
 const regles = require("./partout/regles.cjs");
 const { creerEchange } = require("./partout/echange.cjs");
+const { creerRaccourci } = require("./partout/raccourci.cjs");
 const { creerSysteme } = require("./partout/systeme.cjs");
 
 /** Ce que la page peut renvoyer : au-delà, ce n'est plus une réponse. */
@@ -53,59 +53,16 @@ function installerPartout({ ipcMain, depuisLaFenetre, adresseInterface, fond, co
 
   /* ------------------------------- réglage ------------------------------- */
 
-  const fichier = () => path.join(dossier(), "partout.json");
-  const reglages = (() => {
-    try {
-      const brut = JSON.parse(fs.readFileSync(fichier(), "utf8"));
-      const v = regles.validerRaccourci(brut?.raccourci, plateforme);
-      return { actif: brut?.actif === true, raccourci: v.ok ? v.raccourci : regles.raccourciParDefaut(plateforme) };
-    } catch {
-      return { actif: false, raccourci: regles.raccourciParDefaut(plateforme) };
-    }
-  })();
-  const ecrire = () => {
-    try {
-      fs.mkdirSync(dossier(), { recursive: true });
-      const provisoire = fichier() + ".tmp";
-      fs.writeFileSync(provisoire, JSON.stringify(reglages), "utf8");
-      fs.renameSync(provisoire, fichier());
-      return true;
-    } catch (err) {
-      console.error("[helix] réglage du raccourci non enregistré :", err?.message ?? err);
-      return false;
-    }
-  };
-
-  /** Le raccourci réellement tenu auprès du système, ou `null`. */
-  let tenu = null;
-  function tenir(raccourci) {
-    if (tenu === raccourci) return true;
-    let pose = false;
-    try {
-      pose = globalShortcut.register(raccourci, () => void appuyer()) && globalShortcut.isRegistered(raccourci);
-    } catch {
-      pose = false;
-    }
-    // Le nouveau d'abord, l'ancien ensuite : un refus laisse le raccourci d'avant en place.
-    if (!pose) return false;
-    lacher();
-    tenu = raccourci;
-    return true;
-  }
-  function lacher() {
-    if (tenu) globalShortcut.unregister(tenu);
-    tenu = null;
-  }
-  app.on("will-quit", lacher);
-
-  const etat = () => ({
-    actif: reglages.actif,
-    raccourci: reglages.raccourci,
-    /** Allumé, mais une autre application (ou le système) tient déjà ce raccourci. */
-    pris: reglages.actif && tenu !== reglages.raccourci,
-    wayland,
-    accessibilite: accessibilite(),
+  const raccourci = creerRaccourci({
+    globalShortcut,
+    plateforme,
+    fichier: () => path.join(dossier(), "partout.json"),
+    defaut: regles.raccourciParDefaut(plateforme),
+    appuyer: () => appuyer(),
+    nom: "partout",
   });
+  app.on("will-quit", raccourci.lacher);
+  const etat = () => ({ ...raccourci.etat(), wayland, accessibilite: accessibilite() });
 
   /* -------------------------------- fenêtre ------------------------------- */
 
@@ -168,7 +125,7 @@ function installerPartout({ ipcMain, depuisLaFenetre, adresseInterface, fond, co
 
   /** L'appui sur le raccourci. */
   async function appuyer() {
-    if (occupe || remplacement || !reglages.actif) return;
+    if (occupe || remplacement || !raccourci.actif()) return;
     // Déjà ouverte et devant : un second appui ne doit pas perdre une réponse en cours.
     if (vivante(fenetre) && fenetre.isFocused()) return;
     occupe = true;
@@ -324,22 +281,9 @@ function installerPartout({ ipcMain, depuisLaFenetre, adresseInterface, fond, co
   });
   ipcMain.handle("helix:partout-reglage", (event, demande) => {
     if (!depuisLaFenetre(event)) throw new Error("Refusé.");
-    if (!demande || typeof demande !== "object") return { ...etat(), refus: "format" };
-    let raccourci = reglages.raccourci;
-    if (demande.raccourci !== undefined) {
-      const v = regles.validerRaccourci(demande.raccourci, plateforme);
-      if (!v.ok) return { ...etat(), refus: v.motif };
-      raccourci = v.raccourci;
-    }
-    const actif = typeof demande.actif === "boolean" ? demande.actif : reglages.actif;
-    if (actif && !tenir(raccourci)) return { ...etat(), refus: "pris" };
-    if (!actif) {
-      lacher();
-      fermer();
-    }
-    reglages.actif = actif;
-    reglages.raccourci = raccourci;
-    return ecrire() ? etat() : { ...etat(), refus: "disque" };
+    const refus = raccourci.regler(demande);
+    if (!raccourci.actif()) fermer();
+    return refus ? { ...etat(), refus } : etat();
   });
   /** macOS : la demande d'autorisation du système, seulement au clic. */
   ipcMain.handle("helix:partout-accessibilite", (event) => {
@@ -348,12 +292,7 @@ function installerPartout({ ipcMain, depuisLaFenetre, adresseInterface, fond, co
     return etat();
   });
 
-  return {
-    /** Au lancement : le raccourci, si le réglage le veut. */
-    demarrer() {
-      if (reglages.actif && !tenir(reglages.raccourci)) console.error("[helix] raccourci partout : déjà pris par une autre application.");
-    },
-  };
+  return { demarrer: () => raccourci.demarrer() };
 }
 
 module.exports = { installerPartout, preparerWayland };

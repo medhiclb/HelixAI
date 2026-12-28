@@ -30,11 +30,12 @@ import { features } from "@/config/branding";
 import type { ResultatInvitation } from "@/lib/invitations";
 import { useSessions } from "@/hooks/useSessions";
 import { currentUser } from "@/lib/store/identity";
-import type { Project } from "@/lib/store/projects";
+import { getProject, type Project } from "@/lib/store/projects";
 import type { Session } from "@/lib/store/sessions";
 import { useFormats } from "@/lib/formats";
 import { cn } from "@/lib/cn";
 import { t, tf } from "@/lib/i18n";
+import { useDemandeOuverture } from "@/hooks/useDemandeOuverture";
 
 const tabs = [
   { id: "tous", label: t("Tous") },
@@ -64,6 +65,7 @@ export function ProjetsPage() {
   const [query, setQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [detail, setDetail] = useState<Project | null>(null);
+  useDemandeOuverture("projet", (id) => setDetail(getProject(id) ?? null));
 
   const me = currentUser();
 
