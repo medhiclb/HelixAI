@@ -63,10 +63,10 @@ let actives = 0;
  * qui transcrit dans la langue de l'interface (Whisper multilingue les connaît).
  * Russe et hindi le 14/12/2026, avec les langues de l'interface.
  */
-const LANGUES = new Set(["fr", "en", "de", "es", "it", "nl", "pt", "zh", "ja", "ar", "ru", "hi"]);
+export const LANGUES = new Set(["fr", "en", "de", "es", "it", "nl", "pt", "zh", "ja", "ar", "ru", "hi"]);
 
 /** Fils de calcul : 8 au plus, mesuré comme le meilleur réglage sur un M4. */
-const FILS = Math.max(1, Math.min(8, availableParallelism()));
+export const FILS = Math.max(1, Math.min(8, availableParallelism()));
 
 /** Dossier des fichiers temporaires, sous le dossier de données de l'instance. */
 export const dossierTemporaire = (): string =>

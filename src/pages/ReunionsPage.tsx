@@ -5,6 +5,7 @@ import {
   Bot,
   Calendar,
   CalendarClock,
+  Captions,
   Check,
   ClipboardList,
   Copy,
@@ -86,6 +87,7 @@ import { enumerer, t, tf, lister } from "@/lib/i18n";
 import { nomDuPays } from "@/lib/fournisseurs";
 import { copierTexte } from "@/lib/pressePapiers";
 import { RendezVousVue } from "@/components/reunions/RendezVousVue";
+import { SousTitresDirect } from "@/components/reunions/SousTitresDirect";
 
 /**
  * Réunions : enregistrer au micro, importer un fichier, ou envoyer le bot à
@@ -116,7 +118,7 @@ export function ReunionsPage() {
    * le suivre après. Ici plutôt que dans un écran d'agenda (il n'y en a pas) :
    * c'est dans Réunions que le rendez-vous s'enregistre et se résume.
    */
-  const [vue, setVue] = useState<"enregistrements" | "rendez-vous">("enregistrements");
+  const [vue, setVue] = useState<"enregistrements" | "rendez-vous" | "direct">("enregistrements");
   const choixFichier = useRef<HTMLInputElement>(null);
   const pont = pontBot();
 
@@ -311,12 +313,15 @@ export function ReunionsPage() {
         options={[
           { id: "enregistrements", label: t("Enregistrements"), icon: Mic },
           { id: "rendez-vous", label: t("Rendez-vous"), icon: CalendarClock },
+          { id: "direct", label: t("Sous-titres en direct"), icon: Captions },
         ]}
         value={vue}
         onChange={(v) => setVue(v as typeof vue)}
       />
 
-      {vue === "rendez-vous" ? (
+      {vue === "direct" ? (
+        <SousTitresDirect installee={etat?.transcription.installee !== false} />
+      ) : vue === "rendez-vous" ? (
         <RendezVousVue onEnregistrer={() => setVue("enregistrements")} />
       ) : (
       <>

@@ -91,6 +91,15 @@ const ARTICLES: Article[] = [
     corps: t("Réglages, Banc d'essai. Cochez les modèles à comparer et les épreuves, puis « Lancer ». Les modèles passent l'un après l'autre ; vous pouvez fermer la page, le travail continue dans l'instance.\n\nVitesse : temps de chargement, attente du premier mot, jetons écrits et lus par seconde.\n\nQuestions intégrées : huit domaines, du raisonnement au code, qui est vraiment exécuté dans une machine isolée. Le banc rapide pose 24 questions, le complet 64. Commencez par le rapide.\n\nGSM8K et MMLU : deux jeux publics connus, pour situer un modèle. Ils sont téléchargés une fois.\n\nVos questions : écrivez vos vrais cas, ou importez un CSV (la question, la réponse attendue, puis « contient », « exact », « nombre » ou « juge »). Avec « juge », un modèle que vous choisissez compare la réponse à la vôtre.\n\nLe classement montre une fourchette à côté de chaque note : si deux fourchettes se chevauchent largement, rien ne prouve qu'un modèle est meilleur que l'autre. « Voir les réponses » montre ce que chaque modèle a écrit, et l'exporte en CSV ou en JSON.\n\nUn modèle qui tombe en panne n'est pas mal noté : son échec est dit, et « Reprendre » le refait. Pour une mesure juste, laissez la machine tranquille pendant le banc d'essai.\n\nVos bancs d'essai et vos questions ne sont vus que de vous. Avec un modèle en ligne, les questions partent chez son fournisseur, qui peut les facturer."),
   },
   {
+    // Sous-titres en direct (28/12/2026, gateway/src/sousTitres.ts).
+    id: "sous-titres",
+    titre: t("Sous-titres en direct"),
+    resume: t("Lire ce qui se dit, au fil de la réunion, dans sa langue."),
+    motsCles: ["sous-titre", "direct", "traduire", "traduction", "reunion", "malentendant", "surdite", "langue", "transcription", "micro"],
+    lien: "/reunions",
+    corps: t("Dans Réunions, onglet « Sous-titres en direct », choisissez la langue parlée (ou la détection automatique), une langue de traduction si vous en voulez une, puis « Commencer ». Chaque phrase s'écrit après une courte pause, en trois tailles au choix, et en plein écran.\n\nPour une réunion en ligne, laissez le son sortir des haut-parleurs : c'est le micro du poste qui écoute. Un casque empêcherait Helix d'entendre les autres.\n\nLa transcription et la traduction se font sur la machine de votre instance. Le son est effacé dès qu'il est transcrit, et le texte disparaît quand vous quittez la page : copiez-le ou enregistrez-le avant si vous voulez le garder. Pour garder le son et un compte rendu, utilisez plutôt « Enregistrer au micro »."),
+  },
+  {
     // Mode Auto selon la demande (28/12/2026, gateway/src/modeAuto.ts).
     id: "mode-auto",
     titre: t("Le mode Auto : le bon modèle selon la demande"),

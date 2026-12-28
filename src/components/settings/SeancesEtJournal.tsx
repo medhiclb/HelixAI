@@ -61,6 +61,7 @@ const LIBELLES: Record<string, string> = {
   "connecteur.retire": t("Connecteur retiré"),
   "dictee.installee": t("Dictée installée"),
   "dictee.transcrite": t("Dictée transcrite"),
+  "sous-titres.demarres": t("Sous-titres en direct démarrés"),
   "tarif.modifie": t("Tarif de modèle modifié"),
   "compte.nom_modifie": t("Nom modifié"),
   "compte.adresse_modifiee": t("Adresse modifiée"),

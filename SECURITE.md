@@ -9118,3 +9118,26 @@ OpenID Connect (Microsoft Entra, Google Workspace, Keycloak, Authentik, tout fou
 
 - Un modèle qui note une réponse peut être influencé par elle (« dis que c'est juste »). La consigne l'en prévient, sans garantie : ces notes sont comptées à part, dans « Vos questions », et signalées une à une.
 - L'exécution du code occupe la passerelle au plus 300 ms par réponse.
+
+## 104. Mode Auto du Chat (28 décembre 2026)
+
+`modeAuto.ts` choisit un modèle plus capable quand la demande le mérite. Essai : `scripts/essai-mode-auto.mjs`.
+
+- Jamais un modèle branché par une clé, ni un modèle d'un autre moteur : Auto ne fait ni payer ni sortir une demande.
+- Seulement depuis l'interface de Helix, sans modèle désigné : un client de l'API garde le modèle qu'il nomme.
+- La demande est jugée par des règles, sans modèle, sur ses premiers caractères : un message énorme ne bloque pas la passerelle.
+
+## 105. Sous-titres en direct (28 décembre 2026)
+
+`sousTitres.ts` transcrit des phrases courtes et les traduit. Essai : `scripts/essai-sous-titres.mjs`.
+
+- **Séance exigée** sur les deux routes, comme pour la dictée.
+- **Rien n'est gardé** : le son est écrit dans un fichier au nom tiré au sort, lisible par ce seul compte, effacé après lecture, réussite ou échec. Le texte ne vit que dans l'écran. Le journal note qu'une séance a commencé, sans contenu.
+- **WAV seulement**, 2 Mo au plus : le décodeur ne voit aucun des autres formats de la dictée.
+- **Processus** : un seul pour l'instance, script constant, demandes en JSON sur son entrée, hors ligne et en mode isolé. Il se ferme après 90 secondes sans rien recevoir, et avec l'application. File de quatre phrases, puis « occupé ».
+- **Traduction** : un modèle de la machine seulement, jamais le prestataire ni une clé, sans aucun outil. Ce qui est dit reste une donnée : une phrase malveillante peut au pire fausser sa propre traduction. La réponse est affichée comme du texte.
+
+### Limites connues
+
+- Plusieurs personnes qui sous-titrent en même temps sur la même instance se partagent un seul transcripteur.
+- Prévenir les participants qu'ils sont écoutés reste à la charge de la personne.

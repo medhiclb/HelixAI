@@ -101,7 +101,7 @@ export const BORNES = {
 } as const;
 
 /** Les langues proposées : le nom que lit le modèle, et l'étiquette écrite dans le document. */
-const LANGUES_CIBLES: Record<string, { nom: string; etiquette: string }> = {
+export const LANGUES_CIBLES: Record<string, { nom: string; etiquette: string }> = {
   fr: { nom: "French", etiquette: "fr-FR" },
   en: { nom: "English", etiquette: "en-US" },
   es: { nom: "Spanish", etiquette: "es-ES" },

@@ -9808,3 +9808,16 @@ panne graphique a disparu, Qwen3 8B se charge en 11 s. Le banc de l'application 
 modèle à travers LM Studio et commencé la vitesse, puis a été arrêté à la demande de Medhi (le Mac
 ramait). GSM8K, MMLU et la réflexion avec un vrai modèle restent donc à essayer, Mac libre. Les README
 espagnol, allemand, japonais et arabe, restés à 2026.1102.4, sont remis à niveau.
+
+### 28/12/2026 : huit fonctions demandées par Medhi
+
+« lance tout l'ami avec autant de sous-agents que tu veux, réponds aux tickets ».
+
+- **Mode Auto selon la demande** (`modeAuto.ts`) : garde le modèle prêt pour les questions simples, passe à un
+  modèle nettement meilleur pour le code, un long document ou un raisonnement. Le banc d'essai de la personne
+  prime, puis les notes ECI, puis la taille. Essayé avec un faux moteur ; pas encore avec deux vrais modèles.
+- **Image du banc à partager** (`imageBanc.ts`) et **exemples pendant le premier téléchargement** (`exemples.ts`).
+- **Sous-titres en direct** (`sousTitres.ts`, Réunions) : Whisper reste ouvert au lieu d'être relancé à chaque
+  phrase. Mesuré sur le Mac M4 16 Go avec le modèle small : 2,8 s pour la première phrase, chargement compris,
+  puis 0,8 à 1,6 s. Écran vu de bout en bout avec un son joué à la place du micro et une traduction simulée.
+  Pas encore essayé : un vrai micro dans une vraie réunion, la traduction par un vrai modèle, Windows, Linux.

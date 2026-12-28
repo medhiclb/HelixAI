@@ -180,6 +180,7 @@ export type AuditAction =
   | "code.sous_agent_modifie"
   | "code.sous_agent_supprime"
   | "dictee.transcrite"
+  | "sous-titres.demarres"
   /*
    * Tarif d'un modèle distant. C'est lui qui transforme des jetons en euros sur
    * l'écran de consommation : un tarif changé en silence changerait après coup

@@ -1737,6 +1737,14 @@ Réglages, API développeur : créez une clé d'usage « Lire mes bases de conna
 l'adresse `https://<instance>/mcp` et la clé à un logiciel compatible MCP. Trois outils en lecture :
 `list_knowledge_bases`, `search_knowledge_bases`, `read_document`.
 
+## Sous-titres en direct
+
+Réunions, onglet « Sous-titres en direct » : chaque phrase entendue par le micro s'écrit après une courte pause, et se traduit si vous choisissez une langue. Tout se fait sur la machine de l'instance. Le son est effacé dès qu'il est transcrit ; copiez ou enregistrez le texte avant de quitter la page. Pour une réunion en ligne, laissez le son sortir des haut-parleurs.
+
+## Mode Auto
+
+Dans le Chat, « Auto » garde le modèle déjà prêt pour les questions simples, et passe à un modèle plus capable de votre machine pour du code, un long document ou un raisonnement. Une ligne sous la réponse le dit. Un modèle branché par une clé n'est jamais choisi d'office.
+
 ## Comparer les modèles : le banc d'essai
 
 Réglages, Banc d'essai : les mêmes épreuves pour chaque modèle choisi, sur la machine qui sert vraiment.

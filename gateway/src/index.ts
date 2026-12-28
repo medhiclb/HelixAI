@@ -190,6 +190,7 @@ import { oublierAtelier } from "./bureau.ts";
 import { pdfDisponible, produirePdf, TEXTE_PDF_MAX } from "./pdf.ts";
 import { markdownVersDocx, TEXTE_DOCX_MAX } from "./ooxml.ts";
 import { lireAudio, transcrire, ErreurDictee } from "./dictee.ts";
+import * as sousTitres from "./sousTitres.ts";
 import {
   etat as courrierEtat,
   configurer as configurerCourrier,
@@ -1522,6 +1523,35 @@ async function handleDictee(
   }
 }
 
+/** Dernière phrase reçue de chaque compte : une séance de sous-titres s'écrit une fois au journal, pas à chaque phrase. */
+const seancesSousTitres = new Map<string, number>();
+
+/** Sous-titres en direct (sousTitres.ts, 28/12/2026) : une phrase de son, ou une phrase à traduire. */
+async function handleSousTitres(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  try {
+    if (path === "/helix/sous-titres/traduire") {
+      const arret = new AbortController();
+      res.on("close", () => {
+        if (!res.writableFinished) arret.abort();
+      });
+      const r = await sousTitres.traduirePhrase((await readJson(req).catch(() => ({}))) as Record<string, unknown>, qui.userId, arret.signal);
+      return send(res, r.ok ? 200 : r.statut, r.ok ? { texte: r.texte, modele: r.modele } : { error: { message: r.message } });
+    }
+    const phrase = await sousTitres.transcrirePhrase(await lireAudio(req), url.searchParams.get("langue") ?? "");
+    const avant = seancesSousTitres.get(qui.userId) ?? 0;
+    seancesSousTitres.set(qui.userId, Date.now());
+    if (Date.now() - avant > 10 * 60_000) journaliser("sous-titres.demarres", qui.userId, {});
+    send(res, 200, phrase);
+  } catch (err) {
+    const connue = err instanceof ErreurDictee;
+    if (!connue) console.error("[gateway] sous-titres", err);
+    send(res, connue ? err.statut : 500, { error: { message: connue ? err.message : t("Ce passage n'a pas pu être transcrit.") } });
+    if (connue && err.statut === 413) res.once("finish", () => req.destroy());
+  }
+}
+
 /**
  * Sauvegarde de l'instance (sauvegarde.ts, 24/12/2026). L'administrateur seul :
  * une sauvegarde contient tout, y compris ce que les autres gardent pour eux.
@@ -2376,6 +2406,8 @@ const EXECUTION: { methode: string; chemin: string }[] = [
   { methode: "POST", chemin: "/helix/videos/creer" },
   { methode: "POST", chemin: "/helix/videos/scenario" },
   { methode: "POST", chemin: "/helix/dictee" },
+  { methode: "POST", chemin: "/helix/sous-titres" },
+  { methode: "POST", chemin: "/helix/sous-titres/traduire" },
   /*
    * Approuver une action, ou desserrer le niveau d'approbation, engage une
    * personne autant qu'exécuter l'outil lui-même. Sans séance, le jeton
@@ -7673,6 +7705,7 @@ const traiter = (
     if (req.method === "POST" && path === "/helix/dictee/installer")
       return handleDicteeInstaller(req, res, url);
     if (req.method === "POST" && path === "/helix/dictee") return handleDictee(req, res, url);
+    if (req.method === "POST" && (path === "/helix/sous-titres" || path === "/helix/sous-titres/traduire")) return handleSousTitres(req, res, url, path);
     if ((req.method === "GET" && path === "/helix/sauvegarde") || (req.method === "POST" && path.startsWith("/helix/sauvegarde/"))) return handleSauvegarde(req, res, url, path);
     if (req.method === "POST" && path === "/helix/ocr") return avecSeance(req, res, url, () => handleOcr(req, res));
 
@@ -7949,6 +7982,7 @@ function arreterProprement(): void {
   arreterCodex();
   // Un entraînement orphelin garderait plusieurs Go de mémoire graphique.
   entrainement.arreterEnPartant();
+  sousTitres.arreterEnPartant();
   stopLmStudioIfStarted();
   // Le moteur ouvert (Mac Intel), ou le modèle lu depuis le disque, s'arrête avec la passerelle qui l'a lancé : il garderait le modèle en mémoire.
   arreterLlama();
