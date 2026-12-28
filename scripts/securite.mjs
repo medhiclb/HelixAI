@@ -6388,7 +6388,7 @@ console.log("\n14. Chaîne d'approvisionnement : versions figées, empreintes é
   const norm = (n) => n.toLowerCase().replace(/[-_.]+/g, "-");
 
   // Paquets Python de l'atelier et de la dictée.
-  const lignes = [...figes.bureautique, ...figes.dictee];
+  const lignes = [...figes.bureautique, ...figes.dictee, ...figes.voix];
   const malFigees = lignes.filter((l) => !/^[A-Za-z0-9._-]+==[^\s;]+/.test(l) || !/--hash=sha256:[0-9a-f]{64}/.test(l) || /--(extra-)?index-url|https?:|\s-e\s|@\s*file:/.test(l));
   verifier("atelier et dictée : chaque paquet Python (dépendances comprises) a sa version figée et au moins une empreinte SHA-256, sans autre index", lignes.length > 30 && malFigees.length === 0, malFigees.slice(0, 3).join(" | ") || `${lignes.length} lignes`);
   const nomsFiges = new Set(figes.bureautique.map((l) => norm(l.split("==")[0])));
@@ -6398,7 +6398,7 @@ console.log("\n14. Chaîne d'approvisionnement : versions figées, empreintes é
   verifier("atelier : chaque bibliothèque Python annoncée à l'écran est dans la liste figée", nomsPython.length === 10 && oubliesPython.length === 0, oubliesPython.join(", ") || `${nomsPython.length} noms`);
   verifier("dictée : faster-whisper est figé dans sa liste, et les paquets communs ont la même version que dans l'atelier", figes.dictee.some((l) => /^faster-whisper==1\./.test(l)) && figes.bureautique.every((l) => figes.dictee.includes(l)), "divergence");
   const appelsPip = [...sansCommentaires(atelier).matchAll(/lancer\(\s*(?:pip|pipVenv\(\)),\s*\[\s*"install"[^\]]*\]/g)].map((m) => m[0]);
-  verifier("atelier et dictée : pip n'installe que la liste figée (--require-hashes, --no-deps, --only-binary), jamais un nom seul", appelsPip.length === 2 && appelsPip.every((a) => a.includes("OPTIONS_PIP_FIGEES") && a.includes('"-r"')) && /OPTIONS_PIP_FIGEES = \["--require-hashes", "--no-deps", "--only-binary=:all:"\]/.test(atelier) && !/"--upgrade"/.test(sansCommentaires(atelier)), appelsPip.join(" / ") || "aucun appel trouvé");
+  verifier("atelier et dictée : pip n'installe que la liste figée (--require-hashes, --no-deps, --only-binary), jamais un nom seul", appelsPip.length === 3 && appelsPip.every((a) => a.includes("OPTIONS_PIP_FIGEES") && a.includes('"-r"')) && /OPTIONS_PIP_FIGEES = \["--require-hashes", "--no-deps", "--only-binary=:all:"\]/.test(atelier) && !/"--upgrade"/.test(sansCommentaires(atelier)), appelsPip.join(" / ") || "aucun appel trouvé");
 
   // Bibliothèques Node de l'atelier.
   const nomsNode = nomsAtelier.filter((n) => !nomsPython.includes(n));
