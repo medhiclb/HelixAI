@@ -214,6 +214,7 @@ function installerAssistant(options) {
       fullscreenable: false,
       skipTaskbar: true,
       alwaysOnTop: true,
+      ...(process.platform === "darwin" ? { type: "panel" } : {}),
       // macOS : le premier clic sur la pastille d'une application inactive compte.
       acceptFirstMouse: true,
       title: nom,
@@ -229,7 +230,13 @@ function installerAssistant(options) {
       },
     });
     pastille.setAlwaysOnTop(true, "floating");
-    if (process.platform === "darwin") pastille.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    /*
+     * `skipTransformProcessType` : sans lui, macOS reclasse toute l'application
+     * en accessoire, et son icône quitte le Dock dès que la pastille paraît
+     * (signalé par Medhi et mesuré le 29/12/2026 : Foreground devient UIElement).
+     * Le type « panel » garde la pastille par-dessus une application en plein écran.
+     */
+    if (process.platform === "darwin") pastille.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     pastille.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     pastille.webContents.on("will-navigate", (evenement) => evenement.preventDefault());
     pastille.webContents.on("did-finish-load", envoyerEtat);

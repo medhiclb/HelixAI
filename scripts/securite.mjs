@@ -6398,6 +6398,9 @@ console.log("\n14. Chaîne d'approvisionnement : versions figées, empreintes é
   verifier("atelier : chaque bibliothèque Python annoncée à l'écran est dans la liste figée", nomsPython.length === 10 && oubliesPython.length === 0, oubliesPython.join(", ") || `${nomsPython.length} noms`);
   verifier("dictée : faster-whisper est figé dans sa liste, et les paquets communs ont la même version que dans l'atelier", figes.dictee.some((l) => /^faster-whisper==1\./.test(l)) && figes.bureautique.every((l) => figes.dictee.includes(l)), "divergence");
   const appelsPip = [...sansCommentaires(atelier).matchAll(/lancer\(\s*(?:pip|pipVenv\(\)),\s*\[\s*"install"[^\]]*\]/g)].map((m) => m[0]);
+  // Une pastille ne doit pas retirer l'application du Dock (29/12/2026).
+  const surTousLesBureaux = readdirSync(join(RACINE, "electron")).filter((f) => f.endsWith(".cjs")).flatMap((f) => src("electron", f).match(/setVisibleOnAllWorkspaces\(true[^)]*\)/g) ?? []);
+  verifier("macOS : aucune fenêtre visible sur tous les bureaux ne retire l'application du Dock", surTousLesBureaux.length > 0 && surTousLesBureaux.every((x) => x.includes("skipTransformProcessType: true")), surTousLesBureaux.join(" / ") || "aucun appel");
   verifier("atelier et dictée : pip n'installe que la liste figée (--require-hashes, --no-deps, --only-binary), jamais un nom seul", appelsPip.length === 3 && appelsPip.every((a) => a.includes("OPTIONS_PIP_FIGEES") && a.includes('"-r"')) && /OPTIONS_PIP_FIGEES = \["--require-hashes", "--no-deps", "--only-binary=:all:"\]/.test(atelier) && !/"--upgrade"/.test(sansCommentaires(atelier)), appelsPip.join(" / ") || "aucun appel trouvé");
 
   // Bibliothèques Node de l'atelier.
