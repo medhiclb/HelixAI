@@ -302,6 +302,8 @@ export type AuditAction =
   | "facture.paiement"
   | "facture.imprimee"
   | "facture.exportees"
+  /** Caviardage d'un document (caviardage.ts, 28/12/2026) : combien de pages et d'éléments ; jamais le texte, ni le nom du fichier. */
+  | "caviardage.repere"
   /** Boîte de réception (boiteReception.ts, 15/12/2026) : quelle source, combien de messages ; jamais d'adresse, d'objet ni de texte. */
   | "boite_reception.branchee"
   | "boite_reception.retiree"

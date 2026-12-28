@@ -106,7 +106,12 @@ class FabriqueTablesPdf {
   }
 }
 
-async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }, suivi?: SuiviLecture): Promise<string> {
+/**
+ * Ouvre un PDF avec pdf.js, dans la page. Partagé avec le caviardage
+ * (caviardage/document.ts, 28/12/2026), qui dessine pour l'œil : `dessin` prend
+ * les polices du poste pour celles que le fichier nomme sans les contenir.
+ */
+export async function ouvrirPdf(octets: Uint8Array, { dessin = false } = {}) {
   const pdfjs = await import("pdfjs-dist");
   /*
    * Sans Worker : pdf.js se rabat sur un traitement dans la page s'il trouve
@@ -119,7 +124,7 @@ async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }, suivi?: Sui
   const chargement = pdfjs.getDocument({
     data: octets,
     disableFontFace: true,
-    useSystemFonts: false,
+    useSystemFonts: dessin,
     stopAtErrors: false,
     /*
      * Tables de caractères d'Adobe (08/12/2026) : sans elles, un PDF dont les
@@ -144,7 +149,11 @@ async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }, suivi?: Sui
     if (nom === "PasswordException") throw new DocumentIllisible(t("PDF protégé par un mot de passe"));
     throw new DocumentIllisible(t("PDF illisible ou endommagé"));
   }
+  return { pdfjs, pdf, fermer: () => chargement.destroy() };
+}
 
+async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }, suivi?: SuiviLecture): Promise<string> {
+  const { pdfjs, pdf, fermer } = await ouvrirPdf(octets);
   const pages: string[] = [];
   const scannees: number[] = [];
   const nombrePages = pdf.numPages;
@@ -186,7 +195,7 @@ async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }, suivi?: Sui
       }
     }
   }
-  await chargement.destroy();
+  await fermer();
 
   if (pages.join("").replace(/\s/g, "").length === 0 || (scannees.length === total && lues === 0)) {
     if (refus instanceof Error && refus.message) throw new DocumentIllisible(refus.message);

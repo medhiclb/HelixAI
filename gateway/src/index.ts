@@ -126,6 +126,7 @@ import * as modelesMetier from "./modelesMetier.ts";
 import * as documentsTypes from "./documentsTypes.ts";
 import * as traductions from "./traductions.ts";
 import * as factures from "./factures.ts";
+import * as caviardage from "./caviardage.ts";
 import * as arene from "./arene.ts";
 import * as banc from "./banc.ts";
 import * as boiteReception from "./boiteReception.ts";
@@ -1632,7 +1633,8 @@ async function handleOcr(req: http.IncomingMessage, res: http.ServerResponse): P
       if (taille > ocr.IMAGE_MAX) throw trop;
       morceaux.push(morceau as Buffer);
     }
-    send(res, 200, await ocr.lire(Buffer.concat(morceaux), langue()));
+    // `positions` : où est chaque mot, pour le caviardage d'un scan (28/12/2026).
+    send(res, 200, await ocr.lire(Buffer.concat(morceaux), langue(), new URL(req.url ?? "/", "http://x").searchParams.get("positions") === "1"));
   } catch (err) {
     const connue = err instanceof ocr.ErreurOcr;
     if (!connue) console.error("[gateway] ocr", err);
@@ -2599,6 +2601,8 @@ const routeDocumentsTypes = (chemin: string) => chemin === "/helix/documents-typ
 const routeTraductions = (chemin: string) => chemin === "/helix/traductions" || chemin.startsWith("/helix/traductions/");
 // Devis et factures (28/12/2026) : chacun ne voit, n'émet et n'exporte que les siens, administrateur compris.
 const routeFactures = (chemin: string) => chemin === "/helix/factures" || chemin.startsWith("/helix/factures/");
+// Caviarder un document (28/12/2026) : la liste de noms lue est celle de qui demande, et rien n'est gardé.
+const routeCaviardage = (chemin: string) => chemin.startsWith("/helix/caviardage/");
 // Boîte de réception (15/12/2026) : chacun ne lit, ne règle et ne relève que la sienne.
 const routeAutomatisations = (chemin: string) => chemin === "/helix/automatisations" || chemin.startsWith("/helix/automatisations/");
 const routeBoiteReception = (chemin: string) => chemin === "/helix/boite-reception" || chemin.startsWith("/helix/boite-reception/");
@@ -2646,6 +2650,7 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeDocumentsTypes(chemin) ||
   routeTraductions(chemin) ||
   routeFactures(chemin) ||
+  routeCaviardage(chemin) ||
   routeBoiteReception(chemin) ||
   routeAutomatisations(chemin) ||
   routeArene(chemin) ||
@@ -6614,6 +6619,26 @@ async function handleBanc(req: http.IncomingMessage, res: http.ServerResponse, u
   return rendre(await banc[m[2] as "arreter" | "reprendre" | "supprimer"](m[1]!, moi));
 }
 
+/* ------------------------------ caviarder un document ------------------------------ */
+
+/**
+ * Repérage pour le caviardage (caviardage.ts, 28/12/2026). Une séance ; le
+ * texte est lu, des positions repartent, rien n'est écrit. Le corps d'une
+ * demande refusée n'est jamais journalisé.
+ */
+async function handleCaviardage(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const reperer = path === "/helix/caviardage/reperer";
+  if (req.method !== "POST" || (!reperer && path !== "/helix/caviardage/noms")) return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+  const b = await readJson(req, reperer ? caviardage.BORNES.corps : 128 * 1024).catch((err: Error) => (/volumineux/.test(err.message) ? "trop" : null));
+  if (b === "trop") return send(res, 413, { error: { message: t("Ce document contient trop de texte pour être caviardé en une fois.") } });
+  if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+  const corps = b as Record<string, unknown>;
+  const r = reperer ? await caviardage.trouver(corps, qui.userId) : await caviardage.nomsParModele(corps);
+  return r.ok ? send(res, 200, r.valeur) : send(res, r.statut, { error: { message: r.message } });
+}
+
 /* ------------------------------ masquage avant l'envoi ------------------------------ */
 
 /**
@@ -7977,6 +8002,7 @@ const traiter = (
     if (routeBoiteReception(path)) return handleBoiteReception(req, res, url, path);
     if (routeArene(path)) return handleArene(req, res, url, path);
     if (routeBanc(path)) return handleBanc(req, res, url, path);
+    if (routeCaviardage(path)) return handleCaviardage(req, res, url, path);
     if (routeAnonymisation(path)) return handleAnonymisation(req, res, url, path);
     if (routeSousAgentsCode(path)) return handleSousAgentsCode(req, res, url, path);
     if (routeConnaissances(path)) return handleConnaissances(req, res, url, path);

@@ -150,6 +150,9 @@ async function nomsDesComptes(): Promise<string[]> {
   }
 }
 
+/** Tous les noms à masquer pour une personne : sa liste, et les comptes de l'instance (caviardage.ts, 28/12/2026). */
+export const nomsConnusDe = async (userId: string): Promise<string[]> => [...(await nomsDe(userId)), ...(await nomsDesComptes())];
+
 /**
  * Un tableau neuf pour un texte qui part hors d'une demande du Chat : la
  * boîte de réception, quand la personne a choisi un modèle distant
@@ -184,7 +187,16 @@ const DELAI_DETECTION_MS = 25_000;
  * s'appliquent. Un nom n'est gardé que s'il figure dans le texte.
  */
 export async function nomsParModeleLocal(textes: readonly string[]): Promise<string[]> {
-  const texte = textes.join("\n\n").slice(0, 12_000);
+  const r = await releverNomsParModeleLocal(textes.join("\n\n").slice(0, 12_000));
+  return typeof r === "string" ? [] : r;
+}
+
+/**
+ * La même lecture, qui dit pourquoi elle n'a rien rendu : aucun modèle prêt,
+ * ou une réponse inutilisable. Le caviardage le montre à la personne, au lieu
+ * de laisser croire que le texte a été lu (28/12/2026).
+ */
+export async function releverNomsParModeleLocal(texte: string): Promise<string[] | "absent" | "echec"> {
   if (texte.trim().length < 3) return [];
   let candidats;
   try {
@@ -192,8 +204,9 @@ export async function nomsParModeleLocal(textes: readonly string[]): Promise<str
       (m) => (m.origine ?? "local") === "local" && m.loaded !== false && m.roles.includes("chat") && !m.entraine && !m.proprietaire,
     );
   } catch {
-    return [];
+    return "absent";
   }
+  if (candidats.length === 0) return "absent";
   for (const m of candidats.slice(0, 1)) {
     const backend = backendById(m.backendId);
     if (!backend || (backend.origine ?? "local") !== "local") continue;
@@ -239,7 +252,7 @@ export async function nomsParModeleLocal(textes: readonly string[]): Promise<str
       continue;
     }
   }
-  return [];
+  return "echec";
 }
 
 /* ------------------------------------------------------------------------ */

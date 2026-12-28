@@ -154,6 +154,15 @@ const ARTICLES: Article[] = [
     corps: t("Services, Devis et factures. Remplissez d'abord la fiche de votre entreprise, puis créez un devis ou une facture. Dans un Chat, avec les Outils activés, « Fais un devis pour… » prépare un brouillon avec vos lignes et vos prix ; relisez-le toujours.\n\nLes totaux et la TVA sont calculés par l'instance, jamais par le modèle. « Relire et émettre » montre le total et les mentions qui semblent manquer, puis donne au document son numéro.\n\nUne facture émise ne se modifie plus et ne se supprime plus : corrigez-la par un avoir. Un devis marqué accepté se transforme en facture, en entier ou par acomptes.\n\n« Exporter en CSV » donne un tableau pour votre comptable ; « Tout enregistrer », une archive de tout ce qui est émis. En France, une entreprise garde ses factures dix ans : enregistrez cette archive ailleurs, régulièrement et avant d'effacer votre compte.\n\nRien n'est envoyé à vos clients ni à l'administration. Entre entreprises françaises, la facture électronique passe par une plateforme agréée."),
   },
   {
+    // Caviarder un document (28/12/2026, src/lib/caviardage).
+    id: "caviarder-document",
+    titre: t("Caviarder un PDF avant de l'envoyer"),
+    resume: t("Masquer noms, coordonnées et numéros dans un nouveau PDF, sans toucher à l'original."),
+    motsCles: ["caviarder", "caviardage", "masquer", "cacher", "anonymiser", "noircir", "pdf", "rgpd", "confidentiel", "nom", "iban"],
+    lien: "/services/caviardage",
+    corps: t("Services, Caviarder un document : choisissez un PDF, ou ouvrez le menu « … » d'un PDF dans Fichiers, puis « Caviarder ». Les noms de votre liste (Réglages, Confidentialité), les noms précédés d'une civilité, les e-mails, téléphones, adresses, IBAN, cartes et numéros de sécurité sociale sont proposés.\n\nRelisez chaque page : la recherche peut oublier un élément. Cliquez sur un cache pour le retirer ou le remettre. Écrivez un mot pour le masquer partout, ou tracez un rectangle avec la souris. Au clavier, « Ajouter un rectangle » en pose un : les flèches le déplacent, Maj et les flèches changent sa taille, Suppr le retire. « Résultat » montre la page telle qu'elle sera.\n\nLe nouveau PDF est fait d'images. Ce qui est masqué n'y existe plus, même caché : ni texte à copier, ni pièce jointe, ni note cachée, ni nom d'auteur. En échange, son texte ne se sélectionne plus et le fichier peut être plus lourd.\n\nUne page scannée est lue automatiquement, parfois avec des erreurs. Une signature, une photo ou une écriture à la main ne sont pas repérées : tracez un rectangle.\n\nRien ne part ailleurs que sur votre instance. Elle lit le texte, et l'image des pages scannées, pour proposer quoi masquer, sans les garder ; aucun modèle en ligne n'est utilisé. Rien n'est enregistré tant que vous ne téléchargez pas le résultat ou ne le rangez pas dans Fichiers."),
+  },
+  {
     // Traduire un document (24/12/2026, gateway/src/traductions.ts).
     id: "traduire-document",
     titre: t("Traduire un document Word ou PowerPoint"),

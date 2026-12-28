@@ -49,6 +49,9 @@ const REGLES: { methode: string; chemin: string; regle: Regle }[] = [
   { methode: "POST", chemin: "/helix/sauvegarde/regler", regle: { max: 10, fenetreMs: 60_000 } },
   // Une page scannée : une à trois secondes de calcul. Un long PDF en envoie une après l'autre.
   { methode: "POST", chemin: "/helix/ocr", regle: { max: 240, fenetreMs: 60_000 } },
+  // Caviardage (caviardage.ts) : tout le texte d'un document passe par les règles ; un modèle local en lit un morceau à la fois.
+  { methode: "POST", chemin: "/helix/caviardage/reperer", regle: { max: 30, fenetreMs: 60_000 } },
+  { methode: "POST", chemin: "/helix/caviardage/noms", regle: { max: 120, fenetreMs: 60_000 } },
   // Traduire un document (traductions.ts) : l'archive est relue en entier avant de répondre.
   { methode: "POST", chemin: "/helix/traductions", regle: { max: 20, fenetreMs: 60_000 } },
   { methode: "POST", chemin: "/helix/traductions/depuis-fichiers", regle: { max: 20, fenetreMs: 60_000 } },

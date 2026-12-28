@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Boxes, FileText, Inbox, Film, Languages, Mic, Receipt, Search, Grid2X2, Calendar, FolderOpen, GraduationCap, Workflow } from "lucide-react";
+import { ArrowUpRight, Boxes, EyeOff, FileText, Inbox, Film, Languages, Mic, Receipt, Search, Grid2X2, Calendar, FolderOpen, GraduationCap, Workflow } from "lucide-react";
 import { features } from "@/config/branding";
 import { Input } from "@/components/ui/Field";
 import { t } from "@/lib/i18n";
@@ -15,6 +15,8 @@ export function ServicesPage(){
   {id:'documents-types',titre:t("Documents types"),description:t("Déposez vos modèles Word : les champs sont remplis depuis un Chat, une fiche ou vos réponses, puis relus avant d'écrire le document."),categorie:t("Travail"),chemin:'/services/documents-types',icone:FileText},
   // Traduire un document (24/12/2026) : le même fichier Word ou PowerPoint, dans une autre langue.
   {id:'traduction',titre:t("Traduire un document"),description:t("Le même document Word ou PowerPoint dans une autre langue, mise en page gardée, par un modèle de cette machine."),categorie:t("Travail"),chemin:'/services/traduction',icone:Languages},
+  // Caviarder un document (28/12/2026) : un PDF neuf où ce qui est masqué n'existe plus.
+  {id:'caviardage',titre:t("Caviarder un document"),description:t("Masquez noms, coordonnées et numéros dans un PDF avant de l'envoyer. Vous relisez, puis un nouveau PDF est créé."),categorie:t("Travail"),chemin:'/services/caviardage',icone:EyeOff},
   // Devis et factures (28/12/2026) : brouillons préparés à la main ou depuis un Chat, montants calculés, numéro à la validation.
   {id:'factures',titre:t("Devis et factures"),description:t("Préparez vos devis et factures, à la main ou depuis un Chat. Les totaux sont calculés, vous relisez et validez."),categorie:t("Travail"),chemin:'/services/factures',icone:Receipt},
   // Boîte de réception (15/12/2026) : tri, résumé et brouillons par un modèle de la machine.

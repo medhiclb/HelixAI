@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  EyeOff,
   FileText,
   Folder,
   FolderInput,
@@ -364,6 +365,7 @@ export function BibliothequePage() {
                     setInfo(null);
                     if (mode === "supprimer") setASupprimer(e);
                     else if (mode === "traduire") navigate("/services/traduction", { state: { document: { id: e.id, nom: e.nom } } });
+                    else if (mode === "caviarder") navigate("/services/caviardage", { state: { document: { id: e.id, nom: e.nom } } });
                     else if (mode === "telecharger") void telechargerDocument(e).catch((err) => setErreur(message(err)));
                     else setEdition({ element: e, mode });
                   }}
@@ -456,7 +458,7 @@ function PastilleVisibilite({ element, groupes }: { element: ElementBibliotheque
   );
 }
 
-type Action = "renommer" | "visibilite" | "deplacer" | "supprimer" | "telecharger" | "traduire";
+type Action = "renommer" | "visibilite" | "deplacer" | "supprimer" | "telecharger" | "traduire" | "caviarder";
 
 function Ligne({
   element: e,
@@ -476,6 +478,7 @@ function Ligne({
   const actions: { id: Action; label: string; icon: typeof Pencil; danger?: boolean }[] = [
     ...(e.type === "document" ? [{ id: "telecharger" as const, label: t("Télécharger"), icon: Download }] : []),
     ...(e.type === "document" && EXTENSIONS_TRADUCTIBLES.test(e.nom) ? [{ id: "traduire" as const, label: t("Traduire"), icon: Languages }] : []),
+    ...(e.type === "document" && /\.pdf$/i.test(e.nom) ? [{ id: "caviarder" as const, label: t("Caviarder"), icon: EyeOff }] : []),
     ...(e.estProprietaire
       ? [
           { id: "renommer" as const, label: e.type === "dossier" ? t("Renommer, emoji et couleur") : t("Renommer"), icon: Pencil },

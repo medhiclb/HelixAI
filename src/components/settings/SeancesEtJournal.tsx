@@ -200,6 +200,7 @@ const LIBELLES: Record<string, string> = {
   "document_type.supprime": t("Document type supprimé"),
   "document_type.propose": t("Valeurs proposées pour un document type"),
   "document_type.rempli": t("Document type rempli"),
+  "caviardage.repere": t("Document relu pour être caviardé"),
   "traduction.lancee": t("Traduction d'un document lancée"),
   "traduction.terminee": t("Document traduit"),
   "traduction.echouee": t("Traduction d'un document échouée"),
