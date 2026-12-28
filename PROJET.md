@@ -9836,3 +9836,12 @@ espagnol, allemand, japonais et arabe, restés à 2026.1102.4, sont remis à niv
   60 lignes sur quatre pages, arabe). Pas essayé : un vrai modèle, une vraie coupure de courant, Windows, Linux,
   PostgreSQL. Aucun comptable n'a relu ; le nouvel article de la franchise de TVA (CIBS) est à confirmer sur
   legifrance avant de changer la mention « 293 B », admise jusqu'au 31/12/2027.
+- **Dicter partout** (`electron/dicter.cjs`) : second raccourci, éteint par défaut ; pastille qui ne prend pas le
+  clavier, texte écrit dans la fenêtre du premier appui. Essayé dans un vrai Electron avec un enregistrement et le
+  vrai Whisper small (M4) : phrase juste, presse-papiers rendu, terminal refusé. La frappe, elle, était simulée :
+  pas essayé dans de vraies applications, ni sous Windows ou Linux.
+- **Dossier surveillé et comparaison de documents** (Services) : un scan déposé est lu, inscrit, renommé et rangé,
+  et tout s'annule ; deux versions d'un document se comparent par programme, puis un modèle explique avec une
+  citation à l'appui. Pas essayé : un vrai modèle, un vrai disque externe ou réseau, Windows, Linux.
+- **Caviarder un PDF** (Services, et menu d'un PDF dans Fichiers) : `src/lib/caviardage`, `caviardage.ts`, `caviardageRegles.ts`. Les éléments à masquer sont proposés, la personne relit, puis un PDF neuf fait d'images est créé sur le poste et contrôlé avant d'être proposé. Vu pour de vrai le 28/12 dans un navigateur (français, arabe, fenêtre étroite). Pas essayé : un vrai modèle local pour les noms, l'application Electron, Windows, Linux, de très gros PDF, le tactile, un lecteur d'écran.
+- **Notes de frais (28/12/2026).** Services, « Notes de frais » : une photo ou un PDF de ticket est lu sur l'instance, par des règles ; un modèle local déjà en mémoire n'aide que sur ce qui manque, et seulement avec une valeur présente dans le texte. Ce qui est douteux reste vide, avec la ligne du ticket. Rien ne compte avant relecture. Doublons signalés, devise gardée, aucun taux de change ni barème kilométrique en dur. CSV, PDF avec justificatifs, archive. Aucune promesse fiscale à l'écran. Pas essayé : un vrai ticket photographié, un vrai téléphone, une photo HEIC, un vrai modèle local, Windows, Linux.

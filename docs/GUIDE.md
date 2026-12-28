@@ -1755,6 +1755,26 @@ Services, « Devis et factures ». Remplissez une fois la fiche de votre entrepr
 
 L'instance n'est pas une plateforme agréée de facturation électronique : elle n'envoie rien à l'administration. Faites relire vos premières factures par votre comptable.
 
+## Dicter dans toutes vos applications
+
+Réglages, Préférences : activez la dictée et choisissez le raccourci. Placez le curseur où vous voulez écrire, tapez le raccourci, parlez, tapez-le encore : le texte s'écrit à cet endroit. Dans un terminal, il s'affiche dans la pastille et vous le copiez. Sur Mac, donnez l'autorisation Accessibilité quand elle est demandée.
+
+## Surveiller un dossier de l'ordinateur
+
+Services, Automatisations, « Dossier surveillé sur cet ordinateur ». Choisissez le dossier où votre scanner enregistre : chaque nouveau document est lu, inscrit dans un tableau, puis renommé et rangé dans un sous-dossier si vous le demandez. « Annuler le rangement » le remet à sa place. Réservé à la personne qui tient l'instance, sur son propre poste.
+
+## Comparer deux documents
+
+Services, « Comparer deux documents », ou dans Fichiers le menu « … », puis « Comparer avec… ». Chaque ajout, retrait et modification est montré ; un modèle peut ensuite expliquer ce que cela change, avec le passage à l'appui. Export en Word ou en PDF.
+
+## Caviarder un PDF avant de l'envoyer
+
+Services, « Caviarder un document », ou le menu « … » d'un PDF dans Fichiers. Les noms, coordonnées et numéros trouvés sont proposés. Relisez chaque page : décochez ce qui doit rester, ajoutez un mot à masquer partout, tracez un rectangle sur une signature ou une photo. Un nouveau PDF est créé, fait d'images : ce qui est masqué n'y existe plus. L'original n'est pas modifié. La recherche peut oublier un élément : la relecture vous revient.
+
+## Notes de frais
+
+Services, « Notes de frais ». Photographiez vos tickets ou déposez des fichiers JPEG, PNG, WebP ou PDF. Chaque champ montre la ligne du ticket d'où il vient ; ce qui est douteux reste vide. Une dépense ne compte qu'une fois relue. La note s'enregistre en PDF avec ses justificatifs, en CSV ou en archive. Kilomètres et dépenses sans ticket se saisissent à la main.
+
 ## Mode Auto
 
 Dans le Chat, « Auto » garde le modèle déjà prêt pour les questions simples, et passe à un modèle plus capable de votre machine pour du code, un long document ou un raisonnement. Une ligne sous la réponse le dit. Un modèle branché par une clé n'est jamais choisi d'office.

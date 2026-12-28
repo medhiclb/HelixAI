@@ -187,7 +187,8 @@ const VOIES = [
   "cours", "square", "passage", "faubourg", "rond-point", "voie", "résidence", "residence", "lieu-dit", "hameau",
   "sentier", "esplanade", "promenade", "parvis", "villa", "cité", "cite", "ruelle", "chaussée", "chaussee", "montée",
 ].map(initialeLibre).join("|");
-const MOT_VOIE = "(?:\\p{Lu}[\\p{L}'’\\-]*|(?:l|d)['’]\\s?\\p{Lu}[\\p{L}'’\\-]*|\\d{1,4}(?:er|e)?)";
+// Un nombre entier, jamais le début d'un code postal : « … des Lilas 69003 Lyon » laissait « 3 Lyon » (28/12/2026).
+const MOT_VOIE = "(?:\\p{Lu}[\\p{L}'’\\-]*|(?:l|d)['’]\\s?\\p{Lu}[\\p{L}'’\\-]*|\\d{1,4}(?:er|e)?(?![\\p{L}\\d]))";
 const PARTICULE = "(?:de|du|des|la|le|les|aux|au|sur|sous|en|et|lès|les)";
 const ADRESSE = new RegExp(
   `(?<![\\p{L}\\d])\\d{1,4}(?:\\s?(?:bis|ter|quater|[A-D])(?![\\p{L}]))?,?[ \\u00A0]+(?:${VOIES})(?![\\p{L}])` +
@@ -268,7 +269,8 @@ function trouverNoms(texte: string, noms: readonly string[]): Trouvaille[] {
   const ajouter = (nom: string, casse: boolean) => {
     const propre = nom.trim().replace(/\s+/g, " ");
     if (propre.length < 2) return;
-    const cle = `${casse ? "c" : "i"}:${propre.toLowerCase()}`;
+    // Quand la casse compte, « Martin » et « MARTIN » sont deux motifs (28/12/2026).
+    const cle = casse ? `c:${propre}` : `i:${propre.toLowerCase()}`;
     if (vus.has(cle)) return;
     vus.add(cle);
     const corps = propre.split(" ").map(echapper).join("[ \\u00A0]+");

@@ -106,8 +106,12 @@ class FabriqueTablesPdf {
   }
 }
 
-/** Le PDF ouvert, à fermer par `chargement.destroy()` ; protégé ou abîmé, il est refusé avec sa raison. */
-async function ouvrirPdf(octets: Uint8Array) {
+/**
+ * Ouvre un PDF avec pdf.js, dans la page. Partagé avec le caviardage
+ * (caviardage/document.ts, 28/12/2026), qui dessine pour l'œil : `dessin` prend
+ * les polices du poste pour celles que le fichier nomme sans les contenir.
+ */
+export async function ouvrirPdf(octets: Uint8Array, { dessin = false } = {}) {
   const pdfjs = await import("pdfjs-dist");
   /*
    * Sans Worker : pdf.js se rabat sur un traitement dans la page s'il trouve
@@ -120,7 +124,7 @@ async function ouvrirPdf(octets: Uint8Array) {
   const chargement = pdfjs.getDocument({
     data: octets,
     disableFontFace: true,
-    useSystemFonts: false,
+    useSystemFonts: dessin,
     stopAtErrors: false,
     /*
      * Tables de caractères d'Adobe (08/12/2026) : sans elles, un PDF dont les
@@ -137,29 +141,31 @@ async function ouvrirPdf(octets: Uint8Array) {
     useWasm: false,
     wasmUrl: typeof location === "undefined" ? undefined : new URL("pdfjs/", location.href.replace(/[?#].*$/, "")).href,
   });
+  let pdf;
   try {
-    return { pdfjs, chargement, pdf: await chargement.promise };
+    pdf = await chargement.promise;
   } catch (err) {
     const nom = (err as { name?: string }).name;
     if (nom === "PasswordException") throw new DocumentIllisible(t("PDF protégé par un mot de passe"));
     throw new DocumentIllisible(t("PDF illisible ou endommagé"));
   }
+  return { pdfjs, pdf, fermer: () => chargement.destroy() };
 }
 
 /** Les premières pages d'un PDF en JPEG, pour les montrer (notes de frais, 28/12/2026). */
 export async function pagesEnImages(fichier: Blob, max: number, cote: number): Promise<{ pages: Blob[]; total: number }> {
-  const { chargement, pdf } = await ouvrirPdf(new Uint8Array(await fichier.arrayBuffer()));
+  const { pdf, fermer } = await ouvrirPdf(new Uint8Array(await fichier.arrayBuffer()));
   try {
     const pages: Blob[] = [];
     for (let n = 1; n <= Math.min(max, pdf.numPages); n++) pages.push(await dessinerPage(await pdf.getPage(n), cote, 0.8));
     return { pages, total: pdf.numPages };
   } finally {
-    await chargement.destroy();
+    await fermer();
   }
 }
 
 async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }, suivi?: SuiviLecture): Promise<string> {
-  const { pdfjs, chargement, pdf } = await ouvrirPdf(octets);
+  const { pdfjs, pdf, fermer } = await ouvrirPdf(octets);
   const pages: string[] = [];
   const scannees: number[] = [];
   const nombrePages = pdf.numPages;
@@ -201,7 +207,7 @@ async function lirePdf(octets: Uint8Array, etat: { coupe: boolean }, suivi?: Sui
       }
     }
   }
-  await chargement.destroy();
+  await fermer();
 
   if (pages.join("").replace(/\s/g, "").length === 0 || (scannees.length === total && lues === 0)) {
     if (refus instanceof Error && refus.message) throw new DocumentIllisible(refus.message);

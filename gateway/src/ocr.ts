@@ -187,12 +187,12 @@ const { parentPort, workerData } = require("node:worker_threads");
   for (const [nom, octets] of workerData.modeles) C.FS.writeFile(nom + ".traineddata", octets);
   const api = new C.TessBaseAPI();
   if (api.Init(".", workerData.modeles.map((m) => m[0]).join("+"), 1)) throw new Error("langues refusées");
-  parentPort.on("message", ({ image, orientation }) => {
+  parentPort.on("message", ({ image, orientation, positions }) => {
     C.FS.writeFile("/input", image); // le seul nom que SetImageFile ouvre
     api.SetVariable("user_defined_dpi", "200");
     if (api.SetImageFile(orientation, 0) === 1) return parentPort.postMessage({ illisible: true });
     api.Recognize(null);
-    parentPort.postMessage({ texte: api.GetUTF8Text(), confiance: api.MeanTextConf() });
+    parentPort.postMessage({ texte: api.GetUTF8Text(), confiance: api.MeanTextConf(), tableau: positions ? api.GetTSVText(0) : undefined });
     api.Clear();
     C.FS.unlink("/input");
   });
@@ -204,6 +204,29 @@ export interface Lecture {
   texte: string;
   /** De 0 à 100, telle que le moteur l'estime. */
   confiance: number;
+  /** Demandés à part (caviardage, 28/12/2026) : chaque mot, sa boîte en pixels de l'image reçue, et sa ligne. */
+  mots?: MotLu[];
+}
+export interface MotLu {
+  texte: string;
+  x: number;
+  y: number;
+  l: number;
+  h: number;
+  ligne: string;
+}
+
+/** Le tableau du moteur (TSV) : niveau, page, bloc, paragraphe, ligne, mot, x, y, largeur, hauteur, confiance, texte. */
+export function motsDuTableau(tableau: string): MotLu[] {
+  const mots: MotLu[] = [];
+  for (const rangee of tableau.split("\n")) {
+    const c = rangee.split("\t");
+    if (c[0] !== "5" || c.length < 12) continue;
+    const texte = c.slice(11).join(" ").trim();
+    const [x, y, l, h] = c.slice(6, 10).map(Number) as [number, number, number, number];
+    if (texte && [x, y, l, h].every(Number.isFinite) && l > 0 && h > 0) mots.push({ texte, x, y, l, h, ligne: c.slice(2, 5).join(".") });
+  }
+  return mots;
 }
 
 let fil: { worker: Worker; langues: string; repos?: NodeJS.Timeout } | null = null;
@@ -218,7 +241,7 @@ function arreterFil(): void {
 }
 
 /** Le prochain message du fil, ou l'échec : délai passé, fil tombé. */
-function reponseDu(worker: Worker): Promise<{ pret?: true; illisible?: true; texte?: string; confiance?: number }> {
+function reponseDu(worker: Worker): Promise<{ pret?: true; illisible?: true; texte?: string; confiance?: number; tableau?: string }> {
   return new Promise((ok, non) => {
     const fini = () => {
       clearTimeout(minuterie);
@@ -254,7 +277,7 @@ async function filPour(langues: string[]): Promise<Worker> {
 }
 
 /** Lit une image. Les demandes attendent leur tour : une page à la fois, pour toute l'instance. */
-export function lire(image: Buffer, langue: string | undefined): Promise<Lecture> {
+export function lire(image: Buffer, langue: string | undefined, positions = false): Promise<Lecture> {
   const d = image.length <= IMAGE_MAX ? decrireImage(image) : null;
   if (!d || d.largeur < 1 || d.hauteur < 1) return Promise.reject(new ErreurOcr(415, t("Image illisible : envoyez une image PNG ou JPEG de 20 Mo au plus.")));
   if (d.largeur * d.hauteur > PIXELS_MAX) return Promise.reject(new ErreurOcr(413, t("Image trop grande pour être lue.")));
@@ -264,10 +287,14 @@ export function lire(image: Buffer, langue: string | undefined): Promise<Lecture
     try {
       const worker = await filPour(languesPour(langue));
       const attendue = reponseDu(worker);
-      worker.postMessage({ image, orientation: d.orientation });
+      worker.postMessage({ image, orientation: d.orientation, positions });
       const r = await attendue;
       if (r.illisible) throw new ErreurOcr(415, t("Image illisible : envoyez une image PNG ou JPEG de 20 Mo au plus."));
-      return { texte: (r.texte ?? "").trim(), confiance: Math.max(0, Math.min(100, Math.round(r.confiance ?? 0))) };
+      return {
+        texte: (r.texte ?? "").trim(),
+        confiance: Math.max(0, Math.min(100, Math.round(r.confiance ?? 0))),
+        ...(positions ? { mots: motsDuTableau(r.tableau ?? "") } : {}),
+      };
     } catch (err) {
       // Le fil a pu rester sur une image piégée : on repart d'un neuf.
       arreterFil();
