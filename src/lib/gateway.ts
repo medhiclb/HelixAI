@@ -358,6 +358,8 @@ export async function streamChat(
     competences?: boolean;
     /** Masquer noms et coordonnées avant l'envoi à un modèle distant (gateway/src/anonymisation.ts, 15/12/2026). */
     masquer?: boolean;
+    /** Répondre d'un trait, sans découper en étapes (28/12/2026, lib/partout.ts) : seulement sans outils. */
+    direct?: boolean;
     /**
      * Écran d'où part la demande, pour le tableau d'usage (gateway/src/usage.ts,
      * 14/12/2026) : un compteur de plus, rien d'autre. Absent : le Chat.
@@ -384,6 +386,7 @@ export async function streamChat(
       ...(opts.memoire ? { memoire: opts.memoire } : {}),
       ...(opts.competences ? { competences: true } : {}),
       ...(opts.masquer ? { masquer: true } : {}),
+      ...(opts.direct ? { direct: true } : {}),
       ...(opts.surface && opts.surface !== "chat" ? { surface: opts.surface } : {}),
       stream: true,
     }),
