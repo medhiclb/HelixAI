@@ -11,6 +11,8 @@ import { langue, t, tf } from "@/lib/i18n";
 import { copierTexte } from "@/lib/pressePapiers";
 import { LANGUES, nomLangue } from "@/lib/reunions";
 import { enTexte, SousTitres, type Ligne } from "@/lib/sousTitres";
+import { choixSonOrdinateur, retenirSonOrdinateur, useSonOrdinateur } from "@/lib/sonOrdinateur";
+import { CaseSonOrdinateur, OrdinateurMuet } from "@/components/reunions/CaseSonOrdinateur";
 import { cn } from "@/lib/cn";
 
 /**
@@ -32,6 +34,9 @@ export function SousTitresDirect({ installee }: { installee: boolean }) {
   const [retard, setRetard] = useState(0);
   const [erreur, setErreur] = useState<string | null>(null);
   const [copie, setCopie] = useState(false);
+  const ordinateurPossible = useSonOrdinateur();
+  const [ordinateur, setOrdinateur] = useState(choixSonOrdinateur);
+  const [muet, setMuet] = useState(false);
   const moteur = useRef<SousTitres | null>(null);
   const cadre = useRef<HTMLDivElement>(null);
   const bas = useRef<HTMLDivElement>(null);
@@ -55,6 +60,14 @@ export function SousTitresDirect({ installee }: { installee: boolean }) {
     };
   }, [etat]);
 
+  // Dix secondes sans rien de l'ordinateur : on le dit, macOS ne signale pas un refus.
+  useEffect(() => {
+    if (etat !== "ecoute") return setMuet(false);
+    const debut = Date.now();
+    const minuterie = setInterval(() => setMuet(Boolean(moteur.current?.muet) && Date.now() - debut > 10_000), 1000);
+    return () => clearInterval(minuterie);
+  }, [etat]);
+
   const arreter = () => {
     moteur.current?.arreter();
     moteur.current = null;
@@ -66,6 +79,7 @@ export function SousTitresDirect({ installee }: { installee: boolean }) {
     setLignes([]);
     setEtat("ouverture");
     const s = new SousTitres({
+      ordinateur: ordinateurPossible && ordinateur,
       langue: () => (reglages.current.parlee === "auto" ? "" : reglages.current.parlee),
       vers: () => reglages.current.vers,
       ligne: (l) => setLignes((avant) => (avant.some((x) => x.id === l.id) ? avant.map((x) => (x.id === l.id ? l : x)) : [...avant, l])),
@@ -104,9 +118,24 @@ export function SousTitresDirect({ installee }: { installee: boolean }) {
           <Button icon={Mic} disabled={!installee || !captureDisponible()} onClick={() => void demarrer()}>{t("Commencer")}</Button>
         )}
       </div>
+      {ordinateurPossible && (
+        <div className="mt-3">
+          <CaseSonOrdinateur
+            actif={ordinateur}
+            disabled={actif}
+            onChange={(v) => {
+              setOrdinateur(v);
+              retenirSonOrdinateur(v);
+            }}
+          />
+        </div>
+      )}
       <p className="mt-2 text-xs text-muted-foreground">
-        {t("Le micro de ce poste écoute. Pour une réunion en ligne, laissez le son sortir des haut-parleurs. Le son n'est pas gardé, et le texte disparaît quand vous quittez cette page.")}
+        {ordinateurPossible
+          ? t("Le micro de ce poste écoute. Le son n'est pas gardé, et le texte disparaît quand vous quittez cette page.")
+          : t("Le micro de ce poste écoute. Pour une réunion en ligne, laissez le son sortir des haut-parleurs. Le son n'est pas gardé, et le texte disparaît quand vous quittez cette page.")}
       </p>
+      {muet && <OrdinateurMuet />}
       {!installee && <InfoBox tone="muted" className="mt-3">{t("Installez d'abord la transcription : cliquez sur le micro dans le Chat.")}</InfoBox>}
       {erreur && <InfoBox tone="warning" className="mt-3">{erreur}</InfoBox>}
 

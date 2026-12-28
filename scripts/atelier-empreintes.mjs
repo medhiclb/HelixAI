@@ -36,6 +36,8 @@ import { fileURLToPath } from "node:url";
 const BUREAUTIQUE = ["python-docx", "python-pptx", "openpyxl", "XlsxWriter", "pandas", "pypdf", "pdfplumber", "reportlab", "Pillow", "lxml"];
 /** La dictée : la même borne que PAQUET_DICTEE (atelier.ts). */
 const DICTEE = ["faster-whisper>=1.1,<2"];
+/** Séparation des voix (voix.ts) : à partir de la 2.0.0, sans espeak-ng (GPL). Posée à part, sans autre dépendance. */
+const VOIX = ["sherpa-onnx==2.0.4"];
 /*
  * onnxruntime déclare Python 3.10 pour des versions qui n'ont plus de roue
  * cp310 (1.24), et aucune borne pour d'autres sans roue cp39 (1.20) : sans ces
@@ -88,7 +90,9 @@ try {
   const node = { dependances: NODE, verrou: verrouNode() };
   const bureautique = resoudre(BUREAUTIQUE);
   const dictee = resoudre([...BUREAUTIQUE, ...DICTEE]);
-  for (const ligne of [...bureautique, ...dictee]) {
+  const voix = resoudre(VOIX);
+  if (voix.length !== 2) throw new Error("sherpa-onnx a de nouvelles dépendances : vérifier leur licence");
+  for (const ligne of [...bureautique, ...dictee, ...voix]) {
     if (!/^[A-Za-z0-9._-]+==[^\s;]+/.test(ligne) || !/--hash=sha256:[0-9a-f]{64}/.test(ligne)) throw new Error(`ligne sans version figée ou sans empreinte : ${ligne}`);
   }
   // Ce qui est commun doit être identique : un même venv sert aux deux.
@@ -96,7 +100,7 @@ try {
   if (communes.length) throw new Error(`l'atelier et la dictée divergent :\n${communes.join("\n")}`);
   const cible = join(dirname(fileURLToPath(import.meta.url)), "..", "gateway", "src", "atelier-paquets.json");
   const releve = new Date().toISOString().slice(0, 10);
-  writeFileSync(cible, `${JSON.stringify({ releve, python: "3.9 à 3.14", bureautique, dictee, node }, null, 1)}\n`);
+  writeFileSync(cible, `${JSON.stringify({ releve, python: "3.9 à 3.14", bureautique, dictee, voix, node }, null, 1)}\n`);
   console.log(`${bureautique.length} exigences pour l'atelier, ${dictee.length} avec la dictée, ${Object.keys(node.verrou.packages).length - 1} paquets Node, écrits dans ${cible}`);
 } finally {
   rmSync(travail, { recursive: true, force: true });

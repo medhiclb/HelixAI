@@ -67,6 +67,9 @@ import {
   type Gabarit,
   type Langue,
   horodatage,
+  installerVoix,
+  ligneTranscription,
+  nomPersonne,
   lireAudio,
   lireReunion,
   modifierReunion,
@@ -88,6 +91,8 @@ import { nomDuPays } from "@/lib/fournisseurs";
 import { copierTexte } from "@/lib/pressePapiers";
 import { RendezVousVue } from "@/components/reunions/RendezVousVue";
 import { SousTitresDirect } from "@/components/reunions/SousTitresDirect";
+import { CaseSonOrdinateur, OrdinateurMuet } from "@/components/reunions/CaseSonOrdinateur";
+import { choixSonOrdinateur, ouvrirSonOrdinateur, retenirSonOrdinateur, useSonOrdinateur } from "@/lib/sonOrdinateur";
 
 /**
  * Réunions : enregistrer au micro, importer un fichier, ou envoyer le bot à
@@ -163,16 +168,23 @@ export function ReunionsPage() {
     return () => window.removeEventListener("beforeunload", avant);
   }, [enregistrement]);
 
+  const ordinateurPossible = useSonOrdinateur();
+  /** Ouvre le son de l'ordinateur s'il est choisi, avant tout le reste : la demande n'est acceptée que juste après le clic. */
+  const sonChoisi = async () => (ordinateurPossible && choixSonOrdinateur() ? await ouvrirSonOrdinateur() : null);
+
   const demarrerMicro = async (o: OptionsNouvelle = {}) => {
     setErreur(null);
     let r: Reunion | null = null;
+    let ordinateur: MediaStream | null = null;
     try {
+      ordinateur = await sonChoisi();
       r = await creerReunion({ source: "micro", ...o });
-      const e = new EnregistreurReunion(r.id);
+      const e = new EnregistreurReunion(r.id, ordinateur);
       await e.demarrer();
       setEnregistrement(e);
       await charger();
     } catch (err) {
+      ordinateur?.getTracks().forEach((p) => p.stop());
       if (r) await terminerReunion(r.id).catch(() => undefined);
       setErreur(err instanceof DOMException ? messageErreurMicro(err) : message(err));
     }
@@ -185,13 +197,16 @@ export function ReunionsPage() {
    */
   const continuer = async (r: Reunion) => {
     setErreur(null);
+    let ordinateur: MediaStream | null = null;
     try {
+      ordinateur = await sonChoisi();
       await nouvellePiste(r.id);
-      const e = new EnregistreurReunion(r.id);
+      const e = new EnregistreurReunion(r.id, ordinateur);
       await e.demarrer();
       setEnregistrement(e);
       await charger();
     } catch (err) {
+      ordinateur?.getTracks().forEach((p) => p.stop());
       setErreur(err instanceof DOMException ? messageErreurMicro(err) : message(err));
     }
   };
@@ -326,6 +341,7 @@ export function ReunionsPage() {
       ) : (
       <>
       {etat && !etat.transcription.installee && <InstallationTranscription onFaite={charger} />}
+      {etat?.transcription.installee && etat.voix && !etat.voix.installee && <InstallationVoix mo={etat.voix.telechargementMo} onFaite={charger} />}
 
       {etat && pont && etat.reglages.botAuto && (
         <InfoBox tone={etat.agenda ? "muted" : "warning"} className="mt-4" leading={<CalendarClock size={15} strokeWidth={1.75} />}>
@@ -433,6 +449,8 @@ export function ReunionsPage() {
           fichier={nouvelle.mode === "import" ? nouvelle.fichier : null}
           gabaritParDefaut={etat.reglages.gabarit ?? "reunion"}
           langueParDefaut={etat.reglages.langue}
+          voixPossible={etat.voix?.installee === true}
+          ordinateurPossible={ordinateurPossible}
           onFermer={() => setNouvelle(null)}
           onCommencer={(o) => {
             const n = nouvelle;
@@ -459,7 +477,7 @@ export function ReunionsPage() {
 
 /* ------------------------------------------------------------------ */
 
-type OptionsNouvelle = { titre?: string; gabarit?: Gabarit; langue?: Langue };
+type OptionsNouvelle = { titre?: string; gabarit?: Gabarit; langue?: Langue; personnes?: number | null };
 
 function tailleLisible(octets: number): string {
   return octets >= 1024 * 1024 ? tf("{0} Mo", (octets / (1024 * 1024)).toFixed(1)) : tf("{0} Ko", Math.max(1, Math.round(octets / 1024)));
@@ -479,18 +497,25 @@ function ModalNouvelle({
   fichier,
   gabaritParDefaut,
   langueParDefaut,
+  voixPossible,
+  ordinateurPossible,
   onFermer,
   onCommencer,
 }: {
   fichier: File | null;
   gabaritParDefaut: Gabarit;
   langueParDefaut: Langue;
+  voixPossible: boolean;
+  ordinateurPossible: boolean;
   onFermer: () => void;
   onCommencer: (o: OptionsNouvelle) => void;
 }) {
   const [titre, setTitre] = useState(fichier ? fichier.name.replace(/\.[^.]+$/, "") : "");
   const [gabarit, setGabarit] = useState<Gabarit>(gabaritParDefaut);
   const [langue, setLangue] = useState<Langue>(langueParDefaut);
+  // « 0 » : le nombre se trouve seul ; « non » : ne pas distinguer.
+  const [personnes, setPersonnes] = useState("0");
+  const [ordinateur, setOrdinateur] = useState(choixSonOrdinateur);
   return (
     <Modal open onClose={onFermer} size="md">
       <h2 className="pe-8 text-lg font-semibold text-foreground">{fichier ? t("Transcrire un fichier audio") : t("Nouvel enregistrement au micro")}</h2>
@@ -499,7 +524,8 @@ function ModalNouvelle({
         className="mt-5 space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          onCommencer({ ...(titre.trim() ? { titre: titre.trim() } : {}), gabarit, langue });
+          if (!fichier && ordinateurPossible) retenirSonOrdinateur(ordinateur);
+          onCommencer({ ...(titre.trim() ? { titre: titre.trim() } : {}), gabarit, langue, ...(voixPossible ? { personnes: personnes === "non" ? null : Number(personnes) } : {}) });
         }}
       >
         <Field label={t("Titre")}>
@@ -512,6 +538,21 @@ function ModalNouvelle({
         <Field label={t("Langue parlée")}>
           <Select value={langue} onChange={(v) => setLangue(v as Langue)} options={LANGUES.map((l) => ({ value: l, label: nomLangue(l) }))} />
         </Field>
+        {voixPossible && (
+          <Field label={t("Personnes qui parlent")}>
+            <Select
+              value={personnes}
+              onChange={setPersonnes}
+              options={[
+                { value: "0", label: t("Nombre trouvé automatiquement") },
+                ...Array.from({ length: 9 }, (_, i) => ({ value: String(i + 2), label: tf("{0} personnes", i + 2) })),
+                { value: "non", label: t("Ne pas les distinguer") },
+              ]}
+            />
+            <p className="mt-1 text-xs text-muted-foreground">{t("Donner leur nombre exact aide à ne pas confondre deux voix proches.")}</p>
+          </Field>
+        )}
+        {!fichier && ordinateurPossible && <CaseSonOrdinateur actif={ordinateur} onChange={setOrdinateur} />}
         <InfoBox tone="muted">
           <RappelConsentement />{" "}
           {t("Le son est transcrit sur la machine de l'instance, jamais par un service extérieur, puis effacé une fois la transcription faite, sauf réglage contraire.")}
@@ -584,9 +625,13 @@ function PanneauEnregistrement({ enregistrement, onFini }: { enregistrement: Enr
   const [niveau, setNiveau] = useState(0);
   const [pause, setPause] = useState(false);
   const [fin, setFin] = useState(false);
+  const [muet, setMuet] = useState(false);
   useEffect(() => {
+    const debut = Date.now();
     const minuterie = setInterval(() => {
       if (!enregistrement.enPause) setSecondes((s) => s + 1);
+      // Dix secondes sans rien de l'ordinateur : on le dit, macOS ne signale pas un refus.
+      setMuet(enregistrement.muet && Date.now() - debut > 10_000);
     }, 1000);
     const n = setInterval(() => setNiveau(enregistrement.niveau()), 120);
     return () => {
@@ -605,7 +650,9 @@ function PanneauEnregistrement({ enregistrement, onFini }: { enregistrement: Enr
           <div className="h-full bg-destructive/70 transition-[width] duration-100" style={{ width: `${Math.round((pause ? 0 : niveau) * 100)}%` }} />
         </div>
         {enregistrement.erreur && <p className="mt-1 text-xs text-destructive">{enregistrement.erreur}</p>}
+        {muet && <OrdinateurMuet />}
         <p className="mt-1 text-xs text-muted-foreground">
+          {enregistrement.avecOrdinateur ? `${t("Micro et son de l'ordinateur.")} ` : ""}
           <RappelConsentement />{" "}{t("Si l'application se ferme, le son déjà envoyé est gardé et l'enregistrement peut reprendre.")}
         </p>
       </div>
@@ -771,6 +818,41 @@ function InstallationTranscription({ onFaite }: { onFaite: () => Promise<void> }
   );
 }
 
+/** Savoir qui parle (28/12/2026) : un moteur et deux petits modèles, posés seulement si on les demande. */
+function InstallationVoix({ mo, onFaite }: { mo: number; onFaite: () => Promise<void> }) {
+  const [progres, setProgres] = useState<{ message: string; percent: number } | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  return (
+    <InfoBox tone="muted" className="mt-4" leading={<Users size={15} strokeWidth={1.75} />}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p>{t("Savoir qui parle : la transcription peut distinguer les personnes à leur voix, sur la machine de l'instance.")}</p>
+        {!progres && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setErreur(null);
+              setProgres({ message: t("Préparation…"), percent: 0 });
+              void installerVoix(setProgres)
+                .then(onFaite)
+                .catch((err) => setErreur(message(err)))
+                .finally(() => setProgres(null));
+            }}
+          >
+            {tf("Installer ({0} Mo)", mo)}
+          </Button>
+        )}
+      </div>
+      {progres && (
+        <p className="mt-2 flex items-center gap-2" role="status">
+          <Loader2 size={14} className="animate-spin" /> {progres.message} {progres.percent > 0 ? `${progres.percent} %` : ""}
+        </p>
+      )}
+      {erreur && <p className="mt-2 text-sm">{erreur}</p>}
+    </InfoBox>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 
 function DetailReunion({ id, onRetour }: { id: string; onRetour: () => void }) {
@@ -842,7 +924,7 @@ function DetailReunion({ id, onRetour }: { id: string; onRetour: () => void }) {
         : []),
       "## Transcription",
       "",
-      ...donnees.segments.map((s) => `[${horodatage(s.debut)}] ${s.texte}`),
+      ...donnees.segments.map((s) => ligneTranscription(r, s)),
     ];
     const url = URL.createObjectURL(new Blob([lignes.join("\n")], { type: "text/markdown" }));
     const a = document.createElement("a");
@@ -1007,7 +1089,7 @@ function DetailReunion({ id, onRetour }: { id: string; onRetour: () => void }) {
         <div className="mt-6 rounded-2xl border border-border bg-card p-5">
           <p className="flex items-center gap-2 text-sm font-medium text-foreground">
             <Loader2 size={15} className="animate-spin" />
-            {r.statut === "file" ? t("En attente : une autre réunion est en cours de transcription.") : tf("Transcription sur la machine : {0} %", r.progression ?? 0)}
+            {r.statut === "file" ? t("En attente : une autre réunion est en cours de transcription.") : r.etape === "voix" ? tf("Séparation des voix : {0} %", r.progression ?? 0) : tf("Transcription sur la machine : {0} %", r.progression ?? 0)}
           </p>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
             <div className="h-full bg-primary transition-all" style={{ width: `${r.progression ?? 0}%` }} />
@@ -1035,7 +1117,7 @@ function DetailReunion({ id, onRetour }: { id: string; onRetour: () => void }) {
               onTaches={(n) => setInfo(n > 1 ? tf("{0} tâches ajoutées à Tâches.", n) : t("Tâche ajoutée à Tâches."))}
             />
           ) : (
-            <TranscriptionVue segments={donnees.segments} />
+            <TranscriptionVue reunion={r} segments={donnees.segments} proprietaire={proprietaire} onChange={charger} />
           )}
         </>
       )}
@@ -1301,7 +1383,56 @@ function ModalRediger({
   );
 }
 
-function TranscriptionVue({ segments }: { segments: Segment[] }) {
+/** Donner un nom à « Personne 1 ». Pour cette réunion seulement : aucune voix n'est retenue. */
+function NomsDesPersonnes({ reunion: r, segments, onChange }: { reunion: Reunion; segments: Segment[]; onChange: () => Promise<void> }) {
+  const [ouverte, setOuverte] = useState<number | null>(null);
+  const [nom, setNom] = useState("");
+  const [erreur, setErreur] = useState<string | null>(null);
+  return (
+    <div className="mt-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {Array.from({ length: r.voix?.personnes ?? 0 }, (_, i) => i + 1).map((n) =>
+          ouverte === n ? (
+            <form
+              key={n}
+              className="flex items-center gap-1"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setErreur(null);
+                void modifierReunion(r.id, { noms: { [n]: nom } })
+                  .then(onChange)
+                  .then(() => setOuverte(null))
+                  .catch((err) => setErreur(message(err)));
+              }}
+            >
+              <Input value={nom} maxLength={60} autoFocus placeholder={tf("Personne {0}", n)} aria-label={tf("Nom de la personne {0}", n)} onChange={(e) => setNom(e.target.value)} className="w-44" />
+              <Button type="submit" size="sm">{t("Enregistrer")}</Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setOuverte(null)}>{t("Annuler")}</Button>
+            </form>
+          ) : (
+            <button
+              key={n}
+              type="button"
+              title={segments.find((s) => s.qui === n)?.texte}
+              aria-label={tf("Renommer {0}", nomPersonne(r, n))}
+              onClick={() => {
+                setNom(r.voix?.noms?.[n] ?? "");
+                setOuverte(n);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs text-foreground hover:bg-muted"
+            >
+              {nomPersonne(r, n)} <Pencil size={12} strokeWidth={1.75} className="text-muted-foreground" />
+            </button>
+          ),
+        )}
+      </div>
+      {erreur && <p className="mt-2 text-xs text-destructive">{erreur}</p>}
+      {r.compteRendu && <p className="mt-2 text-xs text-muted-foreground">{t("Le compte rendu déjà rédigé garde les anciens noms : rédigez-le à nouveau pour les mettre à jour.")}</p>}
+    </div>
+  );
+}
+
+function TranscriptionVue({ reunion: r, segments, proprietaire, onChange }: { reunion: Reunion; segments: Segment[]; proprietaire: boolean; onChange: () => Promise<void> }) {
   const [terme, setTerme] = useState("");
   const [copie, setCopie] = useState<"prêt" | "copiée" | "refusée">("prêt");
   // Renommée : « t » est la fonction de traduction depuis la mise en langues.
@@ -1309,9 +1440,9 @@ function TranscriptionVue({ segments }: { segments: Segment[] }) {
   const visibles = useMemo(
     () =>
       cherche
-        ? segments.filter((s) => s.texte.toLocaleLowerCase("fr").includes(cherche))
+        ? segments.filter((s) => s.texte.toLocaleLowerCase("fr").includes(cherche) || (s.qui !== undefined && nomPersonne(r, s.qui).toLocaleLowerCase("fr").includes(cherche)))
         : segments,
-    [segments, cherche],
+    [r, segments, cherche],
   );
   if (segments.length === 0) return <p className="mt-6 text-sm text-muted-foreground">{t("La transcription est vide : personne n'a parlé, ou le son est inaudible.")}</p>;
   return (
@@ -1324,7 +1455,7 @@ function TranscriptionVue({ segments }: { segments: Segment[] }) {
           icon={copie === "copiée" ? Check : Copy}
           onClick={() => {
             // lib/pressePapiers (27/09/2026) : l'échec était muet, et l'application de bureau refusait toujours `navigator.clipboard`.
-            void copierTexte(segments.map((s) => `[${horodatage(s.debut)}] ${s.texte}`).join("\n")).then((ok) => {
+            void copierTexte(segments.map((s) => ligneTranscription(r, s)).join("\n")).then((ok) => {
               setCopie(ok ? "copiée" : "refusée");
               if (ok) setTimeout(() => setCopie((c) => (c === "copiée" ? "prêt" : c)), 2000);
             });
@@ -1338,12 +1469,18 @@ function TranscriptionVue({ segments }: { segments: Segment[] }) {
           {t("La copie a échoué : sélectionnez la transcription à la main.")}
         </p>
       )}
-      <p className="mt-2 text-xs text-muted-foreground">{t("Transcription automatique, sans distinction des personnes qui parlent.")}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{r.voix ? t("Transcription automatique, personnes distinguées à leur voix : relisez avant de citer quelqu'un.") : t("Transcription automatique, sans distinction des personnes qui parlent.")}</p>
+      {r.voixEchec && <InfoBox tone="muted" className="mt-3">{t("Les voix n'ont pas pu être distinguées pour cette réunion. La transcription est complète.")}</InfoBox>}
+      {r.voix && proprietaire && <NomsDesPersonnes reunion={r} segments={segments} onChange={onChange} />}
       <ol className="mt-3 space-y-2">
         {visibles.map((s, i) => (
           <li key={i} className="flex gap-3 text-sm">
             <span className="w-14 shrink-0 pt-px text-end tabular-nums text-muted-foreground">{horodatage(s.debut)}</span>
-            <span className="text-foreground">{s.texte}</span>
+            <span className="min-w-0 text-foreground">
+              {/* Le nom à chaque changement de personne, et toujours pendant une recherche, où les passages ne se suivent plus. */}
+              {s.qui !== undefined && (cherche || visibles[i - 1]?.qui !== s.qui) && <span className="block text-xs font-semibold text-muted-foreground">{nomPersonne(r, s.qui)}</span>}
+              {s.texte}
+            </span>
           </li>
         ))}
         {visibles.length === 0 && <li className="text-sm text-muted-foreground">{t("Rien ne correspond.")}</li>}

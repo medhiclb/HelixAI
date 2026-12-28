@@ -189,6 +189,15 @@ contextBridge.exposeInMainWorld("helix", {
     },
   },
   /**
+   * Le son de l'ordinateur (28/12/2026, electron/sonOrdinateur.cjs) : est-ce
+   * possible ici, et « la personne vient de cliquer ». Le son lui-même passe
+   * par `getDisplayMedia`, que le processus principal accorde ou refuse.
+   */
+  sonOrdinateur: {
+    disponible: () => ipcRenderer.invoke("helix:son-ordinateur-etat"),
+    preparer: () => ipcRenderer.invoke("helix:son-ordinateur-preparer"),
+  },
+  /**
    * Assistant de bureau (15/12/2026, electron/assistant.cjs) : sa fenêtre
    * compacte charge cette même interface avec ce même préchargement. La page
    * ouvre ou réduit la fenêtre, donne le nom choisi (borné par le processus

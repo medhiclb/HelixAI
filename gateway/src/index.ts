@@ -191,6 +191,7 @@ import { pdfDisponible, produirePdf, TEXTE_PDF_MAX } from "./pdf.ts";
 import { markdownVersDocx, TEXTE_DOCX_MAX } from "./ooxml.ts";
 import { lireAudio, transcrire, ErreurDictee } from "./dictee.ts";
 import * as sousTitres from "./sousTitres.ts";
+import { diagnosticVoix, preparerVoix } from "./voix.ts";
 import {
   etat as courrierEtat,
   configurer as configurerCourrier,
@@ -6735,6 +6736,25 @@ async function handleConnaissances(req: http.IncomingMessage, res: http.ServerRe
 
 /* ----------------------------------- réunions ---------------------------------- */
 
+/** Séparation des voix (voix.ts, 28/12/2026) : installée à la demande, avec l'accord dit dans le corps, comme la dictée. */
+async function handleVoixInstaller(req: http.IncomingMessage, res: http.ServerResponse, userId: string, corps: Record<string, unknown>): Promise<void> {
+  if (corps.accord !== true) return send(res, 400, { error: { message: t("Installation non confirmée : `accord` doit valoir true.") } });
+  res.writeHead(200, entetesFlux(req));
+  const ecrire = (evenement: unknown) => {
+    if (!res.writableEnded && !res.destroyed) res.write(`data: ${JSON.stringify(evenement)}\n\n`);
+  };
+  const debut = Date.now();
+  let echec: string | null = null;
+  try {
+    await preparerVoix((p) => ecrire({ type: "progres", ...p }));
+  } catch (err) {
+    echec = err instanceof Error ? err.message : String(err);
+  }
+  journaliser("voix.installee", userId, { ok: !echec, dureeMs: Date.now() - debut });
+  ecrire(echec ? { type: "erreur", message: echec } : { type: "fini" });
+  if (!res.destroyed) res.end();
+}
+
 async function handleReunions(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
   const qui = await demandeur(req, url);
   if (!qui) return send(res, 401, sansSeance());
@@ -6758,6 +6778,7 @@ async function handleReunions(req: http.IncomingMessage, res: http.ServerRespons
       reunions: liste.map((r) => ({ ...r, estProprietaire: r.ownerId === qui.userId })),
       reglages,
       transcription: { installee: dictee.installee, modele: dictee.modele },
+      voix: diagnosticVoix(),
       agenda: Boolean(agenda.branche),
     });
   }
@@ -6766,6 +6787,7 @@ async function handleReunions(req: http.IncomingMessage, res: http.ServerRespons
     if (req.method === "GET") return send(res, 200, { reglages: await reunions.reglagesDe(qui.userId) });
     if (req.method === "POST") return send(res, 200, { reglages: await reunions.modifierReglages(qui.userId, await corps()) });
   }
+  if (id === "voix" && action === "installer" && req.method === "POST") return handleVoixInstaller(req, res, qui.userId, await corps());
   if (id === "a-rejoindre" && !action && req.method === "GET") return send(res, 200, { reunions: await reunions.aRejoindre(moi) });
   if (id && !action && req.method === "GET") return repondre(await reunions.detail(id, moi), (v) => v);
   if (id && !action && req.method === "POST") return repondre(await reunions.modifier(id, await corps(), moi), (reunion) => ({ reunion }));

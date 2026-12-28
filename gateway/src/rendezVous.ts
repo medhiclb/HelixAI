@@ -239,7 +239,7 @@ async function lireElement(lien: Lien, qui: Qui): Promise<Element | null> {
           reunion.compteRendu
             ? `Compte rendu :\n${reunions.texteCompteRendu(reunion.compteRendu)}`
             : segments.length > 0
-              ? `Transcription :\n${segments.map((s) => `[${reunions.horodatage(s.debut)}] ${s.texte}`).join("\n")}`
+              ? `Transcription :\n${segments.map((s) => reunions.ligneTranscription(reunion, s)).join("\n")}`
               : "",
       };
     }
@@ -618,7 +618,7 @@ async function matiereApres(r: RendezVous, qui: Qui): Promise<{ texte: string; r
     if (d.ok) {
       reunion = d.valeur.reunion;
       if (reunion.compteRendu) parties.push(`Compte rendu de l'enregistrement :\n${reunions.texteCompteRendu(reunion.compteRendu)}`);
-      else if (d.valeur.segments.length > 0) parties.push(`Transcription de l'enregistrement :\n${d.valeur.segments.map((s) => `[${reunions.horodatage(s.debut)}] ${s.texte}`).join("\n")}`);
+      else if (d.valeur.segments.length > 0) parties.push(`Transcription de l'enregistrement :\n${d.valeur.segments.map((s) => reunions.ligneTranscription(d.valeur.reunion, s)).join("\n")}`);
     }
   }
   if (r.notesApres.trim()) parties.push(`Notes tapées par le professionnel :\n${r.notesApres.trim()}`);
@@ -635,7 +635,7 @@ async function redigerApres(r: RendezVous, qui: Qui): Promise<{ compteRendu: Ren
   } else {
     const c = await completer(
       [
-        { role: "system", content: reunions.consigneDuGabarit(r.gabarit) },
+        { role: "system", content: reunions.consigneDuGabarit(r.gabarit, "fr", Boolean(reunion?.voix && !reunion.compteRendu)) },
         { role: "user", content: `Titre : « ${r.titre} »\n\n${texte.slice(0, 28_000)}` },
       ],
       { qui: qui.userId, maxTokens: 1800 },

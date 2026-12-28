@@ -1,10 +1,11 @@
 import { DetecteurVoix, encoderWav, niveau, reechantillonner } from "@/lib/appelVocal";
 import { apiFetch } from "@/lib/endpoint";
 import { t } from "@/lib/i18n";
+import { melanger, ouvrirSonOrdinateur } from "@/lib/sonOrdinateur";
 
 /**
- * Sous-titres en direct (28/12/2026), côté écran : le micro est écouté en
- * continu, coupé aux silences, et chaque phrase part à l'instance
+ * Sous-titres en direct (28/12/2026), côté écran : le micro, et si on le veut
+ * le son de l'ordinateur (sonOrdinateur.ts), est écouté en continu, coupé aux silences, et chaque phrase part à l'instance
  * (gateway/src/sousTitres.ts). Une seule demande à la fois : si la machine
  * prend du retard, les phrases en attente partent ensemble au lieu de se
  * perdre. Le texte ne vit qu'ici ; fermer la fenêtre l'efface.
@@ -51,7 +52,8 @@ async function lire<T>(res: Response): Promise<T> {
 }
 
 export class SousTitres {
-  private flux: MediaStream | null = null;
+  private flux: MediaStream[] = [];
+  private ordinateurMuet: (() => boolean) | null = null;
   private contexte: AudioContext | null = null;
   private noeud: ScriptProcessorNode | null = null;
   private arrete = false;
@@ -64,20 +66,27 @@ export class SousTitres {
   private dernieres: string[] = [];
 
   constructor(
-    private readonly options: { langue: () => string; vers: () => string; ligne: (l: Ligne) => void; retard: (secondes: number) => void; erreur: (message: string | null) => void },
+    private readonly options: { ordinateur: boolean; langue: () => string; vers: () => string; ligne: (l: Ligne) => void; retard: (secondes: number) => void; erreur: (message: string | null) => void },
   ) {}
 
   async demarrer(): Promise<void> {
+    // L'ordinateur d'abord : sa demande n'est acceptée que juste après le clic.
+    if (this.options.ordinateur) this.flux.push(await ouvrirSonOrdinateur());
     const flux = await navigator.mediaDevices.getUserMedia({
       // Sans annulation d'écho : elle effacerait la voix des autres, qui sort des haut-parleurs.
       audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true },
       video: false,
     });
-    if (this.arrete) return flux.getTracks().forEach((p) => p.stop());
-    this.flux = flux;
+    this.flux.push(flux);
+    if (this.arrete) return this.relacher();
     const contexte = new AudioContext();
     this.contexte = contexte;
-    const source = contexte.createMediaStreamSource(flux);
+    let source: AudioNode;
+    if (this.options.ordinateur) {
+      const melange = melanger(contexte, flux, this.flux[0]!);
+      source = melange.sortie;
+      this.ordinateurMuet = melange.muet;
+    } else source = contexte.createMediaStreamSource(flux);
     // ScriptProcessorNode : la politique de l'interface refuse le script qu'un AudioWorklet demande (useReveilVocal.ts).
     const noeud = contexte.createScriptProcessor(BLOC, 1, 1);
     this.noeud = noeud;
@@ -179,7 +188,17 @@ export class SousTitres {
     if (this.noeud) this.noeud.onaudioprocess = null;
     this.noeud?.disconnect();
     void this.contexte?.close().catch(() => undefined);
-    this.flux?.getTracks().forEach((p) => p.stop());
+    this.relacher();
+  }
+
+  private relacher(): void {
+    for (const f of this.flux) f.getTracks().forEach((p) => p.stop());
+    this.flux = [];
+  }
+
+  /** Le son de l'ordinateur est demandé, et rien n'en est encore venu. */
+  get muet(): boolean {
+    return this.ordinateurMuet?.() ?? false;
   }
 }
 

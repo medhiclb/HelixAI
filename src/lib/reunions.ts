@@ -1,6 +1,7 @@
 import { apiFetch, authToken, sessionToken } from "./endpoint";
 import { instance } from "./instance";
 import { t, tf } from "@/lib/i18n";
+import { melanger, MICRO_AVEC_ORDINATEUR } from "@/lib/sonOrdinateur";
 
 /**
  * Réunions (gateway/src/reunions.ts) : enregistrer au micro, importer un
@@ -122,6 +123,10 @@ export interface Reunion {
   modeleCompteRendu?: string;
   langueDetectee?: string;
   compteRendu?: CompteRendu;
+  /** Personnes distinguées à leur voix (gateway/src/voix.ts), et les noms donnés par son auteur. */
+  voix?: { personnes: number; noms?: Record<string, string> };
+  voixEchec?: boolean;
+  etape?: "voix";
   visibilite: Visibilite;
   groupes: string[];
   estProprietaire?: boolean;
@@ -131,7 +136,16 @@ export interface Segment {
   debut: number;
   fin: number;
   texte: string;
+  /** Numéro de la personne qui parle, quand les voix ont été distinguées. */
+  qui?: number;
 }
+
+/** Le nom à afficher pour une personne : celui qu'on lui a donné, sinon « Personne 2 ». */
+export const nomPersonne = (r: Pick<Reunion, "voix">, qui: number): string => r.voix?.noms?.[qui] ?? tf("Personne {0}", qui);
+
+/** Une ligne de transcription, telle qu'on la copie et qu'on l'exporte. */
+export const ligneTranscription = (r: Pick<Reunion, "voix">, s: Segment): string =>
+  `[${horodatage(s.debut)}] ${s.qui === undefined ? "" : `${nomPersonne(r, s.qui)} : `}${s.texte}`;
 
 export interface Reglages {
   nomBot: string;
@@ -147,6 +161,8 @@ export interface EtatReunions {
   reunions: Reunion[];
   reglages: Reglages;
   transcription: { installee: boolean; modele: string };
+  /** Absent avec une instance d'avant le 28/12/2026. */
+  voix?: { installee: boolean; telechargementMo: number };
   agenda: boolean;
 }
 
@@ -162,9 +178,9 @@ const chemin = (id: string, action = "") => `/helix/reunions/${encodeURIComponen
 
 export const chargerReunions = async (): Promise<EtatReunions> => lire(await apiFetch("/helix/reunions"));
 export const lireReunion = async (id: string): Promise<{ reunion: Reunion; segments: Segment[] }> => lire(await apiFetch(chemin(id)));
-export const creerReunion = async (d: { titre?: string; source: Reunion["source"]; lien?: string; langue?: Langue; gabarit?: Gabarit }): Promise<Reunion> =>
+export const creerReunion = async (d: { titre?: string; source: Reunion["source"]; lien?: string; langue?: Langue; gabarit?: Gabarit; personnes?: number | null }): Promise<Reunion> =>
   (await lire<{ reunion: Reunion }>(await poster("/helix/reunions", d))).reunion;
-export const modifierReunion = async (id: string, d: { titre?: string; visibilite?: Visibilite; groupes?: string[] }): Promise<Reunion> =>
+export const modifierReunion = async (id: string, d: { titre?: string; visibilite?: Visibilite; groupes?: string[]; noms?: Record<string, string> }): Promise<Reunion> =>
   (await lire<{ reunion: Reunion }>(await poster(chemin(id), d))).reunion;
 export const terminerReunion = async (id: string): Promise<Reunion> =>
   (await lire<{ reunion: Reunion }>(await poster(chemin(id, "terminer")))).reunion;
@@ -184,6 +200,27 @@ export const supprimerReunion = async (id: string): Promise<void> => {
 export const lireReglages = async (): Promise<Reglages> => (await lire<{ reglages: Reglages }>(await apiFetch("/helix/reunions/reglages"))).reglages;
 export const modifierReglages = async (d: Partial<Reglages>): Promise<Reglages> =>
   (await lire<{ reglages: Reglages }>(await poster("/helix/reunions/reglages", d))).reglages;
+
+/** Installe la séparation des voix sur l'instance, et suit son avancement. L'accord part dans le corps, comme pour la dictée. */
+export async function installerVoix(onProgres: (p: { message: string; percent: number }) => void): Promise<void> {
+  const r = await poster("/helix/reunions/voix/installer", { accord: true });
+  if (!r.ok || !r.body) return void (await lire(r));
+  const lecteur = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  let reste = "";
+  for (;;) {
+    const { done, value } = await lecteur.read();
+    if (done) throw new Error(t("L'installation s'est interrompue. Réessayez."));
+    const trames = (reste + value).split("\n\n");
+    reste = trames.pop() ?? "";
+    for (const x of trames) {
+      if (!x.startsWith("data:")) continue;
+      const e = JSON.parse(x.slice(5)) as { type: string; message: string; percent: number };
+      if (e.type === "fini") return;
+      if (e.type === "erreur") throw new Error(e.message);
+      onProgres(e);
+    }
+  }
+}
 
 /** Envoie du son brut à une réunion en cours d'enregistrement (ou un fichier importé, d'un bloc). */
 export async function envoyerSon(id: string, son: Blob): Promise<void> {
@@ -234,12 +271,14 @@ export function horodatage(secondes: number): string {
 /* ---- Enregistrement au micro ---------------------------------------------- */
 
 /**
- * Enregistre une réunion au micro du poste. Le son part par morceaux de dix
+ * Enregistre une réunion au micro du poste, avec le son de l'ordinateur si on
+ * le demande (28/12/2026, sonOrdinateur.ts). Le son part par morceaux de dix
  * secondes, l'un après l'autre : si l'application se ferme, seules les
  * dernières secondes manquent, et l'instance transcrit ce qu'elle a reçu.
  */
 export class EnregistreurReunion {
-  private flux: MediaStream | null = null;
+  private flux: MediaStream[] = [];
+  private ordinateurMuet: (() => boolean) | null = null;
   private recorder: MediaRecorder | null = null;
   private envois: Promise<void> = Promise.resolve();
   private contexte: AudioContext | null = null;
@@ -247,17 +286,39 @@ export class EnregistreurReunion {
   private echec: string | null = null;
   readonly reunionId: string;
 
-  constructor(reunionId: string) {
+  /** `ordinateur` : son de l'ordinateur déjà ouvert, au clic, avant que la réunion soit créée. */
+  constructor(reunionId: string, ordinateur: MediaStream | null = null) {
     this.reunionId = reunionId;
+    if (ordinateur) this.flux.push(ordinateur);
   }
 
   async demarrer(): Promise<void> {
-    this.flux = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      video: false,
-    });
+    const ordinateur = this.flux[0] ?? null;
+    let micro: MediaStream;
+    try {
+      micro = await navigator.mediaDevices.getUserMedia({
+        audio: ordinateur ? MICRO_AVEC_ORDINATEUR : { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false,
+      });
+    } catch (err) {
+      this.relacher();
+      throw err;
+    }
+    this.flux.push(micro);
+    this.contexte = new AudioContext();
+    let entree: AudioNode;
+    let aEnregistrer = micro;
+    if (ordinateur) {
+      if (this.contexte.state === "suspended") await this.contexte.resume().catch(() => undefined);
+      const melange = melanger(this.contexte, micro, ordinateur);
+      const sortie = new MediaStreamAudioDestinationNode(this.contexte, { channelCount: 1 });
+      melange.sortie.connect(sortie);
+      entree = melange.sortie;
+      this.ordinateurMuet = melange.muet;
+      aEnregistrer = sortie.stream;
+    } else entree = this.contexte.createMediaStreamSource(micro);
     const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find((f) => MediaRecorder.isTypeSupported(f));
-    this.recorder = new MediaRecorder(this.flux, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32_000 });
+    this.recorder = new MediaRecorder(aEnregistrer, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32_000 });
     this.recorder.addEventListener("dataavailable", (e) => {
       if (e.data.size === 0) return;
       const morceau = e.data;
@@ -269,10 +330,9 @@ export class EnregistreurReunion {
     });
     this.recorder.start(10_000);
     // Niveau du son, pour montrer que le micro entend quelque chose.
-    this.contexte = new AudioContext();
     this.analyseur = this.contexte.createAnalyser();
     this.analyseur.fftSize = 512;
-    this.contexte.createMediaStreamSource(this.flux).connect(this.analyseur);
+    entree.connect(this.analyseur);
   }
 
   /** Niveau de 0 à 1. */
@@ -283,6 +343,16 @@ export class EnregistreurReunion {
     let max = 0;
     for (const v of donnees) max = Math.max(max, Math.abs(v - 128));
     return Math.min(1, max / 64);
+  }
+
+  /** Le son de l'ordinateur fait partie de l'enregistrement. */
+  get avecOrdinateur(): boolean {
+    return this.ordinateurMuet !== null;
+  }
+
+  /** Il est demandé, et rien n'en est encore venu. */
+  get muet(): boolean {
+    return this.ordinateurMuet?.() ?? false;
   }
 
   get enPause(): boolean {
@@ -327,8 +397,8 @@ export class EnregistreurReunion {
   }
 
   private relacher(): void {
-    this.flux?.getTracks().forEach((p) => p.stop());
-    this.flux = null;
+    for (const f of this.flux) f.getTracks().forEach((p) => p.stop());
+    this.flux = [];
     void this.contexte?.close().catch(() => undefined);
     this.contexte = null;
     this.analyseur = null;

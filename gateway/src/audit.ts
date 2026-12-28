@@ -156,6 +156,8 @@ export type AuditAction =
    * contenu, et ce qu'on dicte en est un.
    */
   | "dictee.installee"
+  /** Séparation des voix des réunions (voix.ts, 28/12/2026) : un logiciel et deux modèles téléchargés. */
+  | "voix.installee"
   /** Installation de LM Studio : qui a accepté ses conditions, et lesquelles. */
   | "moteur.conditions_acceptees"
   | "moteur.llamacpp_installation"

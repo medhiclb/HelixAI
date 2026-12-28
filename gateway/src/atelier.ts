@@ -143,10 +143,15 @@ const pipVenv = () =>
  * pour Windows arm64 ni Mac Intel (cryptography), que l'application ne vise pas.
  */
 const OPTIONS_PIP_FIGEES = ["--require-hashes", "--no-deps", "--only-binary=:all:"];
-async function exigencesFigees(liste: "bureautique" | "dictee"): Promise<string> {
+async function exigencesFigees(liste: "bureautique" | "dictee" | "voix"): Promise<string> {
   const chemin = join(racine(), `exigences-${liste}.txt`);
   await writeFile(chemin, `${paquetsFiges[liste].join("\n")}\n`, { encoding: "utf8", mode: 0o600 });
   return chemin;
+}
+
+/** Pose une liste figée dans l'environnement Python déjà créé (voix.ts, 28/12/2026). À appeler sous `exclusif`. */
+export async function installerExigences(liste: "voix"): Promise<void> {
+  await lancer(pipVenv(), ["install", "--no-input", "--disable-pip-version-check", ...OPTIONS_PIP_FIGEES, "-r", await exigencesFigees(liste)], { timeout: 20 * 60_000 });
 }
 
 /**
@@ -176,7 +181,7 @@ function sitePackages(): string[] {
 }
 
 /** Le module Python `nom` est-il posé dans le venv ? Lecture du disque seule. */
-const modulePresent = (nom: string) => sitePackages().some((d) => existsSync(join(d, nom)));
+export const modulePresent = (nom: string) => sitePackages().some((d) => existsSync(join(d, nom)));
 
 /**
  * Les bibliothèques qu'importent les outils bureautiques sont-elles là ?
@@ -754,8 +759,9 @@ function lancer(
 }
 
 /**
- * Une seule installation à la fois, atelier **ou** dictée : les deux écrivent
- * dans le même venv, et deux pip concurrents se marcheraient dessus.
+ * Une seule installation à la fois, atelier, dictée **ou** séparation des voix
+ * (voix.ts) : elles écrivent dans le même venv, et deux pip concurrents se
+ * marcheraient dessus.
  */
 let enCours: Promise<unknown> | null = null;
 
@@ -763,7 +769,7 @@ export function preparationEnCours(): boolean {
   return enCours !== null;
 }
 
-async function exclusif<T>(travail: () => Promise<T>): Promise<T> {
+export async function exclusif<T>(travail: () => Promise<T>): Promise<T> {
   if (enCours) {
     throw new Error(t("Une préparation est déjà en cours. Attendez qu'elle se termine."));
   }

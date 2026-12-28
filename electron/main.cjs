@@ -18,6 +18,7 @@ const { installerBotReunion, arreterTousLesBots, botsActifs } = require("./botRe
 const { installerZoneNotification } = require("./zoneNotification.cjs");
 const { installerAssistant } = require("./assistant.cjs");
 const { installerPartout, preparerWayland } = require("./partout.cjs");
+const { installerSonOrdinateur } = require("./sonOrdinateur.cjs");
 const { preparerNom, transfererCle } = require("./nomTrousseau.cjs");
 const { installerPressePapiers } = require("./pressePapiers.cjs");
 const { installerMotDePasseOublie } = require("./motDePasseOublie.cjs");
@@ -510,6 +511,12 @@ function fenetreDeLInterface(wc) {
   if (mainWindow && !mainWindow.isDestroyed() && wc === mainWindow.webContents) return true;
   return Boolean(assistant?.estCompacte(wc));
 }
+
+/* Le son de l'ordinateur, pour une réunion ou ses sous-titres (sonOrdinateur.cjs, 28/12/2026) : la fenêtre principale seulement. */
+const sonOrdinateur = installerSonOrdinateur({
+  ipcMain,
+  contenuPrincipal: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null),
+});
 
 /*
  * Les boutons « Copier » passent par ici (electron/pressePapiers.cjs) : la
@@ -1179,7 +1186,7 @@ function createWindow() {
 
   /*
    * Une seule permission navigateur est accordée : le **micro**, pour la
-   * dictée. Caméra, géolocalisation, notifications, presse-papiers et le reste
+   * dictée et les réunions (et, au clic, le son de l'ordinateur : sonOrdinateur.cjs). Caméra, géolocalisation, notifications, presse-papiers et le reste
    * sont refusés d'office. Copier du texte ne demande donc pas la permission
    * du presse-papiers : les boutons « Copier » passent par un canal du
    * processus principal (electron/pressePapiers.cjs, 27/09/2026).
@@ -1222,9 +1229,12 @@ function createWindow() {
       // La fenêtre principale, ou la fenêtre compacte de l'assistant (même interface, 15/12/2026).
       const depuisHelix =
         fenetreDeLInterface(wc) && pageDeHelix(details?.requestingUrl ?? wc.getURL());
-      callback(audioSeul && depuisHelix);
+      callback((audioSeul || sonOrdinateur.accepte(wc, permission, details)) && depuisHelix);
     },
   );
+
+  // Le son de l'ordinateur, une fois, juste après le clic qui le demande (sonOrdinateur.cjs).
+  sonOrdinateur.brancher(mainWindow.webContents.session);
 
   // Le contrôle préalable suit la même règle : rien d'autre que l'audio.
   mainWindow.webContents.session.setPermissionCheckHandler(
