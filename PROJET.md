@@ -9855,3 +9855,6 @@ espagnol, allemand, japonais et arabe, restés à 2026.1102.4, sont remis à niv
 - **Icône du Dock** (29/12/2026, signalé par Medhi) : la pastille de Gaspard faisait reclasser toute l'application en
   accessoire par macOS (`setVisibleOnAllWorkspaces`). Corrigé dans `electron/assistant.cjs`, mesuré avant et après dans
   Electron. Pas essayé : la pastille par-dessus une application en plein écran.
+
+**Publié le 29/12/2026 : version 2026.1228.1** (commit 8b1e5bc, 23 fichiers, empreintes relues sur GitHub). Batterie :
+3167 contrôles, 0 échec ; essai Windows et Linux vert sur ce commit. Contient « qui parle » et le mode expert.

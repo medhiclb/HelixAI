@@ -34,11 +34,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-arm64.dmg"><img alt="下载 macOS 版（Apple 芯片）" src="https://img.shields.io/badge/macOS-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-x64.dmg"><img alt="下载 macOS 版（Intel）" src="https://img.shields.io/badge/macOS-Intel-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-Setup-2026.1225.2-x64.exe"><img alt="下载 Windows 版（x64）" src="https://img.shields.io/badge/Windows-x64-0a5fb4?style=for-the-badge&logo=windows&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/helix-plateforme_2026.1225.2_amd64.deb"><img alt="下载 Ubuntu 和 Debian 版（.deb）" src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-.deb-c2410c?style=for-the-badge&logo=ubuntu&logoColor=white" /></a>
-  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2.AppImage"><img alt="下载 Linux 版（AppImage）" src="https://img.shields.io/badge/Linux-AppImage-3f3f46?style=for-the-badge&logo=linux&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1228.1/Helix-2026.1228.1-arm64.dmg"><img alt="下载 macOS 版（Apple 芯片）" src="https://img.shields.io/badge/macOS-Apple%20Silicon-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1228.1/Helix-2026.1228.1-x64.dmg"><img alt="下载 macOS 版（Intel）" src="https://img.shields.io/badge/macOS-Intel-111111?style=for-the-badge&logo=apple&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1228.1/Helix-Setup-2026.1228.1-x64.exe"><img alt="下载 Windows 版（x64）" src="https://img.shields.io/badge/Windows-x64-0a5fb4?style=for-the-badge&logo=windows&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1228.1/helix-plateforme_2026.1228.1_amd64.deb"><img alt="下载 Ubuntu 和 Debian 版（.deb）" src="https://img.shields.io/badge/Ubuntu%20%2F%20Debian-.deb-c2410c?style=for-the-badge&logo=ubuntu&logoColor=white" /></a>
+  <a href="https://github.com/medhiclb/HelixAI/releases/download/v2026.1228.1/Helix-2026.1228.1.AppImage"><img alt="下载 Linux 版（AppImage）" src="https://img.shields.io/badge/Linux-AppImage-3f3f46?style=for-the-badge&logo=linux&logoColor=white" /></a>
 </p>
 
 <p align="center">
@@ -104,15 +104,15 @@
 
 ## 安装
 
-请在 [v2026.1225.2 发布页](https://github.com/medhiclb/HelixAI/releases/tag/v2026.1225.2)下载适合您系统的安装包。SHA-256 校验值：[`SHA256SUMS.txt`](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/SHA256SUMS.txt)。
+请在 [v2026.1228.1 发布页](https://github.com/medhiclb/HelixAI/releases/tag/v2026.1228.1)下载适合您系统的安装包。SHA-256 校验值：[`SHA256SUMS.txt`](https://github.com/medhiclb/HelixAI/releases/download/v2026.1228.1/SHA256SUMS.txt)。
 
 | 系统 | 下载 | 安装方法 |
 |---|---|---|
-| **macOS**（Apple 芯片） | [Helix-2026.1225.2-arm64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-arm64.dmg) | 打开磁盘映像，将 Helix 拖入“应用程序”。首次启动时：系统设置 › 隐私与安全性 › “仍要打开” |
-| **macOS**（Intel） | [Helix-2026.1225.2-x64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2-x64.dmg) | 同上。本地模型由 Helix 自行安装的 llama.cpp 运行。 |
-| **Windows 10/11**（x64） | [Helix-Setup-2026.1225.2-x64.exe](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-Setup-2026.1225.2-x64.exe) | 运行安装程序（无需管理员权限）。如出现 SmartScreen：“更多信息” › “仍要运行” |
-| **Ubuntu、Debian**（x64） | [helix-plateforme_2026.1225.2_amd64.deb](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/helix-plateforme_2026.1225.2_amd64.deb) | `sudo apt install ./helix-plateforme_2026.1225.2_amd64.deb` |
-| **其他 Linux**（x64） | [Helix-2026.1225.2.AppImage](https://github.com/medhiclb/HelixAI/releases/download/v2026.1225.2/Helix-2026.1225.2.AppImage) | `chmod +x Helix-2026.1225.2.AppImage`，然后运行。在 Ubuntu 24.04 上建议使用 `.deb` |
+| **macOS**（Apple 芯片） | [Helix-2026.1228.1-arm64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1228.1/Helix-2026.1228.1-arm64.dmg) | 打开磁盘映像，将 Helix 拖入“应用程序”。首次启动时：系统设置 › 隐私与安全性 › “仍要打开” |
+| **macOS**（Intel） | [Helix-2026.1228.1-x64.dmg](https://github.com/medhiclb/HelixAI/releases/download/v2026.1228.1/Helix-2026.1228.1-x64.dmg) | 同上。本地模型由 Helix 自行安装的 llama.cpp 运行。 |
+| **Windows 10/11**（x64） | [Helix-Setup-2026.1228.1-x64.exe](https://github.com/medhiclb/HelixAI/releases/download/v2026.1228.1/Helix-Setup-2026.1228.1-x64.exe) | 运行安装程序（无需管理员权限）。如出现 SmartScreen：“更多信息” › “仍要运行” |
+| **Ubuntu、Debian**（x64） | [helix-plateforme_2026.1228.1_amd64.deb](https://github.com/medhiclb/HelixAI/releases/download/v2026.1228.1/helix-plateforme_2026.1228.1_amd64.deb) | `sudo apt install ./helix-plateforme_2026.1228.1_amd64.deb` |
+| **其他 Linux**（x64） | [Helix-2026.1228.1.AppImage](https://github.com/medhiclb/HelixAI/releases/download/v2026.1228.1/Helix-2026.1228.1.AppImage) | `chmod +x Helix-2026.1228.1.AppImage`，然后运行。在 Ubuntu 24.04 上建议使用 `.deb` |
 
 **macOS 一条命令安装**（推荐）：先根据 `SHA256SUMS.txt` 校验磁盘映像及其代码签名，再安装应用，不会出现 Gatekeeper 提示：
 
@@ -166,6 +166,10 @@ docker exec helixai cat /data/instance-token
 - **长期工作**：一次回答无法完成的工作会分轮推进直到完成，关闭窗口也会继续；每轮都逐字重读指令，并保留进度。
   定时任务还会指出自上次以来的变化。
 - **模型基准测试**：在您自己的机器上对每个模型进行相同的测试。速度、推理、真正执行的代码、工具、文档、GSM8K、MMLU 以及您自己的题目，排名附带误差范围。
+- **随处听写、改写、翻译**：一个快捷键在光标处听写，另一个可在任何应用中改正、翻译或总结所选文字。
+- **您的文书**：报价单和发票、由票据照片生成的报销单、两份文档对比、PDF 涂黑，以及自动整理扫描件的监视文件夹。
+- **会议**：区分发言人、收录电脑声音（Windows 和 macOS）以及实时字幕。
+- **自动模式和专家模式**：Helix 为每个请求选择合适的本地模型；管理员可要求坦率而详细的回答。
 - **在手机上使用**：扫描二维码，将 [Android 应用](https://github.com/medhiclb/HelixAI-mobile/releases)（试用版）关联到您的电脑，即可使用您的聊天、代码和审批，中间不经过任何在线服务。
 - **自动化**：收到邮件或文档时，Helix 会阅读内容、提取您需要的信息、归档，并填入可保存为 Excel 的表格。不会发送或删除任何内容。
 - **扫描件和照片**：扫描 PDF 和文档照片中的文字在您的电脑上识别。
