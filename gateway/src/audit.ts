@@ -301,6 +301,7 @@ export type AuditAction =
   | "automatisation.modifiee"
   | "automatisation.supprimee"
   | "automatisation.passage"
+  | "automatisation.rangement_annule"
   /** Bibliothèque : ce qui entre, change de visibilité, part, et qui consulte le document d'un autre. */
   | "bibliotheque.dossier_cree"
   | "bibliotheque.importe"
