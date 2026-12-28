@@ -145,6 +145,15 @@ const ARTICLES: Article[] = [
     corps: t("Services, Documents types : déposez un modèle Word (.docx, 10 Mo au plus). Écrivez chaque champ entre doubles accolades, par exemple {{nom_client}}, {{adresse}} ou {{date_signature}} : lettres, chiffres, espace, tiret, point et tiret bas, 60 caractères au plus. Les contrôles de contenu (par leur balise ou leur titre), les champs de fusion et les champs de formulaire texte déjà présents dans un modèle Word sont aussi reconnus. La page liste les champs trouvés.\n\nPour remplir, choisissez d'où viennent les valeurs : vous les saisissez, ou un modèle d'IA les propose à partir d'un Chat, d'une fiche que vous collez, ou d'un document de Fichiers que vous pouvez lire. Par défaut, c'est un modèle de cette machine qui lit la source ; si vous en choisissez un autre, la source ne part qu'à lui. Le modèle peut se tromper ou laisser un champ vide : chaque valeur est montrée et modifiable avant que le document soit écrit.\n\nLe document rempli garde la mise en forme du modèle, même quand Word a coupé un champ en plusieurs morceaux. Un champ sans valeur reste tel quel. Le document rempli est téléchargé, il n'est pas gardé par l'instance.\n\nUn modèle est à vous seul, ou à toute l'équipe si un administrateur le partage. Rattachez-le à un outil métier : la fiche de l'outil le suggère. Les modèles avec macros, ou qui chargent un fichier extérieur à l'ouverture, sont refusés. Les formulaires PDF ne sont pas pris en charge : seulement Word."),
   },
   {
+    // Devis et factures (28/12/2026, gateway/src/factures.ts).
+    id: "devis-factures",
+    titre: t("Faire un devis ou une facture"),
+    resume: t("Vous préparez, l'instance calcule, vous relisez et vous émettez."),
+    motsCles: ["devis", "facture", "avoir", "acompte", "tva", "client", "paiement", "siren", "numero", "comptabilite", "csv", "facturation"],
+    lien: "/services/factures",
+    corps: t("Services, Devis et factures. Remplissez d'abord la fiche de votre entreprise, puis créez un devis ou une facture. Dans un Chat, avec les Outils activés, « Fais un devis pour… » prépare un brouillon avec vos lignes et vos prix ; relisez-le toujours.\n\nLes totaux et la TVA sont calculés par l'instance, jamais par le modèle. « Relire et émettre » montre le total et les mentions qui semblent manquer, puis donne au document son numéro.\n\nUne facture émise ne se modifie plus et ne se supprime plus : corrigez-la par un avoir. Un devis marqué accepté se transforme en facture, en entier ou par acomptes.\n\n« Exporter en CSV » donne un tableau pour votre comptable ; « Tout enregistrer », une archive de tout ce qui est émis. En France, une entreprise garde ses factures dix ans : enregistrez cette archive ailleurs, régulièrement et avant d'effacer votre compte.\n\nRien n'est envoyé à vos clients ni à l'administration. Entre entreprises françaises, la facture électronique passe par une plateforme agréée."),
+  },
+  {
     // Traduire un document (24/12/2026, gateway/src/traductions.ts).
     id: "traduire-document",
     titre: t("Traduire un document Word ou PowerPoint"),

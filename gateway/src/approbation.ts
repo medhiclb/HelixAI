@@ -297,7 +297,7 @@ export function definirApercuMessagerie(fn: ApercuMessagerie): void {
   apercuMessagerie = fn;
 }
 
-const TOUJOURS_CONFIRMER = new Set(["agenda__supprimer", "taches__programmer", ...ECRITURES_NATIVES]);
+const TOUJOURS_CONFIRMER = new Set(["agenda__supprimer", "taches__programmer", "factures__preparer", ...ECRITURES_NATIVES]);
 /*
  * Les serveurs MCP de Trello, Monday, ClickUp, Todoist, Calendly et Zoom
  * (SECURITE.md § 48) : tout outil qui n'est pas une lecture reconnue à la
@@ -600,6 +600,10 @@ export function resumerOutil(outil: string, args: Record<string, unknown>): stri
     const consigne = typeof args.consigne === "string" && args.consigne.trim() ? ` : « ${args.consigne.trim()} »` : "";
     const agent = typeof args.agent === "string" && args.agent.trim() ? ` par l'agent « ${args.agent.trim().slice(0, 60)} »` : "";
     return `programmer la tâche${titre}, ${rythme}${heure}, exécutée seule${agent} avec vos outils${consigne}`;
+  }
+  if (outil === "factures__preparer") {
+    const lignes = Array.isArray(args.lignes) ? args.lignes.length : 0;
+    return `préparer un brouillon de ${args.type === "facture" ? "facture" : "devis"} pour « ${texteOu(args.client, "un client")} » (${lignes} ligne${lignes > 1 ? "s" : ""}), à relire et valider par vous`;
   }
   if (outil === "web__chercher") return `chercher sur le web « ${texteOu(args.requete, "")} »`;
   if (outil === "web__lire") return `lire la page ${texteOu(args.adresse, "web")}`;

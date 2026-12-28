@@ -58,6 +58,7 @@ const ALIAS: Record<string, string[]> = {
   slack: ["slack"],
   bureau: ["word", "excel", "powerpoint", "pdf", "docx", "xlsx", "pptx", "tableur"],
   bibliotheque: ["bibliotheque", "library"],
+  factures: ["devis", "facture", "facturer", "invoice", "quote", "quotation", "presupuesto", "factura", "angebot", "rechnung"],
 };
 
 /** Familles tenues pour courantes, dans cet ordre, après le service nommé. */

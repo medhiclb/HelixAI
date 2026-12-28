@@ -125,6 +125,7 @@ import * as anonymisation from "./anonymisation.ts";
 import * as modelesMetier from "./modelesMetier.ts";
 import * as documentsTypes from "./documentsTypes.ts";
 import * as traductions from "./traductions.ts";
+import * as factures from "./factures.ts";
 import * as arene from "./arene.ts";
 import * as banc from "./banc.ts";
 import * as boiteReception from "./boiteReception.ts";
@@ -2596,6 +2597,8 @@ const routeAnonymisation = (chemin: string) => chemin === "/helix/anonymisation"
 const routeDocumentsTypes = (chemin: string) => chemin === "/helix/documents-types" || chemin.startsWith("/helix/documents-types/");
 // Traduire un document (24/12/2026) : chacun ne voit que ses traductions, administrateur compris.
 const routeTraductions = (chemin: string) => chemin === "/helix/traductions" || chemin.startsWith("/helix/traductions/");
+// Devis et factures (28/12/2026) : chacun ne voit, n'émet et n'exporte que les siens, administrateur compris.
+const routeFactures = (chemin: string) => chemin === "/helix/factures" || chemin.startsWith("/helix/factures/");
 // Boîte de réception (15/12/2026) : chacun ne lit, ne règle et ne relève que la sienne.
 const routeAutomatisations = (chemin: string) => chemin === "/helix/automatisations" || chemin.startsWith("/helix/automatisations/");
 const routeBoiteReception = (chemin: string) => chemin === "/helix/boite-reception" || chemin.startsWith("/helix/boite-reception/");
@@ -2642,6 +2645,7 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeModelesMetier(chemin) ||
   routeDocumentsTypes(chemin) ||
   routeTraductions(chemin) ||
+  routeFactures(chemin) ||
   routeBoiteReception(chemin) ||
   routeAutomatisations(chemin) ||
   routeArene(chemin) ||
@@ -3429,9 +3433,13 @@ async function handleEffacement(
       deuxFacteurs: compte.deuxFacteursActive,
     });
   }
-  const body = (await readJson(req).catch(() => ({}))) as { password?: unknown; code?: unknown };
+  const body = (await readJson(req).catch(() => ({}))) as { password?: unknown; code?: unknown; facturesComprises?: unknown };
   const refus = await confirmerIdentite(compte.id, body.password, body.code);
   if (refus) return send(res, refus.statut, { error: { message: refus.reason } });
+  // Des factures émises : effaçables, mais jamais sans que la personne l'ait lu (effacement.ts, 28/12/2026).
+  if (body.facturesComprises !== true && (await factures.facturesEmisesDe(compte.id)) > 0) {
+    return send(res, 409, { error: { message: t("Vous avez émis des factures, que la loi demande de conserver. Enregistrez-les, puis confirmez leur effacement.") } });
+  }
   // Les comptes ouverts par l'entreprise n'administrent jamais (roles.ts) : le dernier administrateur parti, plus personne ne réglerait rien.
   const tous = await publicAccounts();
   if (administrateursParmi(tous).includes(compte.id) && tous.some((c) => c.entrepriseSeule) && administrateursParmi(tous.filter((c) => c.id !== compte.id)).length === 0) {
@@ -6365,6 +6373,82 @@ async function handleTraductions(req: http.IncomingMessage, res: http.ServerResp
 }
 
 /**
+ * Devis et factures (factures.ts, 28/12/2026). Séance exigée partout ; ce qui
+ * est à quelqu'un d'autre répond 404. Aucune route ne modifie ni ne supprime
+ * un document émis (409), et `valider` exige `confirme: true` avec l'empreinte
+ * de ce qui était à l'écran.
+ */
+async function handleFactures(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const moi = { userId: qui.userId };
+  const inconnue = () => send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+  const rendre = <T,>(r: { ok: true; valeur: T } | { ok: false; statut: number; message: string }, cle: string) =>
+    r.ok ? send(res, 200, r.valeur === null ? { ok: true } : { [cle]: r.valeur }) : send(res, r.statut, { error: { message: r.message } });
+  const fichier = (octets: Buffer, type: string, nom: string) => {
+    res.writeHead(200, {
+      ...entetesOrigine(req),
+      ...ENTETES_SECURITE,
+      "Content-Type": type,
+      "Content-Length": octets.length,
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(nom)}`,
+      "Cache-Control": "no-store",
+    });
+    res.end(octets);
+  };
+  const [, , , genre, id, action, trop] = path.split("/");
+  if (trop !== undefined) return inconnue();
+  if (req.method === "GET") {
+    if (!genre) return send(res, 200, await factures.lister(moi));
+    if (genre === "csv" && !id) {
+      const annee = url.searchParams.get("annee") ?? "";
+      return fichier(Buffer.from(await factures.enCsv(moi, /^\d{4}$/.test(annee) ? annee : undefined), "utf8"), "text/csv; charset=utf-8", "factures.csv");
+    }
+    if (genre === "archive" && !id) return fichier(await factures.archive(moi), "application/zip", "factures.zip");
+    if (genre === "documents" && id && action === "pdf") {
+      const r = await factures.enPdf(id, moi);
+      if (!r.ok) return send(res, r.statut, { error: { message: r.message } });
+      // Sans l'application pour mettre en page (instance sur un serveur), l'écran imprime la même page.
+      return r.valeur.pdf ? fichier(r.valeur.pdf, "application/pdf", `${r.valeur.nom}.pdf`) : send(res, 200, { html: r.valeur.html, nom: r.valeur.nom });
+    }
+    return inconnue();
+  }
+  if (req.method !== "POST") return inconnue();
+  const b = await readJson(req, factures.BORNES.corps).catch(() => null);
+  if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+  const corps = b as Record<string, unknown>;
+  if (genre === "entreprises" || genre === "clients") {
+    if (action === "supprimer" && id) return rendre(await factures.supprimerFiche(genre === "entreprises" ? "emetteurs" : "clients", id, moi), "ok");
+    if (action !== undefined) return inconnue();
+    return genre === "entreprises" ? rendre(await factures.enregistrerEmetteur(id ?? null, corps, moi), "entreprise") : rendre(await factures.enregistrerClient(id ?? null, corps, moi), "client");
+  }
+  if (genre !== "documents") return inconnue();
+  if (!id) return rendre(await factures.creer(corps, moi), "document");
+  switch (action) {
+    case undefined:
+      return rendre(await factures.modifier(id, corps, moi), "document");
+    case "calculer":
+      return rendre(await factures.apercevoir(id, corps, moi), "document");
+    case "valider":
+      return rendre(await factures.valider(id, corps, moi), "document");
+    case "supprimer":
+      return rendre(await factures.supprimer(id, moi), "document");
+    case "dupliquer":
+      return rendre(await factures.dupliquer(id, moi), "document");
+    case "reponse":
+      return rendre(await factures.repondre(id, corps, moi), "document");
+    case "facturer":
+      return rendre(await factures.facturer(id, corps, moi), "document");
+    case "avoir":
+      return rendre(await factures.corriger(id, moi), "document");
+    case "paiement":
+      return rendre(await factures.encaisser(id, corps, moi), "document");
+    default:
+      return inconnue();
+  }
+}
+
+/**
  * Documents types remplis (documentsTypes.ts, 15/12/2026). Déposer : le
  * fichier en corps brut (10 Mo au plus, arrêté au-delà), le nom, le partage et
  * l'outil métier dans l'adresse. Proposer et remplir : JSON borné à 512 Ko
@@ -7888,6 +7972,7 @@ const traiter = (
     if (routeModelesMetier(path)) return handleModelesMetier(req, res, url, path);
     if (routeDocumentsTypes(path)) return handleDocumentsTypes(req, res, url, path);
     if (routeTraductions(path)) return handleTraductions(req, res, url, path);
+    if (routeFactures(path)) return handleFactures(req, res, url, path);
     if (routeAutomatisations(path)) return handleAutomatisations(req, res, url, path);
     if (routeBoiteReception(path)) return handleBoiteReception(req, res, url, path);
     if (routeArene(path)) return handleArene(req, res, url, path);
