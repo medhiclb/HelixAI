@@ -88,6 +88,7 @@ import { nomDuPays } from "@/lib/fournisseurs";
 import { copierTexte } from "@/lib/pressePapiers";
 import { RendezVousVue } from "@/components/reunions/RendezVousVue";
 import { SousTitresDirect } from "@/components/reunions/SousTitresDirect";
+import { useDemandeOuverture } from "@/hooks/useDemandeOuverture";
 
 /**
  * Réunions : enregistrer au micro, importer un fichier, ou envoyer le bot à
@@ -103,6 +104,7 @@ export function ReunionsPage() {
   const [etat, setEtat] = useState<EtatReunions | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [ouverte, setOuverte] = useState<string | null>(null);
+  useDemandeOuverture("reunion", setOuverte);
   const [modalBot, setModalBot] = useState(false);
   const [enregistrement, setEnregistrementLocal] = useState<EnregistreurReunion | null>(() => enregistrementCourant());
   const setEnregistrement = (e: EnregistreurReunion | null) => {
@@ -222,7 +224,7 @@ export function ReunionsPage() {
   };
 
   if (ouverte) {
-    return <DetailReunion id={ouverte} onRetour={() => { setOuverte(null); void charger(); }} />;
+    return <DetailReunion key={ouverte} id={ouverte} onRetour={() => { setOuverte(null); void charger(); }} />;
   }
 
   const reunions = etat?.reunions ?? [];

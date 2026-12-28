@@ -191,6 +191,7 @@ import { pdfDisponible, produirePdf, TEXTE_PDF_MAX } from "./pdf.ts";
 import { markdownVersDocx, TEXTE_DOCX_MAX } from "./ooxml.ts";
 import { lireAudio, transcrire, ErreurDictee } from "./dictee.ts";
 import * as sousTitres from "./sousTitres.ts";
+import { rechercher } from "./rechercheGlobale.ts";
 import {
   etat as courrierEtat,
   configurer as configurerCourrier,
@@ -1523,6 +1524,19 @@ async function handleDictee(
   }
 }
 
+/** Recherche unique (rechercheGlobale.ts, 28/12/2026). En POST : ce qu'on cherche n'a rien à faire dans une adresse. */
+async function handleRecherche(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const b = (await readJson(req, 4 * 1024).catch(() => ({}))) as { q?: unknown } | null;
+  // Une lettre de plus tapée : la recherche précédente s'arrête au lieu de lire pour rien.
+  const arret = new AbortController();
+  res.on("close", () => {
+    if (!res.writableFinished) arret.abort();
+  });
+  send(res, 200, await rechercher(b?.q, { userId: qui.userId, groupes: await groupes.groupesDe(qui.userId) }, arret.signal));
+}
+
 /** Dernière phrase reçue de chaque compte : une séance de sous-titres s'écrit une fois au journal, pas à chaque phrase. */
 const seancesSousTitres = new Map<string, number>();
 
@@ -2406,6 +2420,7 @@ const EXECUTION: { methode: string; chemin: string }[] = [
   { methode: "POST", chemin: "/helix/videos/creer" },
   { methode: "POST", chemin: "/helix/videos/scenario" },
   { methode: "POST", chemin: "/helix/dictee" },
+  { methode: "POST", chemin: "/helix/recherche" },
   { methode: "POST", chemin: "/helix/sous-titres" },
   { methode: "POST", chemin: "/helix/sous-titres/traduire" },
   /*
@@ -7705,6 +7720,7 @@ const traiter = (
     if (req.method === "POST" && path === "/helix/dictee/installer")
       return handleDicteeInstaller(req, res, url);
     if (req.method === "POST" && path === "/helix/dictee") return handleDictee(req, res, url);
+    if (req.method === "POST" && path === "/helix/recherche") return handleRecherche(req, res, url);
     if (req.method === "POST" && (path === "/helix/sous-titres" || path === "/helix/sous-titres/traduire")) return handleSousTitres(req, res, url, path);
     if ((req.method === "GET" && path === "/helix/sauvegarde") || (req.method === "POST" && path.startsWith("/helix/sauvegarde/"))) return handleSauvegarde(req, res, url, path);
     if (req.method === "POST" && path === "/helix/ocr") return avecSeance(req, res, url, () => handleOcr(req, res));

@@ -26,8 +26,10 @@ import {
   Download,
   Pin,
   PinOff,
+  ScanSearch,
 } from "lucide-react";
 import { chercherDansLesChats } from "@/lib/rechercheChats";
+import { ouvrirRecherche, RACCOURCI } from "@/lib/rechercheGlobale";
 import { effacerMemoireDuChat } from "@/lib/memoireConversation";
 import { CHATS_EN_COURS, arreterReponse, chatEnCours } from "@/hooks/useChat";
 import { useSessions, notifySessionsChanged } from "@/hooks/useSessions";
@@ -617,14 +619,16 @@ function ExpandedSidebar({ onToggle }: { onToggle: () => void }) {
         </nav>
 
         {/* Recherche */}
-        <div className="shrink-0 px-3 pt-2">
+        <div className="flex shrink-0 items-center gap-1 px-3 pt-2">
           <SearchInput
+            containerClassName="min-w-0 flex-1"
             variant="ghost"
             placeholder={modeSessions ? t("Rechercher une session...") : t("Rechercher un chat...")}
             aria-label={modeSessions ? t("Rechercher une session") : t("Rechercher un chat")}
             value={recherche}
             onChange={(e) => setRecherche(e.target.value)}
           />
+          <IconButton icon={ScanSearch} size={30} iconSize={16} label={tf("Rechercher partout ({0})", RACCOURCI)} onClick={ouvrirRecherche} />
         </div>
 
         {/* Liste des chats (ou des sessions de Code ou de Cowork, dans ces modes), ou état vide */}
@@ -755,6 +759,7 @@ function CollapsedSidebar({ onToggle }: { onToggle: () => void }) {
         </button>
 
         <div className="mt-2 flex flex-col items-center gap-1 pb-2">
+          <IconButton icon={ScanSearch} label={tf("Rechercher partout ({0})", RACCOURCI)} onClick={ouvrirRecherche} />
           {secondaryNav.map((item) => (
             <RailItem key={item.path} item={item} />
           ))}

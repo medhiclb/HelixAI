@@ -56,6 +56,7 @@ import { BasesConnaissances } from "@/components/bibliotheque/BasesConnaissances
 import { t, tf, lister } from "@/lib/i18n";
 import { EXTENSIONS_TRADUCTIBLES } from "@/lib/traductions";
 import { entreesDuDepot, fichiersDesEntrees, FICHIERS_MAX_PAR_DEPOT } from "@/lib/depotDossiers";
+import { useDemandeOuverture } from "@/hooks/useDemandeOuverture";
 
 /**
  * Bibliothèque de l'équipe : dossiers et documents gardés par l'instance,
@@ -96,6 +97,10 @@ export function BibliothequePage() {
   const [dossier, setDossier] = useState<string | null>(null);
   const [recherche, setRecherche] = useState("");
   const [terme, setTerme] = useState("");
+  useDemandeOuverture("recherche", (nom) => {
+    setRecherche(nom);
+    setTerme(nom);
+  });
   const [listage, setListage] = useState<Listage | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);

@@ -764,8 +764,8 @@ const ARTICLES: Article[] = [
     id: "retrouver-chat",
     titre: t("Retrouver un Chat : recherche et épingles"),
     resume: t("Chercher dans vos messages, garder un Chat en tête de liste."),
-    motsCles: ["recherche", "chercher", "retrouver", "epingle", "epingler", "chat", "archive", "liste"],
-    corps: t("Le champ de recherche de la barre latérale cherche dans les titres, puis dans les messages dès trois lettres. Les accents et les majuscules ne comptent pas. Quand vos mots sont dans un message, le passage s'affiche sous le titre ; un Chat archivé qui répond s'affiche aussi. La recherche se fait sur votre poste.\n\nPour garder un Chat en tête de liste, survolez-le et cliquez sur l'épingle. L'épingle n'est que pour vous : un Chat partagé ne remonte pas chez les autres."),
+    motsCles: ["recherche", "chercher", "partout", "raccourci", "retrouver", "epingle", "epingler", "chat", "archive", "liste"],
+    corps: t("Le champ de recherche de la barre latérale cherche dans les titres, puis dans les messages dès trois lettres. Les accents et les majuscules ne comptent pas. Quand vos mots sont dans un message, le passage s'affiche sous le titre ; un Chat archivé qui répond s'affiche aussi. La recherche se fait sur votre poste.\n\nPour chercher partout, tapez ⌘K sur Mac ou Ctrl+K ailleurs, ou cliquez sur la loupe à droite du champ : Chats, fichiers, réunions, projets, tâches, réglages et aide, dans une seule liste. Les flèches choisissent, Entrée ouvre. Vous n'y trouvez que ce que vous avez déjà le droit de voir.\n\nPour garder un Chat en tête de liste, survolez-le et cliquez sur l'épingle. L'épingle n'est que pour vous : un Chat partagé ne remonte pas chez les autres."),
   },
   {
     // Réglages, Journaux (23/12/2026) : JournauxReglages.tsx, gateway/src/journal.ts, donneesMoteurCode.ts.

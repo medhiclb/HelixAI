@@ -9158,3 +9158,11 @@ OpenID Connect (Microsoft Entra, Google Workspace, Keycloak, Authentik, tout fou
 - Une application qui met plus de 1,5 s à copier peut y laisser sa copie ; un historique de presse-papiers peut retenir la sélection.
 - Un terminal intégré à un éditeur n'est pas reconnu.
 - La protection des secrets dépend de la marque posée par le gestionnaire de mots de passe.
+
+## 107. Recherche unique (28 décembre 2026)
+
+`rechercheGlobale.ts` cherche dans le texte des fichiers et des réunions. Essai : `scripts/essai-recherche-globale.mjs`.
+
+- **Mêmes droits que les écrans** : la recherche part des listes déjà filtrées (`documentsVisibles`, `reunions.lister`). Le nom d'un dossier privé d'un collègue n'apparaît pas.
+- **Aucun index gardé** : un index en clair trahirait des contenus chiffrés. Les textes sont déchiffrés un à un, pendant 2,5 secondes au plus, en laissant passer les autres requêtes ; une recherche abandonnée s'arrête.
+- **Le terme part dans le corps de la requête**, jamais dans une adresse, et n'est pas journalisé.

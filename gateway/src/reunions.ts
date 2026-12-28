@@ -1298,6 +1298,9 @@ export function texteCompteRendu(cr?: CompteRendu): string {
   ].join("\n");
 }
 
+/** Tout ce qui se lit d'une réunion déjà jugée visible (rechercheGlobale.ts, 28/12/2026). */
+export const texteDe = (r: Reunion): string => `${texteCompteRendu(r.compteRendu)}\n${r.aTranscription ? lireTranscription(r.id).map((s) => s.texte).join(" ") : ""}`;
+
 export async function callTool(nom: string, args: Record<string, unknown>, qui: Qui): Promise<{ ok: boolean; content: string }> {
   const visibles = (await lister(qui)).filter((r) => r.aTranscription);
   if (nom === "reunions__chercher") {

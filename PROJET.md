@@ -9826,3 +9826,6 @@ espagnol, allemand, japonais et arabe, restés à 2026.1102.4, sont remis à niv
   consigne libre). Le presse-papiers est emprunté puis remis ; sans Accessibilité ou sous Wayland, la personne
   copie d'abord. Essayé avec des doublures. Pas encore essayé : l'appui réel dans de vraies applications, sur
   les trois systèmes ; la carte de réglage à l'écran ; le portail Wayland de GNOME.
+- **Recherche unique** (`rechercheGlobale.ts`, `RechercheGlobale.tsx`) : ⌘K ou Ctrl+K, ou la loupe de la barre
+  latérale. Chats, projets, tâches, réglages et aide sur le poste ; fichiers et réunions sur l'instance, avec
+  les mêmes droits. Écran vu dans un navigateur ; pas encore essayé sur une grosse bibliothèque.

@@ -71,12 +71,14 @@ import {
   type Task,
   type TaskStatus,
   type TaskPriority,
+  getTask,
 } from "@/lib/store/tasks";
 import { useFormats } from "@/lib/formats";
 import { features } from "@/config/branding";
 import { libelleOutil } from "@/lib/libellesOutils";
 import { locale, sens, t, tf, lister } from "@/lib/i18n";
 import { TachesProgrammees } from "@/components/taches/TachesProgrammees";
+import { useDemandeOuverture } from "@/hooks/useDemandeOuverture";
 
 /* ========================================================================== */
 /* Vues de gauche                                                              */
@@ -1448,6 +1450,7 @@ export function TachesPage() {
   const [projetModal, setProjetModal] = useState(false);
   const [nomProjet, setNomProjet] = useState("");
   const [detail, setDetail] = useState<Task | null>(null);
+  useDemandeOuverture("tache", (id) => setDetail(getTask(id) ?? null));
   /** Le compte rendu de la tâche ouverte, en grand (28/09/2026). */
   const [compteRenduGrand, setCompteRenduGrand] = useState(false);
   useEffect(() => setCompteRenduGrand(false), [detail?.id]);
