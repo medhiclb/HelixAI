@@ -7,7 +7,7 @@ import { t, tf } from "@/lib/i18n";
  * remplir un tableau, prévenir. Tout se passe dans l'instance, fenêtre fermée
  * ou non ; l'écran règle et montre.
  */
-export type Declencheur = { type: "mail"; de: string; objet: string; piece: boolean } | { type: "fichier"; dossier: string | null };
+export type Declencheur = { type: "mail"; de: string; objet: string; piece: boolean } | { type: "fichier"; dossier: string | null } | { type: "dossier"; chemin: string; dejaLa: boolean };
 
 export interface Reglage {
   nom: string;
@@ -16,6 +16,8 @@ export interface Reglage {
   si: string;
   champs: string[];
   ranger: { dossier: string | null; nom: string } | null;
+  /** Dossier de l'ordinateur (28/12/2026) : ranger dans ce sous-dossier, sous ce nom. */
+  classer?: { sous: string; nom: string } | null;
   tableau: boolean;
   prevenir: boolean;
 }
@@ -34,6 +36,8 @@ export interface PassageFait {
   source: string;
   etat: "fait" | "ecarte" | "echec";
   etapes: { ok: boolean; texte: string }[];
+  /** Le fichier renommé et rangé sur le disque, et ce qu'il est devenu. */
+  deplacement?: { de: string; sous: string; nom: string; etat: "prevu" | "fait" | "annule" | "echec" };
 }
 
 export interface Automatisation extends Reglage {
@@ -41,6 +45,8 @@ export interface Automatisation extends Reglage {
   lignes: LigneRelevee[];
   passages: PassageFait[];
   enAttente: number;
+  /** Le dossier surveillé ne répond pas : disque débranché, accès refusé, instance devenue partagée. */
+  pause?: { depuis: string; message: string } | null;
 }
 
 export interface EtatAutomatisations {
@@ -48,6 +54,8 @@ export interface EtatAutomatisations {
   boite: { branchee: boolean; releveMinutes: number; adresse: string | null };
   dossiers: { id: string; nom: string }[];
   bornes: { champs: number };
+  /** Peut-on surveiller un dossier de cet ordinateur ? Seulement qui tient l'instance, sur son poste. */
+  poste?: boolean;
 }
 
 export interface Essai {
@@ -83,13 +91,18 @@ export const activerAutomatisation = (id: string, active: boolean): Promise<Auto
 export const supprimerAutomatisation = (id: string): Promise<null> => poster(`/${id}/supprimer`, {});
 export const essayerAutomatisation = (r: Reglage): Promise<Essai> => poster("/essayer", r);
 export const corrigerLigne = (id: string, ligne: string, champ?: string, valeur?: string): Promise<Automatisation> => poster(`/${id}/ligne`, { ligne, champ, valeur });
+export const annulerRangement = (id: string, passage: string): Promise<Automatisation> => poster(`/${id}/annuler`, { passage });
+
+/** Le dernier morceau d'un chemin, sous macOS, Linux et Windows. */
+export const nomDuDossier = (chemin: string): string => chemin.split(/[\\/]/).filter(Boolean).at(-1) ?? chemin;
 
 /** L'automatisation en une phrase, pour la reconnaître dans la liste. */
 export function enPhrase(r: Reglage, dossiers: { id: string; nom: string }[]): string {
   const nomDe = (id: string | null) => (id ? (dossiers.find((d) => d.id === id)?.nom ?? t("dossier introuvable")) : t("Fichiers"));
-  const debut = r.quand.type === "mail" ? t("Un e-mail arrive") : tf("Un document arrive dans {0}", nomDe(r.quand.dossier));
+  const debut = r.quand.type === "mail" ? t("Un e-mail arrive") : r.quand.type === "dossier" ? tf("Un document arrive dans {0}, sur cet ordinateur", nomDuDossier(r.quand.chemin)) : tf("Un document arrive dans {0}", nomDe(r.quand.dossier));
   const faire = [
     r.ranger && tf("ranger dans {0}", nomDe(r.ranger.dossier)),
+    r.quand.type === "dossier" && r.classer && tf("ranger dans {0}", r.classer.sous),
     r.tableau && t("remplir le tableau"),
     r.prevenir && t("me prévenir"),
   ].filter(Boolean);

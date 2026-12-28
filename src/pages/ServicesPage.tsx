@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Boxes, FileText, Inbox, Film, Languages, Mic, Receipt, Search, Grid2X2, Calendar, FolderOpen, GraduationCap, Workflow } from "lucide-react";
+import { ArrowUpRight, Boxes, FileDiff, FileText, Inbox, Film, Languages, Mic, Receipt, Search, Grid2X2, Calendar, FolderOpen, GraduationCap, Workflow } from "lucide-react";
 import { features } from "@/config/branding";
 import { Input } from "@/components/ui/Field";
 import { t } from "@/lib/i18n";
@@ -17,6 +17,8 @@ export function ServicesPage(){
   {id:'traduction',titre:t("Traduire un document"),description:t("Le même document Word ou PowerPoint dans une autre langue, mise en page gardée, par un modèle de cette machine."),categorie:t("Travail"),chemin:'/services/traduction',icone:Languages},
   // Devis et factures (28/12/2026) : brouillons préparés à la main ou depuis un Chat, montants calculés, numéro à la validation.
   {id:'factures',titre:t("Devis et factures"),description:t("Préparez vos devis et factures, à la main ou depuis un Chat. Les totaux sont calculés, vous relisez et validez."),categorie:t("Travail"),chemin:'/services/factures',icone:Receipt},
+  // Comparer deux documents (28/12/2026) : les différences calculées, puis expliquées.
+  {id:'comparer',titre:t("Comparer deux documents"),description:t("Deux versions d'un contrat ou d'un devis : ce qui a été ajouté, retiré ou modifié, et ce que cela implique."),categorie:t("Travail"),chemin:'/services/comparer',icone:FileDiff},
   // Boîte de réception (15/12/2026) : tri, résumé et brouillons par un modèle de la machine.
   {id:'boite-reception',titre:t("Boîte de réception"),description:t("Vos derniers e-mails triés et résumés par un modèle de cette machine, avec des brouillons de réponse à relire. Rien ne part sans vous."),categorie:t("Travail"),chemin:'/services/boite-reception',icone:Inbox},
   // Automatisations (24/12/2026) : un mail ou un document arrive, l'instance le lit, le range et remplit un tableau.

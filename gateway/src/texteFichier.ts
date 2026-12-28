@@ -27,7 +27,8 @@ const SCANS_MAX = 10;
 const TEXTE_MAX = 400_000;
 export const FICHIER_MAX = 15 * 1024 * 1024;
 
-export type Lu = { ok: true; texte: string } | { ok: false; message: string };
+/** `coupe` : la fin n'a pas été lue. `pagesSansTexte` : des pages d'un PDF ne sont qu'une image, et ne sont pas dans le texte (28/12/2026, pour comparer deux documents sans taire un manque). */
+export type Lu = { ok: true; texte: string; coupe?: boolean; pagesSansTexte?: number } | { ok: false; message: string };
 
 /** pdf.js : à côté de la passerelle construite, ou dans node_modules en développement. */
 function cheminPdf(): { dossier: string; tables: string } | null {
@@ -58,11 +59,11 @@ const { parentPort, workerData } = require("node:worker_threads");
     total += texte.length;
     pages.push(texte);
   }
-  parentPort.postMessage({ pages });
+  parentPort.postMessage({ pages, total: doc.numPages });
 })().catch(() => parentPort.postMessage({ refus: "illisible" }));
 `;
 
-function lirePagesPdf(octets: Buffer): Promise<{ pages?: string[]; refus?: string }> {
+function lirePagesPdf(octets: Buffer): Promise<{ pages?: string[]; total?: number; refus?: string }> {
   const ou = cheminPdf();
   if (!ou) return Promise.resolve({ refus: "absent" });
   return new Promise((ok) => {
@@ -71,7 +72,7 @@ function lirePagesPdf(octets: Buffer): Promise<{ pages?: string[]; refus?: strin
       workerData: { dossier: pathToFileURL(ou.dossier).href, tables: ou.tables, octets, pages: PAGES_MAX, max: TEXTE_MAX },
       resourceLimits: { maxOldGenerationSizeMb: 384 },
     });
-    const finir = (r: { pages?: string[]; refus?: string }) => {
+    const finir = (r: { pages?: string[]; total?: number; refus?: string }) => {
       clearTimeout(minuterie);
       ok(r);
       void fil.terminate();
@@ -120,7 +121,7 @@ function texteOffice(octets: Buffer, ext: string): string {
   const parties = (motif: RegExp) => [...entrees.keys()].filter((n) => motif.test(n)).sort((a, b) => numero(a) - numero(b));
   if (ext === "docx" || ext === "pptx") {
     const p = ext === "docx" ? "w" : "a";
-    const noms = ext === "docx" ? ["word/document.xml", ...parties(/^word\/(?:header|footer)\d*\.xml$/)] : parties(/^ppt\/slides\/slide\d+\.xml$/);
+    const noms = ext === "docx" ? ["word/document.xml", ...parties(/^word\/(?:header|footer|footnotes|endnotes)\d*\.xml$/)] : parties(/^ppt\/slides\/slide\d+\.xml$/);
     return noms
       .map((n) =>
         parcourirBalises(xml(n), (nom) => (nom === `/${p}:p` || nom === `${p}:br` || nom === `${p}:br/` ? "\n" : nom === `/${p}:tc` || nom === `${p}:tab` || nom === `${p}:tab/` ? "\t" : ""), {
@@ -161,9 +162,10 @@ export const lisible = (nom: string): boolean => ["pdf", "docx", "xlsx", "pptx",
 export async function texteDuFichier(nom: string, octets: Buffer, langue: string): Promise<Lu> {
   const ext = extension(nom);
   if (octets.length > FICHIER_MAX) return { ok: false, message: t("Fichier trop lourd pour être lu.") };
-  const rendre = (brut: string): Lu => {
-    const texte = brut.replace(/\u0000/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, TEXTE_MAX);
-    return texte ? { ok: true, texte } : { ok: false, message: t("Aucun texte lisible dans ce fichier.") };
+  const rendre = (brut: string, manque: { coupe?: boolean; pagesSansTexte?: number } = {}): Lu => {
+    const entier = brut.replace(/\u0000/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    const texte = entier.slice(0, TEXTE_MAX);
+    return texte ? { ok: true, texte, ...manque, ...(entier.length > TEXTE_MAX ? { coupe: true } : {}) } : { ok: false, message: t("Aucun texte lisible dans ce fichier.") };
   };
   try {
     if (ext === "txt" || ext === "md" || ext === "csv") return rendre(octets.toString("utf8"));
@@ -176,10 +178,14 @@ export async function texteDuFichier(nom: string, octets: Buffer, langue: string
       if (r.refus === "absent") return { ok: false, message: t("La lecture des PDF manque à cette installation.") };
       if (r.refus || !r.pages) return { ok: false, message: t("PDF illisible ou endommagé") };
       const texte = r.pages.join("\n\n");
-      if (texte.replace(/\s/g, "").length >= 20) return rendre(texte);
+      const total = r.total ?? r.pages.length;
+      const coupe = total > r.pages.length ? { coupe: true } : {};
+      const vides = r.pages.filter((p) => !p.trim()).length;
+      if (texte.replace(/\s/g, "").length >= 20) return rendre(texte, { ...coupe, ...(vides ? { pagesSansTexte: vides } : {}) });
       const pages: string[] = [];
       for (const image of imagesJpegDuPdf(octets)) pages.push((await lireScan(image, langue)).texte);
-      return rendre([texte, ...pages].join("\n\n"));
+      const illisibles = Math.max(0, total - pages.filter((p) => p.trim()).length);
+      return rendre([texte, ...pages].join("\n\n"), illisibles ? { pagesSansTexte: illisibles } : {});
     }
   } catch (err) {
     console.error("[helix] lecture d'un fichier :", err instanceof Error ? err.message : err);

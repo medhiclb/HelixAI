@@ -9178,3 +9178,24 @@ OpenID Connect (Microsoft Entra, Google Workspace, Keycloak, Authentik, tout fou
 - **Sorties** : tout texte est échappé dans la page du PDF, qui interdit scripts et réseau ; le CSV neutralise les formules. Le journal garde identifiants, type et rang, ni nom ni montant.
 - **Effacement du compte** : les factures partent aussi, après explication des dix ans de conservation, archive proposée et case à cocher (409 sinon).
 - **Limites** : restaurer une ancienne sauvegarde ramène d'anciens compteurs, donc des numéros déjà donnés ; plusieurs passerelles sur une même base PostgreSQL ne partagent pas la file ; rien n'est signé ni horodaté par un tiers.
+
+## 109. Dicter dans toutes les applications (28 décembre 2026)
+
+`electron/dicter.cjs`, `partout/raccourci.cjs`, `partout/preloadDicter.cjs`, `VueDicter.tsx`. Essai : `scripts/essai-dicter.mjs`.
+
+- **Éteint par défaut** ; le micro n'est ouvert que pastille à l'écran, et rendu dès qu'elle se ferme, page plantée comprise. La permission du micro vaut pour cette fenêtre et celles de l'interface, aucune autre.
+- **La pastille est isolée** : trois valeurs du coffre en lecture, aucune navigation ni lien, chaque canal vérifie son émetteur, et fermée elle n'a plus de droits.
+- **Le texte ne va que dans la fenêtre du premier appui**, par le chemin de « Remplacer » (§ 106) : caractères de contrôle retirés, presse-papiers rendu, jamais dans un terminal ni par-dessus un élément confidentiel.
+- **Le son part à l'instance**, comme la dictée du Chat : sur un poste rattaché à une instance d'entreprise, il quitte donc l'ordinateur pour elle. Rien n'est gardé ni journalisé.
+- **Reste** : un champ de mot de passe d'une autre application n'est pas reconnu ; le texte dicté s'y écrirait.
+
+## 110. Dossier surveillé, comparaison de documents (28 décembre 2026)
+
+`dossierSurveille.ts`, `automatisations.ts`, `comparaison.ts`. Essai : `scripts/essai-dossier-comparaison.mjs`.
+
+- **Lire un dossier du disque est un pouvoir du poste** : compte administrateur, instance non partagée, demande locale. La condition est revérifiée à chaque relevé, pas seulement à la création.
+- **Zones refusées** : système, dossier personnel entier, clés, données de l'instance. Les liens symboliques ne sont suivis ni à la lecture ni à la destination.
+- **Ranger, c'est renommer** vers une place prise en exclusivité : rien n'est écrasé ni effacé, un arrêt au milieu se termine au redémarrage, et chaque rangement s'annule.
+- **Le contenu d'un document est une donnée** : le modèle n'a aucun outil et ne rend que des valeurs ; le nom de fichier qui en découle est assaini. Un document piégé ne peut que mal remplir une ligne ou mal nommer son propre fichier.
+- **Comparaison** : séance exigée, un document de Fichiers seulement s'il est lisible par la personne, rien de gardé. Une remarque du modèle sans citation réelle est écartée.
+- **Reste** : entre la vérification du sous-dossier et le renommage, un programme déjà actif sous le même compte pourrait y glisser un lien. Il aurait alors déjà accès aux fichiers.
