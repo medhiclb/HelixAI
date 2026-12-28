@@ -4871,7 +4871,7 @@ console.log("\n11 sexies. Presse-papiers de l'application de bureau : écrire du
     return { canaux, pp, appeler };
   };
   const a = fabriquer();
-  verifier("presse-papiers : deux canaux seulement, écrire et vider (aucun pour lire)", Object.keys(a.canaux).sort().join(",") === "helix:presse-papiers-ecrire,helix:presse-papiers-vider", Object.keys(a.canaux).join(","));
+  verifier("presse-papiers : trois canaux seulement, écrire un texte, une image, et vider (aucun pour lire)", Object.keys(a.canaux).sort().join(",") === "helix:presse-papiers-ecrire,helix:presse-papiers-image,helix:presse-papiers-vider", Object.keys(a.canaux).join(","));
   const etrangere = await a.appeler("helix:presse-papiers-ecrire", "x", { id: "autre" });
   verifier("presse-papiers : un appel qui ne vient pas de la fenêtre de l'application est refusé", etrangere.leve === "Refusé." && a.pp.contenu === "avant", JSON.stringify(etrangere));
   const etrangereVider = await a.appeler("helix:presse-papiers-vider", "avant", { id: "autre" });
@@ -4898,10 +4898,12 @@ console.log("\n11 sexies. Presse-papiers de l'application de bureau : écrire du
   await v.appeler("helix:presse-papiers-ecrire", "hx-cle-secrete");
   const vide = await v.appeler("helix:presse-papiers-vider", "hx-cle-secrete");
   verifier("presse-papiers : la clé copiée par Helix, encore là, est vidée", vide.vide === true && v.pp.contenu === "", JSON.stringify(vide));
+  const image = await v.appeler("helix:presse-papiers-image", new Uint8Array(Buffer.from("<html>pas une image</html>")));
+  verifier("presse-papiers : ce qui n'est pas un PNG n'est pas copié comme image", image.ok === false && image.motif === "invalide", JSON.stringify(image));
   const { readFileSync: lireF, readdirSync: lister, statSync: etat } = await import("node:fs");
   const pre = lireF(join(RACINE, "electron", "preload.cjs"), "utf8");
   const principal = lireF(join(RACINE, "electron", "main.cjs"), "utf8");
-  verifier("presse-papiers : le préchargement n'expose aucune lecture, et le processus principal passe la garde de la fenêtre", !/readText|presse-papiers-lire/.test(pre) && /installerPressePapiers\(\{ ipcMain, clipboard, depuisLaFenetre \}\)/.test(principal), "lecture exposée ou garde absente");
+  verifier("presse-papiers : le préchargement n'expose aucune lecture, et le processus principal passe la garde de la fenêtre", !/readText|presse-papiers-lire/.test(pre) && /installerPressePapiers\(\{ ipcMain, clipboard, ClipboardItem, depuisLaFenetre \}\)/.test(principal), "lecture exposée ou garde absente");
   // Un bouton « Copier » qui repasserait par navigator.clipboard retomberait dans le défaut du 27/09.
   const fautifs = [];
   const parcourir = (d) => {
@@ -8374,7 +8376,7 @@ console.log("\n28. Tournée à l'écran : mise en route, Chat, réglages, écran
   const sources = lister(`find "${join(RACINE, "src")}" -name '*.tsx' -o -name '*.ts'`, { encoding: "utf8" }).trim().split("\n").filter((f) => !f.includes("/i18n/"));
   const gabarit = /`[^`]*\$\{[^`]*\}[^`]*`/g;
   const francais = /\b(le|la|les|des|une|disponible|aucun|avec|pour|dans|fichier|outil|groupe|modèle|rejoint)\b/i;
-  const pourLeModele = [/Document joint à ce message/, /La demande précédente a été arrêtée par la personne/, /La personne a sélectionné un passage de ce document/, /La personne travaille sur ce document avec toi/, /Demande de la personne : \$\{demande\}/, /Réponds ainsi : une phrase courte qui dit ce que tu as changé/];
+  const pourLeModele = [/Traduis ce texte dans la langue suivante/, /Le texte sélectionné est placé entre \[TEXTE/, /Document joint à ce message/, /La demande précédente a été arrêtée par la personne/, /La personne a sélectionné un passage de ce document/, /La personne travaille sur ce document avec toi/, /Demande de la personne : \$\{demande\}/, /Réponds ainsi : une phrase courte qui dit ce que tu as changé/];
   const trouves = [];
   for (const f of sources) {
     lire(f.slice(RACINE.length + 1)).split("\n").forEach((l, i) => {
@@ -10774,7 +10776,7 @@ console.log("\n52. Compétences : personnelles isolées, import sans exécution,
     "competences : ajoutées seulement pour l'écran qui les demande ou pour un employé (organisation seule), et `competences` ne part jamais chez le moteur",
     /\(interfaceHelix && qui && \(body as \{ competences\?: unknown \}\)\.competences === true\) \|\| \(!interfaceHelix && employeDemandeur\)/.test(chatSrc) &&
       /interfaceHelix \? qui! : null/.test(chatSrc) &&
-      /memoire: _mem, competences: _comp, (masquer: _masq, )?\.\.\.rest/.test(chatSrc) &&
+      /memoire: _mem, competences: _comp, (masquer: _masq, )?(direct: _dir, )?\.\.\.rest/.test(chatSrc) &&
       /if \(userId === null\) return liste\.filter\(\(c\) => c\.visibilite === "organisation" && c\.active !== false\)/.test(src("gateway", "src", "competences.ts")),
     "chat.ts, competences.ts",
   );

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, net, protocol, safeStorage, shell, systemPreferences } = require("electron");
+const { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeTheme, net, protocol, safeStorage, shell, systemPreferences } = require("electron");
 
 /*
  * Lancée depuis le terminal de VS Code, qui définit ELECTRON_RUN_AS_NODE=1,
@@ -519,7 +519,7 @@ function fenetreDeLInterface(wc) {
  * permission du presse-papiers reste refusée à la page, qui ne copiait donc
  * rien (vu sous Windows le 27/09/2026).
  */
-installerPressePapiers({ ipcMain, clipboard, depuisLaFenetre });
+installerPressePapiers({ ipcMain, clipboard, ClipboardItem, depuisLaFenetre });
 
 /*
  * « Mot de passe oublié ? » sur l'écran de connexion (23/10/2026,

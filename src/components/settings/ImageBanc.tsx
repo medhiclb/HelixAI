@@ -5,6 +5,7 @@ import { Modal } from "@/components/ui/Modal";
 import type { Banc } from "@/lib/banc";
 import { dessinerImage } from "@/lib/imageBanc";
 import { t } from "@/lib/i18n";
+import { copierImage } from "@/lib/pressePapiers";
 
 /** L'image d'un banc d'essai, montrée avant d'être copiée ou enregistrée (28/12/2026). */
 export function ImageBanc({ banc, onFermer }: { banc: Banc; onFermer: () => void }) {
@@ -28,13 +29,9 @@ export function ImageBanc({ banc, onFermer }: { banc: Banc; onFermer: () => void
   }, [banc]);
   const copier = async () => {
     if (!image) return;
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": image.blob })]);
-      setCopiee(true);
-      setErreur(null);
-    } catch {
-      setErreur(t("La copie a été refusée : enregistrez l'image."));
-    }
+    const ok = await copierImage(image.blob);
+    setCopiee(ok);
+    setErreur(ok ? null : t("La copie a été refusée : enregistrez l'image."));
   };
   return (
     <Modal open onClose={onFermer} size="xl">

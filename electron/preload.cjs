@@ -88,6 +88,7 @@ contextBridge.exposeInMainWorld("helix", {
    */
   pressePapiers: {
     ecrire: (texte) => ipcRenderer.invoke("helix:presse-papiers-ecrire", texte),
+    image: (octets) => ipcRenderer.invoke("helix:presse-papiers-image", octets),
     vider: (texte) => ipcRenderer.invoke("helix:presse-papiers-vider", texte),
   },
   /**

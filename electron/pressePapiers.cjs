@@ -9,18 +9,20 @@
  * promesse rejetée était avalée sans rien dire. Le défaut valait sur les
  * trois systèmes et pour tous les boutons « Copier ».
  *
- * Plutôt que d'ouvrir une permission du navigateur, deux canaux étroits :
+ * Plutôt que d'ouvrir une permission du navigateur, des canaux étroits :
  *
- *  - `helix:presse-papiers-ecrire` : du texte, rien d'autre (ni image, ni
+ *  - `helix:presse-papiers-ecrire` : du texte, rien d'autre (ni
  *    HTML, ni fichier), borné en taille, relu aussitôt pour ne répondre
  *    « copié » que si c'est vrai ;
+ *  - `helix:presse-papiers-image` (28/12/2026) : une image PNG, pour le partage
+ *    d'un banc d'essai. Mêmes règles : signature et taille vérifiées, relue ;
  *  - `helix:presse-papiers-vider` : pour une clé d'API, vider le
  *    presse-papiers s'il contient encore **ce que Helix y a mis lui-même** en
  *    dernier. La page ne lit jamais le presse-papiers : elle ne peut ni en
  *    tirer ce que la personne a copié ailleurs, ni s'en servir pour deviner
  *    son contenu, ni effacer autre chose que sa propre copie.
  *
- * Les deux vérifient, comme les autres canaux, que l'appel vient de la
+ * Tous vérifient, comme les autres canaux, que l'appel vient de la
  * fenêtre de l'application (`depuisLaFenetre`).
  *
  * Depuis Electron 44, `readText` et `writeText` du processus principal
@@ -35,13 +37,17 @@
  */
 const TAILLE_MAX = 2_000_000;
 
+/** Une image de banc d'essai pèse quelques centaines de kilo-octets. */
+const IMAGE_MAX = 20 * 1024 * 1024;
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
 /** Windows peut rendre des fins de ligne `\r\n` là où l'on a écrit `\n`. */
 const memeTexte = (a, b) => a.replace(/\r\n/g, "\n") === b.replace(/\r\n/g, "\n");
 
 /**
- * @param {{ ipcMain: import("electron").IpcMain, clipboard: import("electron").Clipboard, depuisLaFenetre: (event: unknown) => boolean }} options
+ * @param {{ ipcMain: import("electron").IpcMain, clipboard: import("electron").Clipboard, ClipboardItem: typeof import("electron").ClipboardItem, depuisLaFenetre: (event: unknown) => boolean }} options
  */
-function installerPressePapiers({ ipcMain, clipboard, depuisLaFenetre }) {
+function installerPressePapiers({ ipcMain, clipboard, ClipboardItem, depuisLaFenetre }) {
   /** Le dernier texte écrit par ce canal, seul que `vider` accepte d'effacer. */
   let dernierEcrit = null;
 
@@ -57,6 +63,23 @@ function installerPressePapiers({ ipcMain, clipboard, depuisLaFenetre }) {
       return { ok: false, motif: "système" };
     }
     dernierEcrit = texte;
+    return { ok: true };
+  });
+
+  ipcMain.handle("helix:presse-papiers-image", async (event, octets) => {
+    if (!depuisLaFenetre(event)) throw new Error("Refusé.");
+    if (!(octets instanceof Uint8Array) || octets.length > IMAGE_MAX) return { ok: false, motif: "invalide" };
+    const png = Buffer.from(octets);
+    if (!png.subarray(0, PNG.length).equals(PNG)) return { ok: false, motif: "invalide" };
+    try {
+      // Electron 44 n'a plus `writeImage` : une image s'écrit comme un élément (electron.d.ts).
+      await clipboard.write([new ClipboardItem({ "image/png": new Blob([png], { type: "image/png" }) })]);
+      if (!(await clipboard.has("image/png"))) return { ok: false, motif: "non relu" };
+    } catch {
+      return { ok: false, motif: "système" };
+    }
+    // Ce n'est plus une clé copiée par Helix qui est là : rien à vider ensuite.
+    dernierEcrit = null;
     return { ok: true };
   });
 
