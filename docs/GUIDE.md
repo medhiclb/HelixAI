@@ -1745,6 +1745,16 @@ Réunions, onglet « Sous-titres en direct » : chaque phrase entendue par le mi
 
 À allumer dans Réglages, Préférences. Sélectionnez un texte dans n'importe quelle application, tapez le raccourci (Ctrl+Alt+H sur Mac, Ctrl+Maj+Y sous Windows et Linux, modifiable) : une petite fenêtre propose de corriger, reformuler, résumer, traduire ou répondre. La réponse se copie, remplace la sélection ou s'ouvre dans un Chat. Sur Mac, autorisez l'application dans Accessibilité ; sinon, copiez le texte avant de taper le raccourci.
 
+## Tout retrouver d'un coup
+
+⌘K sur Mac, Ctrl+K ailleurs, ou la loupe à côté de « Rechercher un chat » : une seule recherche dans vos Chats, fichiers, réunions, devis et factures, projets, tâches, réglages et dans l'aide. Les accents et les majuscules ne comptent pas. Vous ne trouvez que ce que vous avez le droit de voir.
+
+## Devis et factures
+
+Services, « Devis et factures ». Remplissez une fois la fiche de votre entreprise, puis créez un devis à la main, ou demandez-le dans un Chat avec les Outils activés. L'instance calcule la TVA et les totaux ; vous relisez, puis vous émettez. Un document émis reçoit son numéro et ne change plus : une facture se corrige par un avoir. Un devis accepté devient une facture, en entier ou par acomptes. PDF, CSV pour le comptable, et une archive à garder ailleurs.
+
+L'instance n'est pas une plateforme agréée de facturation électronique : elle n'envoie rien à l'administration. Faites relire vos premières factures par votre comptable.
+
 ## Mode Auto
 
 Dans le Chat, « Auto » garde le modèle déjà prêt pour les questions simples, et passe à un modèle plus capable de votre machine pour du code, un long document ou un raisonnement. Une ligne sous la réponse le dit. Un modèle branché par une clé n'est jamais choisi d'office.

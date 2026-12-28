@@ -1,9 +1,11 @@
 import * as bibliotheque from "./bibliotheque.ts";
+import * as factures from "./factures.ts";
 import * as reunions from "./reunions.ts";
+import { t } from "./langue.ts";
 
 /**
  * Recherche unique (28/12/2026), pour ce que seul l'instance peut lire : le
- * texte des fichiers et des réunions. Les Chats, projets et tâches se
+ * texte des fichiers et des réunions, les devis et factures. Les Chats, projets et tâches se
  * cherchent sur le poste, qui les a déjà (src/lib/rechercheGlobale.ts).
  *
  *  - Chacun ne trouve que ce qu'il voit déjà : `documentsVisibles` et `lister`
@@ -29,6 +31,7 @@ export interface Trouve {
 export interface ResultatRecherche {
   fichiers: Trouve[];
   reunions: Trouve[];
+  factures: Trouve[];
   /** Le temps imparti n'a pas suffi à tout lire. */
   partiel: boolean;
 }
@@ -49,9 +52,10 @@ export function extraitDe(texte: string, terme: string): string | null {
 
 export async function rechercher(brut: unknown, qui: { userId: string; groupes: string[] }, signal?: AbortSignal, dureeMax = DUREE_MAX): Promise<ResultatRecherche> {
   const terme = typeof brut === "string" ? plier(brut.replace(/\s+/g, " ").trim()).slice(0, TERME_MAX) : "";
-  const r: ResultatRecherche = { fichiers: [], reunions: [], partiel: false };
+  const r: ResultatRecherche = { fichiers: [], reunions: [], factures: [], partiel: false };
   if (terme.length < 2) return r;
-  const [documents, liste] = await Promise.all([bibliotheque.documentsVisibles(qui), reunions.lister(qui)]);
+  // Une collection abîmée ne prive pas la personne du reste : sa page à elle dira ce qui ne va pas.
+  const [documents, liste, siennes] = await Promise.all([bibliotheque.documentsVisibles(qui), reunions.lister(qui), factures.lister(qui).then((f) => f.documents, () => [])]);
   documents.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   // Les deux genres partagent le temps : beaucoup de fichiers ne doivent pas cacher les réunions.
   const depart = Date.now();
@@ -74,6 +78,14 @@ export async function rechercher(brut: unknown, qui: { userId: string; groupes: 
       await new Promise((suite) => setImmediate(suite));
     }
   };
+  await chercherDans(
+    siennes,
+    dureeMax / 4,
+    r.factures,
+    (x) => `${x.numero ?? t("Brouillon")}, ${x.client || t("sans client")}`,
+    async (x) => [x.contenu.objet, x.contenu.bonCommande, ...x.contenu.lignes.map((l) => l.designation), x.contenu.notes].filter(Boolean).join("\n"),
+    async (x, extrait) => ({ id: x.id, titre: `${x.numero ?? t("Brouillon")}, ${x.client || t("sans client")}`, date: x.updatedAt, ...(extrait || x.contenu.objet ? { extrait: extrait ?? x.contenu.objet } : {}) }),
+  );
   await chercherDans(liste, dureeMax / 2, r.reunions, (x) => x.titre, async (x) => reunions.texteDe(x), async (x, extrait) => ({ id: x.id, titre: x.titre, date: x.createdAt, ...(extrait ? { extrait } : {}) }));
   await chercherDans(documents, dureeMax, r.fichiers, (x) => x.nom, (x) => (x.aTexte ? bibliotheque.lireTexteBrutSansBloquer(x.id) : Promise.resolve("")), async (x, extrait) => {
     const ou = await bibliotheque.cheminDe(x.id, qui);

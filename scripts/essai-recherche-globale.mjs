@@ -24,10 +24,10 @@ try {
   writeFileSync(join(d, "profil.json"), JSON.stringify({ chiffrement: "fichier", autoProvision: false, backends: [] }));
   const commun = { bundle: true, platform: "node", format: "cjs", logLevel: "error" };
   await Promise.all([
-    build({ ...commun, stdin: { contents: 'export * as R from "./rechercheGlobale.ts"; export * as B from "./bibliotheque.ts"; export { db } from "./db.ts"; export { chiffrerOctets } from "./secret.ts";', resolveDir: join(root, "gateway/src"), loader: "ts" }, outfile: join(d, "g.cjs") }),
+    build({ ...commun, stdin: { contents: 'export * as R from "./rechercheGlobale.ts"; export * as B from "./bibliotheque.ts"; export * as F from "./factures.ts"; export { db } from "./db.ts"; export { chiffrerOctets } from "./secret.ts";', resolveDir: join(root, "gateway/src"), loader: "ts" }, outfile: join(d, "g.cjs") }),
     build({ ...commun, entryPoints: [join(root, "src/lib/rechercheGlobale.ts")], outfile: join(d, "ecran.cjs"), alias: { "@": join(root, "src") }, define: { "import.meta.env": "{}", __HELIX_VERSION__: '"0"' }, loader: { ".svg": "text", ".png": "text" } }),
   ]);
-  const { R, B, db, chiffrerOctets } = charger(join(d, "g.cjs"));
+  const { R, B, F, db, chiffrerOctets } = charger(join(d, "g.cjs"));
   const alice = { userId: "u_alice", groupes: [] };
   const bruno = { userId: "u_bruno", groupes: ["g1"] };
 
@@ -55,6 +55,16 @@ try {
   assert.equal(a.partiel, false);
   ok("noms, textes et transcriptions, sans accents ni majuscules");
 
+  const em = await F.enregistrerEmetteur(null, { nom: "Atelier Alice" }, alice);
+  const cl = await F.enregistrerClient(null, { nom: "Mairie de Lyon" }, alice);
+  assert.ok(em.ok && cl.ok, JSON.stringify([em, cl]));
+  const devis = await F.creer({ type: "devis", clientId: cl.valeur.id, objet: "Peinture", lignes: [{ designation: "Murs de l'école", prix: "100" }] }, alice);
+  assert.ok(devis.ok, JSON.stringify(devis));
+  assert.deepEqual((await R.rechercher("ecole", alice)).factures.map((x) => x.id), [devis.valeur.id]);
+  assert.deepEqual((await R.rechercher("mairie", alice)).factures.map((x) => x.id), [devis.valeur.id]);
+  assert.deepEqual((await R.rechercher("mairie", bruno)).factures, []);
+  ok("devis et factures de la personne, jamais ceux d'un collègue");
+
   const b = await R.rechercher("école", bruno);
   assert.deepEqual(b.fichiers.map((x) => x.id), [partage]);
   assert.deepEqual(b.reunions.map((x) => x.id), ["reu_2"]);
@@ -62,7 +72,7 @@ try {
   assert.deepEqual((await R.rechercher("rachat", bruno)).fichiers, []);
   ok("chacun ne trouve que ce qu'il voit");
 
-  for (const x of ["", "a", "   ", null, 3, { $gt: "" }, ["école"]]) assert.deepEqual(await R.rechercher(x, alice), { fichiers: [], reunions: [], partiel: false });
+  for (const x of ["", "a", "   ", null, 3, { $gt: "" }, ["école"]]) assert.deepEqual(await R.rechercher(x, alice), { fichiers: [], reunions: [], factures: [], partiel: false });
   assert.deepEqual((await R.rechercher("x".repeat(100_000), alice)).fichiers, []);
   assert.deepEqual((await R.rechercher(".*", alice)).fichiers, [], "le terme n'est pas une expression");
   assert.equal((await R.rechercher("introuvable", alice, undefined, -1)).partiel, true);

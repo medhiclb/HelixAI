@@ -9166,3 +9166,15 @@ OpenID Connect (Microsoft Entra, Google Workspace, Keycloak, Authentik, tout fou
 - **Mêmes droits que les écrans** : la recherche part des listes déjà filtrées (`documentsVisibles`, `reunions.lister`). Le nom d'un dossier privé d'un collègue n'apparaît pas.
 - **Aucun index gardé** : un index en clair trahirait des contenus chiffrés. Les textes sont déchiffrés un à un, pendant 2,5 secondes au plus, en laissant passer les autres requêtes ; une recherche abandonnée s'arrête.
 - **Le terme part dans le corps de la requête**, jamais dans une adresse, et n'est pas journalisé.
+- **Devis et factures** : mêmes règles, chacun les siens.
+
+## 108. Devis et factures (28 décembre 2026)
+
+`factures.ts`, `facturesRegles.ts`. Essai : `scripts/essai-factures.mjs`.
+
+- **Cloisonnement** : collection interne chiffrée, chacun les siens ; 404 ailleurs, administrateur compris. Illisible ou d'une autre forme, elle arrête tout et n'est pas recouverte.
+- **Numéros** : attribués à la validation, dans la file de la collection, écrits dans le même fichier que la facture, puis poussés jusqu'au disque. Essayé avec 50 validations simultanées et 6 arrêts brutaux du processus : ni trou, ni doublon.
+- **Un modèle ne fait que préparer** : `factures__preparer` crée un brouillon après accord. Valider demande la séance, une confirmation et l'empreinte de ce qui a été lu. Un document émis est figé.
+- **Sorties** : tout texte est échappé dans la page du PDF, qui interdit scripts et réseau ; le CSV neutralise les formules. Le journal garde identifiants, type et rang, ni nom ni montant.
+- **Effacement du compte** : les factures partent aussi, après explication des dix ans de conservation, archive proposée et case à cocher (409 sinon).
+- **Limites** : restaurer une ancienne sauvegarde ramène d'anciens compteurs, donc des numéros déjà donnés ; plusieurs passerelles sur une même base PostgreSQL ne partagent pas la file ; rien n'est signé ni horodaté par un tiers.

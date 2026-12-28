@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { AppWindow, Calendar, CircleHelp, FileText, FolderKanban, Loader2, MessageSquare, Search, SquareCheckBig, type LucideIcon } from "lucide-react";
+import { AppWindow, Calendar, CircleHelp, FileText, FolderKanban, Loader2, MessageSquare, Receipt, Search, SquareCheckBig, type LucideIcon } from "lucide-react";
 import { Aide } from "@/components/layout/Aide";
 import { settingsGroups } from "@/components/settings/SettingsShell";
 import { Modal } from "@/components/ui/Modal";
@@ -36,9 +36,8 @@ export function RechercheGlobale() {
     const touche = (e: KeyboardEvent) => {
       if (!estLeRaccourci(e) || e.isComposing) return;
       e.preventDefault();
-      // L'article ouvert depuis ici passerait devant la recherche.
-      setArticle(null);
-      setOuverte((o) => !o);
+      // Pas au-dessus d'une autre fenêtre : choisir un résultat changerait de page et perdrait ce qu'on y saisissait.
+      setOuverte((o) => !o && !document.querySelector('[role="dialog"][aria-modal="true"]'));
     };
     document.addEventListener("keydown", touche);
     const sans = surOuverture(() => setOuverte(true));
@@ -101,6 +100,7 @@ function Fenetre({ fermer, aide }: { fermer: () => void; aide: (id: string) => v
       { titre: t("Aller à"), lignes: [...ecrans, ...reglages].filter((x) => contient(x.label)).slice(0, 5).map((x) => ({ cle: x.path, icone: x.icon, titre: x.label, detail: x.detail, ouvrir: aller(x.path) })) },
       { titre: t("Fichiers"), lignes: (features.bibliotheque ? (recu?.fichiers ?? []) : []).map((f) => ({ cle: `f${f.id}`, icone: FileText, titre: f.titre, detail: f.extrait ?? f.ou ?? jour(f.date), ouvrir: aller("/bibliotheque", { recherche: f.titre }) })) },
       { titre: t("Réunions"), lignes: (features.reunions ? (recu?.reunions ?? []) : []).map((r) => ({ cle: `r${r.id}`, icone: Calendar, titre: r.titre, detail: r.extrait ?? jour(r.date), ouvrir: aller("/reunions", { reunion: r.id }) })) },
+      { titre: t("Devis et factures"), lignes: (recu?.factures ?? []).map((f) => ({ cle: `d${f.id}`, icone: Receipt, titre: f.titre, detail: f.extrait ?? jour(f.date), ouvrir: aller("/services/factures", { facture: f.id }) })) },
       { titre: t("Projets"), lignes: (features.projets ? projetsVisibles(moi) : []).filter((p) => contient(p.name, p.description)).slice(0, 5).map((p) => ({ cle: `p${p.id}`, icone: FolderKanban, titre: p.name, detail: p.description || undefined, ouvrir: aller("/projets", { projet: p.id }) })) },
       { titre: t("Tâches"), lignes: (features.taches ? tachesVisibles(moi) : []).filter((x) => contient(x.title, x.description)).slice(0, 5).map((x) => ({ cle: `t${x.id}`, icone: SquareCheckBig, titre: x.title, detail: x.description || undefined, ouvrir: aller("/taches", { tache: x.id }) })) },
       { titre: t("Aide"), lignes: chercherArticles(terme).sort((a, b) => Number(contient(b.titre)) - Number(contient(a.titre))).slice(0, 4).map((a) => ({ cle: `a${a.id}`, icone: CircleHelp, titre: a.titre, detail: a.resume, ouvrir: () => aide(a.id) })) },

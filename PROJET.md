@@ -9829,3 +9829,10 @@ espagnol, allemand, japonais et arabe, restés à 2026.1102.4, sont remis à niv
 - **Recherche unique** (`rechercheGlobale.ts`, `RechercheGlobale.tsx`) : ⌘K ou Ctrl+K, ou la loupe de la barre
   latérale. Chats, projets, tâches, réglages et aide sur le poste ; fichiers et réunions sur l'instance, avec
   les mêmes droits. Écran vu dans un navigateur ; pas encore essayé sur une grosse bibliothèque.
+- **Devis et factures** (Services) : brouillon à la main ou depuis un Chat, calculs en entiers par l'instance,
+  numéro à la validation, avoir pour corriger, PDF, CSV, archive. Factur-X n'est pas proposé, faute de pouvoir
+  contrôler le fichier (ni veraPDF ni schémas sur le poste) ; l'écran dit que l'instance n'est pas une plateforme
+  agréée. Vus pour de vrai le 28/12 : l'écran dans un navigateur, et trois PDF rendus par Electron (une page,
+  60 lignes sur quatre pages, arabe). Pas essayé : un vrai modèle, une vraie coupure de courant, Windows, Linux,
+  PostgreSQL. Aucun comptable n'a relu ; le nouvel article de la franchise de TVA (CIBS) est à confirmer sur
+  legifrance avant de changer la mention « 293 B », admise jusqu'au 31/12/2027.

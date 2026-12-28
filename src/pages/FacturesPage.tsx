@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Field, Input, Textarea } from "@/components/ui/Field";
 import { InfoBox } from "@/components/ui/InfoBox";
 import { Modal } from "@/components/ui/Modal";
+import { useDemandeOuverture } from "@/hooks/useDemandeOuverture";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { Select } from "@/components/ui/Select";
 import { Switch } from "@/components/ui/Switch";
@@ -50,6 +51,7 @@ export function FacturesPage() {
   const [erreur, setErreur] = useState<string | null>(null);
   const [onglet, setOnglet] = useState("documents");
   const [ouvert, setOuvert] = useState<string | null>(null);
+  useDemandeOuverture("facture", setOuvert);
   const [fiche, setFiche] = useState<{ genre: "entreprises" | "clients"; id: string | null } | null>(null);
 
   const recharger = useCallback(async () => {

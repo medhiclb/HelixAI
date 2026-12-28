@@ -17,6 +17,7 @@ export interface TrouveInstance {
 export interface ResultatInstance {
   fichiers: TrouveInstance[];
   reunions: TrouveInstance[];
+  factures?: TrouveInstance[];
   partiel: boolean;
 }
 

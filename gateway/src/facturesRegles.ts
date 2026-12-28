@@ -538,7 +538,7 @@ export function enHtml(d: Imprimable, langue: string): string {
   .brouillon { display: inline-block; border: 1pt solid rgb(180, 83, 9); color: rgb(180, 83, 9); padding: 2pt 8pt; margin-bottom: 8pt; }
   .petit { font-size: 8.5pt; color: rgb(82, 82, 91); }
   table { border-collapse: collapse; }
-  .infos th { text-align: start; font-weight: normal; color: rgb(82, 82, 91); padding: 1pt 10pt 1pt 0; vertical-align: top; }
+  .infos th { text-align: start; font-weight: normal; color: rgb(82, 82, 91); padding: 1pt 0; padding-inline-end: 10pt; vertical-align: top; }
   .infos td { padding: 1pt 0; }
   .lignes { width: 100%; margin: 18pt 0 12pt; }
   .lignes th { text-align: start; border-bottom: 1pt solid rgb(24, 24, 27); padding: 4pt 6pt; font-size: 9pt; }
@@ -546,8 +546,10 @@ export function enHtml(d: Imprimable, langue: string): string {
   .lignes tr, .totaux tr, .mentions p { break-inside: avoid; }
   .n, .lignes th.n { text-align: end; white-space: nowrap; }
   .totaux { margin-inline-start: auto; min-width: 50%; break-inside: avoid; }
-  .totaux th { text-align: start; font-weight: normal; padding: 2pt 12pt 2pt 0; }
+  .totaux th { text-align: start; font-weight: normal; padding: 2pt 0; padding-inline-end: 12pt; }
   .totaux .fort th, .totaux .fort td { font-weight: 700; font-size: 11.5pt; border-top: 1pt solid rgb(24, 24, 27); padding-top: 5pt; }
+  /* Page arabe : une adresse en lettres latines reste du côté du nom (vu sur un vrai PDF le 28/12/2026). */
+  [dir="rtl"] .haut [dir="auto"], [dir="rtl"] > body > p, [dir="rtl"] .mentions p, [dir="rtl"] footer { text-align: right; }
   .mentions { margin-top: 18pt; }
   .mentions p { margin: 0 0 4pt; }
   .accord { margin-top: 18pt; border: 0.5pt solid rgb(161, 161, 170); padding: 8pt; min-height: 60pt; break-inside: avoid; }
