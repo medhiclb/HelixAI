@@ -171,6 +171,7 @@ const LIBELLES: Record<string, string> = {
   "automatisation.modifiee": t("Automatisation modifiée"),
   "automatisation.supprimee": t("Automatisation supprimée"),
   "automatisation.passage": t("Automatisation passée sur un message ou un document"),
+  "automatisation.rangement_annule": t("Rangement d'une automatisation annulé"),
   "entreprise.reglee": t("Réglage de la connexion d'entreprise modifié"),
   "entreprise.activee": t("Connexion d'entreprise ouverte"),
   "entreprise.eteinte": t("Connexion d'entreprise fermée"),

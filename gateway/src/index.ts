@@ -92,7 +92,7 @@ import { ecrireMoteurDisque, moteurDisqueActif, moteurDisquePossible, moteurOuve
 import { arreterLlama, arreterModeleDisque, installerLlamaCpp, llamaCppInstalle, menageLlama, modeleDisqueServi, modelesDisqueCandidats, planPour } from "./llamaCpp.ts";
 import { memoireDisponible } from "./moteurDisque.ts";
 import { estDefaillant, etatSurCetteMachine } from "./santeModeles.ts";
-import { deployment, autoProvisionEnabled } from "./deployment.ts";
+import { modeServeur, deployment, autoProvisionEnabled } from "./deployment.ts";
 import { etat as etatRechercheWeb } from "./rechercheWeb.ts";
 import { db, enFileDeCollection, isCollection, COLLECTIONS, migrerChiffrement, type Collection } from "./db.ts";
 import { exporterDonnees } from "./export.ts";
@@ -127,6 +127,8 @@ import * as documentsTypes from "./documentsTypes.ts";
 import * as traductions from "./traductions.ts";
 import * as factures from "./factures.ts";
 import * as caviardage from "./caviardage.ts";
+import * as comparaison from "./comparaison.ts";
+import { FICHIER_MAX } from "./texteFichier.ts";
 import * as arene from "./arene.ts";
 import * as banc from "./banc.ts";
 import * as boiteReception from "./boiteReception.ts";
@@ -2603,6 +2605,8 @@ const routeTraductions = (chemin: string) => chemin === "/helix/traductions" || 
 const routeFactures = (chemin: string) => chemin === "/helix/factures" || chemin.startsWith("/helix/factures/");
 // Caviarder un document (28/12/2026) : la liste de noms lue est celle de qui demande, et rien n'est gardé.
 const routeCaviardage = (chemin: string) => chemin.startsWith("/helix/caviardage/");
+// Comparer deux documents (28/12/2026) : rien n'est gardé ; un document de Fichiers n'est lu que si la personne le voit.
+const routeComparaison = (chemin: string) => chemin === "/helix/comparaison" || chemin.startsWith("/helix/comparaison/");
 // Boîte de réception (15/12/2026) : chacun ne lit, ne règle et ne relève que la sienne.
 const routeAutomatisations = (chemin: string) => chemin === "/helix/automatisations" || chemin.startsWith("/helix/automatisations/");
 const routeBoiteReception = (chemin: string) => chemin === "/helix/boite-reception" || chemin.startsWith("/helix/boite-reception/");
@@ -2651,6 +2655,7 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeTraductions(chemin) ||
   routeFactures(chemin) ||
   routeCaviardage(chemin) ||
+  routeComparaison(chemin) ||
   routeBoiteReception(chemin) ||
   routeAutomatisations(chemin) ||
   routeArene(chemin) ||
@@ -6454,6 +6459,44 @@ async function handleFactures(req: http.IncomingMessage, res: http.ServerRespons
 }
 
 /**
+ * Comparer deux documents (comparaison.ts, 28/12/2026). Lire un document (envoyé en
+ * flux, ou déjà dans Fichiers), comparer deux textes lus, faire expliquer quelques
+ * changements. Rien n'est écrit sur l'instance.
+ */
+async function handleComparaison(req: http.IncomingMessage, res: http.ServerResponse, url: URL, path: string): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const moi = { userId: qui.userId, groupes: qui.groupes ?? [] };
+  const action = path.split("/")[3] ?? "";
+  if (req.method !== "POST" || !["", "lire", "expliquer"].includes(action) || path.split("/").length > 4) return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
+  const rendre = <T,>(r: { ok: true; valeur: T } | { ok: false; statut: number; message: string }) => (r.ok ? send(res, 200, { resultat: r.valeur }) : send(res, r.statut, { error: { message: r.message } }));
+  if (action === "lire" && estEnvoiEnFlux(req)) {
+    const envoi = await lireEnvoi(req);
+    if (!envoi.ok) return send(res, 400, { error: { message: envoi.message } });
+    const morceaux: Buffer[] = [];
+    let taille = 0;
+    for await (const m of envoi.fichier) {
+      taille += m.length;
+      if (taille > FICHIER_MAX) {
+        res.setHeader("Connection", "close");
+        return send(res, 413, { error: { message: t("Fichier trop lourd pour être lu.") } });
+      }
+      morceaux.push(m);
+    }
+    return rendre(await comparaison.lireFichier(envoi.entete.nom, Buffer.concat(morceaux)));
+  }
+  const b = await readJson(req, action === "" ? comparaison.BORNES.corps : comparaison.BORNES.corpsLot).catch(() => null);
+  if (!b || typeof b !== "object" || Array.isArray(b)) return send(res, 400, { error: { message: t("Demande illisible.") } });
+  const corps = b as Record<string, unknown>;
+  if (action === "lire") return rendre(await comparaison.lireDepuisFichiers(corps.document, moi));
+  if (action === "") return rendre(await comparaison.comparerPour(corps, qui.userId));
+  // La personne arrête, ou ferme la page : le modèle s'arrête aussi.
+  const arret = new AbortController();
+  res.on("close", () => arret.abort());
+  return rendre(await comparaison.expliquer(corps, qui.userId, arret.signal));
+}
+
+/**
  * Documents types remplis (documentsTypes.ts, 15/12/2026). Déposer : le
  * fichier en corps brut (10 Mo au plus, arrêté au-delà), le nom, le partage et
  * l'outil métier dans l'adresse. Proposer et remplir : JSON borné à 512 Ko
@@ -6545,19 +6588,29 @@ async function handleAutomatisations(req: http.IncomingMessage, res: http.Server
   const qui = await demandeur(req, url);
   if (!qui) return send(res, 401, sansSeance());
   const [id, action] = path.split("/").slice(3);
-  if (req.method === "GET" && !id) return send(res, 200, await automatisations.etat(qui.userId));
+  /*
+   * Surveiller un dossier de l'ordinateur (28/12/2026) : le disque est celui de la
+   * machine de l'instance. Les mêmes barrières que l'import des logiciels du poste
+   * (handleImportLogiciels) : instance non partagée, demande faite depuis ce poste,
+   * jetons en en-têtes, et le compte qui la tient.
+   */
+  const poste =
+    !instancePartagee() && !modeServeur() && depuisCePoste(req) && !["token", "session", "flux"].some((p) => url.searchParams.has(p)) && (await estAdministrateur(qui.userId));
+  if (req.method === "GET" && !id) return send(res, 200, await automatisations.etat(qui.userId, poste));
   if (req.method === "GET" && id === "nouvelles" && !action) return send(res, 200, { nouvelles: await automatisations.nouvelles(qui.userId) });
   if (req.method !== "POST") return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, path) } });
   const b = await readJson(req, 32 * 1024).catch(() => ({}));
   const corps = b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : {};
   const r = !id
-    ? await automatisations.creer(corps, qui.userId)
+    ? await automatisations.creer(corps, qui.userId, poste)
     : id === "essayer" && !action
-      ? await automatisations.essayer(corps, qui.userId)
+      ? await automatisations.essayer(corps, qui.userId, poste)
       : !action
-        ? await automatisations.modifier(id, corps, qui.userId)
+        ? await automatisations.modifier(id, corps, qui.userId, poste)
         : action === "supprimer"
           ? await automatisations.supprimer(id, qui.userId)
+          : action === "annuler"
+            ? await automatisations.annulerDeplacement(id, corps.passage, qui.userId, poste)
           : action === "ligne"
             ? await automatisations.corrigerLigne(id, corps, qui.userId)
             : ({ ok: false, statut: 404, message: tf("Route inconnue : {0} {1}", req.method, path) } as const);
@@ -7996,6 +8049,7 @@ const traiter = (
     if (routeConsignes(path)) return handleConsignes(req, res, url, path);
     if (routeModelesMetier(path)) return handleModelesMetier(req, res, url, path);
     if (routeDocumentsTypes(path)) return handleDocumentsTypes(req, res, url, path);
+    if (routeComparaison(path)) return handleComparaison(req, res, url, path);
     if (routeTraductions(path)) return handleTraductions(req, res, url, path);
     if (routeFactures(path)) return handleFactures(req, res, url, path);
     if (routeAutomatisations(path)) return handleAutomatisations(req, res, url, path);
@@ -8264,7 +8318,7 @@ async function preparerMagasin(): Promise<void> {
   // La boîte de réception masque aussi ce qu'elle envoie à un modèle distant (15/12/2026).
   boiteReception.brancherMasquage(anonymisation.masquerPourBoite);
   // Avant d'écouter : un mail relevé ou un document déposé dans les premières secondes ne doit pas passer à côté.
-  automatisations.demarrerAutomatisations();
+  automatisations.demarrerAutomatisations(() => !instancePartagee() && !modeServeur());
   await optimisation.chargerOptimisation();
   await chargerContextesModeles();
   // Mode « machine de l'agent » choisi : elle démarre avec l'instance, sans attendre la première demande.

@@ -21,6 +21,7 @@
 
 type Pont = {
   ecrire: (texte: string) => Promise<{ ok: boolean; motif?: string }>;
+  image: (png: Uint8Array) => Promise<{ ok: boolean; motif?: string }>;
   vider: (texte: string) => Promise<{ ok: boolean; vide?: boolean; motif?: string }>;
 };
 
@@ -85,6 +86,18 @@ export async function copierTexte(texte: string): Promise<boolean> {
     /* refusé : dernier recours ci-dessous */
   }
   return copierParSelection(texte);
+}
+
+/** Copie une image PNG. `true` seulement si c'est fait (28/12/2026 : l'application de bureau refusait la voie du navigateur). */
+export async function copierImage(png: Blob): Promise<boolean> {
+  const p = pont();
+  try {
+    if (p) return (await p.image(new Uint8Array(await png.arrayBuffer()))).ok;
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

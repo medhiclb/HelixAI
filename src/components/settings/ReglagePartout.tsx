@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Card } from "@/components/settings/SettingsShell";
 import { Button } from "@/components/ui/Button";
 import { InfoBox } from "@/components/ui/InfoBox";
 import { Switch } from "@/components/ui/Switch";
+import { pontDicterReglage, type PontReglageRaccourci } from "@/lib/dicter";
 import { pontPartoutReglage, raccourciLisible, raccourciTape, type EtatPartout } from "@/lib/partout";
 import { plateformePoste } from "@/lib/plateforme";
 import { branding } from "@/config/branding";
@@ -26,18 +27,16 @@ function refusLisible(refus: NonNullable<EtatPartout["refus"]>): string {
 }
 
 /**
- * Le raccourci global « Helix partout » (28/12/2026, electron/partout.cjs),
- * dans Préférences. Réglage de cet ordinateur, éteint par défaut ; absent dans
- * un navigateur, qui ne peut pas écouter le clavier hors de sa page.
+ * Une carte pour un raccourci global : interrupteur, raccourci à changer, et
+ * ce que le système refuse. Réglage de cet ordinateur, éteint par défaut ;
+ * absent dans un navigateur, qui ne peut pas écouter le clavier hors de sa page.
  */
-export function ReglagePartout() {
+function CarteRaccourci({ pont, titre, resume, note, children }: { pont: PontReglageRaccourci; titre: string; resume: string; note: string; children?: (etat: EtatPartout) => ReactNode }) {
   const poste = plateformePoste() ?? "linux";
-  const pont = pontPartoutReglage();
   const [etat, setEtat] = useState<EtatPartout | null>(null);
   const [ecoute, setEcoute] = useState(false);
 
   useEffect(() => {
-    if (!pont) return;
     const relire = () =>
       void pont.etat().then(
         (e) => setEtat((avant) => ({ ...e, ...(avant?.refus ? { refus: avant.refus } : {}) })),
@@ -50,7 +49,7 @@ export function ReglagePartout() {
   }, [pont]);
 
   useEffect(() => {
-    if (!ecoute || !pont) return;
+    if (!ecoute) return;
     const touche = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -72,23 +71,17 @@ export function ReglagePartout() {
     };
   }, [ecoute, pont, poste]);
 
-  if (!pont || !etat) return null;
+  if (!etat) return null;
   const refus = etat.refus ?? (etat.pris ? "pris" : undefined);
 
   return (
     <Card className="mt-7">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h3 className="text-lg font-semibold text-foreground">{tf("{0} dans toutes vos applications", branding.name)}</h3>
-          <p className="text-sm text-muted-foreground">
-            {t("Sélectionnez du texte n'importe où, tapez le raccourci : une petite fenêtre le corrige, le traduit, le résume ou y répond.")}
-          </p>
+          <h3 className="text-lg font-semibold text-foreground">{titre}</h3>
+          <p className="text-sm text-muted-foreground">{resume}</p>
         </div>
-        <Switch
-          checked={etat.actif}
-          label={tf("{0} dans toutes vos applications", branding.name)}
-          onChange={(actif) => void pont.regler({ actif }).then(setEtat, () => undefined)}
-        />
+        <Switch checked={etat.actif} label={titre} onChange={(actif) => void pont.regler({ actif }).then(setEtat, () => undefined)} />
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <span className="text-sm font-medium text-foreground">{t("Raccourci")}</span>
@@ -104,22 +97,65 @@ export function ReglagePartout() {
           {refusLisible(refus)}
         </InfoBox>
       )}
-      {etat.actif && !etat.accessibilite && (
-        <InfoBox tone="muted" className="mt-3">
-          <p>{t("Pour lire la sélection et la remplacer, macOS demande l'autorisation Accessibilité. Sans elle, copiez le texte avant de taper le raccourci.")}</p>
-          <Button size="sm" variant="secondary" className="mt-2" onClick={() => void pont.autoriser().then(setEtat, () => undefined)}>
-            {t("Autoriser")}
-          </Button>
-        </InfoBox>
-      )}
-      {etat.actif && etat.wayland && (
-        <InfoBox tone="muted" className="mt-3">
-          {t("Sur ce bureau (Wayland), copiez le texte avant de taper le raccourci. Le système peut vous demander d'accepter le raccourci.")}
-        </InfoBox>
-      )}
-      <p className="mt-3 text-xs text-muted-foreground">
-        {t("Réglage de cet ordinateur. Le presse-papiers n'est lu qu'à l'appui sur le raccourci, et le texte sélectionné n'est pas gardé.")}
-      </p>
+      {etat.actif && children?.(etat)}
+      <p className="mt-3 text-xs text-muted-foreground">{note}</p>
     </Card>
+  );
+}
+
+/** Les deux raccourcis globaux (28/12/2026), dans Préférences : « Helix partout » (electron/partout.cjs) et la dictée (electron/dicter.cjs). */
+export function ReglagePartout() {
+  const pont = pontPartoutReglage();
+  const dicter = pontDicterReglage();
+  const autoriser = (texte: string) => (
+    <InfoBox tone="muted" className="mt-3">
+      <p>{texte}</p>
+      {/* L'état se relit au retour dans la fenêtre. */}
+      <Button size="sm" variant="secondary" className="mt-2" onClick={() => void pont?.autoriser().catch(() => undefined)}>
+        {t("Autoriser")}
+      </Button>
+    </InfoBox>
+  );
+  return (
+    <>
+      {pont && (
+        <CarteRaccourci
+          pont={pont}
+          titre={tf("{0} dans toutes vos applications", branding.name)}
+          resume={t("Sélectionnez du texte n'importe où, tapez le raccourci : une petite fenêtre le corrige, le traduit, le résume ou y répond.")}
+          note={t("Réglage de cet ordinateur. Le presse-papiers n'est lu qu'à l'appui sur le raccourci, et le texte sélectionné n'est pas gardé.")}
+        >
+          {(etat) => (
+            <>
+              {!etat.accessibilite && autoriser(t("Pour lire la sélection et la remplacer, macOS demande l'autorisation Accessibilité. Sans elle, copiez le texte avant de taper le raccourci."))}
+              {etat.wayland && (
+                <InfoBox tone="muted" className="mt-3">
+                  {t("Sur ce bureau (Wayland), copiez le texte avant de taper le raccourci. Le système peut vous demander d'accepter le raccourci.")}
+                </InfoBox>
+              )}
+            </>
+          )}
+        </CarteRaccourci>
+      )}
+      {dicter && (
+        <CarteRaccourci
+          pont={dicter}
+          titre={t("Dicter dans toutes vos applications")}
+          resume={t("Tapez le raccourci, parlez, tapez-le encore : le texte s'écrit là où se trouve votre curseur.")}
+          note={t("Réglage de cet ordinateur. Le micro n'est ouvert que pendant la dictée. Le son est transcrit par votre instance, puis effacé.")}
+        >
+          {(etat) => (
+            <>
+              {!etat.accessibilite && autoriser(t("Pour écrire à votre place, macOS demande l'autorisation Accessibilité. Sans elle, le texte s'affiche et vous le copiez."))}
+              {etat.wayland && (
+                <InfoBox tone="muted" className="mt-3">
+                  {t("Sur ce bureau (Wayland), le texte dicté s'affiche et vous le copiez. Le système peut vous demander d'accepter le raccourci.")}
+                </InfoBox>
+              )}
+            </>
+          )}
+        </CarteRaccourci>
+      )}
+    </>
   );
 }

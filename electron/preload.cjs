@@ -88,6 +88,7 @@ contextBridge.exposeInMainWorld("helix", {
    */
   pressePapiers: {
     ecrire: (texte) => ipcRenderer.invoke("helix:presse-papiers-ecrire", texte),
+    image: (octets) => ipcRenderer.invoke("helix:presse-papiers-image", octets),
     vider: (texte) => ipcRenderer.invoke("helix:presse-papiers-vider", texte),
   },
   /**
@@ -171,6 +172,11 @@ contextBridge.exposeInMainWorld("helix", {
     ipcRenderer.on("helix:lien-chat", ecouteur);
     ipcRenderer.send("helix:lien-chat-pret");
     return () => ipcRenderer.removeListener("helix:lien-chat", ecouteur);
+  },
+  /** Le raccourci de dictée (28/12/2026, electron/dicter.cjs). */
+  dicterReglage: {
+    etat: () => ipcRenderer.invoke("helix:dicter-etat"),
+    regler: (reglage) => ipcRenderer.invoke("helix:dicter-reglage", reglage),
   },
   /**
    * « Helix partout » (28/12/2026, electron/partout.cjs) : le réglage du
