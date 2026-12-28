@@ -172,6 +172,11 @@ contextBridge.exposeInMainWorld("helix", {
     ipcRenderer.send("helix:lien-chat-pret");
     return () => ipcRenderer.removeListener("helix:lien-chat", ecouteur);
   },
+  /** Le raccourci de dictée (28/12/2026, electron/dicter.cjs). */
+  dicterReglage: {
+    etat: () => ipcRenderer.invoke("helix:dicter-etat"),
+    regler: (reglage) => ipcRenderer.invoke("helix:dicter-reglage", reglage),
+  },
   /**
    * « Helix partout » (28/12/2026, electron/partout.cjs) : le réglage du
    * raccourci global, et le Chat que sa fenêtre passe à celle-ci. La sélection

@@ -293,6 +293,10 @@
   :root[data-desktop="1"]:is([data-vue="assistant"], [data-vue="partout"]) .assistant-poignee {
     -webkit-app-region: drag;
   }
+  /* La pastille de dictée (pages/VueDicter.tsx) : quatre barres qui suivent la voix. */
+  .dicter-niveau { display: flex; align-items: center; gap: 3px; height: 24px; }
+  .dicter-niveau i { width: 3px; border-radius: 2px; background: hsl(var(--destructive)); height: calc(5px + 19px * var(--niveau, 0)); transition: height 80ms linear; }
+  .dicter-niveau i:first-child, .dicter-niveau i:last-child { height: calc(5px + 11px * var(--niveau, 0)); }
   /* Une commande posée sur la poignée reste une commande, jamais une zone de glisser. */
   :root[data-desktop="1"] :is(button, a, input, textarea, select, [role="button"], [role="dialog"]) {
     -webkit-app-region: no-drag;
