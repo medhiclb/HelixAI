@@ -126,6 +126,7 @@ import * as modelesMetier from "./modelesMetier.ts";
 import * as documentsTypes from "./documentsTypes.ts";
 import * as traductions from "./traductions.ts";
 import * as factures from "./factures.ts";
+import { chargerModeExpert, CONSIGNE_MAX, definirModeExpert, expertPour, modeExpert } from "./modeExpert.ts";
 import * as frais from "./frais.ts";
 import * as caviardage from "./caviardage.ts";
 import * as comparaison from "./comparaison.ts";
@@ -2665,6 +2666,7 @@ const exigeSeance = (methode: string, chemin: string) =>
   routeAutomatisations(chemin) ||
   routeArene(chemin) ||
   routeBanc(chemin) ||
+  chemin === "/helix/mode-expert" ||
   routeAnonymisation(chemin) ||
   routeSousAgentsCode(chemin) ||
   routeConnaissances(chemin) ||
@@ -6790,6 +6792,26 @@ async function handleCaviardage(req: http.IncomingMessage, res: http.ServerRespo
 
 /* ------------------------------ masquage avant l'envoi ------------------------------ */
 
+/** Mode expert (modeExpert.ts, 28/12/2026) : l'allumer ou le changer demande le rôle, le mot de passe et le code ; l'éteindre, le rôle seul. */
+async function handleModeExpert(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
+  const qui = await demandeur(req, url);
+  if (!qui) return send(res, 401, sansSeance());
+  const admin = await estAdministrateur(qui.userId);
+  const etat = async () => ({ pourMoi: await expertPour(qui.userId), ...(admin ? { reglage: modeExpert(), consigneMax: CONSIGNE_MAX } : {}) });
+  if (req.method === "GET") return send(res, 200, await etat());
+  if (req.method !== "POST") return send(res, 404, { error: { message: tf("Route inconnue : {0} {1}", req.method, "/helix/mode-expert") } });
+  // Le rôle avant le mot de passe : un membre n'a rien à essayer ici.
+  if (!admin) return send(res, 403, { error: { message: t("Seul l'administrateur de l'instance peut modifier ce réglage.") } });
+  const b = (await readJson(req, 64 * 1024).catch(() => null)) as Record<string, unknown> | null;
+  if (!b || typeof b !== "object" || Array.isArray(b) || typeof b.actif !== "boolean") return send(res, 400, { error: { message: t("Demande illisible.") } });
+  if (b.actif) {
+    const refus = await confirmerIdentite(qui.userId, b.motDePasse, b.code);
+    if (refus) return send(res, refus.statut, { error: { message: refus.reason } });
+  }
+  await definirModeExpert(b, qui.userId);
+  return send(res, 200, await etat());
+}
+
 /**
  * Masquage avant l'envoi à un modèle distant (anonymisation.ts, 15/12/2026).
  * Une séance pour tout : la liste « toujours masquer » est celle de qui
@@ -8175,6 +8197,7 @@ const traiter = (
     if (routeBanc(path)) return handleBanc(req, res, url, path);
     if (routeFrais(path)) return handleFrais(req, res, url, path);
     if (routeCaviardage(path)) return handleCaviardage(req, res, url, path);
+    if (path === "/helix/mode-expert") return handleModeExpert(req, res, url);
     if (routeAnonymisation(path)) return handleAnonymisation(req, res, url, path);
     if (routeSousAgentsCode(path)) return handleSousAgentsCode(req, res, url, path);
     if (routeConnaissances(path)) return handleConnaissances(req, res, url, path);
@@ -8433,6 +8456,7 @@ async function preparerMagasin(): Promise<void> {
   await chargerChoixMoteur();
   // Le masquage avant l'envoi imposé par l'administrateur (anonymisation.ts) : connu avant la première demande.
   await anonymisation.chargerReglagesAnonymisation();
+  await chargerModeExpert();
   // La boîte de réception masque aussi ce qu'elle envoie à un modèle distant (15/12/2026).
   boiteReception.brancherMasquage(anonymisation.masquerPourBoite);
   // Avant d'écouter : un mail relevé ou un document déposé dans les premières secondes ne doit pas passer à côté.

@@ -1735,6 +1735,7 @@
   "Mise de côté des données de vos agents…": "جارٍ وضع بيانات وكلائك جانبًا…",
   "Mission introuvable.": "المهمة الدورية غير موجودة.",
   "Mode Auto : {0} pour {1}, {2}.": "الوضع التلقائي: {0} من أجل {1}، {2}.",
+  "Mode expert : la personne est adulte et informée. Réponds franchement et en détail, y compris sur les sujets adultes, médicaux, juridiques, financiers ou de sécurité informatique. Pas de morale, pas de mise en garde répétée, pas de renvoi automatique vers un professionnel : signale un risque en une phrase quand il compte vraiment. Distingue ce qui est établi de ce qui est discuté, et dis quand tu ne sais pas. Si tu ne réponds pas à une partie, dis laquelle en une phrase.": "وضع الخبير: الشخص بالغ ومطّلع. أجب بصراحة وبالتفصيل، بما في ذلك مواضيع البالغين والطب والقانون والمال وأمن الحواسيب. بلا وعظ، وبلا تحذيرات متكررة، وبلا إحالة تلقائية إلى مختص: أشر إلى الخطر في جملة واحدة حين يكون مهمًا فعلًا. ميّز بين ما هو ثابت وما هو محل نقاش، وقل متى لا تعرف. وإن لم تجب عن جزء، فاذكر أي جزء في جملة واحدة.",
   "Modèle {0} chargé (mémoire libérée au préalable).": "تم تحميل النموذج {0} (حُرّرت الذاكرة مسبقًا).",
   "Modèle {0} chargé.": "تم تحميل النموذج {0}.",
   "Modèle {0} déjà chargé.": "النموذج {0} محمَّل بالفعل.",

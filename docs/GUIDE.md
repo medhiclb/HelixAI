@@ -1781,6 +1781,10 @@ Réunions, « Installer » (55 Mo, une seule fois). Les réunions suivantes port
 
 Dans l'application de bureau, sous Windows et macOS 14.2 ou plus, l'interrupteur du son de l'ordinateur ajoute les voix d'une réunion en ligne à celle de votre micro. Mettez un casque, sinon les autres sont entendus deux fois.
 
+## Mode expert
+
+Réglages, Personnalisation de l'IA. L'administrateur l'active avec son mot de passe : les réponses deviennent franches et détaillées, sans morale ni mises en garde répétées. Il peut y ajouter ses consignes, choisir la créativité des modèles de la machine, et l'ouvrir à tous les comptes. Chaque modèle garde ses propres limites ; les demandes d'accord ne changent pas.
+
 ## Mode Auto
 
 Dans le Chat, « Auto » garde le modèle déjà prêt pour les questions simples, et passe à un modèle plus capable de votre machine pour du code, un long document ou un raisonnement. Une ligne sous la réponse le dit. Un modèle branché par une clé n'est jamais choisi d'office.

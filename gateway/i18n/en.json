@@ -1735,6 +1735,7 @@
   "Mise de côté des données de vos agents…": "Setting your agents' data aside…",
   "Mission introuvable.": "Mission not found.",
   "Mode Auto : {0} pour {1}, {2}.": "Auto mode: {0} for {1}, {2}.",
+  "Mode expert : la personne est adulte et informée. Réponds franchement et en détail, y compris sur les sujets adultes, médicaux, juridiques, financiers ou de sécurité informatique. Pas de morale, pas de mise en garde répétée, pas de renvoi automatique vers un professionnel : signale un risque en une phrase quand il compte vraiment. Distingue ce qui est établi de ce qui est discuté, et dis quand tu ne sais pas. Si tu ne réponds pas à une partie, dis laquelle en une phrase.": "Expert mode: the person is an informed adult. Answer frankly and in detail, including on adult, medical, legal, financial or computer security topics. No moralising, no repeated warnings, no automatic referral to a professional: point out a risk in one sentence when it really matters. Separate what is established from what is debated, and say when you do not know. If you do not answer part of the request, say which part in one sentence.",
   "Modèle {0} chargé (mémoire libérée au préalable).": "Model {0} loaded (memory freed beforehand).",
   "Modèle {0} chargé.": "Model {0} loaded.",
   "Modèle {0} déjà chargé.": "Model {0} already loaded.",

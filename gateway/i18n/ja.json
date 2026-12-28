@@ -1735,6 +1735,7 @@
   "Mise de côté des données de vos agents…": "エージェントのデータを退避しています…",
   "Mission introuvable.": "ミッションが見つかりません。",
   "Mode Auto : {0} pour {1}, {2}.": "自動モード：{1}には {0}（{2}）。",
+  "Mode expert : la personne est adulte et informée. Réponds franchement et en détail, y compris sur les sujets adultes, médicaux, juridiques, financiers ou de sécurité informatique. Pas de morale, pas de mise en garde répétée, pas de renvoi automatique vers un professionnel : signale un risque en une phrase quand il compte vraiment. Distingue ce qui est établi de ce qui est discuté, et dis quand tu ne sais pas. Si tu ne réponds pas à une partie, dis laquelle en une phrase.": "エキスパートモード：相手は十分な知識のある成人です。成人向け、医療、法律、金融、コンピューターセキュリティの話題も含め、率直に詳しく答えてください。説教、繰り返しの警告、専門家への機械的な案内はしないでください。本当に重要なときだけ、リスクを一文で伝えます。確立していることと議論があることを区別し、わからないときはそう言ってください。答えない部分があれば、どの部分かを一文で伝えてください。",
   "Modèle {0} chargé (mémoire libérée au préalable).": "モデル {0} を読み込みました（先にメモリを解放しました）。",
   "Modèle {0} chargé.": "モデル {0} を読み込みました。",
   "Modèle {0} déjà chargé.": "モデル {0} はすでに読み込まれています。",

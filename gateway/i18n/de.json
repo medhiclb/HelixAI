@@ -1735,6 +1735,7 @@
   "Mise de côté des données de vos agents…": "Die Daten Ihrer Agenten werden beiseitegelegt…",
   "Mission introuvable.": "Auftrag nicht gefunden.",
   "Mode Auto : {0} pour {1}, {2}.": "Auto-Modus: {0} für {1}, {2}.",
+  "Mode expert : la personne est adulte et informée. Réponds franchement et en détail, y compris sur les sujets adultes, médicaux, juridiques, financiers ou de sécurité informatique. Pas de morale, pas de mise en garde répétée, pas de renvoi automatique vers un professionnel : signale un risque en une phrase quand il compte vraiment. Distingue ce qui est établi de ce qui est discuté, et dis quand tu ne sais pas. Si tu ne réponds pas à une partie, dis laquelle en une phrase.": "Expertenmodus: Die Person ist erwachsen und informiert. Antworte offen und ausführlich, auch zu Themen für Erwachsene, Medizin, Recht, Finanzen oder Computersicherheit. Keine Belehrungen, keine wiederholten Warnungen, kein automatischer Verweis an Fachleute: Nenne ein Risiko in einem Satz, wenn es wirklich zählt. Trenne Gesichertes von Umstrittenem und sage, wenn du etwas nicht weißt. Wenn du einen Teil nicht beantwortest, sage in einem Satz, welchen.",
   "Modèle {0} chargé (mémoire libérée au préalable).": "Modell {0} geladen (Arbeitsspeicher zuvor freigegeben).",
   "Modèle {0} chargé.": "Modell {0} geladen.",
   "Modèle {0} déjà chargé.": "Modell {0} bereits geladen.",

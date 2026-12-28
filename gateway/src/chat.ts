@@ -21,6 +21,8 @@ import { RestaurationSSE, restaurerReponse } from "./anonymisationRegles.ts";
 import * as memoire from "./memoireConversation.ts";
 import { db } from "./db.ts";
 import * as competences from "./competences.ts";
+import * as modeExpert from "./modeExpert.ts";
+import { backendLocalSur } from "./optimisationLocale.ts";
 import * as reunions from "./reunions.ts";
 import { groupesDe } from "./groupes.ts";
 import * as courrier from "./courrier.ts";
@@ -1670,6 +1672,13 @@ async function traiterDemandeChat(
     );
     if (choix.consigne) messages = avecConsigne(messages, choix.consigne);
     if (choix.appliquees.length > 0) signaler({ type: "competences", noms: choix.appliquees.map((c) => c.nom) });
+  }
+
+  // Mode expert (modeExpert.ts, 28/12/2026) : l'interface seulement, pour les comptes que l'administrateur a choisis.
+  const expert = interfaceHelix && qui ? await modeExpert.pourLaDemande(qui) : null;
+  if (expert) {
+    messages = avecConsigne(messages, expert.consigne);
+    if (expert.temperature !== undefined && backendLocalSur(backend)) (body as { temperature?: number }).temperature ??= expert.temperature;
   }
 
   /*

@@ -9224,3 +9224,13 @@ OpenID Connect (Microsoft Entra, Google Workspace, Keycloak, Authentik, tout fou
 - Le son de l'ordinateur n'est accordé qu'une fois, dans les cinq secondes après un clic, au cadre principal de la fenêtre principale. L'écran n'est jamais fourni. Les empreintes de voix ne quittent pas la mémoire du processus d'analyse ; le son en clair écrit le temps de l'analyse est effacé, même en cas d'échec. Les modèles sont vérifiés (taille, SHA-256) avant d'être gardés.
 - Une empreinte vocale est une donnée biométrique : aucune n'est écrite, et personne n'est reconnu d'une réunion à l'autre. Les noms, donnés par l'auteur, suivent la réunion : même chiffrement, même export, même effacement.
 - **Reste** : le texte attribué à quelqu'un peut l'être à tort ; le compte rendu en est prévenu, la personne relit.
+
+## 114. Mode expert (28 décembre 2026)
+
+`modeExpert.ts`, `src/components/settings/ModeExpert.tsx`. Essai : `scripts/essai-mode-expert.mjs`.
+
+- **Une consigne de plus et une température, rien d'autre** : les cartes d'accord, les droits, le masquage et la séparation des comptes ne lisent pas ce réglage (contrôlé par l'essai).
+- **Aucun mot de passe commun** : l'administrateur de chaque instance l'allume avec le sien, et son code. Un mot de passe du créateur, valable partout dans un code public, serait une porte dérobée ; il a été écarté.
+- Un membre ne lit pas la consigne de l'administrateur, et ne peut ni allumer ni éteindre. Le journal garde sa longueur, jamais son texte.
+- La consigne demande de la franchise ; elle ne cherche pas à contourner les refus d'un modèle, qui garde ses limites.
+- **Reste** : avec un modèle en ligne, cette consigne part au fournisseur comme les autres.

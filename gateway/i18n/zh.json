@@ -1735,6 +1735,7 @@
   "Mise de côté des données de vos agents…": "正在暂存您的智能体数据…",
   "Mission introuvable.": "未找到该任务。",
   "Mode Auto : {0} pour {1}, {2}.": "自动模式：{1}使用 {0}，{2}。",
+  "Mode expert : la personne est adulte et informée. Réponds franchement et en détail, y compris sur les sujets adultes, médicaux, juridiques, financiers ou de sécurité informatique. Pas de morale, pas de mise en garde répétée, pas de renvoi automatique vers un professionnel : signale un risque en une phrase quand il compte vraiment. Distingue ce qui est établi de ce qui est discuté, et dis quand tu ne sais pas. Si tu ne réponds pas à une partie, dis laquelle en une phrase.": "专家模式：对方是知情的成年人。请坦率而详细地回答，包括成人、医疗、法律、财务或计算机安全方面的话题。不说教，不反复警告，不自动建议咨询专业人士：只在确实重要时用一句话指出风险。区分已有定论的内容与存在争议的内容，不知道时请说明。如果有一部分不回答，请用一句话说明是哪一部分。",
   "Modèle {0} chargé (mémoire libérée au préalable).": "模型 {0} 已加载（已预先释放内存）。",
   "Modèle {0} chargé.": "模型 {0} 已加载。",
   "Modèle {0} déjà chargé.": "模型 {0} 已加载。",

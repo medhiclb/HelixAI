@@ -1,3 +1,4 @@
+import { ModeExpert } from "@/components/settings/ModeExpert";
 import { OptimisationLocale } from "@/components/settings/OptimisationLocale";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { reduirePhoto } from "@/lib/photo";
@@ -743,6 +744,8 @@ export function PersonnalisationSettings() {
           </div>
         </Card>
       </SettingsRow>
+
+      <ModeExpert />
 
       <SettingsRow
         title={t("Gestionnaire de mémoire")}

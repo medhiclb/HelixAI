@@ -1735,6 +1735,7 @@
   "Mise de côté des données de vos agents…": "Резервирование данных ваших агентов…",
   "Mission introuvable.": "Задание не найдено.",
   "Mode Auto : {0} pour {1}, {2}.": "Режим «Авто»: {0} для {1}, {2}.",
+  "Mode expert : la personne est adulte et informée. Réponds franchement et en détail, y compris sur les sujets adultes, médicaux, juridiques, financiers ou de sécurité informatique. Pas de morale, pas de mise en garde répétée, pas de renvoi automatique vers un professionnel : signale un risque en une phrase quand il compte vraiment. Distingue ce qui est établi de ce qui est discuté, et dis quand tu ne sais pas. Si tu ne réponds pas à une partie, dis laquelle en une phrase.": "Экспертный режим: собеседник взрослый и осведомлённый. Отвечай прямо и подробно, в том числе на темы для взрослых, медицинские, юридические, финансовые и о компьютерной безопасности. Без нравоучений, без повторных предупреждений, без автоматических советов обратиться к специалисту: указывай на риск одной фразой, когда это действительно важно. Отделяй установленное от спорного и говори, когда не знаешь. Если на какую-то часть не отвечаешь, одной фразой скажи, на какую.",
   "Modèle {0} chargé (mémoire libérée au préalable).": "Модель {0} загружена (память предварительно освобождена).",
   "Modèle {0} chargé.": "Модель {0} загружена.",
   "Modèle {0} déjà chargé.": "Модель {0} уже загружена.",

@@ -1735,6 +1735,7 @@
   "Mise de côté des données de vos agents…": "आपके एजेंटों का डेटा अलग रखा जा रहा है…",
   "Mission introuvable.": "मिशन नहीं मिला।",
   "Mode Auto : {0} pour {1}, {2}.": "ऑटो मोड: {1} के लिए {0}, {2}।",
+  "Mode expert : la personne est adulte et informée. Réponds franchement et en détail, y compris sur les sujets adultes, médicaux, juridiques, financiers ou de sécurité informatique. Pas de morale, pas de mise en garde répétée, pas de renvoi automatique vers un professionnel : signale un risque en une phrase quand il compte vraiment. Distingue ce qui est établi de ce qui est discuté, et dis quand tu ne sais pas. Si tu ne réponds pas à une partie, dis laquelle en une phrase.": "विशेषज्ञ मोड: व्यक्ति वयस्क और जानकार है। साफ़ और विस्तार से जवाब दो, वयस्क, चिकित्सा, कानूनी, वित्तीय या कंप्यूटर सुरक्षा के विषयों पर भी। उपदेश नहीं, बार-बार चेतावनी नहीं, अपने आप विशेषज्ञ के पास भेजना नहीं: जोखिम सचमुच मायने रखे तो उसे एक वाक्य में बताओ। जो स्थापित है और जिस पर बहस है, उन्हें अलग रखो, और न जानते हो तो कह दो। किसी हिस्से का जवाब न दो तो एक वाक्य में बताओ कि कौन सा।",
   "Modèle {0} chargé (mémoire libérée au préalable).": "मॉडल {0} लोड हुआ (पहले मेमोरी खाली की गई)।",
   "Modèle {0} chargé.": "मॉडल {0} लोड हुआ।",
   "Modèle {0} déjà chargé.": "मॉडल {0} पहले से लोड है।",

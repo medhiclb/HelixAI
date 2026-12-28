@@ -80,6 +80,8 @@ export type AuditAction =
   | "ecran.execute"
   /** Contrôle de l'écran activé ou désactivé depuis l'interface. */
   | "ecran.mode_modifie"
+  /** Mode expert (modeExpert.ts, 28/12/2026) : allumé, éteint ou changé ; la longueur de la consigne, jamais son texte. */
+  | "mode_expert.modifie"
   | "machine.demarree"
   | "machine.arretee"
   | "machine.effacee"

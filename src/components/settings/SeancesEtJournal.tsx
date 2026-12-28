@@ -88,6 +88,7 @@ const LIBELLES: Record<string, string> = {
   "code.opencode_installe": t("OpenCode installé (écran Code)"),
   "code.moteur_verifie": t("Moteur de l'écran Code vérifié"),
   "donnees.exportees": t("Données exportées"),
+  "mode_expert.modifie": t("Mode expert modifié"),
   "ecran.mode_modifie": t("Contrôle de l'écran activé ou désactivé"),
   "drive.branche": t("Google Drive connecté"),
   "drive.debranche": t("Google Drive déconnecté"),
@@ -266,6 +267,7 @@ const LIBELLES: Record<string, string> = {
 /** Les évènements qui méritent l'œil : refus, blocages, actions sur l'écran. */
 const NOTABLE = new Set([
   "ecran.mode_modifie",
+  "mode_expert.modifie",
   "employe.liberte",
   "employe.canal_branche",
   "fournisseur.ajoute",
