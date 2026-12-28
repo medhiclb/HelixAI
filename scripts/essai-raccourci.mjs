@@ -260,6 +260,11 @@ try {
     assert.ok(!appels.some(([, a]) => a[0] === "key"));
     assert.deepEqual(await linux("77").coller({ processus: 9, fenetre: 77, application: "Gedit" }), { ok: true });
     assert.deepEqual(await creerSysteme({ plateforme: "linux", lancer: rendre("", false) }).inspecter(), { cible: null, types: null }, "sans xdotool");
+    // Sur la vraie machine : lecture seule (fenêtre de devant, types du presse-papiers), rien n'est tapé. C'est ici que le script PowerShell est compilé, dans l'essai Windows de GitHub.
+    if (process.platform === "win32" || process.platform === "darwin") {
+      const vrai = await creerSysteme().inspecter();
+      assert.ok(vrai && Array.isArray(vrai.types), `script du système (${process.platform}) sans réponse`);
+    }
     ok("système : scripts fixes, cible faite de nombres vérifiés, échec sans exception, rien de tapé si une autre fenêtre est devant");
   }
 

@@ -9141,3 +9141,20 @@ OpenID Connect (Microsoft Entra, Google Workspace, Keycloak, Authentik, tout fou
 
 - Plusieurs personnes qui sous-titrent en même temps sur la même instance se partagent un seul transcripteur.
 - Prévenir les participants qu'ils sont écoutés reste à la charge de la personne.
+
+## 106. Raccourci global « Helix partout » (28 décembre 2026)
+
+`electron/partout.cjs` ouvre une petite fenêtre sur le texte sélectionné dans une autre application. Éteint par défaut. Essai : `scripts/essai-raccourci.mjs`.
+
+- **Le presse-papiers n'est lu qu'à l'appui.** Un contenu marqué confidentiel par un gestionnaire de mots de passe n'est ni lu ni écrasé, et aucune frappe n'est simulée. Même refus devant des fichiers copiés, qu'on ne saurait pas remettre. Ce qui était copié avant est remis.
+- **Le texte lu est une donnée non sûre** : aucun outil donné au modèle, texte entre deux marques tirées au sort, réponse affichée sans HTML ni lien.
+- **Coller se fait au clic seulement**, dans la fenêtre d'origine vérifiée (processus et numéro), caractères de contrôle retirés, jamais dans un terminal reconnu.
+- **Fenêtre isolée** (bac à sable, sans Node, sans navigation), créée à l'appui et détruite à la fermeture. Son préchargement ne donne que trois valeurs du coffre, en lecture ; chaque canal vérifie l'émetteur.
+- **Scripts du système fixes** : seuls deux nombres vérifiés s'y ajoutent. Aucun texte dans les journaux.
+
+### Limites connues
+
+- Les formats propres à une application (au-delà du texte, HTML, RTF et image) ne sont pas remis dans le presse-papiers.
+- Une application qui met plus de 1,5 s à copier peut y laisser sa copie ; un historique de presse-papiers peut retenir la sélection.
+- Un terminal intégré à un éditeur n'est pas reconnu.
+- La protection des secrets dépend de la marque posée par le gestionnaire de mots de passe.

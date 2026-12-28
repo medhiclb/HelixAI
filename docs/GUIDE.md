@@ -1741,6 +1741,10 @@ l'adresse `https://<instance>/mcp` et la clé à un logiciel compatible MCP. Tro
 
 Réunions, onglet « Sous-titres en direct » : chaque phrase entendue par le micro s'écrit après une courte pause, et se traduit si vous choisissez une langue. Tout se fait sur la machine de l'instance. Le son est effacé dès qu'il est transcrit ; copiez ou enregistrez le texte avant de quitter la page. Pour une réunion en ligne, laissez le son sortir des haut-parleurs.
 
+## Helix partout : un raccourci dans toutes vos applications
+
+À allumer dans Réglages, Préférences. Sélectionnez un texte dans n'importe quelle application, tapez le raccourci (Ctrl+Alt+H sur Mac, Ctrl+Maj+Y sous Windows et Linux, modifiable) : une petite fenêtre propose de corriger, reformuler, résumer, traduire ou répondre. La réponse se copie, remplace la sélection ou s'ouvre dans un Chat. Sur Mac, autorisez l'application dans Accessibilité ; sinon, copiez le texte avant de taper le raccourci.
+
 ## Mode Auto
 
 Dans le Chat, « Auto » garde le modèle déjà prêt pour les questions simples, et passe à un modèle plus capable de votre machine pour du code, un long document ou un raisonnement. Une ligne sous la réponse le dit. Un modèle branché par une clé n'est jamais choisi d'office.

@@ -9821,3 +9821,8 @@ espagnol, allemand, japonais et arabe, restés à 2026.1102.4, sont remis à niv
   phrase. Mesuré sur le Mac M4 16 Go avec le modèle small : 2,8 s pour la première phrase, chargement compris,
   puis 0,8 à 1,6 s. Écran vu de bout en bout avec un son joué à la place du micro et une traduction simulée.
   Pas encore essayé : un vrai micro dans une vraie réunion, la traduction par un vrai modèle, Windows, Linux.
+- **Helix partout** (`electron/partout.cjs`, `src/pages/VuePartout.tsx`) : raccourci global, éteint par défaut,
+  qui ouvre une petite fenêtre sur le texte sélectionné (corriger, reformuler, résumer, répondre, traduire,
+  consigne libre). Le presse-papiers est emprunté puis remis ; sans Accessibilité ou sous Wayland, la personne
+  copie d'abord. Essayé avec des doublures. Pas encore essayé : l'appui réel dans de vraies applications, sur
+  les trois systèmes ; la carte de réglage à l'écran ; le portail Wayland de GNOME.
