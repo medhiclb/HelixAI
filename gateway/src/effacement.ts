@@ -20,6 +20,7 @@ import { oublierNomsDe } from "./anonymisation.ts";
 import { oublierMetierDe, oublierModelesMetierDe } from "./modelesMetier.ts";
 import { oublierDocumentsTypesDe } from "./documentsTypes.ts";
 import { oublierBancsDe } from "./banc.ts";
+import { facturesEmisesDe, oublierFacturesDe } from "./factures.ts";
 import { oublierTraductionsDe } from "./traductions.ts";
 import { oublierVotesDe } from "./arene.ts";
 import { oublierSousAgentsDe } from "./sousAgentsCode.ts";
@@ -47,6 +48,14 @@ import { oublierPersonne as oublierTachesProgrammees } from "./tachesProgrammees
  *    l'entreprise. Il garde l'identifiant du compte, et l'adresse notée à la
  *    création. C'est une conservation pour motif de sécurité, à borner dans la
  *    politique de l'entreprise (voir SECURITE.md § 7.2).
+ *
+ * Les factures émises (factures.ts, 28/12/2026) partent aussi. La loi demande
+ * de les conserver (dix ans pour les pièces comptables), mais cette
+ * obligation est celle de l'entreprise, pas de cette instance : les garder ici
+ * en silence priverait la personne de l'effacement qu'elle demande, et les
+ * effacer en silence la mettrait en faute. L'écran le dit donc, propose
+ * l'archive (`GET /helix/factures/archive`), et la route exige que la personne
+ * confirme l'avoir compris (`facturesComprises`). Rien d'autre ne la retient.
  *
  * L'ordre compte. Les séances sont fermées **d'abord**, pour que le poste de
  * la personne ne renvoie pas ses données pendant qu'on les efface. Le compte
@@ -95,6 +104,8 @@ export interface Apercu {
   bibliotheque: { documents: number; dossiers: number };
   /** Ses réunions : comptes rendus, transcriptions et son. */
   reunions: number;
+  /** Ses factures et avoirs émis, que la loi demande de conserver : à enregistrer ailleurs avant d'effacer. */
+  facturesEmises: number;
   projetsSupprimes: string[];
   projetsConfies: { projet: string; a: string }[];
   /** Projets de collègues et conversations partagées d'où la personne sera retirée. */
@@ -173,6 +184,7 @@ async function calculer(userId: string, email: string) {
       return { documents: siens.filter((e) => e.type === "document").length, dossiers: siens.filter((e) => e.type === "dossier").length };
     })(),
     reunions: (await reunionsDe(userId)).length,
+    facturesEmises: await facturesEmisesDe(userId),
     projetsSupprimes: [],
     projetsConfies: [],
     mentionsRetirees: 0,
@@ -280,6 +292,8 @@ export async function effacerCompte(
   await oublierTraductionsDe(userId);
   // Ses bancs d'essai de modèles et ses questions (banc.ts, 25/12/2026).
   await oublierBancsDe(userId);
+  // Ses devis et factures, émis compris : l'écran a proposé l'archive avant (factures.ts, 28/12/2026).
+  const factures = await oublierFacturesDe(userId);
   // Ses votes de l'arène de modèles : ils quittent aussi le classement de l'instance (arene.ts).
   const votesArene = await oublierVotesDe(userId);
   // Ses sous-agents de Code (sousAgentsCode.ts) : OpenCode les oublie à son prochain redémarrage.
@@ -339,6 +353,7 @@ export async function effacerCompte(
     consignes,
     nomsMasques,
     votesArene,
+    factures,
     sousAgentsCode,
     boiteReception,
     automatisations,

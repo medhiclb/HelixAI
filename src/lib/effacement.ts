@@ -19,6 +19,8 @@ export interface Apercu {
   bibliotheque?: { documents: number; dossiers: number };
   /** Ses réunions : comptes rendus, transcriptions, son. */
   reunions?: number;
+  /** Factures et avoirs émis, que la loi demande de conserver. */
+  facturesEmises?: number;
   projetsSupprimes: string[];
   projetsConfies: { projet: string; a: string }[];
   mentionsRetirees: number;
@@ -35,12 +37,12 @@ async function lire<T>(res: Response): Promise<T> {
 export const apercuEffacement = async (): Promise<Apercu> =>
   lire<Apercu>(await apiFetch("/helix/compte/effacement"));
 
-export async function effacerMonCompte(password: string, code: string): Promise<void> {
+export async function effacerMonCompte(password: string, code: string, facturesComprises = false): Promise<void> {
   await lire(
     await apiFetch("/helix/compte/effacer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password, code: code || undefined }),
+      body: JSON.stringify({ password, code: code || undefined, ...(facturesComprises ? { facturesComprises } : {}) }),
     }),
   );
 }

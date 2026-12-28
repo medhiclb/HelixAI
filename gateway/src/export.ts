@@ -22,6 +22,7 @@ import { sousAgentsDe } from "./sousAgentsCode.ts";
 import { metierDe, modelesMetierDe } from "./modelesMetier.ts";
 import { documentsTypesDe } from "./documentsTypes.ts";
 import { bancsDe } from "./banc.ts";
+import { facturesDe } from "./factures.ts";
 import { traductionsDe } from "./traductions.ts";
 import { boiteDe } from "./boiteReception.ts";
 import { automatisationsDe } from "./automatisations.ts";
@@ -96,6 +97,8 @@ export interface ExportDonnees {
   traductions: unknown[];
   /** Ses bancs d'essai de modèles (banc.ts) : ses questions, les notes et les réponses. */
   bancs: unknown;
+  /** Ses entreprises, ses clients, ses devis et factures (factures.ts, 28/12/2026), copies figées comprises. */
+  factures: unknown;
   /** Sa boîte de réception (boiteReception.ts, 15/12/2026) : réglages, messages relevés et leur tri ; jamais le mot de passe. */
   boiteReception: unknown;
   /** Ses automatisations (24/12/2026), leurs tableaux et leurs derniers passages. */
@@ -211,6 +214,7 @@ export async function exporterDonnees(qui: Demandeur): Promise<ExportDonnees> {
     documentsTypes: await documentsTypesDe(qui.userId),
     traductions: await traductionsDe(qui.userId),
     bancs: await bancsDe(qui.userId),
+    factures: await facturesDe(qui.userId),
     boiteReception: await boiteDe(qui.userId),
     automatisations: await automatisationsDe(qui.userId),
     groupes,

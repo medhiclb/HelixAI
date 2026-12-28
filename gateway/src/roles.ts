@@ -69,6 +69,11 @@ import { publicAccounts, type PublicAccount } from "./accounts.ts";
  * Un banc d'essai (banc.ts) peut tenir le moteur des heures. L'administrateur
  * voit qu'il y en a un et peut l'arrêter ; ni l'auteur, ni les modèles, ni les
  * questions, ni les réponses ne lui sont montrés, et l'auteur peut reprendre.
+ *
+ * ── Ce qui ne s'étend pas : les devis et factures (28/12/2026) ───────────────
+ *
+ * Clients, prix et factures (factures.ts) ne regardent que leur auteur.
+ * L'administrateur n'en voit ni la liste, ni le nombre, et n'en exporte aucun.
  */
 
 const normalise = (adresse: unknown): string =>

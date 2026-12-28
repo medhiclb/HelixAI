@@ -26,6 +26,7 @@ import * as courrier from "./courrier.ts";
 import * as controleWeb from "./controleWeb.ts";
 import * as agenda from "./agenda.ts";
 import * as tachesProgrammees from "./tachesProgrammees.ts";
+import * as factures from "./factures.ts";
 import * as drive from "./drive.ts";
 import * as slack from "./slack.ts";
 import * as natifs from "./outilsNatifs.ts";
@@ -1335,6 +1336,8 @@ async function traiterDemandeChat(
   const outilsBibliotheque = qui ? [...bibliotheque.toolsForModel(), ...reunions.toolsForModel()] : [];
   // Programmer une tâche (tachesProgrammees.ts) : pour une personne identifiée, jamais pour une tâche programmée elle-même.
   const outilsTaches = qui && !req.headers["x-helix-tache"] ? tachesProgrammees.toolsForModel() : [];
+  // Préparer un brouillon de devis ou de facture (factures.ts, 28/12/2026) : seulement quand la personne en parle, jamais en tâche programmée.
+  const outilsFactures = qui && !req.headers["x-helix-tache"] && factures.sujetFacture(body.messages) ? factures.toolsForModel() : [];
 
   const useTools =
     body.tools === true &&
@@ -1347,7 +1350,8 @@ async function traiterDemandeChat(
       outilsSlack.length > 0 ||
       outilsNatifs.length > 0 ||
       outilsBibliotheque.length > 0 ||
-      outilsTaches.length > 0);
+      outilsTaches.length > 0 ||
+      outilsFactures.length > 0);
   // Fichiers, écran, bureautique, courrier et agenda arrivent dans la même
   // liste : l'agent enchaîne les cinq dans une seule demande, sans que
   // l'utilisateur ait à changer de surface.
@@ -1366,6 +1370,7 @@ async function traiterDemandeChat(
         ...outilsNatifs,
         ...outilsBibliotheque,
         ...outilsTaches,
+        ...outilsFactures,
       ]
     : undefined;
   /*

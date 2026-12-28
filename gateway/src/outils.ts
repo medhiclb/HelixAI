@@ -6,6 +6,7 @@ import * as bureau from "./bureau.ts";
 import * as courrier from "./courrier.ts";
 import * as agenda from "./agenda.ts";
 import * as tachesProgrammees from "./tachesProgrammees.ts";
+import * as factures from "./factures.ts";
 import * as drive from "./drive.ts";
 import * as slack from "./slack.ts";
 import * as natifs from "./outilsNatifs.ts";
@@ -156,6 +157,8 @@ export async function executerOutil(
 ): Promise<{ ok: boolean; content: string; injoignable?: true }> {
   // Les tâches programmées (tachesProgrammees.ts) : au nom de la personne, hors des familles des employés.
   if (nom.startsWith("taches__")) return tachesProgrammees.callTool(nom, args, pour?.userId);
+  // Préparer un brouillon de devis ou de facture (factures.ts) : pour une personne, jamais pour un employé.
+  if (nom.startsWith("factures__")) return factures.callTool(nom, args, pour?.userId);
   /*
    * Sheets, Slides, YouTube, LinkedIn, Facebook, Instagram, TikTok
    * (outilsNatifs.ts) : au nom de la personne, qui doit administrer

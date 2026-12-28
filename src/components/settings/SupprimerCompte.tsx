@@ -5,6 +5,7 @@ import { Field, Input } from "@/components/ui/Field";
 import { InfoBox } from "@/components/ui/InfoBox";
 import { useUtilisateurCourant, clearCurrentUser } from "@/lib/store/identity";
 import { apercuEffacement, effacerMonCompte, oublierSurCePoste, type Apercu } from "@/lib/effacement";
+import { archiverFactures } from "@/lib/factures";
 import { t, tf, lister } from "@/lib/i18n";
 
 /**
@@ -26,6 +27,7 @@ export function SupprimerCompte() {
   const [motDePasse, setMotDePasse] = useState("");
   const [code, setCode] = useState("");
   const [compris, setCompris] = useState(false);
+  const [facturesComprises, setFacturesComprises] = useState(false);
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState<string | undefined>();
 
@@ -44,6 +46,7 @@ export function SupprimerCompte() {
     setMotDePasse("");
     setCode("");
     setCompris(false);
+    setFacturesComprises(false);
     setErreur(undefined);
   };
 
@@ -51,7 +54,7 @@ export function SupprimerCompte() {
     setOccupe(true);
     setErreur(undefined);
     try {
-      await effacerMonCompte(motDePasse, code.trim());
+      await effacerMonCompte(motDePasse, code.trim(), facturesComprises);
       oublierSurCePoste(utilisateur.id);
       await clearCurrentUser().catch(() => {});
       window.location.reload();
@@ -77,7 +80,8 @@ export function SupprimerCompte() {
     );
   }
 
-  const pret = Boolean(apercu) && motDePasse !== "" && compris && (!apercu?.deuxFacteurs || code.trim() !== "");
+  const factures = apercu?.facturesEmises ?? 0;
+  const pret = Boolean(apercu) && (factures === 0 || facturesComprises) && motDePasse !== "" && compris && (!apercu?.deuxFacteurs || code.trim() !== "");
 
   return (
     <div className="space-y-4 rounded-2xl border border-destructive/40 bg-destructive/[0.04] p-4">
@@ -149,6 +153,22 @@ export function SupprimerCompte() {
             {t("Reste le journal d'audit : il est scellé, et sert à établir qui a fait quoi sur les données de l'entreprise. Il garde votre identifiant et l'adresse notée à la création du compte.")}
           </p>
         </div>
+      )}
+      {factures > 0 && (
+        <InfoBox tone="warning" leading={<TriangleAlert size={15} strokeWidth={1.75} />}>
+          <div className="space-y-2">
+            <p>
+              {tf("Factures et avoirs émis : {0}. Ils seront effacés avec le compte. En France, une entreprise doit garder ses factures dix ans : enregistrez-les ailleurs avant de continuer.", factures)}
+            </p>
+            <Button variant="secondary" size="sm" onClick={() => void archiverFactures().catch((e: unknown) => setErreur(e instanceof Error ? e.message : String(e)))}>
+              {t("Enregistrer mes factures")}
+            </Button>
+            <label className="flex items-start gap-2">
+              <input type="checkbox" className="mt-0.5" checked={facturesComprises} onChange={(e) => setFacturesComprises(e.target.checked)} />
+              <span>{t("Mes factures sont en lieu sûr, ou je n'ai pas à les garder : elles peuvent être effacées.")}</span>
+            </label>
+          </div>
+        </InfoBox>
       )}
       <Field label={t("Votre mot de passe")}>
         <Input
