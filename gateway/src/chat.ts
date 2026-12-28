@@ -6,6 +6,7 @@ import { isAbsolute, relative, resolve as resoudreChemin, sep } from "node:path"
 import { entetesFlux } from "./entetes.ts";
 import { niveauEffort } from "./config.ts";
 import { resolve, invalidate, peutVoir } from "./router.ts";
+import { demandeEnCours, modelePourLaDemande } from "./modeAuto.ts";
 import { loadModel } from "./backends.ts";
 import { toolsForModel, hasTools, workspace, status as etatMcp } from "./mcp.ts";
 import { choisirOutils, outilsNecessairesPourQuestion, allegerOutilsConnectes, placeDesOutils, serviceDe } from "./choixOutils.ts";
@@ -1292,7 +1293,26 @@ async function traiterDemandeChat(
     repondreJson(503, { error: { message: resolution.error } });
     return;
   }
-  const { model, backend } = resolution;
+  const { backend } = resolution;
+  let { model } = resolution;
+  /*
+   * Mode Auto (28/12/2026, modeAuto.ts) : du code, un long document ou un
+   * raisonnement passent à un modèle nettement plus capable de la même
+   * machine. Seulement pour le Chat de l'application : un client de l'API qui
+   * ne nomme pas de modèle garde le comportement qu'il connaît.
+   */
+  const avantAuto = model;
+  let annonceAuto = "";
+  const finDeDemande = demandeEnCours();
+  res.once("close", finDeDemande);
+  if (interfaceHelix && !body.model && !avecImages && (body.role ?? "chat") === "chat") {
+    const mieux = await modelePourLaDemande(model, body.messages, body.effort, qui);
+    if (mieux) {
+      model = mieux.modele;
+      // Annoncé plus bas : les en-têtes de la réponse ne sont pas encore partis.
+      annonceAuto = mieux.message;
+    }
+  }
   // Le modèle de la demande, pour le tableau d'usage : son identifiant et d'où il vient, rien d'autre.
   usage.noterModele(model);
 
@@ -1446,6 +1466,7 @@ async function traiterDemandeChat(
       "X-Helix-Backend": backend.id,
     });
   }
+  if (annonceAuto) signaler({ type: "auto", message: annonceAuto });
 
   /*
    * La personne a fermé le flux (bouton Arrêter, changement de Chat, fenêtre
@@ -1492,7 +1513,14 @@ async function traiterDemandeChat(
     signaler({ type: "statut", message: tf("Chargement de {0} en mémoire...", model.id) });
     attente?.chargement(true);
     // LM Studio par `lms load`, le moteur ouvert (Mac Intel) par son routeur (`loadModel`, backends.ts).
-    const charge = await loadModel(model.id, { auto: !body.model, ...(options.chargerACote ? { aCote: true } : {}) });
+    let charge = await loadModel(model.id, { auto: !body.model, ...(options.chargerACote ? { aCote: true } : {}) });
+    // Le modèle plus capable ne se charge pas : la réponse vient quand même, de celui d'avant.
+    if (!charge.ok && model !== avantAuto) {
+      model = avantAuto;
+      signaler({ type: "auto", message: "" });
+      signaler({ type: "statut", message: tf("Chargement de {0} en mémoire...", model.id) });
+      charge = await loadModel(model.id, { auto: true });
+    }
     attente?.chargement(false);
     invalidate();
     if (!charge.ok) {

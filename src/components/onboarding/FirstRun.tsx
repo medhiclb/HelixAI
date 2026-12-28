@@ -17,6 +17,7 @@ import { useProvision } from "@/hooks/useProvision";
 import { EmplacementModeles } from "@/components/onboarding/EmplacementModeles";
 import { MoteurLmStudio } from "@/components/settings/MoteurLmStudio";
 import { isDesktopApp } from "@/lib/instance";
+import { exemples, garderExemple } from "@/lib/exemples";
 import { cn } from "@/lib/cn";
 import { t, tf, locale } from "@/lib/i18n";
 
@@ -403,6 +404,8 @@ export function FirstRun({ onReady }: { onReady: () => void }) {
         </div>
       )}
 
+      {(busy || pret) && <Exemples />}
+
       <div className="mt-4 flex items-center gap-2">
         {pret ? (
           <Button icon={Check} onClick={onReady}>
@@ -418,10 +421,43 @@ export function FirstRun({ onReady }: { onReady: () => void }) {
   );
 }
 
+/** Pendant le téléchargement : ce qu'on essaiera ensuite (28/12/2026, src/lib/exemples.ts). */
+function Exemples() {
+  const [choisi, setChoisi] = useState<string | null>(null);
+  return (
+    <div className="mt-2 w-full max-w-md text-start">
+      <p className="text-sm text-foreground">{t("Que voulez-vous essayer en premier ?")}</p>
+      <div className="mt-2 space-y-1.5">
+        {exemples().map((e) => (
+          <button
+            key={e.id}
+            type="button"
+            aria-pressed={choisi === e.id}
+            onClick={() => {
+              const suivant = choisi === e.id ? null : e.id;
+              setChoisi(suivant);
+              garderExemple(suivant ? e.question : null);
+            }}
+            className={cn("flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-start text-sm", choisi === e.id ? "border-primary bg-muted" : "border-border hover:bg-muted")}
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium text-foreground">{e.titre}</span>
+              <span className="block text-xs text-muted-foreground">{e.detail}</span>
+            </span>
+            {choisi === e.id && <Check size={15} strokeWidth={2.5} className="shrink-0 text-success" />}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-xs text-muted-foreground">{t("L'exemple sera posé dans le Chat, vous n'aurez qu'à l'envoyer.")}</p>
+    </div>
+  );
+}
+
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-      {children}
+    // Défile : centré sans cela, le haut d'une page plus haute que la fenêtre était hors d'atteinte.
+    <div className="h-full overflow-y-auto">
+      <div className="flex min-h-full flex-col items-center justify-center gap-3 px-6 py-8 text-center">{children}</div>
     </div>
   );
 }

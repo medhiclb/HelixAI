@@ -146,6 +146,8 @@ export interface Message {
    * Chat est ouvert ; pas enregistré avec lui.
    */
   masquage?: { nombre: number; impose?: boolean };
+  /** Mode Auto : le modèle pris pour cette demande, et pourquoi. */
+  auto?: string;
   /** Durées mesurées de la réponse (réflexion, premier mot, réponse entière). */
   durees?: DureesReponse;
   /**
@@ -776,6 +778,8 @@ async function repondre(
             patch(replyId, { tools: traces.map((trace) => ({ ...trace })) });
           } else if (event.type === "competences") {
             patch(replyId, { competences: event.noms.slice(0, 5) });
+          } else if (event.type === "auto") {
+            patch(replyId, { auto: event.message || undefined });
           } else if (event.type === "masquage") {
             patch(replyId, { masquage: { nombre: Math.max(0, Number(event.nombre) || 0), ...(event.impose ? { impose: true } : {}) } });
           } else if (event.type === "memoire") {

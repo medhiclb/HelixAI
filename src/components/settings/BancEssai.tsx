@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Download, Gauge, Loader2, Play, Plus, RotateCcw, Square, Trash2, Upload, X } from "lucide-react";
+import { Check, Download, Gauge, Image as ImageIcone, Loader2, Play, Plus, RotateCcw, Square, Trash2, Upload, X } from "lucide-react";
 import { Card, SettingsPage } from "@/components/settings/SettingsShell";
+import { ImageBanc } from "@/components/settings/ImageBanc";
 import { Button } from "@/components/ui/Button";
 import { Field, Input, Textarea } from "@/components/ui/Field";
 import { InfoBox } from "@/components/ui/InfoBox";
@@ -32,6 +33,7 @@ import {
   type Note,
   type OptionsBanc,
 } from "@/lib/banc";
+import { lignesImage } from "@/lib/imageBanc";
 import { formaterDateHeure } from "@/lib/formats";
 import { langue, locale, t, tf } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
@@ -479,6 +481,7 @@ function Vitesses({ lignes }: { lignes: LigneClassement[] }) {
 
 function Historique({ bancs, onOuvrir, onAgir }: { bancs: Banc[]; onOuvrir: (id: string) => void; onAgir: (f: () => Promise<unknown>) => Promise<void> }) {
   const [confirmer, setConfirmer] = useState<string | null>(null);
+  const [image, setImage] = useState<Banc | null>(null);
   const passes = bancs.filter((b) => !enMarche(b));
   if (passes.length === 0) return null;
   return (
@@ -515,6 +518,9 @@ function Historique({ bancs, onOuvrir, onAgir }: { bancs: Banc[]; onOuvrir: (id:
                   {(b.statut !== "terminee" || b.modeles.some((m) => m.statut === "echec")) && (
                     <Button size="sm" variant="secondary" icon={RotateCcw} onClick={() => void onAgir(() => agirBanc(b.id, "reprendre"))}>{t("Reprendre")}</Button>
                   )}
+                  {lignesImage(b.modeles).length > 0 && (
+                    <Button size="sm" variant="secondary" icon={ImageIcone} onClick={() => setImage(b)}>{t("Partager")}</Button>
+                  )}
                   <Button size="sm" variant="secondary" onClick={() => onOuvrir(b.id)}>{t("Voir les réponses")}</Button>
                   {confirmer === b.id ? (
                     <>
@@ -530,6 +536,7 @@ function Historique({ bancs, onOuvrir, onAgir }: { bancs: Banc[]; onOuvrir: (id:
           );
         })}
       </ul>
+      {image && <ImageBanc banc={image} onFermer={() => setImage(null)} />}
     </Card>
   );
 }

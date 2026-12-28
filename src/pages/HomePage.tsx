@@ -14,6 +14,7 @@ import { MasquageChip } from "@/components/chat/MasquageChip";
 import { etatMasquage, modeleEnLigne } from "@/lib/anonymisation";
 import { etatRechercheWeb, type EtatRechercheWeb } from "@/lib/rechercheWeb";
 import type { Format } from "@/lib/images";
+import { prendreExemple } from "@/lib/exemples";
 import { InfoBox } from "@/components/ui/InfoBox";
 import { ChatEnLectureSeule, ChatIntrouvable } from "@/components/chat/ChatEnLectureSeule";
 import { SuggestionList } from "@/components/chat/SuggestionList";
@@ -516,6 +517,14 @@ export function HomePage() {
     jointes.vider();
     void chat.send(text, pieces);
   };
+
+  // L'exemple choisi pendant l'installation (exemples.ts) se pose dès qu'un modèle est là, sans écraser un brouillon.
+  const aUnModele = models.length > 0;
+  useEffect(() => {
+    if (!aUnModele) return;
+    const exemple = prendreExemple();
+    if (exemple) setDraft((avant) => avant || exemple);
+  }, [aUnModele]);
 
   /*
    * Première mise en route d'un poste autonome : aucun modèle disponible, on

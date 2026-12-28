@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Mail, Calendar, Bot, SquareCheck, MailOpen, CalendarClock, BookOpenText, CalendarX, Import } from "lucide-react";
+import { Mail, Calendar, Bot, SquareCheck, MailOpen, CalendarClock, BookOpenText, CalendarX, Import, FlaskConical } from "lucide-react";
 import { etat as etatCourrier } from "@/lib/courrier";
 import { etat as etatAgenda } from "@/lib/agenda";
 import { listerBases } from "@/lib/connaissances";
@@ -7,6 +7,7 @@ import { visibleTo as agentsVisibles } from "@/lib/store/agents";
 import { estClose, jourDe, situation, visibleTo as tachesVisibles } from "@/lib/store/tasks";
 import { visibleTo as sessionsVisibles } from "@/lib/store/sessions";
 import { currentUser } from "@/lib/store/identity";
+import { exemples } from "@/lib/exemples";
 import { t, tf } from "@/lib/i18n";
 
 /**
@@ -30,7 +31,7 @@ import { t, tf } from "@/lib/i18n";
 
 export type Suggestion =
   | { icone: LucideIcon; libelle: string; genre: "aller"; chemin: string }
-  | { icone: LucideIcon; libelle: string; genre: "demander"; question: string; outils: true }
+  | { icone: LucideIcon; libelle: string; genre: "demander"; question: string; outils: boolean }
   /** Attache la base à la zone de saisie : la question suivante y cherche. */
   | { icone: LucideIcon; libelle: string; genre: "base"; base: string };
 
@@ -92,6 +93,12 @@ export async function suggestionsDuMoment(): Promise<Suggestion[]> {
       question: t("Qu'est-ce que j'ai dans mon agenda cette semaine ?"),
       outils: true,
     });
+  }
+
+  // Un poste neuf : un essai qui marche tout de suite, sans rien brancher (28/12/2026).
+  if (chats === 0) {
+    const e = exemples()[0]!;
+    liste.push({ icone: FlaskConical, libelle: tf("Essayer avec un exemple : {0}", e.titre), genre: "demander", question: e.question, outils: false });
   }
 
   // Un poste neuf, sans aucun Chat : son historique est peut-être ailleurs.

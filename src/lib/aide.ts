@@ -91,6 +91,15 @@ const ARTICLES: Article[] = [
     corps: t("Réglages, Banc d'essai. Cochez les modèles à comparer et les épreuves, puis « Lancer ». Les modèles passent l'un après l'autre ; vous pouvez fermer la page, le travail continue dans l'instance.\n\nVitesse : temps de chargement, attente du premier mot, jetons écrits et lus par seconde.\n\nQuestions intégrées : huit domaines, du raisonnement au code, qui est vraiment exécuté dans une machine isolée. Le banc rapide pose 24 questions, le complet 64. Commencez par le rapide.\n\nGSM8K et MMLU : deux jeux publics connus, pour situer un modèle. Ils sont téléchargés une fois.\n\nVos questions : écrivez vos vrais cas, ou importez un CSV (la question, la réponse attendue, puis « contient », « exact », « nombre » ou « juge »). Avec « juge », un modèle que vous choisissez compare la réponse à la vôtre.\n\nLe classement montre une fourchette à côté de chaque note : si deux fourchettes se chevauchent largement, rien ne prouve qu'un modèle est meilleur que l'autre. « Voir les réponses » montre ce que chaque modèle a écrit, et l'exporte en CSV ou en JSON.\n\nUn modèle qui tombe en panne n'est pas mal noté : son échec est dit, et « Reprendre » le refait. Pour une mesure juste, laissez la machine tranquille pendant le banc d'essai.\n\nVos bancs d'essai et vos questions ne sont vus que de vous. Avec un modèle en ligne, les questions partent chez son fournisseur, qui peut les facturer."),
   },
   {
+    // Mode Auto selon la demande (28/12/2026, gateway/src/modeAuto.ts).
+    id: "mode-auto",
+    titre: t("Le mode Auto : le bon modèle selon la demande"),
+    resume: t("Un modèle léger pour les questions simples, un plus capable pour le code, les longs documents et les raisonnements."),
+    motsCles: ["auto", "automatique", "modele", "choisir", "rapide", "capable", "code", "raisonnement", "document", "changer"],
+    lien: "/",
+    corps: t("Dans le sélecteur de modèle du Chat, « Auto » garde le modèle déjà prêt pour les questions simples. Pour du code, un long document ou un raisonnement, il passe à un modèle nettement plus capable, si votre machine en a un et peut le faire tourner.\n\nPour décider, il regarde d'abord votre banc d'essai (Réglages, Banc d'essai), puis les notes publiées, puis la taille des modèles. Quand il change de modèle, une ligne sous la réponse dit lequel et pourquoi. Le premier changement demande un temps de chargement ; le modèle reste ensuite en place.\n\nAuto ne choisit jamais un modèle branché par une clé, parce qu'il est facturé. Pour garder toujours le même modèle, choisissez-le par son nom."),
+  },
+  {
     // Bibliothèque de consignes (14/12/2026).
     id: "consignes",
     titre: t("Consignes enregistrées : « / » dans le Chat"),

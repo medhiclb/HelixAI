@@ -150,6 +150,8 @@ export type HelixEvent =
    * 15/12/2026) : combien de valeurs différentes sont parties masquées, par
    * sorte ; jamais les valeurs. `impose` : par l'administrateur.
    */
+  /** Mode Auto : le modèle pris pour cette demande, et pourquoi ; vide, on y renonce. */
+  | { type: "auto"; message: string }
   | { type: "masquage"; nombre: number; categories?: Record<string, number>; impose?: boolean }
   /*
    * La réponse s'est arrêtée par sa longueur, sans place pour la suite

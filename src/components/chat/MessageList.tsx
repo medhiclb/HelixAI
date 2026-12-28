@@ -17,6 +17,7 @@ import {
   Scissors,
   History,
   Sparkles,
+  Wand2,
   FileDown,
   PanelRightOpen,
   Copy,
@@ -408,6 +409,17 @@ function CompetencesUtilisees({ message }: { message: Message }) {
   );
 }
 
+/** Mode Auto (28/12/2026, gateway/src/modeAuto.ts) : quand il change de modèle, il dit lequel et pourquoi. */
+function ChoixAuto({ message }: { message: Message }) {
+  if (!message.auto) return null;
+  return (
+    <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+      <Wand2 size={13} strokeWidth={1.75} className="shrink-0" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{message.auto}</span>
+    </p>
+  );
+}
+
 /**
  * Masquage avant l'envoi (15/12/2026, gateway/src/anonymisation.ts) : une
  * ligne discrète, comme les compétences, qui dit combien de valeurs sont
@@ -680,6 +692,7 @@ const Bubble = memo(function Bubble({
         <SourcesWeb message={message} />
         <MemoireUtilisee message={message} />
         <CompetencesUtilisees message={message} />
+        <ChoixAuto message={message} />
         <MasquageUtilise message={message} />
         {message.error && (
           <p
