@@ -340,7 +340,7 @@ try {
   assert.deepEqual([lu1.coupe, lu1.pagesSansTexte], [false, 0]);
   assert.equal((await envoyer("long.txt", Buffer.from("mot ".repeat(120_000)))).corps.resultat.coupe, true, "un texte coupé se dit");
   // Deux vrais PDF, avec une page sans texte : la différence est trouvée, et la page illisible annoncée.
-  const enLignes = (s) => s.replace(/[’]/g, "'").replace(/ /g, " ").replace("€", "EUR").split("\n").flatMap((l) => l.match(/.{1,45}(?: |$)/g)).map((l) => l.trim());
+  const enLignes = (s) => s.replace(/[’]/g, "'").replace("€", "EUR").split("\n").flatMap((l) => l.match(/.{1,45}(?: |$)/g)).map((l) => l.trim());
   const [p1, p2] = [(await envoyer("v1.pdf", pdf(enLignes(V1)))).corps.resultat, (await envoyer("v2.pdf", pdf(enLignes(V2)))).corps.resultat];
   assert.equal(p1.pagesSansTexte, 1);
   const entrePdf = (await appel("POST", "/helix/comparaison", { avant: p1, apres: p2 })).corps.resultat;

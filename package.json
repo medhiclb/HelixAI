@@ -78,6 +78,7 @@
     "app-builder-lib": {
       "semver": "^7.8.6"
     },
+    "js-yaml": "^4.3.3",
     "plist": "^5.0.1",
     "tar": "^8.0.2",
     "minimatch@^9": "^11.0.8",

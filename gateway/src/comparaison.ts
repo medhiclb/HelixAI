@@ -130,7 +130,7 @@ function recoller(lignes: string[]): string[] {
  * paragraphes ne sont pas marqués ; les deux sont alors comparés phrase par phrase.
  */
 export function paragraphes(texte: string, pdf: boolean, enPhrases: boolean): string[] {
-  let lignes = texte.replace(/\r\n?/g, "\n").split(/[\n\f\u2028\u2029]/).map((l) => l.replace(/[ \t\u00a0\u202f]+/g, (e) => (e.length === 1 ? e.replace("\t", " ") : " ")).trim());
+  let lignes = texte.replace(/\r\n?/g, "\n").split(/[\n\f\u2028\u2029]/).map((l) => l.replace(/[ \t\u00a0\u202f]+/g, (e) => (e.length === 1 ? e.replace(/\t/g, " ") : " ")).trim());
   if (pdf) lignes = recoller(lignes);
   return lignes.filter(Boolean).flatMap((l) => {
     const morceaux = enPhrases || l.length > PARAGRAPHE_MAX ? phrases(l) : [l];

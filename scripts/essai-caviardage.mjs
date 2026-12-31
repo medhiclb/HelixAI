@@ -183,8 +183,9 @@ try {
   local = serveurHttp(async (req, res) => {
     let b = "";
     for await (const m of req) b += m;
-    if (/\.traineddata$/.test(req.url)) {
-      const f = join(process.env.HELIX_ESSAI_OCR ?? "", req.url.split("/").pop());
+    const langue = /\/([a-z_]{3,12})\.traineddata$/.exec(req.url)?.[1];
+    if (langue) {
+      const f = join(process.env.HELIX_ESSAI_OCR ?? "", `${langue}.traineddata`);
       if (!process.env.HELIX_ESSAI_OCR || !existsSync(f)) return res.writeHead(404).end();
       return res.end(readFileSync(f));
     }

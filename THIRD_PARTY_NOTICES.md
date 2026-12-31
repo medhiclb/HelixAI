@@ -2537,7 +2537,7 @@ SOFTWARE.
 | isexe | 2.0.0 | ISC |
 | jose | 6.2.13 | MIT |
 | js-tokens | 4.0.0 | MIT |
-| js-yaml | 4.3.2 | MIT |
+| js-yaml | 4.3.3 | MIT |
 | json-schema-traverse | 1.0.0 | MIT |
 | json-schema-typed | 8.0.2 | BSD-2-Clause |
 | jsonfile | 6.2.1 | MIT |
